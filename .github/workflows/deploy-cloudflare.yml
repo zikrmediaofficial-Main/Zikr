@@ -2331,12 +2331,32 @@ jobs:
           # changes is that the run now says which one it was instead of leaving it in an output.
           # Every step after this one carries `always()` or `!cancelled()`, so the artifact, the
           # admin sweep and the rollback still run after either exit.
-          if [ "${sweep_kind}" = "fail" ]; then
-            echo "::error::The deployed contrast sweep measured a regression (verdict=fail): ${sweep_reason}. This step fails so the run names its own trigger; the rollback below fires on the same verdict."
+          # A FAILED NET IS NOT ALWAYS A FAILED SITE, 2026-12-22.
+          #
+          # This step failing is what fires the rollback below, and on 9fad6c9d it fired for an
+          # outage the deploy did not cause: the sweep could not read two of eight pages while the
+          # Supabase project answered 402 to everything, so the verdict was fail on unread pages
+          # while the gate's own comparison found no page worse than production. Both Workers were
+          # rolled back off a build that was serving.
+          #
+          # So the decision is made by scripts/lib/restriction-cause.mjs and printed here:
+          #   skip - nothing that was read is worse than production, and the data layer answers 402.
+          #          Annotated, recorded as a coverage gap, and the step passes so nothing rolls back.
+          #   fail - a page was READ and is worse, or the net failed for a reason that is not the
+          #          restriction. Fails exactly as before.
+          # A skip is never silent and never a pass: the annotation says the surface was not measured.
+          contrast_decision=$(node scripts/ci/contrast-restriction-decision.mjs /tmp/deployed-contrast.json 2>/dev/null || echo '{"action":"fail","reason":"the contrast decision script did not run, so this run cannot say whether the net failed on the site or on the data layer"}')
+          contrast_action=$(printf '%s' "${contrast_decision}" | jq -r '.action // "fail"' 2>/dev/null || echo fail)
+          contrast_reason=$(printf '%s' "${contrast_decision}" | jq -r '.reason // "no reason was printed"' 2>/dev/null || echo "no reason was printed")
+          echo "contrast decision: ${contrast_action} - ${contrast_reason}"
+          if [ "${contrast_action}" = "skip" ]; then
+            echo "::warning::CONTRAST UNMEASURED - NOT A PASS. ${contrast_reason}. The deploy stands because nothing read was worse, and this line is the record that the contrast was not read."
+            echo "COVERAGE: contrast skipped - ${contrast_reason}" >> /tmp/measurement-coverage.txt
+          elif [ "${sweep_kind}" = "fail" ]; then
+            echo "::error::The deployed contrast sweep measured a regression (verdict=fail): ${sweep_reason}. This step fails so the run names its own trigger; the rollback below fires on the same verdict. ${contrast_reason}"
             exit 1
-          fi
-          if [ "${sweep_kind}" = "unmeasured" ]; then
-            echo "::error::The deployed contrast sweep could not measure the site (verdict=unmeasured): ${sweep_reason}. Nothing here says a page is worse than production, and nothing may be rolled back on it; the run fails because a deploy whose contrast was never read is not contrast-clean."
+          elif [ "${sweep_kind}" = "unmeasured" ]; then
+            echo "::error::The deployed contrast sweep could not measure the site (verdict=unmeasured): ${sweep_reason}. Nothing here says a page is worse than production, and nothing may be rolled back on it; the run fails because a deploy whose contrast was never read is not contrast-clean. ${contrast_reason}"
             exit 1
           fi
 
