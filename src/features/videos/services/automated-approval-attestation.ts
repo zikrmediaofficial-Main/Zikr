@@ -7,6 +7,12 @@
  * measurements the render recorded. The live queue rows of 2026-12-22 show both outcomes: films with all
  * five checks true, and a film refused with a written reason for exceeding the reviewed duration ceiling.
  *
+ * Three things a reader of this file needs, because getting them wrong cost three diagnoses in one night:
+ * - The writer is `scripts/jobs/template-video-automation.ts`, which calls `createAutomatedVideoQaApproval`.
+ * - The five checks are the render's own QA, evaluated per film, not a constant and not a default.
+ * - `autoApprovalContentPatch` in `video-auto-approval-wiring.ts` is a second writer behind `VIDEO_AUTO_APPROVAL`,
+ *   which is off: it is inert, it is not the writer, and it is not evidence about any live row.
+ *
  * What was missing is a way to read that decision across the queue: which check is attested, by what, and
  * what a row would need for the gate to pass. This module is that reading. It measures; it does not
  * decide, and it writes nothing.
