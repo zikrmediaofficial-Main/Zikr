@@ -59,10 +59,21 @@ export type CardLinkRow = {
  * a published video's identity with another's, so the refusal is explicit and the caller logs it. The
  * same request linking twice is not a conflict: it is a retry, and it is a no-op.
  */
+export function cardFilmRequestId(metadata: Record<string, unknown> | null | undefined): string {
+  // `filmRequestId` is the field this rule reads; `videoGenerationRequestId` is what every card
+  // written before 22 December carries, and what the admin queries still filter on. Reading both,
+  // newest name first, is what lets the new field be written without a migration that has to land
+  // before the code does.
+  for (const key of ["filmRequestId", "videoGenerationRequestId"]) {
+    const value = metadata?.[key];
+    if (typeof value === "string" && value.trim()) return value.trim();
+  }
+  return "";
+}
+
 export function cardLinkRefusal(row: CardLinkRow | null, requestId: string): string | null {
   if (!row) return "the card named by the request does not exist";
-  const existing = row.metadata?.videoGenerationRequestId;
-  const existingId = typeof existing === "string" ? existing.trim() : "";
+  const existingId = cardFilmRequestId(row.metadata);
   if (existingId && existingId !== requestId) {
     return `the card already carries the film ${existingId}`;
   }
@@ -71,7 +82,7 @@ export function cardLinkRefusal(row: CardLinkRow | null, requestId: string): str
 
 /** True when the card already describes this film's publication, so the write can be skipped. */
 export function cardAlreadyLinked(row: CardLinkRow, input: CardLinkInput): boolean {
-  return row.metadata?.videoGenerationRequestId === input.requestId
+  return cardFilmRequestId(row.metadata) === input.requestId
     && row.metadata?.youtubePublishedVideoId === input.youtubeId;
 }
 
@@ -82,6 +93,10 @@ export function buildCardLinkMetadata(
 ): Record<string, unknown> {
   return {
     ...(existing ?? {}),
+    // The card carries a FILM. `filmRequestId` is the name the rule reads from now on; the older
+    // key stays written because the admin queries filter on it (metadata->>videoGenerationRequestId)
+    // and a card that stopped carrying it would vanish from every one of those lists.
+    filmRequestId: input.requestId,
     videoGenerationRequestId: input.requestId,
     youtubePublishedVideoId: input.youtubeId,
     youtubePublishedUrl: "https://www.youtube.com/watch?v=" + input.youtubeId,

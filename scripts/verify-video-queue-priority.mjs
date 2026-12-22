@@ -54,7 +54,10 @@ assert(
     queue.includes("created_at=gte.") &&
     queue.includes("if ((dailyRows ?? []).length >= 1000") &&
     queue.includes("async function loadTemplateSelectionCatalog(now: Date)") &&
-    queue.includes("bindAutomatedVideoContent(templateCatalog, content, String(payload.category), key)") &&
+    // The bind call gained the type's preferred template slug. The property is that the catalog, the
+    // content, the category and the automation key all reach it - not that the call has four arguments,
+    // which pinned a correct worker to a proof written before the field existed.
+    /bindAutomatedVideoContent\(templateCatalog, content, String\(payload\.category\), key(, [A-Za-z0-9_.]+)?\)/.test(queue) &&
     queue.includes("const alreadySeededToday = dailyQuota.reservedCount;") &&
     queue.includes("const remainingRunBatch = batchSize;") &&
     !queue.includes("seedWeeklyPromotionalVideoRequests"),

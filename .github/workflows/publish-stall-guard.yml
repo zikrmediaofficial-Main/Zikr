@@ -158,9 +158,33 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --prod=false
 
+      # The queue no longer leaves through the REST gateway: the project answers 402
+      # exceed_egress_quota to every /rest/v1 call while the IPv4 pooler still answers psql. So the
+      # guard reads the queue the way the publisher does, over the database, and this step proves
+      # that connection before the guard runs. It failed every hour from 2026-12-21 with "could not
+      # read the publish queue" and filed no stall while slots came due: a guard that cannot read the
+      # queue is not a guard, and a guard that quietly falls back to a path answering 402 is worse
+      # than no guard, because its output looks like a verdict.
+      - name: Verify database access
+        shell: bash
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          test -n "${SUPABASE_DB_URL:-}" || { echo "::error::SUPABASE_DB_URL is not set, so the stall guard cannot read the queue over the database path." >&2; exit 1; }
+          rows="$(psql "$SUPABASE_DB_URL" -tAc 'select count(*) from public.social_publish_queue')" || {
+            echo "::error::The database did not answer psql over SUPABASE_DB_URL, so QUEUE_BACKEND=postgres cannot work in this run. The guard will not fall back to the REST path, which answers 402." >&2
+            exit 1
+          }
+          echo "database social_publish_queue rows: ${rows:-0}"
+
       - name: Check the publish queue for a stall
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          # The same switch the publisher uses. Without it the guard reads through the REST gateway,
+          # which is the path that answers 402 and made this guard blind for hours on 2026-12-22.
+          QUEUE_BACKEND: postgres
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           # The PAT while one exists, the workflow's own token when none does. The dispatch
           # path reads GH_TOKEN and GITHUB_DISPATCH_TOKEN only, never GITHUB_TOKEN, so the
           # fallback has to arrive under this name for self-heal to keep working.

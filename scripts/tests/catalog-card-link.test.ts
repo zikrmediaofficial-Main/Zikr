@@ -15,6 +15,7 @@ import {
   buildCardLinkMetadata,
   cardAlreadyLinked,
   cardLinkRefusal,
+  cardFilmRequestId,
   cardPosterForYoutube,
   cardSlugFromContent,
   linkPublishedFilmToCard,
@@ -136,5 +137,27 @@ function fakeStore(options: {
   assert.equal(outcome.status, "skipped");
   assert.equal(store.calls.length, 0, "nothing is even read");
 }
+
+// The card carries a FILM, and the field that says so is `filmRequestId` from now on.
+//
+// Every card written before 22 December carries `videoGenerationRequestId`, and the admin lists still
+// filter on it (metadata->>videoGenerationRequestId), so both are written and both are read - newest
+// name first. A card written today must be visible to the rule that decides whether it is free, and a
+// card written yesterday must stay visible to it too.
+{
+  const written = buildCardLinkMetadata({ cardLinkedAt: "old" }, { requestId: REQUEST, youtubeId: YT, publishedAt: "2026-12-22T00:00:00Z" });
+  assert.equal(written.filmRequestId, REQUEST, "the card records the film it carries under the new name");
+  assert.equal(written.videoGenerationRequestId, REQUEST, "and keeps the name the admin queries filter on");
+  assert.equal(written.cardLinkedAt, "2026-12-22T00:00:00Z", "the rest of the metadata survives");
+}
+assert.equal(cardFilmRequestId({ filmRequestId: "new", videoGenerationRequestId: "old" }), "new", "the new field wins when both are present");
+assert.equal(cardFilmRequestId({ videoGenerationRequestId: "old" }), "old", "a card written before the rename still answers");
+assert.equal(cardFilmRequestId({}), "");
+assert.equal(cardFilmRequestId(null), "");
+
+// The refusal and the duplicate guard read the same field, so they cannot disagree about a free card.
+assert.equal(cardLinkRefusal({ ...emptyCard, metadata: { filmRequestId: OTHER } }, REQUEST), `the card already carries the film ${OTHER}`);
+assert.equal(cardLinkRefusal({ ...emptyCard, metadata: { videoGenerationRequestId: OTHER } }, REQUEST), `the card already carries the film ${OTHER}`);
+assert.equal(cardLinkRefusal({ ...emptyCard, metadata: { filmRequestId: REQUEST } }, REQUEST), null, "the same film linking twice is a retry, not a conflict");
 
 console.log("catalog card link: a published film links the card it was written for, and only its own");

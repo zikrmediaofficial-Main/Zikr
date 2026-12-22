@@ -133,7 +133,7 @@ assert.equal(BACKGROUND_FAMILIES.length, 6);
 // 8. What the screen claims about wiring has to match what the pipeline does. The plan is read today; the
 //    per-type look and the per-type times are stored and not read, and the screen says exactly that.
 assert.equal(CONTROL_WIRING.plan, "wired");
-assert.equal(CONTROL_WIRING.template, "stored");
+assert.equal(CONTROL_WIRING.template, "wired");
 assert.equal(CONTROL_WIRING.background, "wired");
 assert.equal(CONTROL_WIRING.publishTimes, "stored");
 assert.equal(CONTROL_WIRING.generationLead, "stored");

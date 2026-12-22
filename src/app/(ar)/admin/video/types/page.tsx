@@ -51,6 +51,10 @@ export default async function AdminVideoTypesPage() {
       {khatmah ? (
         <section className="space-y-3">
           <h2 className="text-lg font-bold text-brand-cream/85">خطة الختمة — {khatmah.name_ar}</h2>
+          <p className="max-w-3xl text-sm leading-7 text-brand-cream/55">
+            الخطة تسير على المصحف بالترتيب من الفاتحة، وتتجاوز أي وحدة مصوّرة بالفعل. الوحدات المصوّرة
+            المسجّلة هنا طوبقت مع الكتالوج — أي فيلم موجود يُطابق وحدته — ولم تخترها الخطة.
+          </p>
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
             <div className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
               <p className="text-xs text-ink-faint">الوحدات</p>
