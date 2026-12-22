@@ -1,0 +1,50 @@
+{
+  "character": "layl",
+  "block": "1024x1024",
+  "head_top": 12,
+  "head_w": 434,
+  "cx": 470.5,
+  "eye_line_y": 285,
+  "eye_line_frac_below_top": 0.629,
+  "eye_left_x": 380,
+  "eye_right_x": 528,
+  "inter_eye_px": 148,
+  "inter_eye_frac": 0.341,
+  "pair_offset_from_cx_px": -12,
+  "mouth_line_y": 460,
+  "eye_to_mouth_px": 175,
+  "eye_to_mouth_frac": 0.4,
+  "crease": {
+    "half_width_px": 39,
+    "half_width_frac": 0.09,
+    "sag_px": 13,
+    "sag_frac": 0.03,
+    "thickness_px": 5,
+    "thickness_frac": 0.012,
+    "closed_y": 306,
+    "closed_frac": 0.677,
+    "closed_below_eye_line_px": 21,
+    "color_rgb": [
+      58,
+      32,
+      24
+    ]
+  },
+  "lid_tone_rgb": [
+    231,
+    136,
+    81
+  ],
+  "cheek_rgb": [
+    244,
+    154,
+    94
+  ],
+  "layers": [
+    "layl-eye-crease-third.png",
+    "layl-eye-crease-twothird.png",
+    "layl-eye-crease-closed.png",
+    "layl-eye-crease-closed-browup.png"
+  ],
+  "mask_note": "dilate the expression eye mask by >=3px, corners especially; a 1-2px speck survives at the right eye's outer corner without it"
+}
