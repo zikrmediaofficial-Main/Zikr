@@ -71,13 +71,18 @@ export function repairDeclarationForRow(input: {
   const content = input.content ?? null;
   const metadata = input.metadata ?? null;
 
+  // Precedence, and it is the trigger's own rule rather than a choice here: `hasRecitation: false` is a
+  // complete answer to "does this row state its recitation", so a row that says it carries none is counted
+  // as declaring no recitation even though `statesItsRecitation` also calls that state answered. Reading it
+  // the other way would file every silent row under "already declared" in the census, which is the number
+  // that decides how many rows the tightened gate will refuse.
+  if (content?.hasRecitation === false || metadata?.hasRecitation === false) {
+    return { kind: "declares-no-recitation" };
+  }
   const declared = statesItsRecitation(content);
   if (declared.states) {
     const sourceId = typeof content?.recitationSourceId === "string" ? content.recitationSourceId.trim() : "";
     return { kind: "already-declared", sourceId: sourceId || null };
-  }
-  if (content?.hasRecitation === false || metadata?.hasRecitation === false) {
-    return { kind: "declares-no-recitation" };
   }
 
   const urls = audioUrlsOfRow(content, metadata);
