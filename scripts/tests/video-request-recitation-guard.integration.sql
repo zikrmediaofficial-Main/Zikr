@@ -38,6 +38,14 @@ begin
 
   begin
     insert into video_generation_requests (title, category, content)
+    values ('verse citing', 'quran', '{"surah":8,"ayahFrom":7,"ayahTo":11,"text":"..."}'::jsonb);
+    raise exception 'a verse-citing request that declares no recitation was accepted by the trigger';
+  exception when check_violation then
+    null;
+  end;
+
+  begin
+    insert into video_generation_requests (title, category, content)
     values ('silent', 'quran', '{"audioUrl":"https://cdn.example/x.mp3"}'::jsonb);
     raise exception 'a row that declares nothing was accepted by the trigger';
   exception when check_violation then

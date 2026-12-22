@@ -29,8 +29,8 @@ fi
 psql=(docker exec -i "$CONTAINER_NAME" psql -X -v ON_ERROR_STOP=1 -U postgres -d zikr_recitation_trigger_test)
 
 "${psql[@]}" -f /workspace/scripts/tests/video-request-recitation-guard.integration-setup.sql
-"${psql[@]}" -f /workspace/supabase/migrations/20261222150000_video_request_states_its_recitation.sql
-"${psql[@]}" -f /workspace/supabase/migrations/20261222160000_video_request_recitation_guard.sql
+"${psql[@]}" -f /workspace/supabase/migrations/20261222170000_video_request_states_its_recitation.sql
+"${psql[@]}" -f /workspace/supabase/migrations/20261222180000_video_request_recitation_guard.sql
 "${psql[@]}" -f /workspace/scripts/tests/video-request-recitation-guard.integration.sql
 
 echo "Recitation creation-time guard passed: exempt doors open, declared rows accepted, undeclared rows refused before they exist."
