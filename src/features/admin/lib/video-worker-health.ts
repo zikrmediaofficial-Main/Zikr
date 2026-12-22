@@ -50,6 +50,8 @@ export type VideoWorkerHealth =
       kind: "refusals";
       refused: number;
       processed: number;
+      /** False when the counts came from a different run than the one linked below. */
+      countsFromLinkedRun: boolean;
       filmId: string | null;
       reason: string | null;
       runUrl: string | null;
@@ -82,9 +84,17 @@ export function resolveVideoWorkerHealth(input: {
   note: WorkerRunNote | null;
   counts: WorkerRunCounts | null;
   refusedFilm: RefusedFilm;
+  /**
+   * Whether `counts` belongs to the same run as `note`. The note comes from the workflow's own
+   * record and the counts from the newest queue row, so they can describe two different runs; when
+   * they do, the refusal count is the queue's, not the linked run's, and the banner must not say
+   * "the last run refused N" about a run it did not count. Callers pass false when they cannot
+   * prove the two ids match.
+   */
+  sameRun: boolean;
   now: number;
 }): VideoWorkerHealth {
-  const { note, counts, refusedFilm, now } = input;
+  const { note, counts, refusedFilm, sameRun, now } = input;
   const failed = note?.status === "failure" || note?.status === "cancelled";
   const finishedAt = counts?.finishedAt ?? null;
   const finishedMs = finishedAt ? Date.parse(finishedAt) : Number.NaN;
@@ -98,6 +108,7 @@ export function resolveVideoWorkerHealth(input: {
       kind: "refusals",
       refused: safeNumber(counts?.failed) || 1,
       processed: safeNumber(counts?.processed),
+      countsFromLinkedRun: sameRun,
       filmId: refusedFilm.id,
       reason: refusedFilm.reason.trim() || null,
       runUrl,

@@ -70,8 +70,9 @@ export async function VideoWorkerHealthBanner() {
       processed_count: number | null;
       failed_count: number | null;
       completed_count: number | null;
+      metadata: { claimAudit?: { runId?: string } } | null;
     }>(
-      "/rest/v1/video_automation_runs?select=started_at,finished_at,processed_count,failed_count,completed_count&order=finished_at.desc.nullslast&limit=1",
+      "/rest/v1/video_automation_runs?select=started_at,finished_at,processed_count,failed_count,completed_count,metadata&order=finished_at.desc.nullslast&limit=1",
     ),
   ]);
   if (settingRows === null && runRows === null) return null;
@@ -87,9 +88,18 @@ export async function VideoWorkerHealthBanner() {
         completed: Number(row.completed_count ?? 0),
       }
     : null;
+  // The sentence this banner renders used to be assembled from two different runs: the status and
+  // the link come from admin_settings.video_worker_last_run (the workflow's own record) and the
+  // counts from the newest video_automation_runs row, so it could say "the last run refused 7 of 7"
+  // about a run it did not link and link a run it had not counted. The row carries the GitHub run
+  // id - the worker writes `videoClaimRunId`, which is "<GITHUB_RUN_ID>.<attempt>" - so the two can
+  // be compared, and when they cannot be shown to match the banner says which half it is showing.
+  const rawRowRunId = row?.metadata?.claimAudit?.runId;
+  const rowRunId = typeof rawRowRunId === "string" && rawRowRunId.trim() ? rawRowRunId.trim().split(".")[0] : null;
+  const sameRun = Boolean(rowRunId && last?.runId && rowRunId === String(last.runId).trim());
   const runFailed = last?.status === "failure" || last?.status === "cancelled";
   const refusedFilm = runFailed ? await refusedFilmForRun(counts) : null;
-  const health = resolveVideoWorkerHealth({ note: last, counts, refusedFilm, now: Date.now() });
+  const health = resolveVideoWorkerHealth({ note: last, counts, refusedFilm, sameRun, now: Date.now() });
 
   if (health.kind === "healthy") return null;
 
@@ -97,10 +107,19 @@ export async function VideoWorkerHealthBanner() {
     return (
       <div role="status" dir="rtl" className="mb-6 rounded-2xl border border-amber-400/40 bg-amber-400/10 p-4 text-sm leading-7 text-brand-cream/85">
         <p className="font-bold">
-          {health.processed > 0
-            ? `العامل يعمل، وآخر تشغيل رفض ${health.refused} من ${health.processed} فيلمًا`
-            : "العامل يعمل، وآخر تشغيل رفض الفيلم الذي حاول إنتاجه"}
+          {health.countsFromLinkedRun
+            ? health.processed > 0
+              ? `العامل يعمل، وآخر تشغيل رفض ${health.refused} من ${health.processed} فيلمًا`
+              : "العامل يعمل، وآخر تشغيل رفض الفيلم الذي حاول إنتاجه"
+            : health.processed > 0
+              ? `العامل يعمل، وآخر معالجة للطابور رفضت ${health.refused} من ${health.processed} فيلمًا`
+              : "العامل يعمل، وآخر معالجة للطابور رفضت الفيلم الذي حاولت إنتاجه"}
         </p>
+        {health.countsFromLinkedRun ? null : (
+          <p className="mt-1 text-amber-100/70">
+            الأرقام من آخر معالجة سجّلها الطابور، والرابط أدناه إلى آخر تشغيل سجّله المشغّل - وهما تشغيلان مختلفان.
+          </p>
+        )}
         <p className="mt-1 text-amber-100/80">
           الفيلم المرفوض لم يُنتج ولم يُنشر، والسبب مسجّل على الطلب نفسه
           {health.filmId ? ` (${health.filmId.slice(0, 8)})` : ""}
