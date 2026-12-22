@@ -1,53 +1,42 @@
 /**
- * Two numberings, one hadith.
+ * Which numbering the page is using, said out loud.
  *
  * Our `hadiths.hadith_number` for صحيح مسلم is the continuous enumeration of the edition the corpus
  * was imported from (1..7563, one item per narration). sunnah.com displays a different numbering
  * (1..3033 with lettered variants). Both are published numberings; neither is wrong. What was wrong
  * was showing one of them with no scheme named, so a reader who checked the number on sunnah.com
- * landed on a different hadith.
+ * landed on a different hadith. Naming the scheme is what fixes that, and naming it needs no second
+ * number.
  *
- * `sunnah-numbers.json` is that mapping, keyed "<book>:<stored number>" -> sunnah's number.
- * 7,202 entries. It is display data only: no row in the corpus is touched, and deleting this file
- * returns the site to exactly today's behaviour.
+ * The page briefly printed sunnah's number beside ours, read from `sunnah-numbers.json`. That mapping
+ * came out on 22 December 2026: a twenty-page sample spread across the stored range found two rows
+ * whose sunnah number resolved to a different hadith - muslim 348 to 135b (a faith hadith, ours is
+ * purification) and muslim 563 to 237d - with the rest agreeing on runs of 93 to 685 characters. Two
+ * in twenty on a 7,202-entry file is a citation that is wrong roughly one time in ten, which is worse
+ * than no citation at all: it replaces "unnamed scheme" with "confidently wrong number".
+ *
+ * So the label stays and the mapping does not. If it is rebuilt, it needs to be checked against the
+ * hadith text rather than derived and sampled: the two failures looked shifted, not random, so the
+ * same derivation will reproduce the same drift.
  */
-import sunnahNumbers from "./sunnah-numbers.json";
-
-const MAP = sunnahNumbers as Record<string, string>;
-
 export type NumberingLocale = "ar" | "en";
 
-export function sunnahNumberOf(book: string, storedNumber: string): string | null {
-  return MAP[`${book}:${storedNumber}`] ?? null;
-}
-
 /**
- * The label. One string, one place, both numbers passed in.
+ * The label: the number, and the scheme it is written in.
  *
- * If sunnah's number is unknown for this row (240 rows have none in the edition), the label falls
- * back to naming our own scheme only, rather than inventing a second number.
- *
- * The English wording is not a translation of the Arabic one: it is the same three cases said in the
- * words an English reader is used to, and it lives here so both languages change together.
+ * `book` is kept in the signature so the call sites do not change if a per-collection scheme is ever
+ * needed; today every collection names its own numbering the same way.
  */
-export function numberingLabel(book: string, storedNumber: string, locale: NumberingLocale = "ar"): string {
-  const sunnah = sunnahNumberOf(book, storedNumber);
-  if (locale === "en") {
-    if (!sunnah) return `Continuous numbering ${storedNumber}`;
-    if (sunnah === storedNumber) return `Sahih Muslim ${storedNumber}`;
-    return `Continuous numbering ${storedNumber} · sunnah.com ${sunnah}`;
-  }
-  if (!sunnah) return `ترقيم متصل ${storedNumber}`;
-  if (sunnah === storedNumber) return `صحيح مسلم ${storedNumber}`;
-  return `ترقيم متصل ${storedNumber} · sunnah.com ${sunnah}`;
+export function numberingLabel(_book: string, storedNumber: string, locale: NumberingLocale = "ar"): string {
+  return locale === "en" ? `Continuous numbering ${storedNumber}` : `ترقيم متصل ${storedNumber}`;
 }
 
 /** Shown once per page, under the body. */
 export const NUMBERING_NOTE =
-  "الرقمان لحديث واحد. الأول ترقيم متصل تستخدمه نسختنا، والثاني هو الترقيم الظاهر على sunnah.com.";
+  "هذا هو الترقيم المتصل الذي تستخدمه نسختنا من هذا الكتاب. موقع sunnah.com يعرض ترقيمًا مختلفًا، وهو الترقيم الذي يُستشهد به عادةً.";
 
 export const NUMBERING_NOTE_EN =
-  "Both numbers are the same hadith. The first is the continuous numbering this edition uses; the second is the numbering shown on sunnah.com, which is what is usually cited for Sahih Muslim.";
+  "This is the continuous numbering this edition uses. sunnah.com displays a different numbering, which is what is usually cited for Sahih Muslim.";
 
 /** The note for the page's locale. One place to change it, in either language. */
 export function numberingNote(locale: NumberingLocale = "ar"): string {
