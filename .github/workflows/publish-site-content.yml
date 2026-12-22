@@ -1,5 +1,10 @@
 name: ZIKR Site Content Publisher
 
+# Every run says who started it. The cron Worker sets dispatch_origin=cron-worker, so a run of
+# this workflow is traceable to the Worker rather than merely correlated with it - which is the
+# difference between evidence and coincidence in .github/workflows/cron-worker-liveness.yml.
+run-name: "${{ github.event.inputs.dispatch_origin || 'unlabelled' }} - ZIKR Site Content Publisher"
+
 # Article and site publication has its own bounded schedule so a due article
 # never waits on video generation. It runs the same publisher the video worker
 # used to run, with the same approval, purge-lock, kids-safety and
@@ -9,6 +14,12 @@ on:
   # Started by the scheduler watchdog when this workflow's heartbeat is stale, never by
   # a cron of its own: one scheduler owns every recurring start.
   workflow_dispatch:
+    inputs:
+      dispatch_origin:
+        description: "Who started this run. The Cloudflare cron Worker sets cron-worker; a person, a script or an event trigger leaves it empty. Written into run-name so a liveness check can tell the Worker's dispatches from everything else without reading a log."
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read

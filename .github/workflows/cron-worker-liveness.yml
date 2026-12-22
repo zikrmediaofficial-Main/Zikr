@@ -1,0 +1,49 @@
+name: ZIKR Cron Worker Liveness
+
+# The Cloudflare Worker `zikr-cron-trigger` is the scheduler for seven workflows - both
+# publishers, the stall guard, the publish-slot scheduler, the site health check, the watchdog
+# and the video worker's four slots. GitHub's own crons for those mostly do not arrive: on
+# 22 December the video worker's cron delivered one of its four slots in 24 hours.
+#
+# So one Worker starts publishing and the site check, and if it stops, nothing says so - every
+# symptom reads as "GitHub's scheduler is flaky again", which is what the Worker exists to stop
+# people saying.
+#
+# This check deliberately does NOT live inside any of the seven. A check that depends on the thing
+# it watches is the defect this repository has hit repeatedly. It has its own schedule and reads
+# the run lists of workflows that only the Worker can start.
+#
+# Its own limitation, stated rather than hidden: if GitHub drops this cron too, the check goes
+# quiet and its silence is not a pass. The workflow_dispatch path is the way to ask it directly.
+
+on:
+  schedule:
+    # Twice an hour, at a minute the Worker never dispatches on, so a run here cannot be confused
+    # with a run it caused.
+    - cron: "9,39 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: zikr-cron-worker-liveness
+  cancel-in-progress: false
+
+jobs:
+  liveness:
+    name: Did the cron Worker dispatch?
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      # No dependency install on purpose: a liveness check that fails because a lockfile changed
+      # is a liveness check that reports the wrong thing.
+      - name: Ask the run lists
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          LIVENESS_WINDOW_MINUTES: "45"
+        run: node scripts/jobs/cron-worker-liveness.mjs

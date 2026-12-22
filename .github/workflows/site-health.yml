@@ -1,5 +1,10 @@
 name: ZIKR Site Health
 
+# Every run says who started it. The cron Worker sets dispatch_origin=cron-worker, so a run of
+# this workflow is traceable to the Worker rather than merely correlated with it - which is the
+# difference between evidence and coincidence in .github/workflows/cron-worker-liveness.yml.
+run-name: "${{ github.event.inputs.dispatch_origin || 'unlabelled' }} - ZIKR Site Health"
+
 # A monitor cannot live inside the thing it monitors. On 2026-12-13 the site answered the
 # plan-limit page from about 06:38Z and nobody knew until 16:20Z: ten hours of a dead site,
 # and what finally said something was the publish stall alarm, by coincidence. This runs on
@@ -22,6 +27,11 @@ on:
     - cron: "23 * * * *"
   workflow_dispatch:
     inputs:
+      dispatch_origin:
+        description: "Who started this run. The Cloudflare cron Worker sets cron-worker; a person, a script or an event trigger leaves it empty. Written into run-name so a liveness check can tell the Worker's dispatches from everything else without reading a log."
+        required: false
+        default: ""
+        type: string
       dry_run:
         description: "Print the SITE DOWN issue title and body instead of opening or commenting on one (dispatch only; a scheduled run can never set this)"
         required: false
