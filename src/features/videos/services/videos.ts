@@ -265,10 +265,21 @@ async function mirrorVideoRows(limit = 100): Promise<Array<Record<string, unknow
 }
 
 /** The detail fallback: one indexed row by slug, not a parse of somebody else's listing body. */
-async function mirrorVideoRowBySlug(slug: string): Promise<Record<string, unknown> | null> {
+type MirrorAnswer = { answered: true; row: Record<string, unknown> | null } | { answered: false };
+
+/**
+ * The detail fallback: one indexed row by slug, not a parse of somebody else's listing body.
+ *
+ * The answer is deliberately not `row | null`. "The mirror answered and there is no such film" and "the
+ * mirror could not answer" are the two facts this file exists to keep apart, and a bare null collapses them -
+ * which it did on 22 December: an impossible slug rendered the unavailable card at 200 instead of 404ing,
+ * because an empty result and a failed read were the same value. `answered` says which happened; `row` says
+ * whether the film is there.
+ */
+async function mirrorVideoRowBySlug(slug: string): Promise<MirrorAnswer> {
   const rows = await readVideoRowsFromMirrorTable(await workerEnvForMirror(), { slug, limit: 1 }).catch(() => null);
-  if (!rows) return null;
-  return rows[0] ?? null;
+  if (rows === null) return { answered: false };
+  return { answered: true, row: rows[0] ?? null };
 }
 
 async function workerEnvForMirror(): Promise<Record<string, unknown> | null> {
@@ -307,12 +318,16 @@ export async function getVideoBySlug(slug: string): Promise<Video | null> {
   // is the only thing that means "no such film" while the database is closed.
   if (readFailed) {
     const mirrored = await mirrorVideoRowBySlug(slug);
-    if (mirrored !== null) {
-      if (isSiteHiddenVideoMetadata(mirrored.metadata)) return null;
-      if (!isGeneralAudienceVideoMetadata(mirrored.metadata)) return null;
-      if (!isPubliclyRenderableVideo(mirrored)) return null;
+    if (mirrored.answered) {
+      // The mirror answered. No row means no such film, which is the same 404 a live read gives for a slug
+      // that is not there - not the unavailable card, which is only for a read that could not be made.
+      if (mirrored.row === null) return null;
+      const row = mirrored.row;
+      if (isSiteHiddenVideoMetadata(row.metadata)) return null;
+      if (!isGeneralAudienceVideoMetadata(row.metadata)) return null;
+      if (!isPubliclyRenderableVideo(row)) return null;
       console.warn(`[videos] served /videos/${slug} from the D1 videos table mirror: the database did not answer`);
-      return mapVideoRow(mirrored);
+      return mapVideoRow(row);
     }
     throw new ServiceError(
       "This film could not be loaded right now. Please try again shortly.",

@@ -35,14 +35,18 @@ test("the detail read distinguishes a failure from a missing film", () => {
   const detail = service.slice(service.indexOf("export async function getVideoBySlug("));
   const failed = detail.indexOf("if (readFailed) {");
   const mirror = detail.indexOf("const mirrored = await mirrorVideoRowBySlug(slug);", failed);
-  // A mirror that answered is `mirrored !== null`: an empty result is "no such film" and 404s, while a
-  // mirror that could not answer at all is null and says unavailable. The two must stay distinguishable.
-  const answered = detail.indexOf("if (mirrored !== null) {", mirror);
+  // The mirror answers with a discriminated value, not a row-or-null: "answered, and there is no such film"
+  // is not "could not answer". A bare null collapsed the two on 22 December and an impossible slug rendered
+  // the unavailable card at 200 instead of 404ing.
+  assert.match(service, /type MirrorAnswer = \{ answered: true; row: Record<string, unknown> \| null \} \| \{ answered: false \};/);
+  const answered = detail.indexOf("if (mirrored.answered) {", mirror);
+  const noRow = detail.indexOf("if (mirrored.row === null) return null;", mirror);
   const unavailable = detail.indexOf('"VIDEO_UNAVAILABLE"', mirror);
   assert.ok(failed > -1 && mirror > failed, "a failed read must consult the mirror before it can 404");
   assert.ok(answered > mirror, "the mirror's own answer decides whether the film is missing");
+  assert.ok(noRow > answered, "an answered mirror with no row is a missing film, and 404s");
   assert.ok(unavailable > mirror, "with no mirror at all the page says unavailable, not missing");
-  assert.ok(answered < unavailable, "a film absent from the mirror 404s; only no mirror at all 503s");
+  assert.ok(noRow < unavailable, "a film absent from the mirror 404s; only no mirror at all 503s");
 });
 
 test("a mirror answer is visible to an operator", () => {
