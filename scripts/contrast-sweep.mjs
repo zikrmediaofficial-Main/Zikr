@@ -650,6 +650,25 @@ for (const target of SWEEP_TARGETS) {
     continue;
   }
 
+  // ONE MORE READ BEFORE A PAGE IS CALLED EMPTY, 2026-12-22.
+  //
+  // On run 51105379564 /en/videos came back with zero text elements in the same sweep that took
+  // two 503s from the host, and that single empty page rolled a build back that had measured
+  // clean on every other page. A second read costs one navigation; a false empty page costs a
+  // deploy, so the page is read once more before the sweep records it as having rendered
+  // nothing. A page that is genuinely empty still lands in emptyPages below.
+  if (stamped.meta.length < MIN_ELEMENTS) {
+    console.warn(
+      `[contrast] ${path}: only ${stamped.meta.length} text element(s) on the first read (minimum ${MIN_ELEMENTS}); reading the page once more before calling it empty`,
+    );
+    try {
+      await page.close().catch(() => {});
+      page = await context.newPage();
+      stamped = await loadPage();
+    } catch (error) {
+      console.warn(`[contrast] ${path}: the second read failed too (${error.message}); the first read stands`);
+    }
+  }
   const metaByIdx = new Map(stamped.meta.map((item) => [item.idx, item]));
   const seen = new Set();
   const unverified = [];
@@ -1013,7 +1032,7 @@ if (JSON_OUT) {
   finalVerdict = verdict;
   // The artifact carries the same three-state answer the console does, so a later reader does
   // not have to infer "could not measure" from a count.
-  const kindForArtifact = sweepOutcome({ verdict, failures, emptyPages });
+  const kindForArtifact = sweepOutcome({ verdict, failures, emptyPages, unreadPages: unmeasured });
   // The viewport goes in the artifact. A sweep that says "clean" without recording the width it
   // measured is the same defect as a deploy that reports success without deploying: the number
   // survives being read by someone else, and it does not say what it is a number about. Two
@@ -1061,7 +1080,7 @@ if (problems.length > 0) {
   // Two verdicts, because they are two different things. "unmeasured" means the host refused
   // the pages: there is no reading of the site here, and a reader must not take it for a
   // regression. "FAILED" is reserved for a page or an element that was read and is wrong.
-  const kind = sweepOutcome({ verdict: finalVerdict, failures, emptyPages });
+  const kind = sweepOutcome({ verdict: finalVerdict, failures, emptyPages, unreadPages: unmeasured });
   for (const problem of problems) {
     const isSilence = finalVerdict.reasons.includes(problem);
     console.error(`[contrast] ${isSilence && kind === "unmeasured" ? "UNMEASURED" : "FAILED"}: ${problem}`);
