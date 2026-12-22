@@ -1382,6 +1382,13 @@ jobs:
           ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           ADMIN_HEALTH_TOKEN: ${{ secrets.ADMIN_HEALTH_TOKEN }}
+          # The owner's decision of 22 December: the Supabase restriction runs to 6 January 2027,
+          # so the admin Worker's own data read fails for a reason nobody in this repository can
+          # fix, and a deploy that is red every day for fifteen days is a deploy nobody reads -
+          # the next real red lands in a sea of red and is missed. The date is the year the hold
+          # ends, not the year it started: 2026-01-06 is in the past and would hold nothing.
+          # Held, not removed: on 7 January this check fails the deploy again by itself.
+          ADMIN_DATA_PROBE_HOLD_UNTIL: "2027-01-06"
         run: |
           if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
             echo "::error::Required Cloudflare credentials are missing from this step."
@@ -1394,17 +1401,31 @@ jobs:
             echo "::error::ADMIN_HEALTH_TOKEN is not set, so the probe cannot authenticate and would read as a 404."
             exit 1
           fi
-          # Three outcomes, not two. A 200 is the Worker reading its data. A refusal by the edge
-          # (Error 1027, Bot Fight Mode, a 5xx from Cloudflare, or no connection at all) means the
-          # request never reached the Worker, which says nothing about this deploy. Anything else
-          # is the Worker answering badly, and that still fails the deploy by name.
+          # Who answered is decided by the BODY, not by the status. The Worker always answers JSON
+          # carrying a boolean `ok`; the edge answers an HTML challenge page or a bare
+          # "error code: NNNN" line. On 2026-12-22 this step read a 503 whose body was the Worker's
+          # own {"ok":false,"code":"read_failed"} and reported "refused before it reached the
+          # Worker" - so the run blamed the edge for a read failure, and the next reader went
+          # looking at Bot Fight Mode for something the Worker had already explained. The decision
+          # lives in scripts/ci/admin-data-probe-verdict.mjs and its cases in
+          # scripts/tests/admin-data-probe-verdict.test.mjs, so it is proved rather than asserted.
           #
-          # The body is the better signal than the code: the Worker always answers JSON, and the
-          # edge answers an HTML error page or a bare "error code: NNNN" line. The first refused
-          # attempt ends the loop, because a later attempt that never connects would otherwise
-          # clear the flag and turn the same false failure back on.
+          # Three outcomes: the Worker read its data; the Worker answered and its read failed; the
+          # request never reached the Worker. A refusal ends the loop on its first attempt,
+          # because a later attempt that never connects would clear the flag and turn the same
+          # false failure back on. A read failure gets ONE more attempt before it is reported:
+          # this step's message used to tell the operator to re-run the probe, and a step that
+          # knows the remedy should apply it instead of asking a human to be its retry loop.
+          #
+          # While the hold above is in force a read failure is a warning, not a failure. It says
+          # in capitals that it is not a pass, and it expires by itself.
+          verdict() {
+            node scripts/ci/admin-data-probe-verdict.mjs \
+              --code "$1" --body-file /tmp/admin-data-health.json --hold-until "${ADMIN_DATA_PROBE_HOLD_UNTIL:-}"
+          }
           code=000
           refused=""
+          read_failures=0
           for attempt in 1 2 3; do
             code=$(curl -s -o /tmp/admin-data-health.json -w '%{http_code}' \
               -H "x-zikr-health-token: ${ADMIN_HEALTH_TOKEN}" \
@@ -1412,28 +1433,27 @@ jobs:
               "https://zikrmediaofficial.dpdns.org/api/admin/data-health" || true)
             body=$(head -c 400 /tmp/admin-data-health.json 2>/dev/null || true)
             echo "admin data probe attempt $attempt: HTTP $code ${body}" | tee -a "$GITHUB_STEP_SUMMARY"
-            if [ "$code" = "200" ]; then
+            kind=$(node scripts/ci/admin-data-probe-verdict.mjs --kind --code "$code" --body-file /tmp/admin-data-health.json)
+            if [ "$kind" = "ok" ]; then
+              verdict "$code"
               exit 0
             fi
-            if printf '%s' "$body" | grep -qiE '<!doctype html>|error code: ?[0-9]+|^error'; then
+            if [ "$kind" = "edge-refused" ]; then
               refused="$code"
               break
             fi
-            case "$code" in
-              000|403|429|1027|500|502|503|504) refused="$code"; break ;;
-            esac
-            sleep $((attempt * 15))
+            read_failures=$((read_failures + 1))
+            if [ "$read_failures" -ge 2 ]; then
+              break
+            fi
+            sleep 15
           done
           if [ -n "$refused" ]; then
-            # WAS: a warning and exit 0. A deploy that cannot show the admin Worker reads its own
-            # data has not been verified, and green there is the defect this step exists to stop.
-            # The probe is refused by the edge (1027, Bot Fight Mode, a 5xx) rather than by the
-            # Worker, so the run says which: the deploy shipped, and whether it works is unknown.
-            echo "::error::the admin data probe was refused before it reached the Worker (HTTP $refused), so this deploy cannot be called verified: nothing showed the admin Worker can read its data. Re-run the probe, or re-dispatch once the edge stops refusing."
-            exit 1
+            verdict "$refused"
+            exit $?
           fi
-          echo "::error::the admin Worker cannot read its data (HTTP $code). Every admin screen would render «غير متاح» instead of failing loudly."
-          exit 1
+          verdict "$code"
+          exit $?
 
       # Put the public surface back for the public build. .open-next is untracked,
       # so the admin deploy above keeps the build it already used.
