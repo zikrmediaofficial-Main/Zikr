@@ -1,6 +1,12 @@
 import { readFile, access } from 'node:fs/promises';
 import path from 'node:path';
 
+// Source text with its comments removed. This guard matches tokens in code, and a comment naming a
+// token is not the token: the ratchet in scripts/tests/source-text-guards-strip-comments.test.mjs
+// exists because two guards in this suite were satisfied by prose rather than by code, and it named
+// this file next. Every assertion below now reads code.
+import { stripComments } from './lib/source-code.mjs';
+
 const root = process.cwd();
 const failures = [];
 const notes = [];
@@ -8,7 +14,7 @@ const notes = [];
 async function exists(relativePath) {
   try { await access(path.join(root, relativePath)); return true; } catch { return false; }
 }
-async function read(relativePath) { return readFile(path.join(root, relativePath), 'utf8'); }
+async function read(relativePath) { return stripComments(await readFile(path.join(root, relativePath), 'utf8')); }
 function unique(values) { return [...new Set(values)]; }
 function extractQuoted(text, pattern) {
   const values = [];
