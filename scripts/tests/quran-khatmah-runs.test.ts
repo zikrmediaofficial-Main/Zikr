@@ -103,7 +103,7 @@ test("every run is contiguous, and the title names every surah in it", () => {
   const names = khatmahRunTitleParts(runs[0], (id) => `سورة ${id}`);
   assert.deepEqual(names, ["سورة 108", "سورة 109"], "a film carrying two surahs names both, in order");
   assert.equal(
-    khatmahRunIsContiguous({ surahs: [108, 110], seconds: 70, clearsFloor: true }),
+    khatmahRunIsContiguous({ surahs: [108, 110], seconds: 70, reason: { kind: "clears-floor" } }),
     false,
     "a selection is not a run",
   );
