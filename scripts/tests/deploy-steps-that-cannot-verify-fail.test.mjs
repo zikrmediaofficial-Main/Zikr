@@ -37,10 +37,27 @@ function branchAfter(marker) {
 
 // The three that could not verify the deploy.
 {
-  const admin = branchAfter("the admin data probe was refused before it reached the Worker");
-  assert.match(admin, /::error::/, "L1280: a refused admin probe must be an error, not a warning");
-  assert.match(admin, /exit 1/, "L1280: and must fail the run - a deploy that cannot show the panel reads its data is unverified");
-  assert.doesNotMatch(admin, /exit 0/, "L1280: it must not exit 0");
+  // The message moved into scripts/ci/admin-data-probe-verdict.mjs when the classification became a
+  // decision instead of a status comparison: the step asks which of the three it saw and exits with
+  // the answer. The contract is unchanged - a probe that cannot verify is an error and fails the run
+  // - so the assertion follows it rather than being deleted.
+  const verdictModule = readFileSync("scripts/ci/admin-data-probe-verdict.mjs", "utf8");
+  assert.match(
+    verdictModule,
+    /if \(kind === "edge-refused"\)[\s\S]{0,200}annotation: "::error::"/,
+    "L1280: a refused admin probe must be an error, not a warning",
+  );
+  assert.match(
+    verdictModule,
+    /if \(kind === "edge-refused"\)[\s\S]{0,200}exitCode: 1/,
+    "L1280: and must fail the run - a deploy that cannot show the panel reads its data is unverified",
+  );
+  const adminStep = workflow.slice(workflow.indexOf("Prove the admin Worker can read its data"));
+  assert.match(
+    adminStep,
+    /verdict "\$refused"\n\s+exit \$\?/,
+    "L1280: the step must exit with the verdict's code instead of deciding the colour itself",
+  );
 }
 {
   const quota = branchAfter("this deploy cannot be verified: Cloudflare answered the health endpoint");
