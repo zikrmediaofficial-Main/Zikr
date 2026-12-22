@@ -844,6 +844,15 @@ jobs:
       # Provisioned on every deploy so the two values cannot drift apart, and the step fails loudly
       # rather than leaving a publish that looks like it did not happen.
       - name: Provision the cache purge secret
+        id: purge_secret
+        # THIS STEP MAY NOT HOLD THE DEPLOY. On 2026-12-22 it failed and everything after it was
+        # skipped: the admin Worker never deployed, the admin probe never ran, the smoke never ran.
+        # The public Worker shipped and the admin Worker did not, and the only place that was
+        # visible was the run's colour. A cache purge secret that cannot be provisioned is a real
+        # problem - a published change keeps serving the old page until the TTL - but it is a
+        # smaller problem than an admin build nobody deployed, so it fails at the end, by name,
+        # after both Workers are up.
+        continue-on-error: true
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -869,9 +878,13 @@ jobs:
           # The script name comes from wrangler.jsonc, which is what wrangler deploys to. A
           # hardcoded name here is a deploy that provisions a script nobody serves: the binding
           # lands on a Worker that answers nothing, and every purge keeps getting the old value.
-          worker_name="$(jq -r '.name' wrangler.jsonc)"
-          if [ -z "$worker_name" ] || [ "$worker_name" = "null" ]; then
-            echo "::error::wrangler.jsonc names no worker, so the purge secret has nowhere to go."
+          # Read through a JSONC-aware parse, not jq. This line used to be `jq -r '.name'`, and
+          # wrangler.jsonc carries `//` comment blocks, so on 2026-12-22 jq answered "parse error:
+          # Invalid numeric literal at line 7, column 5" and `set -e` turned that into exit code 5
+          # before a single request went out. None of this step's own messages printed. A step that
+          # has never run is not a step, it is a hope; this one was added at 01:50 that morning and
+          # this was its first execution.
+          if ! worker_name="$(node scripts/wrangler-worker-name.mjs wrangler.jsonc)"; then
             exit 1
           fi
           jq -n --arg v "$secret_value" '{name:"CACHE_PURGE_SECRET",text:$v,type:"secret_text"}' > /tmp/purge-secret.json
@@ -2469,6 +2482,18 @@ jobs:
       # Cloudflare. This step has to come after both checks: a step cannot read the outcome of
       # one that has not run yet, and on 2026-12-11 it sat above the contrast sweep, so a
       # contrast failure could never have triggered it.
+      # The cache purge secret is owed, and this is where the run pays for it. `continue-on-error`
+      # on the provisioning step keeps the admin Worker deployable; it must not also make a broken
+      # purge invisible. This runs after both Workers are deployed and after the post-deploy checks,
+      # so the run ends red for the right reason with the deploy complete.
+      - name: A cache purge secret that could not be provisioned still fails the run
+        if: ${{ always() && steps.purge_secret.outcome == 'failure' }}
+        run: |
+          echo "::error::CACHE_PURGE_SECRET was not provisioned onto the Worker, so a published change keeps serving the old page until its TTL expires. Both Workers deployed anyway, because an admin build nobody deployed is the worse failure. The step's own message is above, under Provision the cache purge secret."
+          echo "### The cache purge secret is not on the Worker" >> "$GITHUB_STEP_SUMMARY"
+          echo "Both Workers deployed. A publish cannot purge what it changed until this is fixed." >> "$GITHUB_STEP_SUMMARY"
+          exit 1
+
       - name: Roll back when the deploy fails its health check or its contrast net
         id: rollback
         # always(), not failure(): guard and contrast carry `if: !cancelled()`, so they run after a
