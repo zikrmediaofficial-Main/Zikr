@@ -19,8 +19,12 @@
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 
-const workflow = readFileSync(".github/workflows/deploy-cloudflare.yml", "utf8");
+// Comments stripped: a guard that matches source text without stripping them can be satisfied by
+// writing about the thing instead of doing it, and this file asserts on the text of the deploy
+// workflow and of the probe's verdict module.
+const workflow = stripComments(readFileSync(".github/workflows/deploy-cloudflare.yml", "utf8"));
 
 /** The lines of the branch that starts at the first line containing `marker`, up to its `fi`/`}`. */
 function branchAfter(marker) {
@@ -41,7 +45,7 @@ function branchAfter(marker) {
   // decision instead of a status comparison: the step asks which of the three it saw and exits with
   // the answer. The contract is unchanged - a probe that cannot verify is an error and fails the run
   // - so the assertion follows it rather than being deleted.
-  const verdictModule = readFileSync("scripts/ci/admin-data-probe-verdict.mjs", "utf8");
+  const verdictModule = stripComments(readFileSync("scripts/ci/admin-data-probe-verdict.mjs", "utf8"));
   assert.match(
     verdictModule,
     /if \(kind === "edge-refused"\)[\s\S]{0,200}annotation: "::error::"/,
