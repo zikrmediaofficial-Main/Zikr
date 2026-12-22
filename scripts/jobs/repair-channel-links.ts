@@ -76,6 +76,25 @@ type Summary = {
   uploadsNotReserved: Array<{ id: string; reason: string }>;
   /** In a rehearsal, the first twenty before/after pairs, so the words can be read before a bulk edit. */
   samples: Array<{ id: string; title: string; before: string; after: string }>;
+  /**
+   * The videos this run actually rewrote, in the order it rewrote them.
+   *
+   * A live run used to report a count and name only its failures, so the one question anyone asks
+   * afterwards - which descriptions changed - could not be answered from the run at all. On
+   * 2026-12-22 that cost an hour: the run said twelve, ten were visible on the channel, and the two
+   * missing could not be identified because candidates are ordered by CURRENT view count and the
+   * order moves between a rehearsal and a live pass. A run that cannot name what it did is a run
+   * whose result has to be inferred from the outside.
+   */
+  repairedIds: string[];
+  /**
+   * The first five of those with their before and after text.
+   *
+   * The eye check on the first edits is the thing that gates raising the cap, and it needs the
+   * words, not a count. Printing them from the run means the material exists even when the ids were
+   * not known in advance.
+   */
+  repairedSamples: Array<{ id: string; title: string; before: string; after: string }>;
   /** How many candidates would lose a URL they carry now. Not zero is a stop sign, not a statistic. */
   wouldLoseLinks: number;
   /** The first few of those, with the URLs that would disappear. */
@@ -280,6 +299,8 @@ async function main(): Promise<Summary> {
     quotaDayEndsAt: reserve.quotaDayEndsAt,
     uploadsNotReserved: reserve.ignored,
     samples: [],
+    repairedIds: [],
+    repairedSamples: [],
     wouldLoseLinks: 0,
     lostLinkSamples: [],
   };
@@ -392,6 +413,15 @@ async function main(): Promise<Summary> {
     if (result.ok) {
       summary.repaired += 1;
       summary.remaining -= 1;
+      summary.repairedIds.push(video.id);
+      if (summary.repairedSamples.length < 5) {
+        summary.repairedSamples.push({
+          id: video.id,
+          title: (video.snippet?.title ?? "").slice(0, 80),
+          before: current,
+          after: repair.description,
+        });
+      }
       continue;
     }
     // 403/404 is the channel telling us it will not be edited: private, deleted,
