@@ -6048,6 +6048,78 @@
       "repoPath": "media/background-store/scenes/kids-garden-day-sway.mp4"
     },
     {
+      "id": "kids-gate-morning-push",
+      "topic": "general",
+      "family": "kids",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-gate-morning.jpg",
+        "plateSha256": "b0fcfc56fc0eb2fe1e734af6c58591fbb738a411d5b5b970acbd05a7e9f422ce",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 529300,
+      "sha256": "d8c9ffe0dd383abfbb1d853854bf62d2ea39cd845f8bdb51ec82242167835dea",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.75,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.299,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-gate-morning-push.mp4"
+    },
+    {
+      "id": "kids-gate-morning-sway",
+      "topic": "general",
+      "family": "kids",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/kids-gate-morning.jpg",
+        "plateSha256": "b0fcfc56fc0eb2fe1e734af6c58591fbb738a411d5b5b970acbd05a7e9f422ce",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 218380,
+      "sha256": "d42a6e54a1021b5a346180514a4bf8a840fac69405e57bd615149c545366ed97",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 8.38,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.306,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/kids-gate-morning-sway.mp4"
+    },
+    {
       "id": "kids-kitchen-day-push",
       "topic": "kids",
       "family": "kids",

@@ -802,6 +802,16 @@
       "motionScore": 1
     },
     {
+      "id": "kids-gate-morning-push",
+      "family": "kids",
+      "register": null,
+      "topic": "general",
+      "path": "media/background-store/plates/kids-gate-morning.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate kids-gate-morning.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
       "id": "kids-kitchen-day-push",
       "family": "kids",
       "register": null,
@@ -2220,11 +2230,16 @@
       "id": "fam-kids-general-1",
       "topic": "general",
       "plateIds": [
+        "kids-gate-morning-push",
         "kids-market-day-push",
         "kids-playground-dusk-push",
-        "kids-rooftop-dusk-sway",
-        "kids-stair-morning-push"
+        "kids-rooftop-dusk-sway"
       ]
+    },
+    {
+      "id": "fam-kids-general-2",
+      "topic": "general",
+      "plateIds": ["kids-stair-morning-push", "kids-treehouse-dusk-push"]
     },
     {
       "id": "fam-kids-kids-1",
