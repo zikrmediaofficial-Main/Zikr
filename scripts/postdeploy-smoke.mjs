@@ -21,6 +21,7 @@
  *   CHROME_BIN               defaults to google-chrome
  */
 import { spawn } from "node:child_process";
+import { decide, isRestriction } from "./ci/restriction-hold.mjs";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -262,7 +263,23 @@ if (!email || !password || !supabaseUrl || !anonKey) {
     body: JSON.stringify({ email, password }),
   });
   if (!tokenRes.ok) {
-    fail(`test-user sign-in failed with ${tokenRes.status}`);
+    // The restriction is not a smoke defect: on 22 December the password grant answered 402 and
+    // this line failed a deploy whose pages were fine. Held, it says in capitals that the
+    // signed-in half did not run and that this is not a pass; the signed-out sweep below still
+    // runs, and on 7 January the same status fails the deploy again by itself.
+    if (!isRestriction(`HTTP ${tokenRes.status}`)) {
+      fail(`test-user sign-in failed with ${tokenRes.status}`);
+    } else {
+      const verdict = decide({
+        label: "SIGNED-IN SMOKE UNMEASURED",
+        reason: `The test-user sign-in answered ${tokenRes.status}, so the signed-in half of this smoke did not run. The signed-out sweep still ran.`,
+        required: true,
+        today: new Date().toISOString().slice(0, 10),
+        holdUntil: (process.env.SMOKE_HOLD_UNTIL ?? "").trim(),
+      });
+      console.log(`${verdict.annotation}${verdict.message}`);
+      if (verdict.exitCode !== 0) process.exit(1);
+    }
   } else {
     const session = await tokenRes.json();
     const projectRef = new URL(supabaseUrl).hostname.split(".")[0];
