@@ -9,7 +9,7 @@ create temp table counts_before as select count(*)::int as n from video_generati
 -- 1. The exempt doors still open. A row the series publishing writes every Monday and Thursday must
 --    not be refused, or this guard stops the series.
 insert into video_generation_requests (title, category, content)
-values ('handmade episode', 'other', '{"placement":"manual","fileSha256":"' || repeat('a', 64) || '","approvedBy":"owner"}'::jsonb);
+values ('handmade episode', 'other', ('{"placement":"manual","fileSha256":"' || repeat('a', 64) || '","approvedBy":"owner"}')::jsonb);
 insert into video_generation_requests (title, category, content)
 values ('claymation render', 'story', '{"provider":"claymation-manual","type":"prophet_story_episode"}'::jsonb);
 
