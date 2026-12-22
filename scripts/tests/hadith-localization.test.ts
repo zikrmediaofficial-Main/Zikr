@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { hasHadithPageRows, resolveHadithBookName, resolveHadithDisplay } from "../../src/features/hadith/types/hadith";
 import { createOfflineHadithBooksLoader } from "../../src/features/hadith/services/offline-books-loader";
+import { stripComments } from "../lib/source-code.mjs";
 
 const translated = resolveHadithDisplay(
   { number: 1, arab: "النص العربي", english: "English translation", contentLocale: "en" },
@@ -56,7 +57,9 @@ assert.equal(offlineReadCount, 1, "locale changes must reuse the locale-neutral 
 assert.equal(englishOfflineBooks[0]?.name, "Sahih al-Bukhari");
 assert.equal(arabicOfflineBooks[0]?.name, "صحيح البخاري");
 
-const hadithService = readFileSync("src/features/hadith/services/hadith.ts", "utf8");
+// Read through stripComments: a token this file looks for must be code, not a comment that
+// mentions it. The source-text guard ratchet refuses a source assertion that reads raw text.
+const hadithService = stripComments(readFileSync("src/features/hadith/services/hadith.ts", "utf8"));
 assert.ok(hadithService.includes("getOfflineHadithBooks(locale)"), "offline collection names must use the requested locale");
 assert.ok(hadithService.includes("createOfflineHadithSnapshotLoader"), "the offline hadith cache must validate and reuse the committed snapshot");
 assert.ok(hadithService.includes("normalizeOfflineHadithSnapshot"), "offline rows must pass through the published-only snapshot validator");
