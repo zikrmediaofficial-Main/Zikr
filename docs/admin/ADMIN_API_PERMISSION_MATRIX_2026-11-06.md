@@ -60,6 +60,7 @@
 | POST | `/api/admin/video/switches` | `video.manage` (step-up); flips the automation or auto-publish switch, reason required |
 | GET | `/api/admin/video/templates` | `video.read`, `kids.read` |
 | POST | `/api/admin/video/templates` | `video.manage`, `kids.manage` (Kids templates only) |
+| PATCH | `/api/admin/video/types/[slug]` | `video.manage` |
 | GET | `/api/admin/videos` | `video.read`, `kids.read` |
 | DELETE | `/api/admin/videos/[id]` | `video.delete`؛ و`kids.manage` إضافية لطلبات الأطفال؛ و`security.manage` للحذف الإجباري من المالك |
 | GET | `/api/admin/videos/[id]` | `video.read`, `kids.read` |

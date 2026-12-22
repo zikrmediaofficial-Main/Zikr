@@ -220,6 +220,9 @@
       "path": "/admin/video/templates"
     },
     {
+      "path": "/admin/video/types"
+    },
+    {
       "path": "/audio"
     },
     {

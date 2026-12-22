@@ -230,6 +230,23 @@
       ]
     },
     {
+      "href": "/admin/video/types",
+      "section": "الإنتاج",
+      "label": "أنواع الفيديو",
+      "theme": "light",
+      "captured": false,
+      "state": "uncaptured",
+      "reason": "created 2026-12-22 by the video types slice; it renders server-side, but no signed-in capture exists yet.",
+      "plannedWidths": [
+        1280,
+        390
+      ],
+      "measuredWidths": [
+        390,
+        1280
+      ]
+    },
+    {
       "href": "/admin/video/library",
       "section": "الإنتاج",
       "label": "مكتبات الفيديو",
