@@ -1110,3 +1110,35 @@ back at cornerVoid 0.031 and p5 15 - the dark floor intact, the void gone.
 
 Both refusals are in the commit message of the plate they refused, because a refusal by a check is evidence and the
 next person to write a prompt should not have to rediscover it.
+
+## The six readings measure composition, not material
+
+On 22 December a courtyard drawn for the paper-cut family passed all six checks - p5 recorded only, flat 0.107,
+bandStd 44.3, cornerVoid 0, palette clean - and was **not paper**. It read as a flat vector or gouache illustration:
+soft shading on the wall, painted highlights, no cut edges. The eye refused it for the family it was drawn for, and
+the redraw (one solid colour per sheet, deckled edge, visible fibre, crisp sheet shadow, no gradient, no airbrush)
+came back as paper.
+
+That is the whole warning: **a plate can pass every check and still be the wrong material.** The readings ask
+whether a picture will hold a caption, hold a place, carry one light and a clean palette. None of them asks whether
+it is the thing it claims to be. The family check is the eye, and on this plate the eye was the only guard.
+
+A machine check for material was tried and **rejected as unreliable** rather than added. The candidate was the edge
+reading: a cut-paper plate is flat sheets with hard edges and almost no gradient, a painted plate is soft luminance
+ramps. Measured over the whole store with a FIND_EDGES histogram at 320px, share of near-zero-gradient pixels and
+share of strong edges:
+
+| family | n | flat (median, range) | strong edges (median, range) |
+| --- | --- | --- | --- |
+| shadow | 26 | 0.605 (0.560-0.679) | 0.215 (0.156-0.280) |
+| clay | 50 | 0.546 (0.512-0.637) | 0.286 (0.127-0.393) |
+| painted | 35 | 0.545 (0.503-0.601) | 0.315 (0.212-0.426) |
+| kids | 24 | 0.543 (0.494-0.634) | 0.299 (0.170-0.409) |
+| paper-cut | 25 | 0.541 (0.484-0.577) | 0.303 (0.192-0.450) |
+| ink-wash | 18 | 0.506 (0.483-0.574) | 0.409 (0.232-0.457) |
+
+Painted and paper-cut are the two the check had to separate, and they sit on top of each other: 0.545 against 0.541
+flat, 0.315 against 0.303 strong, ranges overlapping almost completely. The two courtyard drawings, the refused one
+and the accepted one, did differ - flat 0.567 vs 0.520, strong 0.288 vs 0.354 - but one pair that separates is not a
+family that separates, and a check built on it would refuse good plates in both families. A check that refuses good
+plates is worse than no check, so this one is recorded and not wired in.
