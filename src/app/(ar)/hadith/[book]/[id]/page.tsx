@@ -133,7 +133,7 @@ export default async function HadithDetail({ params }: HadithDetailPageProps) {
               continuous enumeration of the edition the corpus came from, theirs is its own. The
               label names both, and the note under the body says they are the same hadith. */}
           <p role="note" className="text-sm font-semibold leading-6 text-[#8a6828]" dir={isEnglish ? "ltr" : "rtl"}>
-            {numberingLabel(bookSlug, h.number, isEnglish ? "en" : "ar")}
+            {numberingLabel(bookSlug, String(h.number), isEnglish ? "en" : "ar")}
           </p>
           {grade ? (
             <p role="note" className="text-sm leading-6 text-[#8a6828]">
