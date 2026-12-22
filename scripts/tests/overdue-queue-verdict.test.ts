@@ -27,6 +27,7 @@ const mixed = evaluateOverdueQueueRows([
 assert.deepEqual(mixed, {
   held: ["row-held"],
   explained: ["row-explained"],
+  blocked: [],
   stalls: ["row-stall"],
   shouldFail: true,
 });
@@ -36,16 +37,30 @@ const quiet = evaluateOverdueQueueRows([
   { id: "row-held", reason: "", approvalBlocked: true },
   { id: "row-explained", reason: "waiting on the provider's quota window" },
 ]);
-assert.deepEqual(quiet, { held: ["row-held"], explained: ["row-explained"], stalls: [], shouldFail: false });
+assert.deepEqual(quiet, { held: ["row-held"], explained: ["row-explained"], blocked: [], stalls: [], shouldFail: false });
 
-assert.deepEqual(evaluateOverdueQueueRows([]), { held: [], explained: [], stalls: [], shouldFail: false });
+assert.deepEqual(evaluateOverdueQueueRows([]), { held: [], explained: [], blocked: [], stalls: [], shouldFail: false });
 
-// Every row lands in exactly one bucket: nothing is silently lost between the three states.
+// Every row lands in exactly one bucket: nothing is silently lost between the states.
 const everyRow = evaluateOverdueQueueRows([
   { id: "a", approvalBlocked: true },
   { id: "b", reason: "r" },
   { id: "c" },
+  { id: "d", claimRejectedState: "blocked", reason: "blocked by its own review" },
 ]);
-assert.equal(everyRow.held.length + everyRow.explained.length + everyRow.stalls.length, 3);
+assert.equal(everyRow.held.length + everyRow.explained.length + everyRow.blocked.length + everyRow.stalls.length, 4);
 
-console.log("overdue queue verdicts: 3 states, held and explained never fail, stall does");
+// blocked: the row cannot publish until something is fixed. It fails the pass and it is listed apart from
+// a stall, so the message can name the defect rather than saying no reason was recorded.
+assert.equal(classifyOverdueQueueRow({ reason: "blocked by its own review", claimRejectedState: "blocked" }), "blocked");
+assert.equal(
+  classifyOverdueQueueRow({ reason: "blocked by its own review", approvalBlocked: true, claimRejectedState: "blocked" }),
+  "blocked",
+  "a blocked row must not be read as held just because an approval hold is stamped on it too",
+);
+assert.deepEqual(
+  evaluateOverdueQueueRows([{ id: "d", claimRejectedState: "blocked", defect: "duration ceiling" }]),
+  { held: [], explained: [], blocked: ["d"], stalls: [], shouldFail: true },
+);
+
+console.log("overdue queue verdicts: held and explained never fail, blocked and stall do");

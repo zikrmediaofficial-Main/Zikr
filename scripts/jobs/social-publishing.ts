@@ -29,6 +29,7 @@ import {
   describeSocialClaimRejections,
   markVideoApprovalHolds,
   processSocialPublishItemAndRetireCache,
+  recordSocialClaimRejections,
   retryPendingPublishedVideoCleanup,
   reconcilePublishedKidsVideoCatalog,
 } from "../../src/features/social/services/social-publishing";
@@ -335,6 +336,8 @@ export async function listOverdueVideoQueueRows(graceMinutes = 90): Promise<Arra
   status: string;
   reason: string;
   approvalBlocked: boolean;
+  claimRejectedState: string | null;
+  defect: string | null;
 }>> {
   const rows = await supabaseServerAdminRequest<Array<{
     id: string;
@@ -358,6 +361,12 @@ export async function listOverdueVideoQueueRows(graceMinutes = 90): Promise<Arra
     // not receive a sentence this function invented.
     reason: row.error_message?.trim() ?? "",
     approvalBlocked: row.metadata?.approvalBlocked === true,
+    // The claim's own record of the rejection, so the pass can tell a row waiting on a person from a row
+    // blocked by a defect without re-reading the row or guessing from the sentence.
+    claimRejectedState: typeof row.metadata?.claimRejectedState === "string" ? row.metadata.claimRejectedState : null,
+    defect: typeof row.metadata?.claimRejectedDefect === "string" && row.metadata.claimRejectedDefect.trim()
+      ? row.metadata.claimRejectedDefect.trim()
+      : null,
   }));
 }
 
@@ -594,6 +603,18 @@ export async function processSocialPublishQueue(limit = 10) {
   }
   const rejectionSummary = describeSocialClaimRejections(items.length, rejections);
   if (rejectionSummary) console.log(rejectionSummary);
+  // The reason also goes onto the row. The log line and the annotation both live on the run, and the
+  // row is what the next tick, the operator and the overdue guard read: on 2026-12-22 a row passed over
+  // for video_not_approved left the row saying nothing, so the guard failed the tick and the queue
+  // could not say why it had not published. Only reasons that are facts about the row are written; a
+  // run-budget or operational reason stays off the row so the guard keeps failing while it cannot
+  // publish. Nothing here approves, publishes, defers or re-slots a row.
+  if (rejections.length > 0) {
+    const recordedRejections = await recordSocialClaimRejections(rejections);
+    if (recordedRejections.attempted > 0 || recordedRejections.unrecordable.length > 0) {
+      console.log("[social-worker] Claim rejections recorded on the row:", JSON.stringify(recordedRejections));
+    }
+  }
   let succeeded = 0;
   let deferred = 0;
   let authBlocked = 0;
