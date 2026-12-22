@@ -98,9 +98,12 @@ if (process.argv.includes("--sql")) {
     console.error(`No episode files for series ${only}`);
     process.exit(1);
   }
-  console.log("BEGIN;");
-  for (const entry of selected) console.log(sqlForEntry(entry) + "\n");
-  console.log("COMMIT;");
+  // One synchronous write, not console.log: stdout to a pipe is asynchronous, and process.exit
+  // discards whatever is still buffered. With one series the buffer held; with nine it did not, and
+  // the file ended mid-statement. A truncated script under ON_ERROR_STOP fails the whole run, which
+  // is the loud way to lose, but it is still a way to lose - so the bytes go out before the exit.
+  const out = ["BEGIN;", ...selected.map((entry) => sqlForEntry(entry) + "\n"), "COMMIT;", ""].join("\n");
+  fs.writeSync(1, out);
   process.exit(0);
 }
 
@@ -163,13 +166,22 @@ function sqlForEntry(entry) {
     );
   }
 
+  // The cast is the union of what every written episode of the series names, not the cast of
+  // whichever episode happened to be seeded first. نور's second episode adds ياسين; with a
+  // set-once rule the series would carry three characters and the episode would be cast without him.
+  // The update is guarded, so a run whose union is already in place writes nothing, and it never
+  // removes a character another lane added.
   if (characters.length > 0) {
     const list = characters.map(quote).join(", ");
     lines.push(
-      "UPDATE public.studio_series s SET character_ids = (\n" +
-        `  SELECT array_agg(c.id ORDER BY c.name_ar) FROM public.studio_characters c WHERE c.name_ar IN (${list})\n` +
-        ")\n" +
-        `WHERE s.slug = ${slug} AND (s.character_ids IS NULL OR cardinality(s.character_ids) = 0);`,
+      "UPDATE public.studio_series s SET character_ids = u.ids\n" +
+        "FROM (\n" +
+        "  SELECT array_agg(DISTINCT x ORDER BY x) AS ids FROM unnest(\n" +
+        `    COALESCE((SELECT character_ids FROM public.studio_series WHERE slug = ${slug}), '{}'::uuid[])\n` +
+        `    || (SELECT COALESCE(array_agg(c.id), '{}'::uuid[]) FROM public.studio_characters c WHERE c.name_ar IN (${list}))\n` +
+        "  ) AS x\n" +
+        ") u\n" +
+        `WHERE s.slug = ${slug} AND s.character_ids IS DISTINCT FROM u.ids;`,
     );
   }
 
@@ -188,9 +200,15 @@ function sqlForEntry(entry) {
       "  WHERE series_id IS NOT NULL AND episode_number IS NOT NULL DO NOTHING;",
   );
 
+  // The episode carries its own cast: the characters its front matter names, not the whole series.
+  const episodeCast =
+    characters.length > 0
+      ? `(SELECT COALESCE(array_agg(DISTINCT c.id), '{}'::uuid[]) FROM public.studio_characters c WHERE c.name_ar IN (${characters.map(quote).join(", ")}))`
+      : `'{}'::uuid[]`;
+
   lines.push(
     "INSERT INTO public.studio_episodes (series_id, scenario_id, part_number, episode_number, status, character_ids)\n" +
-      `SELECT s.id, sc.id, ${part}, ${episode}, 'scenario_ready', s.character_ids\n` +
+      `SELECT s.id, sc.id, ${part}, ${episode}, 'scenario_ready', ${episodeCast}\n` +
       "FROM public.studio_series s\n" +
       `LEFT JOIN public.studio_scenarios sc ON sc.series_id = s.id AND sc.part_number = ${part} AND sc.episode_number = ${episode} AND sc.version = 1\n` +
       `WHERE s.slug = ${slug}\n` +
