@@ -3154,6 +3154,7 @@ jobs:
           PUBLIC_WORKER: ${{ needs.deploy.outputs.public_worker }}
           ADMIN_WORKER: ${{ needs.deploy.outputs.admin_worker }}
           CACHE_SECRET: ${{ needs.deploy.outputs.cache_secret }}
+          CRON_WORKER: ${{ needs.deploy.outputs.cron_worker }}
           SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
@@ -3172,7 +3173,7 @@ jobs:
           # deployed" kept refusing a rebuild the site needed.
           short="${SHA:0:8}"
           if [ "${PUBLIC_WORKER}" = "success" ] && [ "${ADMIN_WORKER}" = "success" ]; then
-            echo "SHIPPED: the public Worker and the admin Worker both deployed ${short}."
+            echo "SHIPPED: the public Worker and the admin Worker both deployed ${short}; the cron-trigger Worker was ${CRON_WORKER:-not reached}."
             if [ "${CACHE_SECRET}" = "failure" ]; then
               echo "::error::SHIPPED WITHOUT THE CACHE PURGE SECRET. Both Workers deployed ${short}; the cache purge secret was not provisioned, so a publish keeps serving the old page until its TTL. The deploy is real and the purge is not."
               exit 1
