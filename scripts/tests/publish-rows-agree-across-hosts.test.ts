@@ -9,7 +9,7 @@ import { assertPublishRowsAgree, masterFileIdentity } from "../../src/features/v
 // refused at the 06:00Z slot with "the master URL disagrees across rows".
 const cloud = "https://res.cloudinary.com/dcuveyab9/video/upload/v1797753904/auto-7ad2822c-b19c-4e72-85b8-d881f932a62d-b56423f96f2ad8c5.mp4";
 const release = "https://github.com/zikrmediaofficial-Main/Zikr/releases/download/media-archive-2026-12-20/auto-7ad2822c-b19c-4e72-85b8-d881f932a62d-b56423f96f2ad8c5.mp4";
-const snapshot = { requestSnapshotHash: "abc123", catalogSnapshotHash: "abc123", requestQaStatus: "passed", queueQaStatus: "passed" };
+const snapshot = { requestQaStatus: "passed", queueQaStatus: "passed" };
 
 assert.doesNotThrow(
   () => assertPublishRowsAgree({ queueVideoUrl: cloud, requestVideoUrl: cloud, catalogVideoUrl: release, catalogGeneratedVideoUrl: release, ...snapshot }),
@@ -58,12 +58,16 @@ assert.doesNotThrow(
   "four identical URLs pass",
 );
 
-assert.throws(
-  () => assertPublishRowsAgree({ queueVideoUrl: cloud, requestVideoUrl: cloud, catalogVideoUrl: release, catalogGeneratedVideoUrl: release, requestSnapshotHash: "a", catalogSnapshotHash: "b" }),
-  "a fingerprint disagreement still refuses",
+// The fingerprint pair used to be compared here and it was a hash of the master URL, so a host move
+// refused a film that had not changed: 14c2c009 at 16:00Z on 2026-12-21. The approval is bound to the
+// file's digest now, checked against the bytes the row would publish, and the stored hashes are
+// history. What still refuses here is the QA verdict, which is about the render rather than the host.
+assert.doesNotThrow(
+  () => assertPublishRowsAgree({ queueVideoUrl: cloud, requestVideoUrl: cloud, catalogVideoUrl: release, catalogGeneratedVideoUrl: release, ...snapshot }),
+  "a stale fingerprint pair no longer refuses; the digest check decides",
 );
 assert.throws(
-  () => assertPublishRowsAgree({ queueVideoUrl: cloud, requestVideoUrl: cloud, catalogVideoUrl: release, catalogGeneratedVideoUrl: release, requestSnapshotHash: "a", catalogSnapshotHash: "a", requestQaStatus: "passed", queueQaStatus: "failed" }),
+  () => assertPublishRowsAgree({ queueVideoUrl: cloud, requestVideoUrl: cloud, catalogVideoUrl: release, catalogGeneratedVideoUrl: release, requestQaStatus: "passed", queueQaStatus: "failed" }),
   "a QA disagreement still refuses",
 );
 

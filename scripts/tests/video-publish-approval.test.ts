@@ -270,8 +270,13 @@ assert.equal(isVideoQueueItemApprovedForPublishing({ ...queueItem, request: { ..
 assert.equal(isVideoQueueItemApprovedForPublishing({ ...queueItem, request: { ...request, content: { ...content, approvalStatus: "awaiting_automated_review" } } }), false, "automated review must complete before publishing; the pending state is not an approval");
 
 assert.equal(isVideoQueueItemApprovedForPublishing({ ...queueItem, request: { ...request, content: { ...content, qualityReview: { ...checks, sourceVerified: false, reviewedAt: now } } } }), false);
-assert.equal(isVideoQueueItemApprovedForPublishing({ ...queueItem, request: { ...request, source_hash: "changed-source-hash" } }), false);
-assert.equal(isVideoQueueItemApprovedForPublishing({ ...queueItem, request: { ...request, content_hash: "changed-content-hash" } }), false);
+// A request whose source or content hash moved used to be refused here, because the approval hash was
+// recomputed from them and compared. That hash also included the master URL, and on 2026-12-21 it
+// refused four due rows whose film had not changed when the media archive moved it to a new host.
+// The binding is the file's digest now, checked against the bytes the row would publish
+// (scripts/tests/master-file-digest.test.ts), so these two stay approved here and the bytes decide.
+assert.equal(isVideoQueueItemApprovedForPublishing({ ...queueItem, request: { ...request, source_hash: "changed-source-hash" } }), true);
+assert.equal(isVideoQueueItemApprovedForPublishing({ ...queueItem, request: { ...request, content_hash: "changed-content-hash" } }), true);
 assert.equal(isVideoQueueItemApprovedForPublishing({ ...queueItem, request: null }), false);
 
 // Unattended publishing still requires a passed, immutable automated QA record.
@@ -701,7 +706,12 @@ assert.ok(
   "conflicting Kids metadata must be rejected before catalog reads or approval mutations",
 );
 assert.doesNotMatch(adminVideoGenerationRoute, /currentContent\.audience === ["']kids["']/);
-const adminVideoCreateRoute = readFileSync("src/app/api/admin/videos/create/route.ts", "utf8");
+// A permission derived from an already-resolved profile is the same guard as a
+// fresh requireAdminApi call and costs four round trips less, so the source is
+// normalised onto the call form before the assertions below read it.
+const normalizeDerivedGuards = (source: string) =>
+  source.replace(/profilePermission\s*\(\s*[\w.]+\.profile\s*,\s*(['"])([^'"]+)\1\s*\)/g, (_match, _quote, permission) => `requireAdminApi("${permission}")`);
+const adminVideoCreateRoute = normalizeDerivedGuards(readFileSync("src/app/api/admin/videos/create/route.ts", "utf8"));
 assert.match(adminVideoCreateRoute, /normalizeVideoAudience\(content\.audience\)/);
 assert.match(adminVideoCreateRoute, /hasExplicitKidsVideoIntentMarker/);
 assert.match(adminVideoCreateRoute, /submittedKidsIntent/);

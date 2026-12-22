@@ -12,6 +12,11 @@ import { searchLocalQuran } from "@/features/quran/services/quran-server";
 import { surahs as fallbackSurahs } from "@/features/quran/data/fallback";
 import { searchScholars } from "@/features/scholars/services/scholars";
 import { isSupabaseConfigured, supabaseServerContentRequest } from "@/lib/supabase/server";
+import {
+  databaseReadsDisabled,
+  markDatabaseUnavailable,
+  resetDatabaseAvailability,
+} from "@/lib/supabase/read-availability";
 import { normalizeArabicSearchText } from "@/lib/search/arabic-normalization";
 import {
   articleSearchHaystack,
@@ -269,8 +274,25 @@ async function legacyGlobalSearch(
  */
 type IndexedOutcome = { results: PublicSearchResult[]; capped: boolean; failed?: boolean };
 
+/**
+ * The index read, and the condition that says it cannot succeed.
+ *
+ * The condition itself lives in `@/lib/supabase/read-availability`, because the Quran's verse search
+ * reads the same database and pays the same failure. Two flags, or a flag and a breaker that do not
+ * know about each other, is how a cold query ends up skipping one read and paying for the other -
+ * which is exactly what happened while this was local to search.
+ */
+
+/** Exported for the test that proves a remembered failure skips the read. */
+export function resetIndexBreaker(): void {
+  resetDatabaseAvailability();
+}
+
 async function searchIndexedContent(query: string): Promise<IndexedOutcome | null> {
   if (!isSupabaseConfigured()) return null;
+  if (databaseReadsDisabled()) {
+    return { results: [], capped: false, failed: true };
+  }
 
   try {
     const rows = await supabaseServerContentRequest<unknown[]>(
@@ -278,11 +300,21 @@ async function searchIndexedContent(query: string): Promise<IndexedOutcome | nul
       {
         method: "POST",
         body: JSON.stringify({ p_query: query, p_limit: 40 }),
-        // 5 seconds, to match the function's own statement_timeout (20261218190000). A client timeout
-        // longer than the server's is not a timeout, it is a way of guaranteeing the reader sees an
-        // error: the call was measured at 13.58 s against a 12 s limit on 2026-12-18, so whether it
-        // failed or limped through depended on the day.
-        timeoutMs: 5_000,
+        // 6 seconds, because the function carries 5 (20261219100000_search_public_content_dedupes_
+        // articles_by_slug.sql). A client that gives up at the instant the database does never reads
+        // the 57014: the cancellation arrives with nobody listening, the reader gets a generic
+        // timeout instead of the sentence that says what happened, and this branch turns any failure
+        // into the bundled snapshot without knowing which failure it was. One round trip above the
+        // function's own ceiling is what makes the cancellation readable; six is five plus that.
+        //
+        // The history, because every number here was once a decision: this was 12 s against a
+        // function that carried 20 s, and that 20 s had been raised on 2026-12-16 for a cold
+        // execution that took over 8 s. Both were removed when the index behind the query landed on
+        // 2026-12-19 and the worst measured run became 1.0 s - 20 s was permission for a slowness
+        // that no longer existed. What is left is the function's own 5 s ceiling, set against that
+        // measurement, and this guard sitting just above it so the app decides what to do about a
+        // slow answer instead of racing a cancellation it never sees.
+        timeoutMs: 6_000,
         retries: 0,
         cache: "no-store",
       },
@@ -301,6 +333,7 @@ async function searchIndexedContent(query: string): Promise<IndexedOutcome | nul
     return { results: mapped, capped };
   } catch (error) {
     console.error("[search] Indexed Supabase search failed:", error);
+    markDatabaseUnavailable();
     return { results: [], capped: false, failed: true };
   }
 }

@@ -13,10 +13,10 @@
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { KIDS_PUBLIC_SLUGS } from "../../src/lib/kids-public-slugs";
 import {
   CACHEABLE_DETAIL_ROOTS,
   CACHEABLE_HUBS,
-  KIDS_CONTENT_SLUG_PREFIXES,
   cacheTtlSeconds,
   cacheablePublicPath,
   carriesReaderIdentity,
@@ -33,10 +33,10 @@ assert.deepEqual(
   [
     "/companions", "/competitions", "/dua", "/en/companions", "/en/competitions",
     "/en/dua", "/en/hadith", "/en/library", "/en/occasions", "/en/prophets",
-    "/en/quran", "/en/search", "/en/videos", "/hadith", "/library", "/occasions",
-    "/prophets", "/quran", "/search", "/videos",
+    "/en/quran", "/en/search", "/en/stories", "/en/videos", "/hadith", "/library",
+    "/occasions", "/prophets", "/quran", "/search", "/stories", "/videos",
   ],
-  "the hub set must be exactly these twenty, in both trees",
+  "the hub set must be exactly these twenty-two, in both trees",
 );
 
 // ── How long a stored entry lives ───────────────────────────────────────────
@@ -54,8 +54,20 @@ assert.equal(cacheTtlSeconds("/competitions"), 86_400, "competitions render fixe
 assert.equal(cacheTtlSeconds("/hadith/bukhari/1"), 86_400, "a detail page keeps the day");
 assert.equal(cacheTtlSeconds("/occasions/ramadan"), 86_400, "a single occasion is a fixed date, not a countdown page");
 
+// The two families added on 2026-12-22, with the numbers chosen for them rather than the default.
+// A story page keeps the day, because its rows change only when something publishes and a publish
+// retires the entry anyway. A verse page keeps six hours: its own text cannot drift, but the tafsir
+// rendered beside it is edited in the database, and it must not sit here for a day while the edge
+// copy of the same page has already expired.
+assert.equal(cacheTtlSeconds("/stories/the-cave"), 86_400, "a story page keeps the day");
+assert.equal(cacheTtlSeconds("/en/stories/the-cave"), 86_400, "the English story page too");
+assert.equal(cacheTtlSeconds("/quran/1/1"), 21_600, "a verse page keeps six hours, the edge's own content TTL");
+assert.equal(cacheTtlSeconds("/en/quran/2/255"), 21_600, "the English verse page too");
+assert.equal(cacheTtlSeconds("/quran"), 86_400, "the Qur'an hub keeps the day: it is a catalogue, not a page with edited text on it");
+assert.equal(cacheTtlSeconds("/stories"), 86_400, "the stories hub keeps the day");
+
 assert.deepEqual(
-  CACHEABLE_DETAIL_ROOTS.map((entry) => [entry.root, entry.maxDepth, entry.slugPrefixes ?? null]),
+  CACHEABLE_DETAIL_ROOTS.map((entry) => [entry.root, entry.maxDepth, entry.allowedSlugs ?? null]),
   [
     ["/hadith/", 2, null], ["/en/hadith/", 2, null],
     ["/dua/", 1, null], ["/en/dua/", 1, null],
@@ -64,16 +76,21 @@ assert.deepEqual(
     ["/prophets/", 1, null], ["/en/prophets/", 1, null],
     ["/library/", 2, null], ["/en/library/", 2, null],
     ["/mushaf/", 1, null], ["/en/mushaf/", 1, null],
-    ["/kids/", 1, KIDS_CONTENT_SLUG_PREFIXES], ["/en/kids/", 1, KIDS_CONTENT_SLUG_PREFIXES],
+    ["/kids/", 1, KIDS_PUBLIC_SLUGS], ["/en/kids/", 1, KIDS_PUBLIC_SLUGS],
+    ["/quran/", 2, null], ["/en/quran/", 2, null],
+    ["/stories/", 1, null], ["/en/stories/", 1, null],
   ],
   "the detail roots and their depths must be exactly these",
 );
 
-assert.deepEqual(
-  [...KIDS_CONTENT_SLUG_PREFIXES],
-  ["story-", "game-", "quiz-", "activity-", "zikr-kids-", "memorize-"],
-  "the kids cache admits these six content families and nothing else",
-);
+// The kids rule is an allowlist of named public slugs. The two mistakes are not comparable:
+// refusing a public slug costs one uncached page, while admitting a private screen puts a child's
+// page in a shared cache and serves it to a stranger. So the rule is exact matches only, an
+// unrecognised slug is refused, and kids-public-slugs-match-content.test.ts fails when the bundled
+// catalogue and this list drift apart in either direction.
+assert.equal(KIDS_PUBLIC_SLUGS.length, 53, "the bundled kids catalogue is 53 public slugs");
+assert.ok(KIDS_PUBLIC_SLUGS.includes("wudu-steps"), "the slug the old prefix list refused is listed");
+assert.deepEqual([...KIDS_PUBLIC_SLUGS], [...new Set(KIDS_PUBLIC_SLUGS)], "the list carries no duplicate slugs");
 
 // The Qur'an tree, and the depth that is deliberately refused: /mushaf/2 is a surah and is served
 // (measured 200 on the live site), /mushaf/2/255 is not a route this app answers (measured 404).
@@ -89,16 +106,26 @@ for (const hub of CACHEABLE_HUBS) {
 }
 
 // Every root is admitted at every depth it declares, in both trees.
-for (const { root, maxDepth, slugPrefixes } of CACHEABLE_DETAIL_ROOTS) {
+for (const { root, maxDepth, allowedSlugs } of CACHEABLE_DETAIL_ROOTS) {
   for (let depth = 1; depth <= maxDepth; depth += 1) {
     // A root with a slug allowlist only admits paths whose first segment matches one of the
     // prefixes, so the synthetic slug has to be a prefix match for the depth case to mean
     // anything.
-    const first = slugPrefixes ? `${slugPrefixes[0]}seg1` : "seg1";
+    const first = allowedSlugs ? allowedSlugs[0]! : "seg1";
     const segments = [first, ...Array.from({ length: depth - 1 }, (_, i) => `seg${i + 2}`)];
     const path = root + segments.join("/");
     assert.equal(cacheablePublicPath(path), true, `${path} is within ${root} at depth ${depth}`);
   }
+  // And the other direction, for every root: one segment deeper than the root declares is refused.
+  // Asserting only the admitted depth is how a maxDepth of 3 gets written where 2 was meant and
+  // nothing notices - the path that should be refused is never asked about.
+  const tooDeepFirst = allowedSlugs ? allowedSlugs[0]! : "seg1";
+  const tooDeep = root + [tooDeepFirst, ...Array.from({ length: maxDepth }, (_, i) => `seg${i + 2}`)].join("/");
+  assert.equal(
+    cacheablePublicPath(tooDeep),
+    false,
+    `${tooDeep} is one segment deeper than ${root} declares and must be refused`,
+  );
 }
 
 // Named cases, so the shapes that matter are visible rather than implied.
@@ -110,16 +137,24 @@ for (const path of [
   "/library/fiqh/zakat",
   "/videos/scene-one",
   "/prophets/nuh",
+  // The routes that were dark on 2026-12-22 while their neighbours served: measured 200 and
+  // cacheStatus none, because neither family was in this allowlist at all.
+  "/stories/the-cave",
+  "/en/stories/the-cave",
+  "/quran/1/1",
+  "/en/quran/2/255",
   // The kids content pages, one case per family, all measured at 100% 5xx in the error-rate
   // guard on 2026-12-17 before the cache covered them.
-  "/kids/story-sharing-water",
-  "/kids/game-salah-times",
+  // Real slugs from the bundled catalogue, one per content kind, plus the one the old prefix list
+  // refused: /kids/wudu-steps was measured dark on 2026-12-22 while its neighbours served.
+  "/kids/wudu-steps",
+  "/kids/story-ibrahim",
   "/kids/quiz-prophets",
-  "/kids/activity-kindness-calendar",
-  "/kids/zikr-kids-03",
-  "/kids/zikr-kids-expansion-15",
-  "/kids/memorize-al-falaq",
-  "/en/kids/story-sharing-water",
+  "/kids/memorize-fatiha",
+  "/kids/activity-family-shukr-journal",
+  "/kids/zikr-runner",
+  "/kids/alexandria-taxi",
+  "/en/kids/wudu-steps",
 ]) {
   assert.equal(cacheablePublicPath(path), true, `${path} must be cacheable`);
 }
@@ -132,13 +167,20 @@ for (const path of [
   "/kids/parent-dashboard",
   "/kids/progress",
   "/kids/achievements",
-  "/kids/audio",
-  "/kids/puzzle",
   "/kids/videos",
+  "/kids/audio",
   "/kids/games",
   "/kids/adventures",
+  "/kids/puzzle",
+  // A slug nobody has written yet is refused rather than admitted by a rule that cannot know it:
+  // this is the direction that fails safe, and it is the case the old prefix list got wrong for a
+  // real item.
+  "/kids/a-screen-nobody-has-written-yet",
   "/en/kids/parent-dashboard",
   "/en/kids/progress",
+  "/en/kids/achievements",
+  "/en/kids/videos",
+  "/en/kids/a-screen-nobody-has-written-yet",
   // A deeper kids route is not a content page either.
   "/kids/videos/scene-one",
 ]) {
@@ -165,6 +207,16 @@ assert.equal(
   cacheablePublicPath("/videos/a/b"),
   false,
   "/videos/ takes one slug, so a second segment must be refused",
+);
+assert.equal(
+  cacheablePublicPath("/quran/1/1/1"),
+  false,
+  "a verse page is two segments; a third is not a route this app serves",
+);
+assert.equal(
+  cacheablePublicPath("/stories/a/b"),
+  false,
+  "a story page is one slug, so a second segment must be refused",
 );
 
 // There is no "root with no slug is refused" case to assert, and pretending otherwise would
@@ -250,9 +302,46 @@ assert.ok(
   source.includes("waitUntil") && source.includes(".catch("),
   "the store must be fire-and-forget and failure-tolerant: a refused put must not turn a working render into an error",
 );
+// This asserted the literal "response.clone()", which is a variable name: renaming the binding to
+// `sourced` - a change with no behaviour in it - turned the guard red, and a file that cloned one
+// response and returned another would still have passed. What the rule is about is that the object
+// stored is a clone and the object returned to the reader is the original. So the cloned binding
+// and the returned binding are read out of the source and required to be the same original.
+const cloned = /const\s+(\w+)\s*=\s*(\w+)\.clone\(\)/.exec(source);
+assert.ok(cloned, "the stored copy must be a clone of the response, or the reader gets an empty page");
+const [, copyName, originalName] = cloned;
+assert.notEqual(copyName, originalName, "the clone and the original must be different bindings");
+// The store now goes through storePageUnlessUnavailable, which reads a second clone to decide
+// whether the render reports a failure. The invariant is unchanged and this is where it is
+// enforced: the object handed to the store is the copy, and the store prepares that copy rather
+// than building a response of its own.
+assert.match(
+  source,
+  new RegExp(`storePageUnlessUnavailable\\(\\s*cache\\s*,\\s*key\\s*,\\s*${copyName}\\b`),
+  "the clone must be the object handed to the cache",
+);
+assert.match(
+  source,
+  /forStorage\(\s*stored\b/,
+  "the store must prepare the copy it was given, not a fresh response",
+);
 assert.ok(
-  source.includes("response.clone()"),
-  "the body is read once: the stored copy must be a clone, or the reader gets an empty page",
+  source.includes("storePageUnlessUnavailable"),
+  "a render that reports a failure must not be stored for the page TTL, so the store cannot be a bare cache.put",
+);
+// Since 22 December a marked body is stored for a minute rather than never: refusing it outright
+// meant a dark page cost a Worker invocation per visitor, which is the shape that produced the
+// 1102s. The entry must still hand the store a way to shorten the TTL, or the minute is a number
+// nothing reads.
+assert.match(
+  source,
+  /storePageUnlessUnavailable\([^)]*ttlSeconds\)\s*=>\s*forStorage\(\s*stored\s*,\s*url\.pathname\s*,\s*ttlSeconds\s*\)/,
+  "the store's TTL override must reach forStorage, so a card is stored for its own short TTL",
+);
+assert.match(
+  source,
+  new RegExp(`return\\s+withCacheHeader\\(\\s*${originalName}\\s*,`),
+  "the reader must receive the original response, not the copy that was stored",
 );
 assert.ok(
   source.includes("x-zikr-cache"),

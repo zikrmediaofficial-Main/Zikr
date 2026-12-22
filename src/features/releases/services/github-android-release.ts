@@ -2,6 +2,7 @@ import "server-only";
 
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import { selectAndroidRelease } from "../android-release-selection";
+import { resolveAndroidReleaseSetting } from "./android-release-setting";
 export { selectAndroidRelease } from "../android-release-selection";
 
 const RELEASES_API_BASE =
@@ -228,22 +229,23 @@ export async function getAndroidReleaseSetting(): Promise<AndroidReleaseSetting>
     .eq("key", "android_release")
     .maybeSingle();
 
-  if (error) {
-    // A failed read must not silently bypass an admin pin and promote a newer
-    // release. Callers return a temporary-unavailable response instead.
-    console.error("[android release] setting lookup failed:", error.code);
-    throw new Error("Unable to read Android release setting");
+  const resolved = resolveAndroidReleaseSetting({
+    value: (data?.value as AndroidReleaseSetting | null) ?? null,
+    error,
+  });
+
+  if (resolved.unreadable) {
+    // Loud, named, and counted rather than silent: the setting is what a reader needs when the
+    // panel comes back, and a quiet fallback is how a temporary workaround becomes permanent
+    // behaviour nobody knows about. The next read that succeeds honours the pin again.
+    console.error(
+      "[android release] android_release pin unreadable, serving auto:",
+      error?.code ?? "no code",
+      error?.message ?? "no message",
+    );
   }
 
-  const value = data?.value as AndroidReleaseSetting | null;
-  if (
-    value &&
-    (value.mode === "pinned" || value.mode === "github-supabase")
-  ) {
-    return value;
-  }
-
-  return { mode: "auto", releaseTag: null };
+  return resolved.setting;
 }
 
 export async function getSelectedAndroidRelease(): Promise<GitHubRelease | null> {

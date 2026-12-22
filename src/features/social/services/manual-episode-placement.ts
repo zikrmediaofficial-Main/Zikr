@@ -32,6 +32,8 @@ export type ManualEpisodePlacement = {
   title: string;
   description: string;
   durationSeconds: number;
+  /** The manifest the film was built from. The publish-time verse gate reads the cards from it. */
+  manifestPath: string;
   /** Who approved the episode, and when. A person's name, never "auto" or "system". */
   approver: string;
   approvedAt: string;
@@ -59,7 +61,7 @@ export type ManualEpisodeQueueRow = {
   automation_key: string;
 };
 
-const CLOUDINARY_HOST = "res.cloudinary.com";
+import { assertCloudinaryVideoUrl } from "@/features/videos/services/video-media-url";
 
 /**
  * The metadata key the publisher reads to recognise a handmade film. It is repeated here rather
@@ -90,7 +92,8 @@ function requireText(value: unknown, field: string, max = 5000): string {
 /**
  * The queue row for one handmade film, or a refusal.
  *
- * Refused rather than repaired: a kids film, a URL that is not the project's own Cloudinary host,
+ * Refused rather than repaired: a kids film, a URL that is not the project's own Cloudinary host or
+ * its own release asset,
  * a hash that is not a hash, a duration outside a film's range, or an approval timestamp in the
  * future are all cases where writing the row would publish something nobody approved.
  */
@@ -108,10 +111,19 @@ export function buildManualEpisodeQueueRow(placement: ManualEpisodePlacement): M
   } catch {
     throw new ManualEpisodePlacementError("video_url_invalid", "The film's media URL is not a valid absolute URL.");
   }
-  if (url.protocol !== "https:" || url.hostname.toLowerCase() !== CLOUDINARY_HOST || url.username || url.password) {
+  // One rule, one instrument. The publisher's own guard (assertCloudinaryVideoUrl) is the thing that
+  // decides which hosts a social upload may fetch bytes from, and it accepts both the configured
+  // Cloudinary cloud and a master copied to our own media release. This module used to carry a
+  // second, stricter copy of that rule - a hardcoded res.cloudinary.com - so a film whose master
+  // lived on the release was refused here with video_url_not_cloudinary while the publisher would
+  // have accepted it, and a handoff note described the guard that should have run instead of the
+  // check that did. Calling the guard is what keeps the two from drifting again.
+  try {
+    assertCloudinaryVideoUrl(url.toString(), "A handmade film");
+  } catch {
     throw new ManualEpisodePlacementError(
       "video_url_not_cloudinary",
-      "The publisher only uploads media from the project's Cloudinary host over HTTPS.",
+      "The publisher only uploads media from the project's Cloudinary host or its own media release, over HTTPS.",
     );
   }
 
@@ -136,6 +148,13 @@ export function buildManualEpisodeQueueRow(placement: ManualEpisodePlacement): M
     throw new ManualEpisodePlacementError("file_sha256_invalid", "The approval must name the file by its sha256.");
   }
 
+  const manifestPath = typeof placement.manifestPath === "string" ? placement.manifestPath.trim() : "";
+  if (!manifestPath || !/^scripts\/clay-series\/manifests\/[A-Za-z0-9._-]+\.json$/.test(manifestPath)) {
+    throw new ManualEpisodePlacementError(
+      "manifest_missing",
+      "The placement does not name the manifest the film was built from, so its verse cards cannot be checked at publish.",
+    );
+  }
   const durationSeconds = Number(placement.durationSeconds);
   if (!Number.isFinite(durationSeconds) || durationSeconds < 1 || durationSeconds > MAX_DURATION_SECONDS) {
     throw new ManualEpisodePlacementError("duration_invalid", "The film's duration is outside the range a queue row accepts.");
@@ -196,6 +215,7 @@ export function buildManualEpisodeQueueRow(placement: ManualEpisodePlacement): M
         approver,
         approvedAt,
         fileSha256,
+        manifestPath,
         durationSeconds: Math.round(durationSeconds),
         title: Object.fromEntries(targets.map((target) => [target, title])),
         description: Object.fromEntries(targets.map((target) => [target, description])),

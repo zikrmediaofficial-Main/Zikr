@@ -53,7 +53,7 @@ const groups = [
 ] as const;
 
 export default async function AdminCategoriesPage() {
-  await requireAdminPermission("content.manage");
+  await requireAdminPermission("content.read");
 
   const loaded = await Promise.all(groups.map(async (group) => {
     const [categoryResult, contentResult] = await Promise.all([

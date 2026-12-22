@@ -1,0 +1,101 @@
+{
+  "character": "layl",
+  "block": "1024x1024",
+  "head_top": 12,
+  "head_w": 434,
+  "cx": 470.5,
+  "eye_line_y": 285,
+  "eye_line_frac_below_top": 0.629,
+  "mouth_line_y": 460,
+  "eye_to_mouth_px": 175,
+  "eye_to_mouth_frac": 0.4,
+  "route_a_real_skin_patches": {
+    "why": "a real-skin patch reads as an eye without depending on the compositor's mask being exact; the preview is rendered from this",
+    "files": [
+      "layl-eye-patch-half.png",
+      "layl-eye-patch-closed.png"
+    ],
+    "source": "the blink renders themselves (layl-blink-half-1024.png, layl-blink-closed-1024.png), full frame - no cut box",
+    "mask": {
+      "shape": "one ellipse per eye, unioned",
+      "centres": [
+        [
+          380,
+          292
+        ],
+        [
+          528,
+          292
+        ]
+      ],
+      "radii": [
+        74,
+        38
+      ],
+      "feather_px": 10
+    },
+    "tone": {
+      "method": "low-frequency transfer: smooth base / smooth source, sigma 30, clamped 0.85-1.18, applied to the whole patch",
+      "why": "a single per-channel gain left a pale halo at the ellipse edge; a smooth correction keeps local detail and removes the seam"
+    },
+    "seam_check": {
+      "ring_gradient": 4.26,
+      "face_gradient": 4.37,
+      "reading": "the patch border is not an edge - its gradient is lower than the face's own"
+    },
+    "state_check": {
+      "open": {
+        "sclera_px": {
+          "L": 145,
+          "R": 76
+        }
+      },
+      "half": {
+        "sclera_px": {
+          "L": 41,
+          "R": 6
+        },
+        "iris_area_drop_vs_open": "40%"
+      },
+      "closed": {
+        "sclera_px": {
+          "L": 0,
+          "R": 0
+        }
+      }
+    },
+    "rule": "place the layer on the face block at its own eye anchors; the ellipses sit below the brow line, so brows, cheeks and mouth are never touched"
+  },
+  "route_b_tone_and_crease": {
+    "files": [
+      "layl-eye-fill-tone.png",
+      "layl-eye-crease-third.png",
+      "layl-eye-crease-twothird.png",
+      "layl-eye-crease-closed.png",
+      "layl-eye-crease-closed-browup.png"
+    ],
+    "lid_tone_rgb": [
+      231,
+      136,
+      81
+    ],
+    "crease": {
+      "half_width_px": 39,
+      "sag_px": 13,
+      "thickness_px": 5,
+      "closed_y": 306,
+      "closed_below_eye_line_px": 21,
+      "color_rgb": [
+        58,
+        32,
+        24
+      ]
+    },
+    "use": "fill the expression's eye aperture with the tone, then lay the crease on top; dilate the aperture mask at least 3 px at the corners"
+  },
+  "brow_move_variant": {
+    "status": "pending",
+    "why": "the only rendered face with a brow change is framed 1.023x larger and 3 px higher with the eyes looking away, so a shifted patch misaligns; it needs a brow-band layer measured on that face",
+    "placeholder": "layl-eye-crease-closed-browup.png"
+  }
+}

@@ -32,6 +32,72 @@ function githubHeaders(token: string): Record<string, string> {
   };
 }
 
+/**
+ * What a film records on itself when the release upload fails and it goes to Cloudinary instead.
+ *
+ * The fallback is deliberate - a ready film must not be held because the release is briefly
+ * unreachable - but it must not be silent. A warning in a run log is how fifty films end up on the
+ * metered account with nobody able to say which of them were meant for the release, so the reason
+ * is written onto the catalog row beside the URL it explains.
+ */
+export type MediaFallbackRecord = { host: "cloudinary"; reason: string; at: string };
+
+export function mediaFallbackRecord(reason: unknown, at: string = new Date().toISOString()): MediaFallbackRecord {
+  const text = reason instanceof Error ? reason.message : String(reason ?? "");
+  return {
+    host: "cloudinary",
+    reason: text.trim().slice(0, 500) || "the release upload failed without a message",
+    at,
+  };
+}
+
+/** What a stored film says about where its bytes went. */
+export type StoredGeneratedFilm = {
+  secureUrl: string;
+  bytes: number;
+  posterUrl: string | null;
+  releaseFallback: MediaFallbackRecord | null;
+};
+
+/**
+ * Store one rendered film: the release first, Cloudinary only if the release fails.
+ *
+ * The order is the point. Until now the worker uploaded to Cloudinary first, unconditionally, and
+ * then tried the release - so every film was POSTed to the metered account before anything else
+ * happened, and a failure there threw before the release was ever attempted. That made Cloudinary a
+ * prerequisite and the release an upgrade, which is why the archive kept refilling while the code
+ * was said to have moved to the release. Now the release is the prerequisite and Cloudinary is the
+ * fallback, and an environment with no Cloudinary credentials at all can still store a film.
+ *
+ * The uploaders are passed in rather than imported so the order and the fallback record are
+ * testable without a network, a Cloudinary account or a repository token.
+ */
+export async function storeGeneratedFilm(input: {
+  uploadToRelease: () => Promise<{ videoUrl: string; posterUrl: string | null; bytes: number }>;
+  uploadToCloudinary: () => Promise<{ secureUrl: string; bytes: number }>;
+  onReleaseFailure?: (reason: string) => void;
+}): Promise<StoredGeneratedFilm> {
+  try {
+    const released = await input.uploadToRelease();
+    return {
+      secureUrl: released.videoUrl,
+      bytes: released.bytes,
+      posterUrl: released.posterUrl,
+      releaseFallback: null,
+    };
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    input.onReleaseFailure?.(reason);
+    const metered = await input.uploadToCloudinary();
+    return {
+      secureUrl: metered.secureUrl,
+      bytes: metered.bytes,
+      posterUrl: null,
+      releaseFallback: mediaFallbackRecord(reason),
+    };
+  }
+}
+
 export function isMediaReleaseAssetUrl(url: string): boolean {
   try {
     const parsed = new URL(url.trim());

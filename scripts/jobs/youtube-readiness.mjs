@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 /**
@@ -57,6 +58,7 @@ const QUOTA_REASONS = [
 
 const SUPABASE_URL = (process.env.SUPABASE_URL ?? "").replace(/\/$/, "");
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || "";
+const DB_URL = (process.env.SUPABASE_DB_URL ?? "").trim();
 const CLIENT_ID = (process.env.YOUTUBE_CLIENT_ID ?? "").trim();
 const CLIENT_SECRET = (process.env.YOUTUBE_CLIENT_SECRET ?? "").trim();
 
@@ -135,23 +137,66 @@ function misconfigured(missing) {
   process.exit(2);
 }
 
+/**
+ * The credential row, read over the database connection when one is configured.
+ *
+ * From 2026-12-21 the REST gateway answers 402 exceed_egress_quota to every /rest/v1 call while the
+ * IPv4 pooler still answers psql. This probe decides whether a publisher run ends green, and on its
+ * first 402 it reported credential_lookup_failed - which reads to a person as a token somebody broke,
+ * when the truth was a closed gateway. One row over the connection the rest of the worker now uses
+ * keeps the answer honest.
+ */
+function readCredentialOverDatabase() {
+  const sql =
+    "select coalesce(refresh_token,''), coalesce(channel_id,''), coalesce(array_to_json(granted_scopes)::text,'[]') " +
+    "from public.youtube_oauth_credentials where provider = 'youtube' limit 1";
+  // Unit separator: a refresh token never contains one, and neither does a channel id.
+  const out = execFileSync("psql", [DB_URL, "-tA", "-F", "\u001f", "-c", sql], { encoding: "utf8" }).trim();
+  if (!out) return { ok: true, status: "database", row: null };
+  const [refresh_token, channel_id, scopesJson] = out.split("\u001f");
+  let granted_scopes = [];
+  try {
+    granted_scopes = JSON.parse(scopesJson || "[]");
+  } catch {
+    granted_scopes = [];
+  }
+  return { ok: true, status: "database", row: { refresh_token, channel_id, granted_scopes } };
+}
+
+async function readCredential() {
+  if (!DB_URL) {
+    const response = await fetch(
+      SUPABASE_URL + "/rest/v1/youtube_oauth_credentials?provider=eq.youtube&select=refresh_token,channel_id,granted_scopes&limit=1",
+      { headers: { apikey: SERVICE_KEY, Authorization: "Bearer " + SERVICE_KEY } },
+    );
+    const rows = response.ok ? await response.json() : [];
+    return { ok: response.ok, status: response.status, row: Array.isArray(rows) ? rows[0] : null };
+  }
+  try {
+    return readCredentialOverDatabase();
+  } catch (error) {
+    const message = error instanceof Error ? String(error.message).split("\n")[0] : String(error);
+    return { ok: false, status: "database", row: null, error: message };
+  }
+}
+
 async function main() {
-  if (!SUPABASE_URL) misconfigured(["SUPABASE_URL"]);
-  if (!SERVICE_KEY) misconfigured(["SUPABASE_SERVICE_ROLE_KEY"]);
+  if (!DB_URL && !SUPABASE_URL) misconfigured(["SUPABASE_URL"]);
+  if (!DB_URL && !SERVICE_KEY) misconfigured(["SUPABASE_SERVICE_ROLE_KEY"]);
   if (!CLIENT_ID) misconfigured(["YOUTUBE_CLIENT_ID"]);
   if (!CLIENT_SECRET) misconfigured(["YOUTUBE_CLIENT_SECRET"]);
 
-  const lookup = await fetch(
-    SUPABASE_URL + "/rest/v1/youtube_oauth_credentials?provider=eq.youtube&select=refresh_token,channel_id,granted_scopes&limit=1",
-    { headers: { apikey: SERVICE_KEY, Authorization: "Bearer " + SERVICE_KEY } },
-  );
+  const lookup = await readCredential();
   if (!lookup.ok) {
     report({ ready: false, reason: "credential_lookup_failed", status: lookup.status });
-    process.stderr.write("youtube-readiness: could not read the stored credential (HTTP " + lookup.status + ").\n");
+    process.stderr.write(
+      "youtube-readiness: could not read the stored credential (" +
+        (lookup.error ? "database: " + lookup.error : "HTTP " + lookup.status) +
+        ").\n",
+    );
     process.exit(1);
   }
-  const rows = await lookup.json();
-  const row = Array.isArray(rows) ? rows[0] : null;
+  const row = lookup.row;
   const refreshToken = typeof row?.refresh_token === "string" ? row.refresh_token.trim() : "";
   const channelId = typeof row?.channel_id === "string" ? row.channel_id : null;
   const scopes = Array.isArray(row?.granted_scopes) ? row.granted_scopes : [];

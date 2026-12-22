@@ -101,6 +101,42 @@ export function planQueueHold(input: {
 }
 
 /**
+ * Re-anchor a hold that was written by hand before this module existed.
+ *
+ * planQueueHold refuses a row that already carries a hold record, because holding twice loses the
+ * original time, and planQueueRelease refuses a row whose scheduled_at is not the sentinel, because
+ * it will not overwrite a time a person chose. Between them those two refusals leave the rows the
+ * convention left behind with nowhere to go: they are held with a real reason and a real release
+ * condition, but their scheduled_at is a hand-typed year - 2027-01-01 in production - so they come
+ * due, which is the exact defect this module was written to end.
+ *
+ * This moves such a row onto the sentinel and changes nothing else. The hold record keeps its reason,
+ * its author and its release condition exactly as written, because that record is the only account of
+ * why the row is parked, and the date it came from is kept beside them.
+ */
+export function planQueueHoldReanchor(input: {
+  row: QueueHoldRow;
+  now?: Date;
+}): QueueHoldPlan {
+  const record = holdOf(input.row.metadata);
+  if (!record) return { ok: false, reason: "row carries no hold record; there is nothing to re-anchor" };
+  if (input.row.status === "published" || input.row.status === "retired") {
+    return { ok: false, reason: `row is ${input.row.status}; a terminal row is not held, it is finished` };
+  }
+  if (input.row.scheduled_at === QUEUE_HOLD_SENTINEL_ISO) {
+    return { ok: false, reason: "row already sits on the hold sentinel" };
+  }
+  const now = input.now ?? new Date();
+  const metadata = { ...(input.row.metadata ?? {}) };
+  metadata.hold = {
+    ...(metadata.hold as Record<string, unknown>),
+    reanchoredAt: now.toISOString(),
+    reanchoredFrom: input.row.scheduled_at,
+  };
+  return { ok: true, scheduledAt: QUEUE_HOLD_SENTINEL_ISO, metadata };
+}
+
+/**
  * Release one row.
  *
  * It refuses to restore a row whose `scheduled_at` is not the sentinel this module writes: that

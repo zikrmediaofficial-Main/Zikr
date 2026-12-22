@@ -82,13 +82,13 @@ if (!writtenApi.includes('requireAdminApi("social.manage")') ||
     !writtenApi.includes("content_type=eq.written_post")) {
   failures.push("written Facebook posts API must expose queue rows and dispatch the authenticated written-content generator");
 }
-if (!socialPage.includes('requireAdminPermission("social.manage")') ||
+if (!socialPage.includes('requireAdminPermission("social.read")') ||
     !socialPage.includes("AdminSocialClient")) {
   failures.push("social admin page must be permission-gated and render the social control center");
 }
-if (!writtenPage.includes('requireAdminPermission("social.manage")') ||
+if (!writtenPage.includes('requireAdminPermission("social.read")') ||
     !writtenPage.includes("WrittenStudioClient")) {
-  failures.push("written Facebook posts studio must render directly and require social.manage");
+  failures.push("written Facebook posts studio must render directly and require social.read - the page opens on read, its actions keep social.manage");
 }
 if (!navigation.includes('key: "publishing"') || !navigation.includes('href: "/admin/social"')) {
   failures.push("permission-gated social publishing center must be present in admin navigation");
@@ -142,14 +142,14 @@ if (!videoPublishApproval.includes("export function hasCompleteKidsVideoSeriesMe
 }
 if (!videoPublishApproval.includes("inspectVideoQueueItemExternalApproval") ||
     !videoPublishApproval.includes("isAutomatedKidsVideoApprovalRecorded") ||
-    !videoCatalogPolicy.includes("isAutomatedKidsVideoApprovalRecorded(metadata, expectedApprovalSnapshotHash)")) {
+    !videoCatalogPolicy.includes("isAutomatedKidsVideoApprovalRecorded(metadata, catalogApprovalHash)")) {
   failures.push("Kids external social publishing must require matching complete automated QA in both the generation request and public catalog");
 }
 if (!socialPublishingService.includes("buildVideoApprovalSnapshotHashForRequest") ||
-    !socialPublishingService.includes("expectedApprovalSnapshotHash") ||
-    !videoCatalogPolicy.includes("automatedVideoQa.snapshotHash !== expectedApprovalSnapshotHash") ||
-    !videoCatalogPolicy.includes("isAutomatedKidsVideoApprovalRecorded(metadata, expectedApprovalSnapshotHash)")) {
-  failures.push("the social worker must bind request and catalog automated QA to the current generation-request fingerprint");
+    !socialPublishingService.includes("verifyApprovedMasterBytes") ||
+    !videoCatalogPolicy.includes("masterBytesVerified") ||
+    !videoCatalogPolicy.includes("isAutomatedKidsVideoApprovalRecorded(metadata, catalogApprovalHash)")) {
+  failures.push("the social worker must bind the published file to the bytes the approval describes; a fingerprint derived from the master URL refused four due rows on 2026-12-21 after a host move");
 }
 if (!videoGenerator.includes("getYouTubeUploadRefreshToken") ||
     !videoGenerator.includes("getOptionalFacebookPageCredentials") ||
@@ -302,14 +302,29 @@ if (!catalogEntry.includes("isKidsCatalogReconciliationEnabled(process.env)") ||
     processSocialBody.indexOf("processSocialPublishQueue(batchSize)") < publishingGate) {
   failures.push("catalog-only Kids reconciliation must run behind its own opt-in and purge lock before the external publishing gate; provider queue claims must remain gated");
 }
-if (
-  socialWorkflow.includes("page_access_token=not.is.null&page_access_token=") ||
-  socialWorkflow.includes("refresh_token=not.is.null&refresh_token=") ||
-  socialWorkflow.includes("channel_id=not.is.null&channel_id=") ||
-  !socialWorkflow.includes("and=(page_access_token.not.is.null,page_access_token.neq.)") ||
-  !socialWorkflow.includes("and=(refresh_token.not.is.null,refresh_token.neq.,channel_id.not.is.null,channel_id.neq.)")
-) {
-  failures.push("social preflight must use one PostgREST and-filter per credential record without exposing token values");
+// The credential reads are over the database connection now: the REST read is 402 while the
+// project is over its egress quota, and a lookup that never reached the row read as a dead
+// provider. The property these two blocks exist for is unchanged and is asserted in the new shape:
+// each readiness read requires a non-empty stored token (and the YouTube channel id), and neither
+// selects a token value.
+for (const requiredSqlPredicate of [
+  "page_access_token is not null and page_access_token <> ''",
+  "refresh_token is not null and refresh_token <> ''",
+  "channel_id is not null and channel_id <> ''",
+]) {
+  if (!socialWorkflow.includes(requiredSqlPredicate)) {
+    failures.push("social workflow readiness must require non-empty stored provider tokens and the YouTube channel ID without selecting token values: " + requiredSqlPredicate);
+  }
+}
+for (const selectedTokenValue of [
+  "'page_access_token',",
+  "'refresh_token',",
+  "json_build_object('page_access_token'",
+  "json_build_object('refresh_token'",
+]) {
+  if (socialWorkflow.includes(selectedTokenValue)) {
+    failures.push("the readiness read must not select a token value: " + selectedTokenValue);
+  }
 }
 if (!socialWorkflow.includes("cloudinary_ready=false") ||
     !socialWorkflow.includes('if [[ "$cloudinary_ready" != "true" ]]') ||
@@ -428,13 +443,13 @@ if (socialWorkflow.includes("YOUTUBE_REFRESH_TOKEN") ||
     socialWorkflow.includes("SOCIAL_PUBLISH_BATCH_SIZE: \"10\"")) {
   failures.push("GitHub workflow must not inject a refresh token or run unbounded social batches");
 }
-for (const requiredCredentialFilter of [
-  "page_id=not.is.null",
-  "and=(page_access_token.not.is.null,page_access_token.neq.)",
-  "and=(refresh_token.not.is.null,refresh_token.neq.,channel_id.not.is.null,channel_id.neq.)",
+for (const requiredCredentialPredicate of [
+  "page_id is not null",
+  "page_access_token is not null and page_access_token <> ''",
+  "refresh_token is not null and refresh_token <> '' and channel_id is not null and channel_id <> ''",
 ]) {
-  if (!socialWorkflow.includes(requiredCredentialFilter)) {
-    failures.push("social workflow readiness must require non-empty stored provider tokens and the YouTube channel ID without selecting token values: " + requiredCredentialFilter);
+  if (!socialWorkflow.includes(requiredCredentialPredicate)) {
+    failures.push("social workflow readiness must require non-empty stored provider tokens and the YouTube channel ID without selecting token values: " + requiredCredentialPredicate);
   }
 }
 // The owner asked for control over what has been published, so youtube.force-ssl
@@ -480,7 +495,7 @@ if (
 if (/https:\/\/zikrmediaofficial\.vercel\.app/.test(youtubeConnect + youtubeCallback)) {
   failures.push("YouTube OAuth routes must not hardcode a retired deployment host");
 }
-if (!youtubeConnect.includes('requireAdminApi("social.manage")') ||
+if (!youtubeConnect.includes('requireAdminApi("social.read")') ||
     !youtubeConnect.includes('requireAdminStepUpApi("social.publish"') ||
      !youtubeConnect.includes('createSignedOAuthState(auth.profile.id, "youtube")') ||
      !youtubeConnect.includes("https://www.googleapis.com/auth/youtube.upload") ||
@@ -490,7 +505,7 @@ if (!youtubeConnect.includes('requireAdminApi("social.manage")') ||
 if (facebookConnect.includes("pages_manage_engagement") || facebookCallback.includes("pages_manage_engagement")) {
   failures.push("Facebook OAuth must not request comment-moderation scope for video publishing");
 }
-if (!facebookConnect.includes('requireAdminApi("social.manage")') ||
+if (!facebookConnect.includes('requireAdminApi("social.read")') ||
     !facebookConnect.includes('requireAdminStepUpApi("social.publish"') ||
     !facebookConnect.includes('createSignedOAuthState(auth.profile.id, "facebook")') ||
      // The dialog URL and its scope moved into the shared builder when the business-type login
@@ -502,10 +517,10 @@ if (!facebookConnect.includes('requireAdminApi("social.manage")') ||
     facebookConnect.includes("FACEBOOK_INTEGRATION_RETIRED")) {
   failures.push("Facebook OAuth connect must start a scoped Meta Page authorization flow");
 }
-if (!facebookCallback.includes('requireAdminApi("social.manage")') ||
+if (!facebookCallback.includes('requireAdminApi("social.read")') ||
     !facebookCallback.includes('requireAdminStepUpApi("social.publish"') ||
      !facebookCallback.includes('verifySignedOAuthState(state, auth.profile.id, "facebook")') ||
-     !facebookCallback.includes("manageAuth.profile.id !== auth.profile.id") ||
+     !facebookCallback.includes("readAuth.profile.id !== auth.profile.id") ||
      !facebookCallback.includes('permission: "social.manage"') ||
      !facebookCallback.includes("timingSafeEqual") ||
     !facebookCallback.includes("saveFacebookPageCredential") ||
@@ -539,10 +554,10 @@ if (!facebookCallback.includes("await saveFacebookPageCredential(") ||
     facebookCallback.includes('dispatchGitHubWorkflow("publish-social.yml"')) {
   failures.push("Facebook OAuth callback must persist the verified Page credential only; queue recovery remains a separate confirmed social.publish action");
 }
-if (!youtubeCallback.includes('requireAdminApi("social.manage")') ||
+if (!youtubeCallback.includes('requireAdminApi("social.read")') ||
     !youtubeCallback.includes('requireAdminStepUpApi("social.publish"') ||
      !youtubeCallback.includes('verifySignedOAuthState(state, auth.profile.id, "youtube")') ||
-     !youtubeCallback.includes("manageAuth.profile.id !== auth.profile.id") ||
+     !youtubeCallback.includes("readAuth.profile.id !== auth.profile.id") ||
      !youtubeCallback.includes("hasYouTubeUploadScopes(scopes)") ||
     !youtubeCallback.includes("canUpload") ||
     !youtubeCallback.includes("flags.canUpload") ||

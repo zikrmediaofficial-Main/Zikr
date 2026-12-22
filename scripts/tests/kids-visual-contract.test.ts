@@ -1,22 +1,14 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import { GAME_REGISTRY } from "../../src/lib/games/registry";
 import { getGameInstructions } from "../../src/lib/games/game-instructions";
 import { KIDS_LEVEL_COUNT } from "../../src/lib/games/kids-level-system";
 
 const gameIds = Object.keys(GAME_REGISTRY) as Array<keyof typeof GAME_REGISTRY>;
-const artSource = readFileSync(
-  "src/features/kids/components/games/kids-game-art.tsx",
-  "utf8"
-);
-const stageSource = readFileSync(
-  "src/features/kids/components/games/world-game-stage.tsx",
-  "utf8"
-);
-const adventureSource = readFileSync(
-  "src/features/kids/components/games/kids-action-adventure.tsx",
-  "utf8"
-);
+const artSource = stripComments(readFileSync("src/features/kids/components/games/kids-game-art.tsx", "utf8"));
+const stageSource = stripComments(readFileSync("src/features/kids/components/games/world-game-stage.tsx", "utf8"));
+const adventureSource = stripComments(readFileSync("src/features/kids/components/games/kids-action-adventure.tsx", "utf8"));
 const jumpRuntime =
   adventureSource
     .split("export function ZikrJumpGame")[1]
@@ -25,14 +17,8 @@ const hilalRuntime =
   adventureSource
     .split("export function HilalFlyGame")[1]
     ?.split("export function MosqueAdventureGame")[0] ?? "";
-const runnerRoadSource = readFileSync(
-  "src/features/kids/components/games/kids-action-runner-road.tsx",
-  "utf8"
-);
-const learningGamesSource = readFileSync(
-  "src/features/kids/components/games/kids-learning-games.tsx",
-  "utf8"
-);
+const runnerRoadSource = stripComments(readFileSync("src/features/kids/components/games/kids-action-runner-road.tsx", "utf8"));
+const learningGamesSource = stripComments(readFileSync("src/features/kids/components/games/kids-learning-games.tsx", "utf8"));
 const runnerRuntime =
   runnerRoadSource
     .split("export function ZikrRunnerGame")[1]
@@ -41,33 +27,18 @@ const roadRuntime =
   runnerRoadSource.split("export function ZikrRoadGame")[1] ?? "";
 const quizRuntime =
   learningGamesSource.split("export function ZikrQuizGame")[1] ?? "";
-const valuesGamesSource = readFileSync(
-  "src/features/kids/components/games/kids-values-coloring.tsx",
-  "utf8"
-);
+const valuesGamesSource = stripComments(readFileSync("src/features/kids/components/games/kids-values-coloring.tsx", "utf8"));
 const goodDeedsRuntime =
   valuesGamesSource
     .split("export function GoodDeedsGame")[1]
     ?.split("export function MosqueCleanupGame")[0] ?? "";
 const mosqueRuntime =
   adventureSource.split("export function MosqueAdventureGame")[1] ?? "";
-const homeSource = readFileSync("src/app/(ar)/kids/page.tsx", "utf8");
-const gameIndexSource = readFileSync(
-  "src/features/kids/components/games/games-index.tsx",
-  "utf8"
-);
-const shellSource = readFileSync(
-  "src/features/kids/components/games/game-shell.tsx",
-  "utf8"
-);
-const gameKitSource = readFileSync(
-  "src/features/kids/components/games/kids-game-kit.tsx",
-  "utf8"
-);
-const worldVisualsSource = readFileSync(
-  "src/features/kids/components/games/kids-game-visuals.tsx",
-  "utf8"
-);
+const homeSource = stripComments(readFileSync("src/app/(ar)/kids/page.tsx", "utf8"));
+const gameIndexSource = stripComments(readFileSync("src/features/kids/components/games/games-index.tsx", "utf8"));
+const shellSource = stripComments(readFileSync("src/features/kids/components/games/game-shell.tsx", "utf8"));
+const gameKitSource = stripComments(readFileSync("src/features/kids/components/games/kids-game-kit.tsx", "utf8"));
+const worldVisualsSource = stripComments(readFileSync("src/features/kids/components/games/kids-game-visuals.tsx", "utf8"));
 
 assert.equal(
   gameIds.length,
@@ -168,7 +139,7 @@ assert.match(
   "the daily mission must be collapsible"
 );
 assert.match(
-  readFileSync("src/features/kids/components/games/kids-game-kit.tsx", "utf8"),
+  stripComments(readFileSync("src/features/kids/components/games/kids-game-kit.tsx", "utf8")),
   /grid grid-cols-3 gap-2 px-3 sm:grid-cols-5/,
   "the game HUD must fit narrow phones"
 );

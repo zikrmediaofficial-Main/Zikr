@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import { resolve } from "node:path";
-const read = (path) => readFileSync(resolve(process.cwd(), path), "utf8");
+const read = (path) => stripComments(readFileSync(resolve(process.cwd(), path), "utf8"));
 const writtenRoute = read("src/app/api/admin/social/written/route.ts");
 const sectionsRoute = read("src/app/api/admin/sections/route.ts");
 const pageViewRoute = read("src/app/api/admin/page-view/route.ts");

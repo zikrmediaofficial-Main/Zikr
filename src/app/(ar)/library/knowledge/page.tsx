@@ -4,6 +4,7 @@ import { getPublicContentLibrary } from "@/features/content-library/services/con
 import { pageMetadata } from "@/lib/site";
 import type { Metadata } from "next";
 import { getRequestLocale } from "@/lib/i18n/server";
+import { glossTag } from "@/lib/i18n/tag-glosses";
 
 export const metadata: Metadata = pageMetadata({
   title: "المكتبة الإسلامية",
@@ -58,7 +59,7 @@ export default async function LibraryPage() {
                       key={tag}
                       className="rounded-full border border-brand-gold/10 px-2 py-1 text-[11px] text-brand-cream/40"
                     >
-                      #{tag}
+                      #{isEnglish ? glossTag(tag) : tag}
                     </span>
                   ))}
                 </div>

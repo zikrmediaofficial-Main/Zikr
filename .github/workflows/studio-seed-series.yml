@@ -1,0 +1,74 @@
+name: studio-seed-series
+
+# Seeds the studio series library into the production database.
+#
+# Manual only, on purpose. This writes rows to a live table, so it is dispatched by a person or by
+# the agent that owns the library, never by a clock and never by a merge. There is no schedule, no
+# push and no pull_request trigger here, and adding one would turn a deliberate write into a
+# side effect of someone else's commit.
+#
+# THE PATH IS POSTGRES, NOT REST. On 22 December the REST gateway answers 402 for the whole project
+# (egress quota exhausted) while the direct connection keeps working - the factory's own queue moved
+# to it for the same reason. So the seeder prints SQL and this workflow pipes it to psql with
+# SUPABASE_DB_URL, the runner-side secret the daily resource workflow already uses. The service-role
+# key is no longer needed here at all; it is kept only as a fallback for the REST path.
+#
+# `series` limits the run to one slug. Seeding one series is the normal case: it is how a series
+# enters the library without the other eight being touched.
+#
+# Dry run by default: with `apply` false the seeder prints the SQL it would run and writes nothing.
+
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: 'Write the rows. Leave false for a dry run that prints the SQL.'
+        required: false
+        type: boolean
+        default: false
+      series:
+        description: 'One series slug, e.g. nour-wa-filfil. Empty seeds every file in content/studio/series.'
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: studio-seed-series
+  cancel-in-progress: false
+
+jobs:
+  seed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Print the SQL
+        env:
+          SERIES: ${{ inputs.series }}
+        run: |
+          set -euo pipefail
+          args=(--sql)
+          if [ -n "${SERIES:-}" ]; then args+=(--series "$SERIES"); fi
+          node scripts/studio/seed-series-library.mjs "${args[@]}" | tee /tmp/seed.sql
+          echo "statements: $(grep -c ';' /tmp/seed.sql)"
+
+      - name: Apply it
+        if: ${{ inputs.apply }}
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          test -n "${SUPABASE_DB_URL:-}" || { echo "::error::SUPABASE_DB_URL is not set, so there is no direct connection to write through."; exit 1; }
+          command -v psql >/dev/null || { echo "::error::psql is not on the runner image."; exit 1; }
+          psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -f /tmp/seed.sql
+          echo "applied: $(grep -c 'INSERT INTO' /tmp/seed.sql) insert statements inside the file's own BEGIN/COMMIT"

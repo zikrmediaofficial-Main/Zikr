@@ -32,6 +32,10 @@ const TESTS_DIR = "scripts/tests";
  */
 /** Files that need a command other than the default for their extension. */
 const RUNNERS = {
+  // Imports the Kids content service to count the Supabase requests one detail read makes, and
+  // that service carries the server-only guard: without the server condition the import throws
+  // before a single request is counted and the failure is about the loader, not the cost.
+  "kids-detail-read-cost.test.ts": ["node", "--conditions=react-server", "--import", "tsx"],
   "android-release-cache.test.ts": ["node", "--conditions=react-server", "--import", "tsx"],
   "youtube-oauth-credentials.test.ts": ["node", "--conditions=react-server", "--import", "tsx"],
   // Imports services that carry a server-only guard; the react-server condition resolves it to
@@ -48,11 +52,18 @@ const RUNNERS = {
   // Imports a service that reaches the database through server-only modules; the same dead-database
   // proof as the ramadan bake test, for the companions fallback.
   "companions-fallback-dead-database.test.ts": ["node", "--conditions=react-server", "--import", "tsx"],
+  // Imports the companions service to compare its static category list with the exported label
+  // map. That service carries the server-only guard, so without the server condition the import
+  // throws before a single assertion runs and the test fails for a reason it is not about.
+  "companions-category-vocabulary.test.ts": ["node", "--conditions=react-server", "--import", "tsx"],
   // Reads the baked audio artefact through src/lib/server/public-asset, which carries the
   // server-only guard: without the server condition it throws on import instead of falling back.
   "site-audio-bake.test.ts": ["node", "--conditions=react-server", "--import", "tsx"],
   // Reads the sitemap artefact through public-asset, which carries the server-only guard.
   "sitemap-lastmod.test.ts": ["node", "--conditions=react-server", "--import", "tsx"],
+  // Imports the search service, which carries a server-only guard: without the server condition
+  // the import throws before any assertion runs, so the breaker test would fail for the wrong reason.
+  "search-index-breaker.test.ts": ["node", "--conditions=react-server", "--import", "tsx"],
   "control-plane-contracts.test.mjs": ["node", "--test"],
   "mushaf-audio-preload.test.mjs": ["node"],
   "offline-export-parent-scope.test.mjs": ["node", "--test"],
@@ -93,6 +104,11 @@ const CHECKS = [
   // stale copy fails here - on a plain `npm test`, before a merge - rather than being noticed later
   // by whoever reads CI. Add a generator to this list when you add one, not "remember to run it".
   "node scripts/generate-approved-sources.mjs --check",
+  "node scripts/generate-clay-manifest-index.mjs --check",
+  // The verse gate's own test. It existed beside the gate and nothing ran it - the same shape as the gate
+  // itself, which the build never called until this change. Its manifest index is what ties a film to the
+  // manifest it was built from, and that module is generated, so it is checked here too.
+  "python3 scripts/clay-series/test_verse_gate.py",
   // Guards the recitation gate itself: an unapproved source, a missing sidecar, a hash that does not
   // match, and - since 2026-12-19 - a manifest that names no source at all, which the gate used to
   // fill in for itself. It runs here because it lived beside the gate and nothing ran it.

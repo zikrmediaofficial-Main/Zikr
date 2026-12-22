@@ -1,4 +1,4 @@
-import { hasCompleteKidsVideoSeriesMetadata, isAutomatedKidsVideoApprovalRecorded } from "../../videos/services/video-publish-approval";
+import { hasCompleteKidsVideoSeriesMetadata, isAutomatedKidsVideoApprovalRecorded, masterFileIdentity } from "../../videos/services/video-publish-approval";
 import { normalizeVideoAudience, normalizeVideoMarker } from "../../videos/services/video-audience-visibility";
 import { isTrustedGeneratedMediaUrl } from "../../videos/services/video-media-contract";
 
@@ -18,7 +18,17 @@ export type VideoCatalogPublicationInput = {
   requestAudience: unknown;
   queueAudience: unknown;
   queueKidsContentQaStatus: unknown;
-  expectedApprovalSnapshotHash: string | null;
+  /**
+   * Whether the bytes this row would publish were verified against the approval, by digest.
+   *
+   * This replaced an equality between two hashes derived from the master URL. On 2026-12-21 the media
+   * archive moved the masters to the GitHub release, the rows were reconciled to the release URL, and
+   * the derived hashes stopped matching while the film had not changed - so a repair created four
+   * refusals. A file is identified by its digest, and that is decided before this function runs
+   * (verifyApprovedMasterBytes); this function is told the verdict and refuses without one.
+   */
+  masterBytesVerified: boolean;
+  masterBytesReason?: string | null;
   row: VideoCatalogPublicationRow | null;
 };
 
@@ -26,6 +36,36 @@ function asRecord(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" && !Array.isArray(value)
     ? value as Record<string, unknown>
     : null;
+}
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * Which side of a master disagreement is stale, in the words a person needs.
+ *
+ * Two approved hosts can hold one film, and since 2026-12-20 one of them is the media archive. When
+ * the two names are not one film, the host tells you which row the archive left behind: a queue row
+ * still on the render host against a catalog on the archive host is a queue row that predates the
+ * move, and the reverse is a catalog that was never reconciled. Naming the side is the difference
+ * between a refusal someone can act on and one that only reports that something is wrong.
+ */
+function masterDisagreementReason(queuedVideoUrl: string, catalogVideoUrl: string): string {
+  const queuedHost = hostOf(queuedVideoUrl);
+  const catalogHost = hostOf(catalogVideoUrl);
+  const detail = " queue=" + (queuedVideoUrl || "(none)") + ", catalog=" + (catalogVideoUrl || "(none)") + ".";
+  if (catalogHost === "github.com" && queuedHost === "res.cloudinary.com") {
+    return "The queue row is the stale side: it still names the Cloudinary render while the catalog records a different film on the archive host." + detail;
+  }
+  if (queuedHost === "github.com" && catalogHost === "res.cloudinary.com") {
+    return "The catalog is the stale side: it still names the Cloudinary render while the queue row names a different film on the archive host." + detail;
+  }
+  return "The catalog's master URL and the queued source media are not the same film." + detail;
 }
 
 function normalizeAudience(value: unknown): "kids" | "general" | null {
@@ -180,8 +220,18 @@ export function evaluateVideoCatalogPublication(
   if (metadata.videoGenerationRequestId !== contentId) {
     return { status: "blocked", reason: "The catalog row does not match the social queue's video generation request." };
   }
-  if (metadata.generatedVideoUrl !== queuedVideoUrl || !isTrustedMasterVideoUrl(queuedVideoUrl)) {
-    return { status: "blocked", reason: "The catalog's master URL does not match the queued source media." };
+  // One film can live on two approved hosts: the render on Cloudinary, and the archived copy on the
+  // release the media archive moved to on 2026-12-20, whose file name carries the archive's own tag on
+  // top of the render's. `masterFileIdentity` is how the publish approval already says two URLs name
+  // one file, so this check uses it too rather than comparing the strings. On 2026-12-21 the string
+  // comparison refused four due rows whose two URLs served byte-identical masters - 94b57dcc among
+  // them, 33,077,145 bytes on each host - because the catalog had been reconciled to the release and
+  // the queue row had not. The refusal names the side the archive left behind.
+  const catalogVideoUrl = typeof metadata.generatedVideoUrl === "string" ? metadata.generatedVideoUrl.trim() : "";
+  const queuedIdentity = masterFileIdentity(queuedVideoUrl);
+  const catalogIdentity = masterFileIdentity(catalogVideoUrl);
+  if (!isTrustedMasterVideoUrl(queuedVideoUrl) || !queuedIdentity || !catalogIdentity || catalogIdentity !== queuedIdentity) {
+    return { status: "blocked", reason: masterDisagreementReason(queuedVideoUrl, catalogVideoUrl) };
   }
 
   const mediaState = typeof metadata.mediaState === "string" ? metadata.mediaState.trim().toLowerCase() : "";
@@ -193,16 +243,23 @@ export function evaluateVideoCatalogPublication(
   if (!automatedVideoQa || normalizeVideoMarker(automatedVideoQa.status) !== "passed") {
     return { status: "blocked", reason: "The public video catalog does not contain a passed automated QA snapshot." };
   }
-  const expectedApprovalSnapshotHash = input.expectedApprovalSnapshotHash?.trim() ?? "";
-  if (!expectedApprovalSnapshotHash || automatedVideoQa.snapshotHash !== expectedApprovalSnapshotHash) {
-    return { status: "blocked", reason: "The catalog automated QA snapshot does not match the current generation request." };
+  if (!input.masterBytesVerified) {
+    return {
+      status: "blocked",
+      reason: "The file this row would publish is not the file the approval describes: " +
+        (input.masterBytesReason?.trim() || "no digest of it could be resolved") + ".",
+    };
   }
 
   if (audience === "kids") {
     if (normalizeVideoMarker(input.queueKidsContentQaStatus) !== "passed" || normalizeVideoMarker(metadata.kidsVideoQaStatus) !== "passed") {
       return { status: "blocked", reason: "Kids video QA is not passed in both the queue and public catalog." };
     }
-    if (!isAutomatedKidsVideoApprovalRecorded(metadata, expectedApprovalSnapshotHash)) {
+    // Bound to the hash the catalog itself records rather than one derived from the request's URL:
+    // the kids approval still has to be complete and internally consistent, and the film's identity
+    // is settled by the digest check above rather than by where the file is hosted.
+    const catalogApprovalHash = typeof metadata.approvalSnapshotHash === "string" ? metadata.approvalSnapshotHash.trim() : null;
+    if (!isAutomatedKidsVideoApprovalRecorded(metadata, catalogApprovalHash)) {
       return { status: "blocked", reason: "Kids videos require a complete automated QA approval bound to the current media fingerprint." };
     }
     if (!hasCompleteKidsVideoSeriesMetadata(metadata)) {

@@ -4,6 +4,7 @@ import { getServerEnv } from "@/lib/env";
 import { notePublishedReadFailure } from "@/lib/data/prerender-safety";
 import { buildScopedFetch, isPerItemRead } from "@/lib/build-scoped-cache";
 import {
+  CONTENT_READ_CACHE_FRESH_SECONDS,
   contentCacheScope,
   isCacheableContentPath,
   isWorkerRuntime,
@@ -132,6 +133,15 @@ type RestRequestInit = RequestInit & {
    * out without any of them being named here.
    */
   contentCache?: "public";
+  /**
+   * How long the D1 read cache may answer this read without asking the origin.
+   *
+   * Kept apart from `next.revalidate` on purpose. That value is a directive to Next, and this one
+   * is a decision about our own cache. They happen to agree today, but the cache window has to be
+   * changeable without also changing what Next is told about the same request: a Next directive
+   * that started working would change what a visitor sees, and a cache window cannot.
+   */
+  contentCacheTtlSeconds?: number;
 };
 
 function isRetryableTransportError(error: unknown): boolean {
@@ -291,7 +301,7 @@ function cacheableReadScope(
   return contentCacheScope(init, apiKey, { serviceKey, anonKey });
 }
 
-const CONTENT_READ_CACHE_DEFAULT_TTL_SECONDS = 900;
+const CONTENT_READ_CACHE_DEFAULT_TTL_SECONDS = CONTENT_READ_CACHE_FRESH_SECONDS;
 
 /**
  * Read through the D1 cache, and serve the last good body when the origin refuses.
@@ -309,7 +319,10 @@ async function cachedContentRead<T>(
   const env = await workerBindings();
   if (!env) return restRequestUncached<T>(path, init, apiKey);
 
-  const ttlSeconds = init.next?.revalidate ?? CONTENT_READ_CACHE_DEFAULT_TTL_SECONDS;
+  const ttlSeconds =
+    init.contentCacheTtlSeconds ??
+    init.next?.revalidate ??
+    CONTENT_READ_CACHE_DEFAULT_TTL_SECONDS;
   const version = (await readD1CacheVersion(env)) ?? "no-version";
   const key = `content-read|v${version}|${scope}|${path}`;
 
@@ -493,6 +506,7 @@ export const supabaseServerContentRequest = <T>(
         next: { revalidate: 900 },
         ...init,
         contentCache: "public",
+        contentCacheTtlSeconds: CONTENT_READ_CACHE_FRESH_SECONDS,
       },
       anonKey,
     );
@@ -506,6 +520,10 @@ export const supabaseServerContentRequest = <T>(
       // The opt-in for the D1 read cache, set here and nowhere else: this wrapper is the public
       // corpus read, and a caller's own init cannot take the marker away or give it to another.
       contentCache: "public",
+      // The cache window, deliberately separate from the Next directive above. One hour, and the
+      // argument for it is in content-read-cache-d1.ts next to the constant: it is the shortest
+      // window that does not reopen the uncached hole the write floor leaves behind it.
+      contentCacheTtlSeconds: CONTENT_READ_CACHE_FRESH_SECONDS,
     },
     serviceKey,
   );

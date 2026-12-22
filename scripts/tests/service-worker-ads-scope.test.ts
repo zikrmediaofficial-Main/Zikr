@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { runInNewContext } from "node:vm";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 
 import { getServiceWorkerScriptUrl } from "../../src/lib/ads/runtime-policy";
 import { PRODUCTION_URL } from "../../src/lib/site";
@@ -89,16 +90,16 @@ assert.ok(
 assert.ok(worker.includes("if (isCanonicalWebWorker) return;"));
 assert.ok(worker.includes("await purgeDisabledAdvertisingMarkup()"));
 
-const register = readFileSync("src/components/layout/service-worker-register.tsx", "utf8");
+const register = stripComments(readFileSync("src/components/layout/service-worker-register.tsx", "utf8"));
 assert.match(
   register,
   /registration\.update\(\)\.catch\(/,
   "periodic service-worker update failures must be handled rather than becoming unhandled rejections",
 );
-const webAdsRuntime = readFileSync("src/components/layout/web-advertising-runtime.tsx", "utf8");
-const adsenseSlot = readFileSync("src/components/layout/adsense-slot.tsx", "utf8");
-const searchConsoleVerifier = readFileSync("scripts/verify-google-search-console.mjs", "utf8");
-const consentModeVerifier = readFileSync("scripts/verify-consent-mode.mjs", "utf8");
+const webAdsRuntime = stripComments(readFileSync("src/components/layout/web-advertising-runtime.tsx", "utf8"));
+const adsenseSlot = stripComments(readFileSync("src/components/layout/adsense-slot.tsx", "utf8"));
+const searchConsoleVerifier = stripComments(readFileSync("scripts/verify-google-search-console.mjs", "utf8"));
+const consentModeVerifier = stripComments(readFileSync("scripts/verify-consent-mode.mjs", "utf8"));
 assert.ok(
   consentModeVerifier.includes("if (!isCanonicalProductionOrigin())"),
   "Consent Mode verification must require the exact canonical origin before analytics injection",
@@ -115,7 +116,7 @@ assert.ok(
   !searchConsoleVerifier.includes("isCanonicalProductionHost"),
   "Search Console verification must not regress to hostname-only advertising checks",
 );
-const runtimeEffects = readFileSync("src/components/layout/runtime-effects.tsx", "utf8");
+const runtimeEffects = stripComments(readFileSync("src/components/layout/runtime-effects.tsx", "utf8"));
 assert.ok(
   runtimeEffects.includes("window.location.origin === new URL(PRODUCTION_URL).origin"),
   "deferred AdSense scripts must require the exact canonical HTTPS origin, including its port",
@@ -124,7 +125,7 @@ assert.ok(
   !runtimeEffects.includes("window.location.hostname"),
   "deferred AdSense scripts must not use a hostname-only production gate",
 );
-const integrityVerifier = readFileSync("scripts/verify-project-integrity.mjs", "utf8");
+const integrityVerifier = stripComments(readFileSync("scripts/verify-project-integrity.mjs", "utf8"));
 assert.ok(
   integrityVerifier.includes("'window.location.origin'"),
   "project integrity must verify the origin-aware service-worker registration",
@@ -143,7 +144,7 @@ assert.ok(webAdsRuntime.includes("window.location.origin === new URL(PRODUCTION_
 assert.ok(adsenseSlot.includes("window.location.origin === new URL(PRODUCTION_URL).origin"));
 
 
-const rootLayout = readFileSync("src/components/layout/root-document.tsx", "utf8");
+const rootLayout = stripComments(readFileSync("src/components/layout/root-document.tsx", "utf8"));
 assert.ok(
   !rootLayout.includes('name="google-adsense-account"') &&
     !rootLayout.includes("google-consent-mode-default") &&

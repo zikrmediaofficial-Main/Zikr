@@ -22,6 +22,8 @@ import { assertNarrationFitsAutoCeiling } from './render-duration';
 import { resolveVideoRequestAudience } from './video-audience-visibility';
 import { sourceHash, videoContentHash } from '../providers/content-hash';
 import { filmContentHash } from '../providers/film-content-hash';
+import { recitationDeclarationForWrite } from "./recitation-approval";
+import { ServiceError } from "@/lib/types/common";
 import { resolveFilmIdentity } from './film-identity';
 import { assertNoDuplicateFilm, DuplicateFilmError } from './film-duplicate-guard';
 import { CURRENT_VIDEO_RENDERER_VERSION } from './video-template-version';
@@ -126,6 +128,18 @@ export type VideoGenerationRequestWriteOptions = {
   status?: string;
   videoUrl?: string | null;
   provider?: string | null;
+  /**
+   * The row's idempotency key. Written only when a caller has one: the column has a partial unique
+   * index, so a retry with the same key is a no-op at the database rather than a second row. The
+   * scheduled automation writes its own key and keeps writing it itself.
+   */
+  automationKey?: string | null;
+  /**
+   * The film's target length in seconds. Omitted by every existing caller, which is why the column is
+   * left alone unless a number is passed: the worker falls back to its own target when `duration` is
+   * absent, and that fallback is the behaviour that was there before this option existed.
+   */
+  durationSeconds?: number | null;
   /** False: write the content exactly as given, with no template version and no derived hashes. */
   deriveMeasurements?: boolean;
   /**
@@ -196,6 +210,16 @@ export async function createVideoGenerationRequest(data: {
       };
     }
 
+    // The row must be able to state its recitation before it exists, which is what the database's
+    // before-insert guard checks. A writer that declares no audio writes hasRecitation: false; a
+    // writer that declares audio and no source is refused here, in the writer, rather than by the
+    // database with a message that cannot name the caller's own fields.
+    const recitation = recitationDeclarationForWrite(content);
+    if ("refused" in recitation) {
+      throw new ServiceError(recitation.refused, "RECITATION_SOURCE_REQUIRED", 422);
+    }
+    content = recitation.content;
+
     // A script that cannot render is refused here, in the form that wrote it, with the message the
     // render would have given - not hours later in a failed row. The ceiling itself is unchanged.
     assertNarrationFitsAutoCeiling(text);
@@ -230,6 +254,8 @@ export async function createVideoGenerationRequest(data: {
             : {}),
           ...(options.videoUrl ? { video_url: options.videoUrl } : {}),
           ...(options.provider ? { provider: options.provider } : {}),
+          ...(options.automationKey ? { automation_key: options.automationKey } : {}),
+          ...(Number(options.durationSeconds) > 0 ? { duration: Math.round(Number(options.durationSeconds)) } : {}),
           status: options.status ?? 'pending',
           error_message: null,
           error_details: null,

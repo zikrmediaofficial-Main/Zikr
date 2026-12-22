@@ -17,12 +17,22 @@
 import { writeFileSync } from "node:fs";
 import { processScheduledContent } from "./content-publishing";
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
+import { queueStoreMode, registerQueueBackend } from "../../src/lib/queue-d1/client";
 
 const PUBLISHED_ITEMS_FILE = process.env.PUBLISHED_ITEMS_FILE ?? "/tmp/published-items.json";
 const configured = Number(process.env.CONTENT_PUBLISH_BATCH_SIZE ?? "20");
 const batchSize = Number.isFinite(configured) ? Math.max(1, Math.min(50, Math.floor(configured))) : 20;
 
 async function main() {
+  // This entry point runs on its own, so it never passes through run-background-jobs.ts and would
+  // otherwise answer every queue call over REST - which is 402 for as long as the project is over
+  // its egress quota. The runner registers the driver the same way; the import stays dynamic and
+  // Node-only so `pg` never enters the Worker bundle that OpenNext compiles from this source tree.
+  if (queueStoreMode() === "postgres") {
+    const { pgRequest, pgExactCount } = await import("../../src/lib/queue-pg/client");
+    registerQueueBackend({ request: pgRequest, exactCount: pgExactCount });
+    console.log("[publish-site-content] Queue backend: postgres (direct connection, registered by the publisher).");
+  }
   const result: { claimed: number; published: number; publishedItems?: Array<{ table: string; id: string }>; error?: string } = await processScheduledContent(batchSize);
   console.log("[publish-site-content] " + JSON.stringify({ batchSize, ...result }));
   // The purge step reads this: a count cannot be turned into a path, a row can.

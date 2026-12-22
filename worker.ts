@@ -18,12 +18,74 @@ import { isAllowedHost, parseAllowedHosts } from "./src/lib/host-guard";
 import { cacheablePublicPath, cacheTtlSeconds, carriesReaderIdentity } from "./src/lib/worker-cache-policy";
 import { handleQueueRequest } from "./src/lib/queue-gateway";
 import { readD1CacheVersion } from "./src/lib/cache-version-d1";
+import { cacheToken, usableCommit } from "./src/lib/worker-cache-token";
+import { storePageUnlessUnavailable } from "./src/lib/worker-cache-store";
+import { hadithFallbackHealth } from "./src/features/hadith/services/hadith-fallback-health";
+import { BUILD_COMMIT } from "./src/lib/build-commit.generated";
+
+const HEALTH_PATH = "/api/health";
 
 const NOT_FOUND = () =>
   new Response("Not found", {
     status: 404,
     headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },
   });
+
+/**
+ * /api/health, answered here instead of by Next.
+ *
+ * The route is the cheapest thing on the site - three env reads, a counter read and a date - and it
+ * was the only thing in a six-read sample that returned 1102 while every public page answered 200 in
+ * under 150ms. The reason is not that the route is expensive: it is that it is the only one that
+ * always runs the runtime. worker-cache-policy never considers /api cacheable and the route sets
+ * `no-store`, so every poll pays a full OpenNext render for a body of about 300 bytes, while every
+ * public page is answered from the cache in front of the render. Paying the whole runtime for a
+ * constant is what the CPU budget cannot afford, so the constant is answered before the runtime.
+ *
+ * The body is byte-for-byte the shape `src/app/api/health/route.ts` returns, because seven workflows
+ * parse it: site-health, postdeploy-load-check, verify-deployed-commit, release-finalization,
+ * hadith-text-guard, verify-public-routes-dead-database and rebuild-after-publish. That route stays
+ * in place for `next dev`, where this Worker is not in the path, and a test asserts the two agree.
+ */
+function healthResponse(env: Record<string, unknown>): Response {
+  const fromEnv = (name: string): string | null => {
+    const fromBindings = env[name];
+    if (typeof fromBindings === "string" && fromBindings) return fromBindings;
+    const fromProcess = process.env[name];
+    return typeof fromProcess === "string" && fromProcess ? fromProcess : null;
+  };
+  // The runtime is Cloudflare Workers, so VERCEL_ENV is absent and NODE_ENV would say "production"
+  // for a runtime that is not Vercel at all. Report what can be detected and let env say the rest.
+  const userAgent = typeof navigator !== "undefined" ? navigator.userAgent : "";
+  const runtime: "cloudflare-workers" | "vercel" | "node" =
+    userAgent === "Cloudflare-Workers" ? "cloudflare-workers" : process.env.VERCEL_ENV ? "vercel" : "node";
+  // Not from an env binding: wrangler compiles this file, so it never sees what Next inlined, and
+  // the Worker's ZIKR_COMMIT_SHA secret went stale and reported a commit 250 behind the code it was
+  // serving. The value comes from the build, through a module both surfaces import.
+  const commit = BUILD_COMMIT || null;
+
+  return new Response(
+    JSON.stringify({
+      ok: true,
+      service: "zikr",
+      runtime,
+      // "unknown" is honest; "local" and "production" were both guesses.
+      commit: commit ?? "unknown",
+      environment: fromEnv("VERCEL_ENV") ?? (runtime === "cloudflare-workers" ? "cloudflare-workers" : (process.env.NODE_ENV ?? "unknown")),
+      // A snapshot fallback is a database fault absorbed by a copy. The counters are module state, so
+      // they are one isolate's numbers and read 0 on any isolate that has just started - which is why
+      // the scope is stated in the body rather than left for a reader to assume they are site totals.
+      hadithFallback: { ...hadithFallbackHealth(), scope: "this isolate only" },
+      generatedAt: new Date().toISOString(),
+    }),
+    {
+      headers: {
+        "content-type": "application/json",
+        "Cache-Control": "no-store, max-age=0",
+      },
+    },
+  );
+}
 
 /**
  * The public detail routes are the expensive ones and they are the ones a scraper asks for
@@ -50,17 +112,35 @@ const NOT_FOUND = () =>
 /**
  * The cache key carries a version token, so every entry can be retired at once by changing
  * one value. A 24-hour entry that cannot be purged is wrong in a way nobody reports: the
- * page is simply stale and the reader assumes the site is. Publishing bumps the token; the
- * TTL is the backstop, not the mechanism.
+ * page is simply stale and the reader assumes the site is. The TTL is the backstop, not the
+ * mechanism.
  *
- * The token is a number in public.content_cache_version, not a secret. The purge route that
- * used to be the invalidation story needed CACHE_PURGE_SECRET, which the Worker has and the
- * repository does not, so it was never called and the TTL was the only expiry in practice.
- * A row the publisher can bump with the service role needs no secret to distribute.
+ * The token has three components and each retires a different thing: this static base, the
+ * build's commit (a deploy), and the row in public.content_cache_version (a publish). The row is
+ * a number, not a secret. The purge route that used to be the invalidation story needed
+ * CACHE_PURGE_SECRET, which the Worker has and the repository does not, so it was never called
+ * and the TTL was the only expiry in practice. A row the publisher can bump with the service
+ * role needs no secret to distribute; the commit needs nothing at all, because it is the build.
  */
 function staticCacheVersion(env: Record<string, unknown>): string {
   const raw = env.CACHE_VERSION;
   return typeof raw === "string" && /^[A-Za-z0-9._-]{1,32}$/.test(raw) ? raw : "1";
+}
+
+/**
+ * The commit this build was made from, as a cache-key component.
+ *
+ * The same value /api/health reports, read from the generated module, so the key and the health
+ * surface cannot disagree about which build is live. A deploy is new code in a new isolate, so
+ * the commit alone retires every entry a deploy could have made stale, with no read and no bump:
+ * the one rotation mechanism that cannot answer 402.
+ *
+ * The generator writes "" when it cannot tell what it is building from (no ZIKR_COMMIT_SHA, no
+ * GITHUB_SHA, no git HEAD). cacheVersion says so out loud in that case, because an empty component
+ * that quietly collapsed the token back to the static base is this defect a third time.
+ */
+function staticCommitToken(): string | null {
+  return usableCommit(BUILD_COMMIT);
 }
 
 /** How long one isolate may reuse the version it read. A bump lands within this window. */
@@ -96,25 +176,35 @@ async function readDatabaseCacheVersion(env: Record<string, unknown>): Promise<s
 }
 
 /**
- * The token the cache key uses: the static var plus the row's value.
+ * The token the cache key uses: the static base, the build's commit, and the row's value.
  *
- * Falling back to the static token keeps pages serving when the read fails, but it is said
- * out loud every time: a version read that has been failing for an hour is a cache that
- * quietly stopped invalidating, and an invisible fallback is how the TTL became the only
- * invalidation story in the first place.
+ * Falling back keeps pages serving when the read fails, but it is said out loud every time, with
+ * the token it used: a version read that has been failing for an hour is a cache that quietly
+ * stopped invalidating, and an invisible fallback is how the TTL became the only invalidation
+ * story in the first place. The fallback is the build part alone, so it stays specific to this
+ * build - printing it is also how the next reader tells a build-commit key ("1.4f2a9c1") from the
+ * old static one ("1").
  */
 async function cacheVersion(env: Record<string, unknown>): Promise<string> {
   const base = staticCacheVersion(env);
+  const commit = staticCommitToken();
   const now = Date.now();
   if (versionMemo && now - versionMemo.readAt < VERSION_READ_TTL_MS) return versionMemo.token;
   const database = await readDatabaseCacheVersion(env);
-  if (database === null) {
-    console.error("[cache] falling back to the static cache token: a publish will not retire cached pages until the version read recovers");
-    return base;
+  const parts = cacheToken(base, commit, database);
+  if (parts.commit === null) {
+    console.error(
+      `[cache] this build cannot name its commit, so the cache key uses the static base "${parts.build}" alone: every build without a commit shares that key space, and a deploy will not retire these pages`,
+    );
   }
-  const token = `${base}.${database}`;
-  versionMemo = { token, readAt: now };
-  return token;
+  if (database === null) {
+    console.error(
+      `[cache] falling back to the build cache token "${parts.build}": a publish will not retire cached pages until the version read recovers`,
+    );
+    return parts.token;
+  }
+  versionMemo = { token: parts.token, readAt: now };
+  return parts.token;
 }
 
 function cacheKeyFor(url: URL, version: string): Request {
@@ -157,11 +247,11 @@ function storable(response: Response): boolean {
   return true;
 }
 
-function forStorage(response: Response, pathname: string): Response {
+function forStorage(response: Response, pathname: string, ttlSeconds?: number): Response {
   const headers = new Headers(response.headers);
   headers.delete("set-cookie");
   headers.delete("age");
-  headers.set("cache-control", `public, max-age=${cacheTtlSeconds(pathname)}`);
+  headers.set("cache-control", `public, max-age=${ttlSeconds ?? cacheTtlSeconds(pathname)}`);
   headers.set("x-zikr-cache", "miss");
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
@@ -192,8 +282,7 @@ async function servePublicWithCache(
   // The body can only be read once: store a copy and hand the original to the reader.
   const copy = response.clone();
   ctx.waitUntil(
-    cache
-      .put(key, forStorage(copy, url.pathname))
+    storePageUnlessUnavailable(cache, key, copy, (stored, ttlSeconds) => forStorage(stored, url.pathname, ttlSeconds))
       .catch(() => {
         // A refused put leaves the page unrendered nowhere and the reader unaffected.
       }),
@@ -330,7 +419,10 @@ async function handleQueue(request: Request, env: Record<string, unknown>): Prom
  * The level here is console.error only because that change was already made and is harmless; it
  * is not what made the probe visible.
  */
-const API_PROBE_UNTIL = Date.parse("2026-12-20T14:00:00Z");
+// Re-armed 2026-12-21 12:40Z after it lapsed: the window closed on the 20th at 14:00Z, so the 1102s
+// recorded on the 21st were unattributed by construction rather than because nobody looked. This
+// window ends on its own, as the comment above requires.
+const API_PROBE_UNTIL = Date.parse("2026-12-21T18:00:00Z");
 const API_PROBE_SAMPLE = 0.1;
 
 /**
@@ -383,6 +475,8 @@ export default {
       return response;
     };
 
+    // Before everything that renders: this body is a constant and must not cost a render.
+    if (url.pathname === HEALTH_PATH && request.method === "GET") return finish(healthResponse(env));
     if (url.pathname === PURGE_PATH) return finish(await handlePurge(request, url, env));
     if (url.pathname === QUEUE_PATH) return finish(await handleQueue(request, env));
 

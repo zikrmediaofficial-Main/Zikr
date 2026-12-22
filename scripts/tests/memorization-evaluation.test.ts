@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import { resolve } from "node:path";
 import {
   MAX_MEMORIZATION_AUDIO_BYTES,
@@ -86,7 +87,7 @@ assert.equal(getTrustedClientAddress(" 203.0.113.7 ", "198.51.100.1, 10.0.0.1"),
 assert.equal(getTrustedClientAddress(null, "198.51.100.1, 10.0.0.1"), "10.0.0.1");
 assert.equal(getTrustedClientAddress(null, null), "unknown");
 
-const read = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8");
+const read = (path: string) => stripComments(readFileSync(resolve(process.cwd(), path), "utf8"));
 const actionSource = read("src/app/(ar)/wird/memorization/actions.ts");
 const recorderSource = read("src/app/(ar)/wird/memorization/voice-recorder.tsx");
 const pageSource = read("src/app/(ar)/wird/memorization/page.tsx");

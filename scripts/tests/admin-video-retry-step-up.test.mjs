@@ -2,7 +2,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 
-const read = (path) => readFileSync(path, "utf8");
+import { stripComments } from "../lib/source-code.mjs";
+
+// Comments out before anything is asserted. Every check below asks whether the route DOES the
+// thing, and a route that merely writes about it - a comment above a disabled call, a doc line
+// naming the permission - used to answer yes. Proved on 2026-12-21 by commenting out the real
+// `requireAdminApi('kids.manage')` call: the file stayed green.
+const read = (path) => stripComments(readFileSync(path, "utf8"));
 const route = read("src/app/api/admin/videos/[id]/retry/route.ts");
 const legacyRetryRoute = read("src/app/api/admin/videos/[id]/route.ts");
 const client = read("src/features/admin/video-requests/components/admin-video-requests-client.tsx");
@@ -30,8 +36,8 @@ assert.match(
   /requireAdminStepUpApi\(['"]video\.manage['"],\s*['"]\/admin\/video\/requests['"]\)/,
   "re-queuing a failed video generation request must require video.manage plus configured MFA step-up",
 );
-assert.match(route, /requireAdminApi\(['"]kids\.manage['"]\)/,
-  "retrying a Kids generation request must additionally require kids.manage");
+assert.match(route, /profilePermission\(auth\.profile,\s*['"]kids\.manage['"]\)/,
+  "retrying a Kids generation request must additionally require kids.manage, derived from the profile the step-up already resolved rather than a second resolution");
 assert.match(route, /resolveVideoRequestAudience\(current\.content\)/,
   "retry authorization must classify the stored request content, including legacy Kids markers");
 assert.match(route, /kidsAuth\.profile\.id !== auth\.profile\.id/,
@@ -40,8 +46,8 @@ assert.match(route, /select=status,content,updated_at/,
   "retry authorization must read the exact audience and row revision before mutation");
 assert.match(route, /updateVideoRequestStatus\(id, 'pending', undefined, 'failed', current\.updated_at\)/,
   "retry must compare-and-set the same revision used for Kids authorization");
-assert.match(legacyRetryRoute, /requireAdminApi\('kids\.manage'\)/,
-  "the legacy PATCH retry endpoint must enforce the same Kids permission");
+assert.match(legacyRetryRoute, /profilePermission\(auth\.profile,\s*['"]kids\.manage['"]\)/,
+  "the legacy PATCH retry endpoint must enforce the same Kids permission from the profile it already resolved");
 assert.match(legacyRetryRoute, /resolveVideoRequestAudience\(current\.content\)/,
   "the legacy PATCH retry endpoint must classify the stored request audience");
 assert.match(legacyRetryRoute, /kidsAuth\.profile\.id !== auth\.profile\.id/,

@@ -73,6 +73,8 @@ const behindModal = boxes.length - measured.length;
 
 const results = [];
 const disabledResults = [];
+const noGlyph = [];
+const skipped = [];
 let failures = 0;
 let disabledFailures = 0;
 for (const box of measured) {
@@ -80,6 +82,20 @@ for (const box of measured) {
   if (!sample) {
     console.error(`[contrast:admin] ${box.label}: the box falls outside the image, so it was not measured`);
     failures += 1;
+    continue;
+  }
+  // An element invisible on purpose is not a contrast subject, and the skip is printed rather than
+  // applied in silence, so the next reader can see what was left out and disagree with it.
+  if ((box.w ?? 0) <= 2 || (box.h ?? 0) <= 2) {
+    skipped.push({ label: box.label, reason: `box is ${box.w}x${box.h}, too small to hold a reading` });
+    continue;
+  }
+  if (sample.noGlyph) {
+    // The sampler found no ink in the box. That is not a pass and not a failure: it is a refusal,
+    // and it is never recorded. Printing it is the point - a silent skip and a silent pass look
+    // the same in a baseline.
+    noGlyph.push({ label: box.label, text: box.text ?? "", bg: sample.bg });
+    console.log(`[contrast:admin] NO-GLYPH  ${box.label}${box.text ? ` «${String(box.text).slice(0, 40)}»` : ""}  the box holds one colour rgb(${sample.bg.join(",")}); nothing was measured`);
     continue;
   }
   const ratio = Number(sample.ratio.toFixed(2));
@@ -95,6 +111,17 @@ for (const box of measured) {
   }
 }
 
+const refusals = noGlyph.length + skipped.length;
+const refusalSummary = refusals > 0
+  ? `; ${noGlyph.length} box(es) held no glyph and were not measured, ${skipped.length} were too small to hold a reading`
+  : "";
+// A capture where nothing could be read is not a passing page: it is a capture that measured
+// nothing, and reporting it as ok would be the absence-as-a-measurement mistake one level up.
+if (results.length === 0 && disabledResults.length === 0) {
+  console.error(`[contrast:admin] REFUSED: no box on ${PAGE || "the page"} could be measured (${refusals} refused)${refusalSummary}`);
+  process.exit(1);
+}
+
 if (JSON_OUT) {
   writeFileSync(
     JSON_OUT,
@@ -103,6 +130,7 @@ if (JSON_OUT) {
         floor: FLOOR,
         note:
           "Measured from a signed-in screenshot with scripts/contrast-admin-check.mjs, which uses the same measurement as contrast-sweep.mjs. The sweep cannot reach these pages until it can carry a session.",
+        refusals: { [PAGE || "unknown"]: { noGlyph: noGlyph.length, tooSmall: skipped.length } },
         pages: { ...(JSON_OUT.includes("baseline") ? readExisting(JSON_OUT) : {}), [PAGE || "unknown"]: results },
       },
       null,
@@ -136,6 +164,7 @@ if (JSON_OUT) {
         disabledFloor: DISABLED_AT,
         note:
           "Measured from a signed-in screenshot with scripts/contrast-admin-check.mjs. Enabled elements must reach `floor`; disabled controls are measured separately against `disabledFloor` because WCAG 1.4.3 exempts inactive components, and the earlier version of this script skipped them entirely.",
+        refusals: { [PAGE || "unknown"]: { noGlyph: noGlyph.length, tooSmall: skipped.length } },
         pages: { ...(JSON_OUT.includes("baseline") ? readExisting(JSON_OUT) : {}), [PAGE || "unknown"]: results },
         disabledPages: { [PAGE || "unknown"]: disabledResults },
       },
@@ -156,4 +185,4 @@ if (disabledFailures > 0) {
   );
   process.exit(1);
 }
-console.log(`[contrast:admin rules v${MEASUREMENT_RULES_VERSION}] ok: ${results.length} elements on ${PAGE || "the page"} at or above ${FLOOR}:1; ${disabledSummary}${behindSummary}`);
+console.log(`[contrast:admin rules v${MEASUREMENT_RULES_VERSION}] ok: ${results.length} elements on ${PAGE || "the page"} at or above ${FLOOR}:1; ${disabledSummary}${behindSummary}${refusalSummary}`);

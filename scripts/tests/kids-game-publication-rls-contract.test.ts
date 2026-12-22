@@ -1,14 +1,15 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments, stripSqlComments } from "../lib/source-code.mjs";
 
-const levelsMigration = readFileSync(
+const levelsMigration = stripSqlComments(readFileSync(
   "supabase/migrations/20261111040000_kids_game_levels_require_published_game.sql",
   "utf8",
-);
-const questionsMigration = readFileSync(
+));
+const questionsMigration = stripSqlComments(readFileSync(
   "supabase/migrations/20261111170000_kids_game_questions_require_published_parent.sql",
   "utf8",
-);
+));
 const integrationSetup = readFileSync(
   "scripts/tests/kids-game-levels-rls.integration-setup.sql",
   "utf8",
@@ -17,10 +18,10 @@ const integrationTest = readFileSync(
   "scripts/tests/kids-game-levels-rls.integration.sql",
   "utf8",
 );
-const integrationRunner = readFileSync(
+const integrationRunner = stripComments(readFileSync(
   "scripts/tests/kids-game-levels-rls.integration.sh",
   "utf8",
-);
+));
 
 assert.match(
   levelsMigration,

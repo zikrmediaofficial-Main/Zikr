@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 
-const stats = readFileSync("src/features/content/services/stats.ts", "utf8");
-const hadithService = readFileSync("src/features/hadith/services/hadith.ts", "utf8");
+const stats = stripComments(readFileSync("src/features/content/services/stats.ts", "utf8"));
+const hadithService = stripComments(readFileSync("src/features/hadith/services/hadith.ts", "utf8"));
 
 assert.match(
   stats,

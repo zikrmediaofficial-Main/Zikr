@@ -163,6 +163,20 @@ export function buildReport(registry, usage = null) {
       fallback: service.fallback ?? "",
       source: service.source,
       status: service.status ?? "active",
+      // What this number measured, in the collector's own words: "UTC day 2026-12-20",
+      // "measured live", "summed across buckets". Without it a reader cannot tell a
+      // figure about yesterday from a figure about today.
+      note: typeof entry === "object" && entry !== null ? entry.note ?? null : null,
+      // Why a row has no number. An unknown row in a budget guard is a row nobody is measuring,
+      // and 23 unknowns out of 28 is most of the instrument. The reason travels with the row so
+      // the summary can say it instead of leaving it to whoever counts the tally.
+      unknownReason: used === null || used === undefined
+        ? (service.status === "planned"
+          ? "planned, not in use yet"
+          : entry === undefined
+            ? "no collector reports this metric"
+            : "the collector reported no value")
+        : null,
     };
   });
 
@@ -182,6 +196,57 @@ export function worstState(report) {
   if (report.rows.some((row) => row.state === "warn")) return "warn";
   if (report.rows.every((row) => row.state === "unknown")) return "unknown";
   return "ok";
+}
+
+/**
+ * The unknown rows, grouped by why they are unknown.
+ *
+ * A guard that judges 5 of 28 rows and prints "worst: ok" is telling a reader that the other 23
+ * are fine. They are not fine, they are unmeasured, and the difference has to be on the line a
+ * person reads rather than in a tally they would have to count.
+ */
+export function describeUnknowns(report) {
+  const unknown = report.rows.filter((row) => row.state === "unknown");
+  if (!unknown.length) return { count: 0, summary: "unknown 0 (every row was measured)", detail: null };
+  const groups = new Map();
+  for (const row of unknown) {
+    const reason = row.unknownReason ?? "no reason recorded";
+    if (!groups.has(reason)) groups.set(reason, []);
+    groups.get(reason).push(row.id);
+  }
+  const parts = [...groups.entries()]
+    .sort((left, right) => right[1].length - left[1].length)
+    .map(([reason, ids]) => `${ids.length} ${reason}`);
+  const detail = [...groups.entries()]
+    .sort((left, right) => right[1].length - left[1].length)
+    .map(([reason, ids]) => `${reason}: ${ids.join(", ")}`)
+    .join(" | ");
+  return {
+    count: unknown.length,
+    summary: `unknown ${unknown.length} of ${report.rows.length} (${parts.join("; ")})`,
+    detail,
+  };
+}
+
+/**
+ * The line printed when the guard fails a run.
+ *
+ * A failed guard has to say which day it measured. The Cloudflare figures are
+ * collected for the previous complete UTC day by construction (collect-free-tier-usage.mjs,
+ * previousUtcDay), so a release is judged on the day before it deploys, not on the
+ * day it deploys into. Without that sentence in the failure itself, a reader sees
+ * "critical" and reads it as the site being broken now.
+ */
+export function explainFailure(report) {
+  const blocking = report.rows.filter((row) => row.state === "critical");
+  const rows = blocking.length ? blocking : report.rows.filter((row) => row.state === "warn");
+  const measured = [...new Set(rows.map((row) => row.note).filter(Boolean))];
+  const names = rows.map((row) => `${row.id} at ${formatPercent(row.percent)} of ${formatNumber(row.limit)} ${row.unit}/${row.window}`);
+  return [
+    `free-tier-budget: FAILED on ${rows.length} ${blocking.length ? "critical" : "warn"} row(s): ${names.join("; ")}.`,
+    `Measured: ${measured.length ? measured.join("; ") : "the collector recorded no day"}.`,
+    "The Cloudflare figures cover the previous complete UTC day by construction (collect-free-tier-usage.mjs, previousUtcDay), so this run is judged on the day before it ran, not on the day it ran.",
+  ].join(" ");
 }
 
 /**
@@ -216,26 +281,40 @@ function formatNumber(value) {
 
 export function renderMarkdown(report) {
   const lines = [];
-  lines.push(`Recorded: ${report.recordedAt ?? "no usage recorded"} | alert at ${report.alertThresholdPercent}%`);
+  // The timestamp says when the guard ran. It used to read as the day it judged,
+  // which made a figure about the previous UTC day look like a figure about today.
+  lines.push(
+    `Guard ran: ${report.recordedAt ?? "no usage recorded"} (when this check ran, not the day it measured) | alert at ${report.alertThresholdPercent}%`,
+  );
   lines.push("");
-  lines.push("| Service | Plan | Used | Limit | Used % | State | Fallback |");
-  lines.push("| --- | --- | --- | --- | --- | --- | --- |");
+  lines.push("| Service | Plan | Measured | Used | Limit | Used % | State | Fallback |");
+  lines.push("| --- | --- | --- | --- | --- | --- | --- | --- |");
   for (const row of report.rows) {
     lines.push(
-      `| ${row.name} | ${row.plan} | ${formatNumber(row.used)} ${row.unit} | ${formatNumber(row.limit)} ${row.unit} / ${row.window} | ${formatPercent(row.percent)} | ${row.state} | ${row.fallback} |`,
+      `| ${row.name} | ${row.plan} | ${row.note ?? "—"} | ${formatNumber(row.used)} ${row.unit} | ${formatNumber(row.limit)} ${row.unit} / ${row.window} | ${formatPercent(row.percent)} | ${row.state} | ${row.fallback} |`,
     );
+  }
+  // The unmeasured rows are named under the table, because a reader who sees "critical" and a
+  // tally of unknowns cannot tell that most of the table was blank.
+  const unknowns = describeUnknowns(report);
+  if (unknowns.count) {
+    lines.push("");
+    lines.push(`**${unknowns.summary}**`);
+    if (unknowns.detail) lines.push("");
+    if (unknowns.detail) lines.push(`Unmeasured - ${unknowns.detail}`);
   }
   return lines.join("\n");
 }
 
 export function renderTable(report) {
-  const header = ["SERVICE", "USED", "LIMIT", "USED%", "STATE"];
+  const header = ["SERVICE", "USED", "LIMIT", "USED%", "STATE", "MEASURED"];
   const body = report.rows.map((row) => [
     row.id,
     `${formatNumber(row.used)}`,
     `${formatNumber(row.limit)}/${row.window}`,
     formatPercent(row.percent),
     row.state,
+    row.note ?? "—",
   ]);
   const widths = header.map((cell, index) => Math.max(cell.length, ...body.map((line) => line[index].length)));
   const line = (cells) => cells.map((cell, index) => cell.padEnd(widths[index])).join("  ").trimEnd();
@@ -316,12 +395,18 @@ function main(argv) {
     } else {
       process.stdout.write(`${renderTable(report)}\n`);
       const worst = worstState(report);
-      process.stdout.write(`\nworst: ${worst} | ok ${report.counts.ok ?? 0} | warn ${report.counts.warn ?? 0} | critical ${report.counts.critical ?? 0} | unknown ${report.counts.unknown ?? 0}\n`);
+      const unknowns = describeUnknowns(report);
+      process.stdout.write(`\nworst: ${worst} | ok ${report.counts.ok ?? 0} | warn ${report.counts.warn ?? 0} | critical ${report.counts.critical ?? 0} | ${unknowns.summary}\n`);
+      if (unknowns.detail) process.stdout.write(`unmeasured: ${unknowns.detail}\n`);
     }
 
     const worst = worstState(report);
-    if (options.failOn === "warn" && (worst === "warn" || worst === "critical")) return 2;
-    if (options.failOn === "critical" && worst === "critical") return 2;
+    const failsOnWarn = options.failOn === "warn" && (worst === "warn" || worst === "critical");
+    const failsOnCritical = options.failOn === "critical" && worst === "critical";
+    if (failsOnWarn || failsOnCritical) {
+      console.error(explainFailure(report));
+      return 2;
+    }
     return 0;
   } catch (error) {
     console.error(`free-tier-budget: ${error.message}`);

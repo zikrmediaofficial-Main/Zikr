@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 
 /**
  * The end-card rule, pinned where it is enforced now: the renderer's own output.
@@ -111,15 +112,15 @@ assert.ok(!CTA_WORD.test(renderer), "a promo plan may not carry a call to action
 //    a regression that brought one back would be a second way to produce a film that breaks the rule.
 assert.equal(existsSync("src/features/videos/data/promotional-video-campaign.ts"), false,
   "the promo concept set is removed, not switched off");
-const worker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
+const worker = stripComments(readFileSync("scripts/jobs/template-video-automation.ts", "utf8"));
 for (const gone of ["promoCta", "campaignCtaPath", "seedWeeklyPromotionalVideoRequests", "marketing_promo"]) {
   assert.ok(!worker.includes(gone), `the video worker must not seed or caption a promo: found ${gone}`);
 }
-const studio = readFileSync("src/features/admin/video-studio/components/advanced-video-generators.tsx", "utf8");
+const studio = stripComments(readFileSync("src/features/admin/video-studio/components/advanced-video-generators.tsx", "utf8"));
 assert.ok(studio.includes("RenderPromoButton"), "the studio's promo panel must press the renderer's own control");
 assert.ok(studio.includes("promo-library.json"), "the studio's promo panel reads the library manifest, not a concept list");
 assert.ok(!studio.includes('workflow: "promo-campaign"'), "the studio must not build a promo request from a concept");
-const createRoute = readFileSync("src/app/api/admin/videos/create/route.ts", "utf8");
+const createRoute = stripComments(readFileSync("src/app/api/admin/videos/create/route.ts", "utf8"));
 assert.ok(createRoute.includes("promo_rendered_from_library"),
   "the create route must refuse the removed promo request shape and name the library instead");
 

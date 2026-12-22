@@ -93,14 +93,23 @@ assert.equal(first, second, "concurrent calls must share one validated offline s
 assert.equal(reads, 1, "the large local corpus must be read and normalized once per process");
 
 const service = readFileSync("src/features/hadith/services/hadith.ts", "utf8");
-assert.match(service, /if \(dbBooks === null\)\s*\{\s*const offline = await getOfflineHadithBookPage/,
-  "a failed database lookup must use the local published snapshot before the external provider");
-assert.match(service, /if \(dbBooks === null\)\s*\{\s*const offline = await getOfflineHadithByNumber/,
-  "a failed single-hadith lookup must use the local published snapshot");
+assert.match(service, /if \(dbBooks === null\) \{\s*const mirrored = await mirroredBookPage\(clean, page, limit, locale\);\s*if \(mirrored\) return mirrored;\s*const offline = await getOfflineHadithBookPageForFallback\(clean, page, limit, locale\);\s*if \(offline\) return offline;\s*throw hadithUnavailable\(clean\);/,
+  "a failed book-page read goes to the D1 mirror, then the snapshot, then an honest 503 - never the network");
+assert.match(service, /const mirrored = numeric === null \? null : await readMirrorHadith\(book, numeric\);\s*if \(mirrored\) return mapMirrorHadith\(mirrored, book\);\s*const offline = numeric === null \? null : await getOfflineHadithByNumber\(book, numeric\);/,
+  "a failed single-hadith lookup reads the D1 mirror before parsing the snapshot, and the snapshot before failing");
+// The snapshot keys a row by Number(hadith_number), so it can answer a numeric number and cannot
+// answer a lettered one (969b). A lettered number therefore skips the snapshot and the mirror - both
+// address an integer - instead of being served the row its integer part happens to name.
+assert.match(service, /numeric === null \? null : await getOfflineHadithByNumber\(book, numeric\)/,
+  "a failed single-hadith lookup must use the local published snapshot, for a number the snapshot can address");
 assert.match(service, /const offlineMatches = await searchOfflineHadith\(q\)/,
   "hadith search must use the local corpus after an actual backend failure");
-assert.match(service, /if \(!shouldFallbackToExternalHadith\(dbHadiths\)\)[\s\S]*?dbHadiths\.map\(mapDbHadith\)/,
+assert.match(service, /if \(dbHadiths\) \{[\s\S]*?dbHadiths\.map\(mapDbHadith\)/,
   "a successful empty published-only database search must remain authoritative");
+// The provider is gone from every request path. It was the CPU bomb: a 402 from the gateway was
+// treated as a reason to call it, and one search could make four of those calls.
+assert.doesNotMatch(service, /ummahapi|getUmmah|safeApiFetch|EXTERNAL_FALLBACK_BUDGET/,
+  "no request path may call an external hadith provider");
 // Not the filename. The pack's file layout is the manifest's business, and asserting a path here is
 // how this test kept passing while the reader asked for a file the split pack had stopped writing.
 // What must hold is that the service asks the manifest, through the asset helper that works on the

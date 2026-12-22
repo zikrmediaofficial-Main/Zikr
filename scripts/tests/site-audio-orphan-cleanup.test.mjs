@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments, stripSqlComments } from "../lib/source-code.mjs";
 import {
   assertExpectedSupabaseProject,
   assertSiteAudioCleanupApplyConfirmation,
@@ -100,11 +101,11 @@ assert.deepEqual(selectExpiredSiteAudioUploadIntents([{ ...validIntent, cleanup_
 assert.throws(() => selectExpiredSiteAudioUploadIntents([{ ...validIntent, storage_path: ownerId + "/../../other" }], now), /unsafe path or invalid metadata/);
 assert.throws(() => selectExpiredSiteAudioUploadIntents([{ ...validIntent, cleanup_after: "2026-11-11T00:00:00.000Z" }], now), /unsafe path or invalid metadata/);
 
-const uploadRoute = readFileSync("src/app/api/admin/site-audio/upload/route.ts", "utf8");
-const adminRoute = readFileSync("src/app/api/admin/site-audio/route.ts", "utf8");
-const cleanupScript = readFileSync("scripts/cleanup-site-audio-orphans.mjs", "utf8");
+const uploadRoute = stripComments(readFileSync("src/app/api/admin/site-audio/upload/route.ts", "utf8"));
+const adminRoute = stripComments(readFileSync("src/app/api/admin/site-audio/route.ts", "utf8"));
+const cleanupScript = stripComments(readFileSync("scripts/cleanup-site-audio-orphans.mjs", "utf8"));
 const workflow = readFileSync(".github/workflows/site-audio-orphan-retention.yml", "utf8");
-const migrationText = readFileSync("supabase/migrations/20261114000000_site_audio_upload_intents.sql", "utf8");
+const migrationText = stripSqlComments(readFileSync("supabase/migrations/20261114000000_site_audio_upload_intents.sql", "utf8"));
 
 assert.ok(uploadRoute.indexOf("site_audio_upload_intents") < uploadRoute.indexOf("createSignedUploadUrl"), "the intent must exist before a signed upload URL is issued");
 assert.match(uploadRoute, /SIGNED_UPLOAD_URL_TTL_SECONDS/);

@@ -6,24 +6,24 @@ import {
   quranSpanAyahClause,
   quranSpanFitsFloor,
   quranSpanLabel,
-  quranSpanNeedsAcceptance,
   quranSpanSourceId,
 } from "../../src/features/videos/services/quran-verse-span";
 import { measureMp3DurationSeconds, readMp3Frame, sumMeasuredSeconds } from "../../src/features/videos/services/audio-duration-probe";
 
-// A span is whole ayahs. One long ayah is a span of one, two short ones are a span of two,
-// and anything longer is refused rather than silently accepted.
+// A span is whole ayahs. One long ayah is a span of one, two short ones are a span of two, and a
+// third is added when the join has been measured and still falls under the one-minute floor. Four is
+// refused rather than silently accepted.
 assert.deepEqual(parseQuranVerseSpan({ surahId: 94, fromAyah: 5, toAyah: 5 }), { surahId: 94, fromAyah: 5, toAyah: 5 });
 assert.deepEqual(parseQuranVerseSpan({ surahId: 94, fromAyah: 5, toAyah: 6 }), { surahId: 94, fromAyah: 5, toAyah: 6 });
-assert.equal(parseQuranVerseSpan({ surahId: 94, fromAyah: 5, toAyah: 7 }), null, "three ayahs is never automatic");
 assert.deepEqual(
-  parseQuranVerseSpan({ surahId: 94, fromAyah: 5, toAyah: 7 }, { acceptedLongerSpan: true }),
+  parseQuranVerseSpan({ surahId: 94, fromAyah: 5, toAyah: 7 }),
   { surahId: 94, fromAyah: 5, toAyah: 7 },
-  "a third ayah arrives only when the operator accepts the offer",
+  "a third ayah is part of the automatic ceiling now, not an operator's exception",
 );
-assert.equal(parseQuranVerseSpan({ surahId: 94, fromAyah: 5, toAyah: 8 }, { acceptedLongerSpan: true }), null);
-assert.equal(quranSpanNeedsAcceptance({ surahId: 94, fromAyah: 5, toAyah: 6 }), false);
-assert.equal(quranSpanNeedsAcceptance({ surahId: 94, fromAyah: 5, toAyah: 7 }), true);
+assert.equal(parseQuranVerseSpan({ surahId: 94, fromAyah: 5, toAyah: 8 }), null, "four ayahs is past the ceiling");
+// There is no acceptance path any more: the ceiling and the automatic limit are the same number, so a
+// parameter that could never say yes was removed rather than left as a promise.
+assert.equal(parseQuranVerseSpan({ surahId: 94, fromAyah: 5, toAyah: 8 }), null, "four is not a number that exists");
 assert.equal(parseQuranVerseSpan({ surahId: 0, fromAyah: 1, toAyah: 1 }), null);
 assert.equal(parseQuranVerseSpan({ surahId: 115, fromAyah: 1, toAyah: 1 }), null);
 assert.equal(parseQuranVerseSpan({ surahId: 2, fromAyah: 6, toAyah: 5 }), null, "a backwards span is not a span");
@@ -35,7 +35,8 @@ assert.equal(quranSpanSourceId({ surahId: 94, fromAyah: 5, toAyah: 5 }), "quran:
 assert.equal(quranSpanSourceId({ surahId: 94, fromAyah: 5, toAyah: 6 }), "quran:94:5-6");
 assert.deepEqual(parseQuranSpanSourceId("quran:94:5"), { surahId: 94, fromAyah: 5, toAyah: 5 });
 assert.deepEqual(parseQuranSpanSourceId("quran:94:5-6"), { surahId: 94, fromAyah: 5, toAyah: 6 });
-assert.equal(parseQuranSpanSourceId("quran:94:5-7"), null);
+assert.deepEqual(parseQuranSpanSourceId("quran:94:5-7"), { surahId: 94, fromAyah: 5, toAyah: 7 }, "a three-ayah id is a real span now");
+assert.equal(parseQuranSpanSourceId("quran:94:5-8"), null, "a four-ayah id is past the ceiling");
 assert.equal(parseQuranSpanSourceId("quran:94"), null);
 
 // The label and the clause are Arabic prose a person reads, so their numbers are Arabic-Indic; the
@@ -46,13 +47,15 @@ assert.equal(quranSpanAyahClause({ surahId: 94, fromAyah: 5, toAyah: 5 }), "ال
 assert.equal(quranSpanAyahClause({ surahId: 94, fromAyah: 5, toAyah: 6 }), "الآية ٥ إلى ٦");
 
 // The floor is judged on the measured recitation, and a span under it is refused with its
-// length rather than padded, slowed, or extended by a third ayah.
+// length rather than padded or slowed; a third ayah is tried first, and a span still short at three
+// is refused with its number.
 const short = quranSpanFitsFloor(22.4);
 assert.equal(short.ok, false);
 assert.match(short.ok === false ? short.message : "", /22\.4/, "the refusal names the measured length");
 assert.match(short.ok === false ? short.message : "", new RegExp(String(QURAN_MIN_NARRATION_SECONDS)));
-assert.equal(quranSpanFitsFloor(QURAN_MIN_NARRATION_SECONDS).ok, true, "exactly thirty seconds clears the floor");
-assert.equal(quranSpanFitsFloor(34.2).ok, true);
+assert.equal(quranSpanFitsFloor(QURAN_MIN_NARRATION_SECONDS).ok, true, "exactly one minute clears the floor");
+assert.equal(quranSpanFitsFloor(34.2).ok, false, "thirty-four seconds is under the minute and is refused");
+assert.equal(quranSpanFitsFloor(64.2).ok, true);
 assert.equal(quranSpanFitsFloor(0).ok, false, "an unmeasured recitation is not a zero and does not pass");
 
 // The probe measures frames, so a span's duration is the recitation's own length.

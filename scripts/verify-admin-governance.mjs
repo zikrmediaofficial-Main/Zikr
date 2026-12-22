@@ -127,10 +127,10 @@ const mediaAudioGroup = groups.find((group) => group.key === "production");
 const memoryGroup = groups.find((group) => group.key === "production");
 if (
   !socialGroup ||
-  !socialGroup.items.some((item) => item.href === "/admin/social" && item.permission === "social.manage") ||
-  !socialGroup.items.some((item) => item.href === "/admin/social/written-studio" && item.permission === "social.manage")
+  !socialGroup.items.some((item) => item.href === "/admin/social" && item.permission === "social.read") ||
+  !socialGroup.items.some((item) => item.href === "/admin/social/written-studio" && item.permission === "social.read")
 ) {
-  failures.push("social center and written-content studio must both sit in the publishing navigation group under social.manage");
+  failures.push("social center and written-content studio must both sit in the publishing navigation group under social.read - the pages open on read, their actions keep social.manage");
 }
 if (
   mediaAudioGroup?.items.some((item) =>
@@ -145,8 +145,8 @@ if (
 ) {
   failures.push("admin governance must document the active written-content studio route");
 }
-if (!memoryGroup?.items.some((item) => item.href === "/admin/memory" && item.permission === "media.manage")) {
-  failures.push("media library and internal memory must use the canonical /admin/memory route with media.manage");
+if (!memoryGroup?.items.some((item) => item.href === "/admin/memory" && item.permission === "media.read")) {
+  failures.push("media library and internal memory must use the canonical /admin/memory route with media.read");
 }
 if (mediaAudioGroup?.items.some((item) => item.href === "/admin/media")) {
   failures.push("legacy /admin/media redirect must not be exposed as a canonical navigation link");

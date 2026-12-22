@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 
-const read = (path) => readFileSync(path, "utf8");
+const read = (path) => stripComments(readFileSync(path, "utf8"));
 const legacyRoute = read("src/app/api/kids/games/submit-result/route.ts");
 const scoreRoute = read("src/app/api/kids/games/score/route.ts");
 const boundedReader = read("src/lib/request/bounded-json-body.ts");

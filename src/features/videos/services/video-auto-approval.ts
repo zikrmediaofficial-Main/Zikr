@@ -24,6 +24,7 @@ import {
 } from "../../media/services/video-audio-source";
 import { type RenderLengthClass } from "./legacy-render-envelope";
 import { MEDIA_MAX_DURATION_SECONDS, MEDIA_MAX_LONG_FORM_SECONDS } from "./video-frame-diversity";
+import { QURAN_MIN_NARRATION_SECONDS } from "./quran-verse-span";
 
 export type AutoApprovalGateId = "verses" | "audioRights" | "copy" | "media";
 
@@ -79,14 +80,16 @@ export const AUTO_FILM_MAX_SECONDS = 30;
  * already applies to every render, which is the same 135 the render envelope uses.
  *
  * The floor is a floor on a span, not on a film, and that is the short-surah rule. A span is a passage the
- * seeder chose out of a chapter, and a passage under thirty seconds is the thing QURAN_MIN_NARRATION_SECONDS
+ * seeder chose out of a chapter - joined to the next ayah, and to a third when the join is measured short -
+ * and a passage under the recitation floor is the thing QURAN_MIN_NARRATION_SECONDS
  * exists to refuse: too little recitation to be worth a film. A whole chapter is not a choice, it is the
- * surah - Al-Ikhlas is 25.4 seconds and Al-Kawthar 26.6 - and holding those to a thirty-second floor would
+ * surah - Al-Ikhlas is 25.4 seconds and Al-Kawthar 26.6 - and holding those to a one-minute floor would
  * refuse three of the bundled chapters for being the length they are. So a whole chapter is filmed whole and
  * measured only against the ceiling, and a span that cannot reach the floor is refused at the seeder rather
  * than rendered and refused here.
  */
-export const QURAN_FILM_MIN_SECONDS = 30;
+/** The floor is the recitation floor itself, not a second number that happens to match it. */
+export const QURAN_FILM_MIN_SECONDS = QURAN_MIN_NARRATION_SECONDS;
 export const QURAN_FILM_MAX_SECONDS = MEDIA_MAX_DURATION_SECONDS;
 /**
  * The length class a row declares at the door, from the length it intends to be.

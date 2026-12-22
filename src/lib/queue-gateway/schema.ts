@@ -110,6 +110,52 @@ export const QUEUE_TABLES: Record<string, QueueTable> = {
   readOnly: true,
     columns: { published: 'bool', metadata: 'json' },
   },
+  // The tables below are here for the 2026-12-21 restriction, not for a D1 cutover.
+  //
+  // Every write and read in the video worker goes through supabaseServerAdminRequest, so a table
+  // outside this map is a call that leaves for /rest/v1 and dies at the gateway with 402
+  // exceed_egress_quota. Each of these was reached that way from scripts/run-background-jobs.ts on
+  // the video run's own path, and each is a single-table PostgREST shape the translator already
+  // covers - no embed, no aggregate, no filter outside eq/in/is/like/cs/jsonb->>.
+  //
+  // The primary keys and column shapes are read from the live Postgres schema, because the only
+  // consumer of `primaryKey` here is INSERT ... ON CONFLICT and the only consumer of `columns` is
+  // the array/json conversion on the way in and out.
+  quran_surahs: {
+    primaryKey: 'id',
+    readOnly: true,
+    columns: {  },
+  },
+  video_categories: {
+    primaryKey: 'id',
+    readOnly: true,
+    columns: { published: 'bool', is_active: 'bool' },
+  },
+  media_assets: {
+    primaryKey: 'id',
+    columns: { published: 'bool', rights_verified: 'bool', verified_rights: 'bool', metadata: 'json' },
+  },
+  social_post_insights: {
+    primaryKey: 'queue_id',
+    readOnly: true,
+    columns: { metrics: 'json' },
+  },
+  admin_audit_events: {
+    primaryKey: 'id',
+    columns: { metadata: 'json' },
+  },
+  admin_queue_alert_deliveries: {
+    primaryKey: 'alert_key',
+    columns: { webhook_sent: 'bool', email_sent: 'bool', payload: 'json' },
+  },
+  articles: {
+    primaryKey: 'id',
+    columns: { published: 'bool', featured: 'bool', metadata: 'json', tags: 'array' },
+  },
+  stories: {
+    primaryKey: 'id',
+    columns: { published: 'bool', is_approved: 'bool', metadata: 'json' },
+  },
 };
 
 export const READ_ONLY_TABLES: ReadonlySet<string> = new Set(Object.entries(QUEUE_TABLES).filter(([, t]) => t.readOnly).map(([name]) => name));

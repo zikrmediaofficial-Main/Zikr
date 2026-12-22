@@ -47,7 +47,7 @@ function dateLabel(row: OccasionRow): string {
 }
 
 export default async function AdminOccasionsPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
-  const adminProfile = await requireAdminPermission("content.manage");
+  const adminProfile = await requireAdminPermission("content.read");
   const { error } = await searchParams;
   const canPublish = hasAdminPermission(adminProfile.role, "content.publish");
 

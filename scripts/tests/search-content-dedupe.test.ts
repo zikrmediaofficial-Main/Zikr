@@ -17,12 +17,27 @@ import { test } from 'node:test';
  * it means, which is what a repository can hold on its own.
  */
 const migrationsDir = new URL('../../supabase/migrations/', import.meta.url);
-const dedupeMigration = readdirSync(migrationsDir)
+const migrations = readdirSync(migrationsDir)
   .filter((name) => name.endsWith('.sql'))
   .map((name) => ({ name, sql: readFileSync(new URL(name, migrationsDir), 'utf8') }))
-  .filter((entry) => entry.sql.includes('DISTINCT ON (dedupe_key)'))
-  .sort((left, right) => left.name.localeCompare(right.name))
-  .at(-1);
+  .sort((left, right) => left.name.localeCompare(right.name));
+// The migration that PUT the dedupe there. It used to be selected as the newest migration that
+// contains the key, which was the same file only while nothing redefined the function: on
+// 2026-12-22 a migration that replaced the body for a different reason (the indexes and the
+// capped_ids re-join) became the newest one, and this test started asserting about a file whose
+// name says nothing about dedupe. The migration that introduced it is the one whose name and
+// guard are being asserted; a later rewrite is covered by the last test below instead.
+const dedupeMigrations = migrations.filter((entry) => entry.sql.includes('DISTINCT ON (dedupe_key)'));
+const dedupeMigration = dedupeMigrations.at(0);
+// Every migration that replaces the function body after the dedupe landed, which is every place the
+// dedupe could be lost from then on. The ones before it are excluded on purpose: they predate the
+// key, so requiring it there would be asserting history backwards.
+const bodyRewrites = migrations.filter(
+  (entry) =>
+    dedupeMigration !== undefined &&
+    entry.name > dedupeMigration.name &&
+    /CREATE OR REPLACE FUNCTION public\.search_public_content/.test(entry.sql),
+);
 
 test('a migration exists that dedupes search results by slug', () => {
   assert.ok(dedupeMigration, 'no migration dedupes search_public_content by slug');
@@ -56,4 +71,20 @@ test('the dedupe did not cost the caps or the timeout the function carries', () 
   assert.match(sql, /LIMIT 57/, 'the hadith per-book cap must survive');
   assert.match(sql, /SET statement_timeout TO '5s'/, 'replacing the body must carry the 5 second timeout, not inherit 20');
   assert.match(sql, /strpos\(fn, 'dedupe_key'\) = 0/, 'the migration must fail if the dedupe is missing afterwards');
+});
+
+test('a later rewrite of the body keeps the dedupe, the caps and the timeout', () => {
+  // A migration that replaces the function for an unrelated reason can drop the dedupe by copying
+  // an older body, and the page would start showing one article twice with nothing failing. So the
+  // properties are asserted on every file that replaces the body, not only on the one that
+  // introduced them. This is the assertion that would have caught 20261222140000 if its copy had
+  // come from before the dedupe landed.
+  assert.ok(bodyRewrites.length >= 1, 'expected at least one migration to replace the body after the dedupe');
+  for (const migration of bodyRewrites) {
+    assert.match(migration.sql, /DISTINCT ON \(dedupe_key\)/, `${migration.name} replaces the body without the dedupe`);
+    assert.match(migration.sql, /ELSE r\.id\s+END AS dedupe_key/, `${migration.name} loses the id fallback for the key`);
+    assert.match(migration.sql, /WHERE r\.type_rank<=6/, `${migration.name} loses the per-type cap`);
+    assert.match(migration.sql, /LIMIT 57/, `${migration.name} loses the hadith per-book cap`);
+    assert.match(migration.sql, /SET statement_timeout TO '5s'/, `${migration.name} loses the 5 second timeout`);
+  }
 });

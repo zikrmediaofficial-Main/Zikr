@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import {
   ADMIN_SETTING_REGISTRY,
   getAdminSettingDefinition,
@@ -8,7 +9,7 @@ import {
   validateAdminSettingValue,
 } from "../../src/features/admin/config/settings-registry";
 
-const read = (path: string) => readFileSync(path, "utf8");
+const read = (path: string) => stripComments(readFileSync(path, "utf8"));
 const systemActions = read("src/app/(ar)/admin/system-actions.ts");
 const adminSettingsPage = read("src/app/(ar)/admin/settings/page.tsx");
 const automationPage = read("src/app/(ar)/admin/automation/page.tsx");

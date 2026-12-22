@@ -14,7 +14,7 @@ const COLOR = { done: "text-emerald-200/90", pending: "text-brand-cream/45", blo
 const WORD = { done: "تم", pending: "بانتظار", blocked: "متعثر" } as const;
 
 export default async function VideoPipelinePage() {
-  await requireAdminPermission("system.manage");
+  await requireAdminPermission("system.read");
   let rows: VideoRow[] = [];
   let error: string | null = null;
   let exactTotal: number | null = null;

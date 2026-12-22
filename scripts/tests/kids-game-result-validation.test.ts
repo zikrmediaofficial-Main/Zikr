@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments, stripSqlComments } from "../lib/source-code.mjs";
 import { validateGameResultPayload } from "../../src/lib/games/validation";
 import {
   getGameDefinition,
@@ -97,10 +98,7 @@ assert.equal(
   "missing idempotency keys must be rejected rather than replaced with a fresh server-generated ID"
 );
 
-const legacyRoute = readFileSync(
-  "src/app/api/kids/games/submit-result/route.ts",
-  "utf8",
-);
+const legacyRoute = stripComments(readFileSync("src/app/api/kids/games/submit-result/route.ts", "utf8"));
 assert.match(
   legacyRoute,
   /clientSubmissionId:\s*legacyBody\.clientSubmissionId\s*\?\?\s*request\.headers\.get\(["']idempotency-key["']\)/,
@@ -117,10 +115,7 @@ assert.match(
   "missing or malformed idempotency keys must preserve the service HTTP 400 response",
 );
 
-const gameService = readFileSync(
-  "src/features/kids/services/games.ts",
-  "utf8",
-);
+const gameService = stripComments(readFileSync("src/features/kids/services/games.ts", "utf8"));
 const duplicateGuard = gameService.indexOf("if (row.duplicate)");
 const duplicateLookup = gameService.indexOf('.from("kids_game_results")', duplicateGuard);
 assert.ok(duplicateGuard >= 0, "duplicate RPC responses must be handled explicitly");
@@ -141,10 +136,7 @@ for (const token of [
   assert.ok(gameService.includes(token), `duplicate response is missing canonical persisted field: ${token}`);
 }
 
-const migration = readFileSync(
-  "supabase/migrations/20261101090000_harden_kids_game_result_insert_contract.sql",
-  "utf8"
-);
+const migration = stripSqlComments(readFileSync("supabase/migrations/20261101090000_harden_kids_game_result_insert_contract.sql", "utf8"));
 assert.ok(migration.includes("kids_game_results_validate_insert"));
 assert.ok(migration.includes("NEW.collectibles IS NULL"));
 assert.ok(migration.includes("NEW.difficulty IS NULL"));
@@ -156,10 +148,7 @@ assert.ok(migration.includes("interval '1 minute'"));
 assert.ok(migration.includes("SELECT count(*) FROM jsonb_object_keys(NEW.metadata)"));
 assert.ok(migration.includes("'level', 'combo', 'completed'"), "database metadata validation must allow server-generated result fields");
 assert.ok(migration.includes("'letter-lab'"));
-const idempotencyMigration = readFileSync(
-  "supabase/migrations/20261116180000_serialize_kids_game_result_idempotency.sql",
-  "utf8"
-);
+const idempotencyMigration = stripSqlComments(readFileSync("supabase/migrations/20261116180000_serialize_kids_game_result_idempotency.sql", "utf8"));
 const internalRpcStart = idempotencyMigration.indexOf(
   "CREATE OR REPLACE FUNCTION public.kids_record_game_result_internal("
 );

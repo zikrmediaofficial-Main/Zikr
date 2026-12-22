@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {
+  CONTENT_READ_CACHE_FRESH_SECONDS,
   CONTENT_READ_CACHE_REFRESH_FLOOR_MS,
   CONTENT_READ_CACHE_STALE_MS,
   contentCacheScope,
@@ -59,7 +60,18 @@ const NOW = 1_800_000_000_000;
   const first = await readThroughContentCache({ env, key: "k", ttlSeconds: 900, load, now: () => NOW, log: quiet });
   assert.deepEqual(first, [{ slug: "one" }], "a miss returns what the origin returned");
   assert.equal(loads, 1, "the origin was asked once");
-  assert.equal(rows.size, 1, "the body was stored");
+  // Two rows: the versioned one the cache reads, and the last-known-good copy that survives a
+  // version bump. The copy is what answers when the origin is refusing and the version has rotated.
+  assert.equal(
+    [...rows.keys()].filter(key => !key.startsWith("lastgood|")).length,
+    1,
+    "the body was stored",
+  );
+  assert.equal(
+    [...rows.keys()].filter(key => key.startsWith("lastgood|")).length,
+    1,
+    "and a last-known-good copy was stored beside it, under a key with no version",
+  );
 
   const second = await readThroughContentCache({ env, key: "k", ttlSeconds: 900, load, now: () => NOW + 60_000, log: quiet });
   assert.deepEqual(second, [{ slug: "one" }], "a fresh hit returns the stored body");
@@ -315,6 +327,131 @@ assert.equal(contentCacheScope(publicInit, "someone-elses-token", KEYS), null, "
   // Past the floor it is rewritten.
   await readThroughContentCache({ env, key: "floor", ttlSeconds: 900, load, now: () => NOW + CONTENT_READ_CACHE_REFRESH_FLOOR_MS + 1000, log: quiet });
   assert.equal(rows.get("floor")?.body, JSON.stringify([{ n: 3 }]), "past the hour the snapshot is refreshed");
+}
+
+// The freshness window and the write floor have to line up.
+//
+// A window shorter than the floor leaves a hole: freshness has expired, so the origin is asked,
+// but the floor refuses to store the answer, so every request in that hole pays for a live read.
+// At 900 seconds the hole was 45 minutes of every hour, so a key asked for more often than its
+// window was read from the origin three times in four. The assertion at the end is the one that
+// matters: if someone shortens the window again, this fails.
+{
+  const { env, rows } = fakeD1();
+  let loads = 0;
+  const load = async () => {
+    loads += 1;
+    return [{ n: loads }];
+  };
+  const ttlSeconds = CONTENT_READ_CACHE_FRESH_SECONDS;
+  await readThroughContentCache({ env, key: "hour", ttlSeconds, load, now: () => NOW, log: quiet });
+  assert.equal(loads, 1, "the first read stored");
+  await readThroughContentCache({
+    env,
+    key: "hour",
+    ttlSeconds,
+    load,
+    now: () => NOW + ttlSeconds * 1000 - 1000,
+    log: quiet,
+  });
+  assert.equal(loads, 1, "a read a second inside the hour is answered from D1");
+  await readThroughContentCache({
+    env,
+    key: "hour",
+    ttlSeconds,
+    load,
+    now: () => NOW + ttlSeconds * 1000,
+    log: quiet,
+  });
+  assert.equal(loads, 2, "the end of freshness is an origin read, not the start of an uncached window");
+  assert.equal(
+    rows.get("hour")?.body,
+    JSON.stringify([{ n: 2 }]),
+    "and the row is rewritten there, because the floor expired at the same moment",
+  );
+  assert.equal(
+    ttlSeconds * 1000,
+    CONTENT_READ_CACHE_REFRESH_FLOOR_MS,
+    "freshness equals the floor: a shorter window reopens the hole",
+  );
+}
+
+// The measurement: an answer from D1 and a read of the origin are told apart in the log, and the
+// origin line carries the byte size, which is the half of the number that egress is made of.
+{
+  const { env } = fakeD1();
+  const lines: string[] = [];
+  const log = (message: string) => lines.push(message);
+  const body = [{ slug: "one", title: "زكاة الفطر" }];
+  await readThroughContentCache({ env, key: "logged", ttlSeconds: 60, load: async () => body, now: () => NOW, log });
+  await readThroughContentCache({ env, key: "logged", ttlSeconds: 60, load: async () => body, now: () => NOW + 1000, log });
+  const originLine = lines.find(line => line.includes("origin") && line.includes("key=logged"));
+  const hitLine = lines.find(line => line.includes("hit") && line.includes("key=logged"));
+  assert.ok(originLine, "an origin read says so, and names the key");
+  assert.ok(hitLine, "a D1 hit says so, and names the key");
+  const bytes = Number(/bytes=(\d+)/.exec(originLine ?? "")?.[1]);
+  assert.ok(Number.isFinite(bytes) && bytes > 0, "the origin line carries the payload size in bytes");
+  assert.ok(bytes > JSON.stringify(body).length - 1, "bytes, not characters: Arabic costs more bytes than chars");
+}
+
+// The version rotates the row away; the last-known-good copy answers anyway.
+//
+// This is the 22 December failure, in a test. A publish bumps content_cache_version, every key
+// becomes cold at once, and Supabase answers 402. The versioned row is gone, so before this the
+// fallback had nothing to serve and /videos rendered its skeleton while / and /quran - re-stored
+// during a 200 window - kept working.
+{
+  const { env, rows } = fakeD1();
+  const body = [{ slug: "kept" }];
+  // Stored under version 1, while the origin answered.
+  await readThroughContentCache({
+    env,
+    key: "content-read|v1|public-service|/rest/v1/videos?select=*",
+    ttlSeconds: 60,
+    load: async () => body,
+    now: () => NOW,
+    log: quiet,
+  });
+  // The version bumps: the same read is now a different key, and the origin refuses.
+  const served = await readThroughContentCache({
+    env,
+    key: "content-read|v2|public-service|/rest/v1/videos?select=*",
+    ttlSeconds: 60,
+    load: async () => {
+      throw new Error("Supabase REST 402: exceed_egress_quota");
+    },
+    now: () => NOW + 120_000,
+    log: quiet,
+  });
+  assert.deepEqual(served, body, "the last-known-good body answers a cold key while the origin refuses");
+  assert.ok(
+    [...rows.keys()].some(key => key.startsWith("lastgood|")),
+    "the copy that answered is the one keyed without a version",
+  );
+}
+
+// With no copy and a refusing origin, the failure is reported with the key, not swallowed.
+{
+  const { env } = fakeD1();
+  const lines: string[] = [];
+  await assert.rejects(
+    () =>
+      readThroughContentCache({
+        env,
+        key: "content-read|v9|public-service|/rest/v1/kids_content?select=*",
+        ttlSeconds: 60,
+        load: async () => {
+          throw new Error("Supabase REST 402: exceed_egress_quota");
+        },
+        now: () => NOW,
+        log: (line: string) => lines.push(line),
+      }),
+    /Supabase REST 402/,
+  );
+  const line = lines.find(item => item.includes("miss-no-body"));
+  assert.ok(line, "a read with nothing to serve says so");
+  assert.ok(line.includes("key=content-read|v9|"), "and names the key that was cold");
+  assert.ok(line.includes("last_good=absent"), "and says the copy was absent rather than unusable");
 }
 
 // The allowlist: the shapes that repeat, and nothing else.

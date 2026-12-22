@@ -2,6 +2,7 @@ import { t } from "@/lib/i18n/messages";
 import Image from "next/image";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { Container } from "@/components/ui/container";
 import { Card } from "@/components/ui/card";
 import { hookFramePoster, youtubeThumbnailFor } from "@/features/videos/services/video-media-url";
@@ -99,6 +100,21 @@ export default async function VideosPage() {
   // reader the site has no videos, which is a claim about the content rather than about the
   // database, and it is the kind of sentence a visitor believes.
   const { videos, unavailable: videosUnavailable } = videoListing;
+  // A build that could not read the videos table must not freeze that failure into the page.
+  //
+  // This route is prerendered at build and written to the asset layer, and the incremental cache
+  // it is read from is the static one, which cannot refresh an entry inside a deployment
+  // (open-next.config.ts). So the "unavailable" branch, when the build's read failed, becomes a
+  // file served until the next deploy: measured on 22 December, the Arabic hub answered with that
+  // card from 00:21Z while the Worker, which reaches the D1 table mirror, held the list, and the
+  // English mirror (dynamic, so rendered at the Worker) served 59 videos at the same moment. The
+  // Worker rule that refuses to store a failure render does not cover this: it governs the page
+  // cache, not a prerendered asset.
+  //
+  // Opting out of the prerender on the failure branch is the decision the read deserves, and it is
+  // the rule skipPrerenderWhenReadFailed applies to a route with params: a failed read means the
+  // page renders on demand, at the Worker, where the read succeeds.
+  if (videosUnavailable) await connection();
   const facebookPageUrl = resolveFacebookPageUrl(
     facebookProfile?.pageUrl ?? socialSettings?.facebookPageUrl ?? null,
     getServerEnv().FACEBOOK_PAGE_ID,
@@ -371,7 +387,9 @@ export default async function VideosPage() {
             })}
           </div>
         ) : videosUnavailable ? (
-          <Card className="space-y-4 p-8 text-center">
+          // data-zikr-unavailable: this render reports a failure, so the Worker must not store it.
+          // A stored failure turned a transient 402 into a whole-day outage on 22 December.
+          <Card data-zikr-unavailable className="space-y-4 p-8 text-center">
             <h2 className="text-2xl font-bold text-brand-gold">{t(locale, "videos.page.videos-unavailable-now")}</h2>
             <p className="mx-auto max-w-2xl leading-8 text-brand-cream/65">
               {t(locale, "videos.page.videos-unavailable-detail")}

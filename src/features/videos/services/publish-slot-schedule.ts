@@ -21,6 +21,11 @@ export type PublishSlotPlan = {
   /** 0 = Sunday, matching the column in video_publish_slots. */
   daysOfWeek: number[];
   enabled: boolean;
+  /**
+   * This slot's own lead, when the thing that owns it sets one. A type can say how long before its
+   * publish time generation must start; a slot without a lead uses the one derived from the queue.
+   */
+  leadMinutes?: number;
 };
 
 export type LocalNow = {
@@ -38,6 +43,8 @@ export type DueDispatch = {
   startMinuteOfDay: number;
   /** True when the start lands on the previous calendar day. */
   startsPreviousDay: boolean;
+  /** The lead this slot was judged with: its own when it has one, otherwise the scheduler's. */
+  leadMinutes: number;
 };
 
 export const slotDispatchKey = (slotId: string, slotDate: string) => `${slotId}@${slotDate}`;
@@ -59,12 +66,13 @@ export function dueDispatches(input: {
   dispatched: Set<string>;
 }): DueDispatch[] {
   const tick = Math.max(1, Math.round(input.windowMinutes));
-  const lead = Math.max(0, Math.round(input.leadMinutes));
+  const fallbackLead = Math.max(0, Math.round(input.leadMinutes));
   const due: DueDispatch[] = [];
 
   for (const slot of input.slots) {
     if (!slot.enabled) continue;
     if (!slot.daysOfWeek.includes(input.localNow.weekday)) continue;
+    const lead = Math.max(0, Math.round(slot.leadMinutes ?? fallbackLead));
 
     const start = generationStartForSlot(slot.minuteOfDay, lead);
     // Distance from the start minute to now, measured forward inside the day.
@@ -83,7 +91,7 @@ export function dueDispatches(input: {
     const key = slotDispatchKey(slot.slotId, slotDate);
     if (input.dispatched.has(key)) continue;
 
-    due.push({ slotId: slot.slotId, slotDate, startMinuteOfDay: start, startsPreviousDay });
+    due.push({ slotId: slot.slotId, slotDate, startMinuteOfDay: start, startsPreviousDay, leadMinutes: lead });
   }
 
   return due;

@@ -6,6 +6,7 @@
 // a row that does not. So it asserts the sentences that reach the reader, per case.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import {
   VIDEO_RIGHTS_AI_POINT,
   VIDEO_RIGHTS_POLICY_LABEL,
@@ -47,10 +48,10 @@ assert.match(VIDEO_RIGHTS_AI_POINT, /لا يُنشئ الذكاء الاصطنا
 assert.equal(VIDEO_RIGHTS_POLICY_LABEL, "سياسة التحرير وحقوق المحتوى");
 
 // Structure: the page renders it, and the component stays a server component with no hooks.
-const page = readFileSync("src/app/(ar)/videos/[slug]/page.tsx", "utf8");
+const page = stripComments(readFileSync("src/app/(ar)/videos/[slug]/page.tsx", "utf8"));
 assert.match(page, /import \{[^}]*\bVideoRightsDisclosure\b[^}]*\} from "@\/components\/video\/video-rights-disclosure"/);
 assert.match(page, /<VideoRightsDisclosure[\s/>]/);
-const component = readFileSync("src/components/video/video-rights-disclosure.tsx", "utf8");
+const component = stripComments(readFileSync("src/components/video/video-rights-disclosure.tsx", "utf8"));
 assert.doesNotMatch(component, /"use client"/);
 assert.doesNotMatch(component, /useState|useEffect/);
 assert.match(component, /href="\/editorial-policy"/);

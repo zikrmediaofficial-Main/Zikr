@@ -3,6 +3,7 @@ import { supabaseServerAdminRequest } from "@/lib/supabase/admin-rest";
 import { retireCacheForPublishOutcome } from "@/features/social/services/publish-cache-retirement";
 import { assertCloudinaryVideoUrl } from "@/features/videos/services/video-media-url";
 import { evaluateVideoCatalogPublication, type VideoCatalogPublicationDecision } from "@/features/social/services/video-catalog-publication-policy";
+import { VIDEO_CATALOG_PUBLICATION_GATE_VERSION } from "@/features/social/services/video-catalog-verdict";
 import { isQuranContentType, preflightSlot, repairQuranCredit, type QuranCreditOutcome } from "@/features/social/services/quran-credit";
 import { MAX_DEFERRAL_HISTORY, planSlotDeferral, type DeferralRecord } from "@/features/social/services/slot-deferral";
 import { loadVideoPublishSlots } from "@/features/social/services/video-publish-slots";
@@ -41,6 +42,7 @@ import {
   guardPublishedVideoGlyphs,
   readVideoDurationSeconds,
 } from "@/features/social/services/published-glyph-gate";
+import { readFileSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -54,8 +56,11 @@ import { queueRetirementReason, retiredRowMetadata } from "@/features/social/ser
 import { deliveredQueueFinalization } from "@/features/social/services/social-queue-finalization";
 import { checkFilmRecitation, citesScripture, isFilmContentType } from "@/features/videos/services/recitation-approval";
 import { expandTargetPlatformsForClaim, TARGET_PLATFORMS_DEFAULTED_KEY } from "@/features/social/services/social-target-platform-defaults";
+import { claimExpansionNeedsFormat } from "@/features/social/services/social-target-platform-defaults";
+import { resolveQueueRowFilmFormat, type ManifestReader } from "@/features/social/services/film-format";
 import { readManualEpisodeApproval, verifyManualEpisodeApproval } from "@/features/social/services/social-manual-episode-approval";
 import { shouldRestorePurgedPublishedVideo } from "@/features/videos/services/video-media-contract";
+import { verifyApprovedMasterBytes } from "@/features/videos/services/master-file-digest";
 import {
   buildDueSocialQueueClaimFilter,
   buildSocialPublishLeaseFilter,
@@ -394,12 +399,30 @@ async function checkVideoCatalogPublication(item: SocialPublishQueueItem): Promi
       return { status: "blocked", reason: "The current generation request does not have a complete approval fingerprint." };
     }
 
-    const rows = await supabaseServerAdminRequest<Array<{ published: boolean | null; metadata: unknown }>>(
+    // Ask for the row that IS the output of this generation, not every row that mentions it. A card
+    // that has been given a film carries the request id too - catalog-card-link writes it there on
+    // purpose, because that is how a card remembers its film - and counting it made every linked card
+    // ambiguous: on 2026-12-21 adhkar-morning-evidence and the film's own catalog row both named
+    // 7ad2822c, and the reels leg was refused with "maps to multiple catalog rows" one second after the
+    // card was published. A row that is an output says so: it names the generator that produced it.
+    const outputRows = await supabaseServerAdminRequest<Array<{ published: boolean | null; metadata: unknown }>>(
       "/rest/v1/videos?metadata->>videoGenerationRequestId=eq." +
         encodeURIComponent(item.content_id) +
-        "&select=published,metadata&limit=2",
+        "&metadata->>generator=not.is.null&select=published,metadata&limit=2",
     );
-    if (!Array.isArray(rows) || rows.length === 0) {
+    let rows: Array<{ published: boolean | null; metadata: unknown }> = Array.isArray(outputRows) ? outputRows : [];
+    if (rows.length === 0) {
+      // A film row written before the marker existed still has to publish. Fall back to the unfiltered
+      // read this gate used before the marker question, so nothing that worked stops working; the
+      // ambiguity check still applies to whatever that read returns.
+      const legacyRows = await supabaseServerAdminRequest<Array<{ published: boolean | null; metadata: unknown }>>(
+        "/rest/v1/videos?metadata->>videoGenerationRequestId=eq." +
+          encodeURIComponent(item.content_id) +
+          "&select=published,metadata&limit=2",
+      );
+      rows = Array.isArray(legacyRows) ? legacyRows : [];
+    }
+    if (rows.length === 0) {
       return { status: "pending", reason: "The video is not registered in the public catalog yet." };
     }
     if (rows.length !== 1) {
@@ -409,8 +432,7 @@ async function checkVideoCatalogPublication(item: SocialPublishQueueItem): Promi
     // The four copies of one artifact, checked together before anything is sent. Each has been
     // wrong separately on 2026-12-13: the catalog's videoUrl, its generatedVideoUrl, the request's
     // master and the queue's video_url. A publish reads whichever one its path selects, so the only
-    // safe precondition is that all four agree — and that the fingerprint the catalog carries is
-    // the one this request produced.
+    // safe precondition is that all four name the same film.
     const catalogMetadata = (rows[0]?.metadata && typeof rows[0].metadata === "object")
       ? rows[0].metadata as Record<string, unknown>
       : {};
@@ -420,8 +442,6 @@ async function checkVideoCatalogPublication(item: SocialPublishQueueItem): Promi
         requestVideoUrl: request.video_url,
         catalogVideoUrl: typeof catalogMetadata.videoUrl === "string" ? catalogMetadata.videoUrl : null,
         catalogGeneratedVideoUrl: typeof catalogMetadata.generatedVideoUrl === "string" ? catalogMetadata.generatedVideoUrl : null,
-        requestSnapshotHash: expectedApprovalSnapshotHash,
-        catalogSnapshotHash: typeof catalogMetadata.approvalSnapshotHash === "string" ? catalogMetadata.approvalSnapshotHash : null,
         requestQaStatus: (() => {
           const qa = requestContent?.automatedVideoQa;
           return qa && typeof qa === "object" ? String((qa as Record<string, unknown>).status ?? "") : null;
@@ -437,13 +457,27 @@ async function checkVideoCatalogPublication(item: SocialPublishQueueItem): Promi
         reason: agreementError instanceof Error ? agreementError.message : "The publish rows disagree.",
       };
     }
+    // What the four rows say about where the film lives is settled. This is the other question: is
+    // the file at that URL the file the approval describes? Answered by digest, not by URL, because
+    // a URL is a location and the approval is about a film. The compatibility door is open for rows
+    // approved before any digest was recorded, and it fails closed: a name that carries no digest,
+    // or bytes that do not match the name they carry, is a refusal with its own reason.
+    const masterBytes = await verifyApprovedMasterBytes({
+      videoUrl: item.video_url,
+      requestContent,
+      allowFilenameTag: true,
+    });
+    if (!masterBytes.ok) {
+      console.warn("[social-publishing] The published file does not match the approved film:", item.id, masterBytes.reason);
+    }
     return evaluateVideoCatalogPublication({
       contentId: item.content_id,
       queuedVideoUrl: item.video_url,
       requestAudience: requestContent?.audience,
       queueAudience: item.metadata?.audience,
       queueKidsContentQaStatus: item.metadata?.kidsContentQaStatus,
-      expectedApprovalSnapshotHash,
+      masterBytesVerified: masterBytes.ok,
+      masterBytesReason: masterBytes.ok ? null : masterBytes.reason,
       row: rows[0],
     });
   } catch (error) {
@@ -651,6 +685,14 @@ export async function getApprovedVideoQueueItemIds(
 export async function getPendingSocialPublishItems(
   limit = 10,
   enabledPlatforms: readonly SocialPlatform[] = getEnabledSocialPlatforms(process.env),
+  /**
+   * Told once per row this selection passes over, with the reason.
+   *
+   * Optional so every existing caller keeps working. The claim path passes a logger, because on
+   * 2026-12-22 a due row was passed over from 04:30 to 06:32 while the worker's own overdue alarm
+   * named it in the same run, and the reason existed only as a `return false` nobody wrote down.
+   */
+  onReject?: (entry: { id: string; reason: string; detail?: string }) => void,
 ): Promise<SocialPublishQueueItem[]> {
   const now = encodeURIComponent(new Date().toISOString());
   const createdSince = encodeURIComponent(resolveSocialPublishCutoff(process.env.SOCIAL_PUBLISH_AFTER));
@@ -736,6 +778,7 @@ export async function getPendingSocialPublishItems(
       approvedVideoQueueItemIds,
       maxAttemptsFor,
       limit: effectiveLimit,
+      onReject,
     });
   } catch (error) {
     console.error("[social-publishing] Failed to fetch queue:", error);
@@ -956,14 +999,52 @@ export async function markVideoApprovalHolds(limit = 5): Promise<{ held: number;
   return { held, checked: videoRows.length };
 }
 
+/**
+ * One annotation for a claim that passed rows over, and the reason it is an annotation.
+ *
+ * The per-row reasons are logged where they always were, but a step log answers 403 to a reader without
+ * a token - on 2026-12-22 two due rows sat unclaimed for an evening and the reason existed only there.
+ * An annotation is readable from the public API, so the decision is findable by anyone who can see the
+ * run. GitHub keeps a bounded number of annotations per step, so the count and the reasons are also
+ * folded into one summary: a cap that drops the eleventh row must not make the total look smaller.
+ *
+ * Null when nothing was passed over: a claim that took what it found has nothing to explain.
+ */
+export function describeSocialClaimRejections(
+  claimed: number,
+  rejections: readonly { id: string; reason: string; detail?: string }[],
+): string | null {
+  if (rejections.length === 0) return null;
+  const byReason = new Map<string, number>();
+  for (const entry of rejections) byReason.set(entry.reason, (byReason.get(entry.reason) ?? 0) + 1);
+  const reasons = [...byReason.entries()].map(([reason, count]) => reason + "=" + count).join(", ");
+  const named = rejections.slice(0, 10).map((entry) => entry.id + "=" + entry.reason).join(", ");
+  const rest = rejections.length > 10 ? ", and " + (rejections.length - 10) + " more" : "";
+  return "::notice::[social-worker] claim took " + claimed + " row(s) and passed over " + rejections.length
+    + ": " + reasons + ". Rows: " + named + rest + ".";
+}
+
+/**
+ * The line a run owes when it never reached the claim at all.
+ *
+ * With no enabled platform the claim is not called, so nothing is rejected and nothing is logged: the
+ * run is green and publishes nothing. That is a configuration fact, and it has to say so in its own
+ * name rather than look like a queue that had nothing to do.
+ */
+export function describeSkippedClaimForNoPlatform(): string {
+  return "::warning::[social-worker] No social platform is enabled, so the claim was skipped entirely and no queue row was considered. "
+    + "This run publishes nothing by configuration, not by selection.";
+}
+
 export async function claimPendingSocialPublishItems(
   limit = 10,
   enabledPlatforms: readonly SocialPlatform[] = getEnabledSocialPlatforms(process.env),
+  onReject?: (entry: { id: string; reason: string; detail?: string }) => void,
 ): Promise<SocialPublishQueueItem[]> {
   await finalizeDeliveredQueueRows();
   await retireUndeliverableQueueRows();
   await recoverStaleSocialPublishItems();
-  const normalItems = await getPendingSocialPublishItems(limit, enabledPlatforms);
+  const normalItems = await getPendingSocialPublishItems(limit, enabledPlatforms, onReject);
   // Failed Facebook-auth items are intentionally not auto-retried. An expired
   // page token will otherwise create an unbounded retry loop and repeated provider
   // requests. Admin can manually requeue them after credentials are repaired.
@@ -2104,6 +2185,13 @@ export async function retryPendingPublishedVideoCleanup(limit = 25): Promise<{
   return { attempted, markedForRetention, pending: Math.max(0, attempted - markedForRetention) };
 }
 
+/**
+ * The one filesystem contact in the format decision: film-format.ts stays pure and decides, this
+ * reads the manifest the row names. File reading already lives in this module, which is the module
+ * the server-fs-imports guard allows for the publish path.
+ */
+const readNamedManifest: ManifestReader = (manifestPath) => readFileSync(join(process.cwd(), manifestPath), "utf8");
+
 export async function processSocialPublishItem(
   item: SocialPublishQueueItem,
   options: { alreadyClaimed?: boolean; enabledPlatforms?: readonly SocialPlatform[] } = {},
@@ -2164,7 +2252,29 @@ export async function processSocialPublishItem(
     }, claimLease);
     return updated ? "failed" : "deferred";
   }
-  const claimedPlatforms = expandTargetPlatformsForClaim(item.content_type, item.metadata ?? null, item.target_platforms ?? []);
+  // A row that names fewer than two platforms makes the claim choose a target set, and the two
+  // possible defaults do not cost the same when they are wrong. So the format is settled from the
+  // film itself - the row's metadata, else the size its manifest declares - and a row where neither
+  // answers is refused rather than defaulted. On 21 December the long-form default published one
+  // film to the Facebook page AND to Reels, which is the duplicate a viewer sees.
+  const needsFormat = claimExpansionNeedsFormat(item.content_type, item.metadata ?? null, item.target_platforms ?? []);
+  const filmFormat = needsFormat ? resolveQueueRowFilmFormat(item.metadata ?? null, readNamedManifest) : null;
+  if (needsFormat && !filmFormat?.format) {
+    const reason = filmFormat?.reason ?? "no format source";
+    const updated = await markQueueItem(item.id, "queued", {
+      error_message: "The claim cannot tell a Reel from a page video for this row: " + reason + ". Refused rather than defaulted, because the long-form default publishes to two Facebook surfaces.",
+      metadata: {
+        ...(item.metadata ?? {}),
+        formatUnresolved: { at: new Date().toISOString(), reason, manifestPath: filmFormat?.manifestPath ?? null },
+      },
+    }, claimLease);
+    if (!updated) console.warn("[social-publishing] the refusal for " + item.id + " was not recorded on the row: " + reason);
+    return "deferred";
+  }
+  const claimedPlatforms = expandTargetPlatformsForClaim(item.content_type, item.metadata ?? null, item.target_platforms ?? [], {
+    format: filmFormat?.format ?? null,
+    formatSource: filmFormat?.source ?? null,
+  });
   // The expansion is the list this run publishes to, whether or not it added a
   // platform. It used to be written into the item and then ignored: the publish
   // path read targetValidation.platforms, computed before the expansion, so a row
@@ -2178,8 +2288,20 @@ export async function processSocialPublishItem(
         at: new Date().toISOString(),
         from: targetValidation.platforms,
         to: claimedPlatforms.platforms,
+        // What was added, what was deliberately not added, and which source settled the format.
+        // A list that changes without saying who changed it cost two hours on 21 December.
+        added: claimedPlatforms.added,
+        suppressed: claimedPlatforms.suppressed,
+        formatSource: claimedPlatforms.formatSource,
       },
     };
+    if (claimedPlatforms.added.length > 0 || claimedPlatforms.suppressed.length > 0) {
+      console.info(
+        "[social-publishing] " + item.id + " targets expanded: added [" + claimedPlatforms.added.join(",") +
+        "] suppressed [" + claimedPlatforms.suppressed.join(",") + "] format from " +
+        (claimedPlatforms.formatSource ?? "nothing") + " -> [" + claimedPlatforms.platforms.join(",") + "]",
+      );
+    }
   }
   if (!(await hasVideoApprovalForQueueItem(item))) {
     const updated = await markQueueItem(item.id, "queued", {
@@ -2197,6 +2319,7 @@ export async function processSocialPublishItem(
       metadata: {
         ...(item.metadata ?? {}),
         videoCatalogApprovalBlocked: true,
+        videoCatalogApprovalGateVersion: VIDEO_CATALOG_PUBLICATION_GATE_VERSION,
         videoCatalogPublicationPending: false,
         videoCatalogApprovalReason: videoCatalogApproval.reason,
         videoCatalogPublicationRetryAt: null,

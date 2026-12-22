@@ -240,7 +240,7 @@ UPDATE public.studio_types SET source_kind = 'assembled' WHERE slug = 'advice';
 -- Created, not dropped-and-recreated: a view that does not exist for a few minutes reads as zero to
 -- every reader, and none of them can tell zero from broken. On a fresh replay this file is the only
 -- definition; changing an existing view in place needs CREATE OR REPLACE and appended columns only.
-CREATE VIEW public.studio_type_counts AS
+CREATE OR REPLACE VIEW public.studio_type_counts AS
 SELECT
   t.slug AS type_slug,
   t.name_ar,

@@ -465,7 +465,7 @@ for (const [provider, routePath] of [
 ] as const) {
   const routeSource = readFileSync(new URL(routePath, import.meta.url), "utf8");
   const canonicalGuard = routeSource.indexOf("buildCanonicalOAuthStartRedirect(request.url, CANONICAL_SITE_ORIGIN)");
-  const adminGuard = routeSource.indexOf('requireAdminApi("social.manage")');
+  const adminGuard = routeSource.indexOf('requireAdminApi("social.read")');
   const stateCreation = routeSource.indexOf(`createSignedOAuthState(auth.profile.id, "${provider.toLowerCase()}")`);
   assert.ok(
     canonicalGuard >= 0 && canonicalGuard < adminGuard && canonicalGuard < stateCreation,
@@ -483,9 +483,9 @@ for (const [provider, callbackSource] of [
   ["youtube", youtubeCallbackSource],
   ["facebook", facebookCallbackSource],
 ] as const) {
-  const manageGuard = callbackSource.indexOf('requireAdminApi("social.manage")');
+  const readGuard = callbackSource.indexOf('requireAdminApi("social.read")');
   const publishGuard = callbackSource.indexOf('requireAdminStepUpApi("social.publish"');
-  assert.ok(manageGuard >= 0 && publishGuard > manageGuard, provider + " OAuth callback must re-check social.manage before social.publish step-up");
+  assert.ok(readGuard >= 0 && publishGuard > readGuard, provider + " OAuth callback must re-check social.read before social.publish step-up");
   assert.match(callbackSource, /permission: ["']social\.manage["']/);
   assert.match(callbackSource, /requireAdminStepUpApi\(["']social\.publish["']/);
   assert.match(callbackSource, /typeof auth\.nextPath === "string"/);

@@ -1,21 +1,27 @@
 #!/usr/bin/env node
 
 import { readFileSync, existsSync } from "node:fs";
+import { stripComments } from "./lib/source-code.mjs";
 
 const failures = [];
+// Source files are read with comments stripped: every assertion below is that a guard is present in
+// the code, and a comment naming the guard is not the guard. `supabase/config.toml` and `.env.example`
+// are read raw on purpose - they have no `//` comment, and stripping one would blank the text after a
+// URL and hide the very literal being checked.
 const read = (file) => (existsSync(file) ? readFileSync(file, "utf8") : "");
+const readSource = (file) => (existsSync(file) ? stripComments(readFileSync(file, "utf8")) : "");
 
 const config = read("supabase/config.toml");
 const env = read(".env.example");
-const enhanced = read("src/lib/auth-enhanced.ts");
-const callback = read("src/app/(ar)/auth/callback/route.ts");
-const googleRoute = read("src/features/auth/integrations/google-oauth.ts");
-const proxy = read("src/proxy.ts");
-const authActions = read("src/features/auth/actions.ts");
-const resetPasswordPage = read("src/features/auth/components/reset-password-page.tsx");
-const pwnedPassword = read("src/lib/security/pwned-password.ts");
-const button = read("src/features/auth/components/google-oauth-button.tsx");
-const native = read("src/components/layout/native-google-oauth-handler.tsx");
+const enhanced = readSource("src/lib/auth-enhanced.ts");
+const callback = readSource("src/app/(ar)/auth/callback/route.ts");
+const googleRoute = readSource("src/features/auth/integrations/google-oauth.ts");
+const proxy = readSource("src/proxy.ts");
+const authActions = readSource("src/features/auth/actions.ts");
+const resetPasswordPage = readSource("src/features/auth/components/reset-password-page.tsx");
+const pwnedPassword = readSource("src/lib/security/pwned-password.ts");
+const button = readSource("src/features/auth/components/google-oauth-button.tsx");
+const native = readSource("src/components/layout/native-google-oauth-handler.tsx");
 
 const production = "https://zikrmediaofficial.vercel.app";
 const supabaseProvider = "https://zqtssvlvmkzeeyqghqfk.supabase.co/auth/v1/callback";
@@ -75,7 +81,17 @@ requireText("callback route", callback, "getTrustedAuthOrigin");
 requireText("Google route", googleRoute, "getCanonicalAuthBaseUrl");
 requireText("Google route", googleRoute, 'new URL("/auth/callback", authOrigin)');
 requireText("Google route", googleRoute, 'url.searchParams.set("native", "1")');
-requireText("browser Google button", button, "Browser PKCE verifier cookies are scoped to the current origin");
+// These two checks used to assert on the sentences in the comments beside the code. A comment
+// claiming the verifier stays on its callback's origin is not the guard, so each claim is now read
+// off the code that makes it true: the preview host keeps its own redirect, and every other
+// non-canonical host is sent to the canonical login before a verifier is written.
+for (const token of [
+  "isV0PreviewHost(window.location.hostname)",
+  "currentOrigin !== canonicalOrigin",
+  "window.location.assign(canonicalLogin.toString())",
+]) {
+  if (!button.includes(token)) failures.push("browser Google button: verifier origin guard is missing " + token);
+}
 requireText("Android Google button", button, 'Capacitor.isPluginAvailable("SocialLogin")');
 requireText("Android Google button", button, "startBrowserGoogleOAuth(");
 requireText("Android Google button", button, "browserFallbackAvailable");
@@ -83,7 +99,14 @@ requireText("Android Google button", button, "NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID")
 if (/host\.endsWith\("\.vercel\.app"\)/.test(button)) {
   failures.push("browser Google button: untrusted Vercel preview aliases must not bypass the exact Supabase redirect allowlist");
 }
-requireText("Google route", googleRoute, "The PKCE verifier is written to the response origin");
+const originGuard = googleRoute.indexOf("request.nextUrl.origin !== canonicalOrigin.origin");
+const verifierCreation = googleRoute.indexOf("signInWithOAuth(");
+if (originGuard < 0 || verifierCreation < 0 || originGuard > verifierCreation) {
+  failures.push("Google route: a non-canonical origin must be redirected before the PKCE verifier is created");
+}
+if (!googleRoute.includes("NextResponse.redirect(canonicalStart, 307)")) {
+  failures.push("Google route: the non-canonical origin must be answered with a redirect to the canonical one");
+}
 requireText("proxy", proxy, "getCanonicalAuthBaseUrl");
 
 requireText("password update action", authActions, "export async function updatePasswordAction(formData: FormData)");

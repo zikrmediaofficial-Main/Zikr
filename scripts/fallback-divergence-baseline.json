@@ -1,0 +1,19 @@
+{
+  "_note": "Divergence between a hand-written fallback module and the published table it stands in for. scripts/tests/fallback-matches-published.test.mjs fails when any count grows. A module at 0/0 has no entry here and must stay at 0/0: regenerate it from the rows with scripts/generate-published-slugs.mjs.",
+  "articles": {
+    "invented": 11,
+    "missing": 174
+  },
+  "duas": {
+    "invented": 25,
+    "missing": 48
+  },
+  "hadith_books": {
+    "invented": 0,
+    "missing": 5
+  },
+  "quran_surahs": {
+    "invented": 9,
+    "missing": 10
+  }
+}

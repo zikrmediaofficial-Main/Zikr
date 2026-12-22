@@ -1,14 +1,15 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 
 // The force delete lives in the same handler as the safe delete and must stay
 // owner-only, confirmed, reasoned, and it must copy the rows before removing them.
-const route = readFileSync("src/app/api/admin/videos/[id]/route.ts", "utf8");
+const route = stripComments(readFileSync("src/app/api/admin/videos/[id]/route.ts", "utf8"));
 const forceStart = route.indexOf("if (body.force === true)");
 assert.ok(forceStart > 0, "force branch must exist");
 const forceBranch = route.slice(forceStart, forceStart + 6000);
 
-assert.match(forceBranch, /requireAdminApi\('security\.manage'\)/);
+assert.match(forceBranch, /profilePermission\(auth\.profile, 'security\.manage'\)/);
 assert.match(forceBranch, /ownerAuth\.profile\.role !== 'admin' && ownerAuth\.profile\.role !== 'super_admin'/);
 assert.match(forceBranch, /forceReason\.length < 3/);
 // Snapshot before any delete call.
@@ -22,7 +23,7 @@ assert.match(forceBranch, /mediaLeftInCloudinary/);
 assert.match(route, /if \(body\.confirmed !== true \|\| typeof body\.expectedUpdatedAt !== 'string'/);
 
 // The admin UI exposes it only as an explicit owner button with confirm and reason.
-const client = readFileSync("src/features/admin/video-requests/components/admin-video-requests-client.tsx", "utf8");
+const client = stripComments(readFileSync("src/features/admin/video-requests/components/admin-video-requests-client.tsx", "utf8"));
 assert.match(client, /async function forceDeleteRequest/);
 assert.match(client, /force: true, reason: reason\.trim\(\)/);
 assert.match(client, /window\.confirm\(confirmation\)/);

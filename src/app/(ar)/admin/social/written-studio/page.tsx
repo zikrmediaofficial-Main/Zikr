@@ -6,7 +6,7 @@ import WrittenStudioClient from "./written-studio-client";
 export const dynamic = "force-dynamic";
 
 export default async function AdminWrittenStudioPage() {
-  const profile = await requireAdminPermission("social.manage");
+  const profile = await requireAdminPermission("social.read");
   const canManageKids = hasAdminPermission(profile.role, "kids.manage");
   return (
     <Container className="py-8">

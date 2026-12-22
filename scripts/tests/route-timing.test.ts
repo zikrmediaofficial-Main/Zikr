@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import { resolve } from "node:path";
 
 import { markTiming, serverTimingHeader, stampTiming, startRouteTiming, timeStep, withServerTiming } from "../../src/lib/observability/route-timing";
@@ -59,12 +60,12 @@ import { markTiming, serverTimingHeader, stampTiming, startRouteTiming, timeStep
 // 5. Wiring: the auth chain records its steps, and the two measured routes pass
 //    the timing in rather than measuring nothing.
 {
-  const admin = readFileSync(resolve(process.cwd(), "src/features/admin/services/admin.ts"), "utf8");
+  const admin = stripComments(readFileSync(resolve(process.cwd(), "src/features/admin/services/admin.ts"), "utf8"));
   for (const step of ["createClient", "getUser", "profile", "assignment"]) {
     assert.ok(admin.includes(`timeStep(timing, '${step}'`), `the auth chain must record ${step}`);
   }
   for (const route of ["src/app/api/admin/overview/route.ts", "src/app/api/admin/social/route.ts"]) {
-    const source = readFileSync(resolve(process.cwd(), route), "utf8");
+    const source = stripComments(readFileSync(resolve(process.cwd(), route), "utf8"));
     assert.ok(source.includes("startRouteTiming()"), `${route} must start a timing`);
     assert.ok(source.includes("withServerTiming("), `${route} must return the timings on the response`);
     assert.ok(/requireAdminApi\("[^"]+", timing\)/.test(source), `${route} must hand the timing to the auth chain`);
@@ -94,7 +95,7 @@ console.log("route timing: 5 groups of assertions passed");
   assert.doesNotThrow(() => stampTiming(locked as unknown as { headers: Headers }, performance.now(), [], true));
   // Wiring: the middleware must actually call it, or the public measurement is a
   // header nobody sets. Scoped to the middleware source, not to the whole tree.
-  const proxy = readFileSync(resolve(process.cwd(), "src/proxy.ts"), "utf8");
+  const proxy = stripComments(readFileSync(resolve(process.cwd(), "src/proxy.ts"), "utf8"));
   assert.ok(proxy.includes("stampTiming("), "the middleware must stamp its timing on the response");
   assert.ok(proxy.includes('marks.push(["client"'), "the middleware must time the client it builds");
   assert.ok(proxy.includes('marks.push(["session"'), "the middleware must time the session read");

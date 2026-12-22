@@ -1,30 +1,32 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { shouldFallbackToExternalHadith } from "../../src/features/hadith/services/database-fallback-policy";
 
-assert.equal(
-  shouldFallbackToExternalHadith(null),
-  true,
-  "external data may be used when the database lookup itself failed",
-);
-assert.equal(
-  shouldFallbackToExternalHadith([]),
-  false,
-  "a successful empty published-only query must remain authoritative",
-);
-assert.equal(
-  shouldFallbackToExternalHadith([{ hadith_number: "1", published: true }]),
-  false,
-  "published database rows must remain authoritative",
-);
-
+// The rule the removed fallback policy used to carry, kept because it is still the rule: a
+// successful database answer is authoritative, and an empty one is an answer. Only a read that
+// FAILED may be served from a copy. A copy can hold rows that were later hidden, so falling
+// through on an empty result would re-expose unpublished content.
 const service = readFileSync("src/features/hadith/services/hadith.ts", "utf8");
-assert.equal(
-  (service.match(/shouldFallbackToExternalHadith\(dbHadiths\)/g) ?? []).length,
-  3,
-  "book pages, single-hadith reads, and search must all distinguish empty results from database errors",
-);
-assert.match(service, /published=eq\.true/);
-assert.match(service, /if \(!shouldFallbackToExternalHadith\(dbHadiths\)\) \{\s*if \(!dbHadiths\[0\]\) return null;/);
 
-console.log("Hadith publication-aware external fallback contract passed.");
+// The single-hadith read: the database answered, so no row at that number is a 404 and not an outage.
+assert.match(
+  service,
+  /if \(dbHadiths\) \{\s*\/\/ The database answered: no row at this number is a 404, not an outage\.\s*return dbHadiths\[0\] \? mapDbHadith\(dbHadiths\[0\], book\) : null;/,
+  "a successful empty published-only read must stay authoritative and must not reach a fallback",
+);
+
+// The book page: the same distinction, one level up.
+assert.match(
+  service,
+  /if \(dbHadiths\) \{/,
+  "a successful book-page read must be served as it is",
+);
+
+// And the search: an empty successful result never reaches the snapshot.
+assert.match(
+  service,
+  /if \(dbHadiths\) \{\s*\/\/ A successful empty DB result is authoritative/,
+  "search must keep a successful empty result authoritative",
+);
+
+assert.match(service, /published=eq\.true/);
+console.log("Hadith publication-aware fallback contract passed.");

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import {
   loadKidsSocialQueueRows,
   type KidsSocialQueueRow,
@@ -249,10 +250,10 @@ assert.deepEqual(
 );
 assert.equal(invalidDetailCalls, 0, "invalid request IDs must never trigger a queue lookup");
 
-const videoServiceSource = readFileSync(
+const videoServiceSource = stripComments(readFileSync(
   new URL("../../src/features/videos/services/videos.ts", import.meta.url),
   "utf8",
-);
+));
 assert.match(videoServiceSource, /resolveKidsVideoSocialPublicationForDetail/);
 assert.match(videoServiceSource, /socialPublicationCaption:\s*socialPublicationResolution\.caption/);
 assert.match(videoServiceSource, /socialPublicationReadStatus:\s*socialPublicationResolution\.status/);
@@ -262,10 +263,10 @@ assert.equal(
   "the video detail service must be the only resolver caller (one import and one call)",
 );
 
-const detailPageSource = readFileSync(
+const detailPageSource = stripComments(readFileSync(
   new URL("../../src/app/(ar)/kids/videos/[slug]/page.tsx", import.meta.url),
   "utf8",
-);
+));
 assert.doesNotMatch(detailPageSource, /resolveKidsVideoSocialPublicationForDetail/);
 assert.doesNotMatch(detailPageSource, /supabaseServerAdminRequest/);
 assert.equal(
@@ -297,10 +298,10 @@ assert.deepEqual(
 );
 assert.equal(missingDetailCalls, 0, "missing request IDs must fail closed without a queue lookup");
 
-const kidsVideosApiSource = readFileSync(
+const kidsVideosApiSource = stripComments(readFileSync(
   new URL("../../src/app/api/kids/videos/route.ts", import.meta.url),
   "utf8",
-);
+));
 assert.match(
   kidsVideosApiSource,
   /socialPublication: requestIdState\.kind !== "valid"\s*\? null/,
