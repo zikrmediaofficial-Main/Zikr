@@ -66,3 +66,22 @@ What to do instead:
   different budgets, and a number without its allowance is not evidence about any of them.
 - When an instrument turns out to have measured something else, withdraw the headline and write the
   correction where the next person will read it.
+
+## A cached failure turns a transient fault into a day-long outage
+
+22 December, and it is the reason a correct purge appeared to do nothing twice.
+
+The chain: the deploy purged the zone at 00:20:58Z. The warm step requested `/videos` in the same
+minute. The origin answered 402. The page rendered its "unavailable" state, with a 200. The Worker
+stored it for the page TTL. Every later request was answered from that stored verdict, so fixing the
+read, purging again, and re-seeding the cache all changed nothing a reader could see.
+
+Two instruments hid it. `cf-cache-status: HIT` with no `x-zikr-cache` header said the response never
+reached the Worker, which read as "the Worker purge missed it" when the truth was "the edge is serving
+a page the Worker itself stored". And a purge that returns 200 says what it deleted, not what the next
+request will store.
+
+The rule: **a response that reports a failure must not be storable.** `worker.ts` refuses to store a
+200 that carries `data-zikr-unavailable`, which the failure branch renders; the response handed to the
+reader still streams, and only the copy that was going to be stored pays for the read. A failure should
+be cheap and self-correcting, not sticky - the next request tries again instead of inheriting a verdict.
