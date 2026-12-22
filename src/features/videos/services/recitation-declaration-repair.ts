@@ -133,10 +133,11 @@ export function repairDeclarationForRow(input: {
       reason: "the row's audio does not name a source the register records: " + urls.join(", "),
     };
   }
-  // There is deliberately no "the audio names a source the register does not hold" branch: the derivation
-  // reads its ids out of the register's own host map, so an id it returns is a register id by construction.
-  // The one place that could answer otherwise is the row's own declaration, and a declared row never
-  // reaches here. A branch for an impossible answer is a branch no test can prove, so it is not written.
+  // A guard, not a fourth outcome. The derivation reads its ids out of the register's own host map, so an id
+  // it returns is a register id by construction and this should be unreachable - it exists for the case where
+  // the generated register module and the register's source file drift apart between builds. It reports
+  // `unregistered-audio` rather than a code of its own, because a code no fixture can produce is a code the
+  // census would always show as zero and a reader would learn to ignore.
   if (!APPROVED_RECITATION_SOURCE_IDS.has(sourceId)) {
     return {
       kind: "unresolved",
