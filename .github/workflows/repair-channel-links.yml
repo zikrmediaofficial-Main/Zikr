@@ -133,7 +133,7 @@ jobs:
         # Always, and before the summary check below can fail the job: a run that dies mid-pass is the
         # one whose capture matters most, and a failed step must not take the file with it.
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: repair-capture-${{ github.run_id }}
           path: /tmp/repair-channel-links-capture.jsonl
