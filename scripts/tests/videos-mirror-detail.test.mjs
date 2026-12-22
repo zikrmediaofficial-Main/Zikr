@@ -34,17 +34,19 @@ test("the detail read distinguishes a failure from a missing film", () => {
   assert.match(service, /readFailed = true;/);
   const detail = service.slice(service.indexOf("export async function getVideoBySlug("));
   const failed = detail.indexOf("if (readFailed) {");
-  const mirror = detail.indexOf("const mirrored = await mirrorVideoRows();", failed);
-  const missing = detail.indexOf("if (!match) return null;", mirror);
+  const mirror = detail.indexOf("const mirrored = await mirrorVideoRowBySlug(slug);", failed);
+  // A mirror that answered is `mirrored !== null`: an empty result is "no such film" and 404s, while a
+  // mirror that could not answer at all is null and says unavailable. The two must stay distinguishable.
+  const answered = detail.indexOf("if (mirrored !== null) {", mirror);
   const unavailable = detail.indexOf('"VIDEO_UNAVAILABLE"', mirror);
   assert.ok(failed > -1 && mirror > failed, "a failed read must consult the mirror before it can 404");
-  assert.ok(missing > mirror, "the mirror's own answer decides whether the film is missing");
+  assert.ok(answered > mirror, "the mirror's own answer decides whether the film is missing");
   assert.ok(unavailable > mirror, "with no mirror at all the page says unavailable, not missing");
-  assert.ok(missing < unavailable, "a film absent from the mirror 404s; only no mirror at all 503s");
+  assert.ok(answered < unavailable, "a film absent from the mirror 404s; only no mirror at all 503s");
 });
 
 test("a mirror answer is visible to an operator", () => {
-  assert.match(service, /served \/videos\/\$\{slug\} from the D1 table mirror/);
+  assert.match(service, /served \/videos\/\$\{slug\} from the D1 videos table mirror/);
   assert.match(service, /listing served from the D1 table mirror/);
 });
 
@@ -52,6 +54,11 @@ test("the listing falls back to the mirror only when the read failed", () => {
   assert.match(service, /if \(status\.failed\) \{\s*const mirrored = await mirrorVideoRows\(\);/);
 });
 
-test("the mirror read asks for the table, not for a path with a query", () => {
-  assert.match(service, /readTableMirrorBody\(await workerEnvForMirror\(\), "\/rest\/v1\/videos"\)/);
+test("both fallbacks read the D1 videos table, and the detail read asks for a slug", () => {
+  // The table-body cache key is written only when a live read succeeds. On 2026-12-22 none had succeeded
+  // since that writer landed, so the key never existed and every film answered "unavailable" while its row
+  // sat in D1. The fallbacks read the table itself, which is the same source for the listing and the detail.
+  assert.match(service, /readVideoRowsFromMirrorTable\(await workerEnvForMirror\(\), \{ slug, limit: 1 \}\)/);
+  assert.match(service, /readVideoRowsFromMirrorTable\(await workerEnvForMirror\(\), \{ limit \}\)/);
+  assert.doesNotMatch(service, /readTableMirrorBody/);
 });
