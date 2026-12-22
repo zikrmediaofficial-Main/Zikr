@@ -22,6 +22,9 @@
  */
 const SITE_URL = (process.env.SITE_URL || "https://zikrmediaofficial.dpdns.org").replace(/\/$/, "");
 const GITHUB_REPO = process.env.GITHUB_REPOSITORY || "zikrmediaofficial-Main/Zikr";
+// Optional, and used only for the release lookup: an unauthenticated runner shares its rate limit
+// with everything else on that IP, and a 403 there would read as "the tag does not exist".
+const GITHUB_TOKEN = (process.env.GITHUB_TOKEN || "").trim();
 const UA = "Mozilla/5.0 (compatible; ZIKR app-version agreement check)";
 
 import { compareAppVersion } from "./lib/app-version-agreement.mjs";
@@ -64,7 +67,11 @@ async function main() {
   }
 
   const releaseResponse = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/releases/tags/${encodeURIComponent(servedTag)}`, {
-    headers: { "user-agent": UA, accept: "application/vnd.github+json" },
+    headers: {
+      "user-agent": UA,
+      accept: "application/vnd.github+json",
+      ...(GITHUB_TOKEN ? { authorization: `Bearer ${GITHUB_TOKEN}` } : {}),
+    },
   });
   if (releaseResponse.status === 404) {
     throw new Error(`the download serves ${servedTag}, and that tag does not exist on ${GITHUB_REPO}`);
