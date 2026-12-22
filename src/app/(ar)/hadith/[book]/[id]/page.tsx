@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { BookmarkButton } from '@/features/quran/components/bookmark-button';
 import { DetailCard, DetailShell } from '@/features/sections/components/detail-shell';
 import { getHadithByNumber, getHadithPrerenderTargets } from '@/features/hadith/services/hadith';
+import { numberingLabel, numberingNote } from '@/features/hadith/constants/numbering';
 import { hadithNumberSegment } from '@/lib/hadith-number';
 import { resolveHadithDisplay } from '@/features/hadith/types/hadith';
 import { ShareButton } from '@/components/ui/share-button';
@@ -127,6 +128,13 @@ export default async function HadithDetail({ params }: HadithDetailPageProps) {
           >
             {display.text}
           </p>
+          {/* Two numberings, one hadith. The page used to show a number with no scheme named, so a
+              reader who checked it on sunnah.com landed on a different hadith: ours is the
+              continuous enumeration of the edition the corpus came from, theirs is its own. The
+              label names both, and the note under the body says they are the same hadith. */}
+          <p role="note" className="text-sm font-semibold leading-6 text-[#8a6828]" dir={isEnglish ? "ltr" : "rtl"}>
+            {numberingLabel(bookSlug, h.number, isEnglish ? "en" : "ar")}
+          </p>
           {grade ? (
             <p role="note" className="text-sm leading-6 text-[#8a6828]">
               {isEnglish ? `Degree and grader: ${grade}` : `الدرجة والمخرّج: ${grade}`}
@@ -136,6 +144,9 @@ export default async function HadithDetail({ params }: HadithDetailPageProps) {
               {t(locale, "hadith.page.the-degree-of-this-hadith-is-not-recorded")}
             </p>
           )}
+          <p role="note" className="text-sm leading-6 text-[#8a6828]" dir={isEnglish ? "ltr" : "rtl"}>
+            {numberingNote(isEnglish ? "en" : "ar")}
+          </p>
           {display.usedArabicFallback && (
             <p role="note" className="text-sm leading-6 text-[#8a6828]">
               English translation unavailable. Showing the original Arabic text.
