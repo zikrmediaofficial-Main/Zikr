@@ -437,6 +437,38 @@ function describeDeclaration(label: string, value: Record<string, unknown> | nul
  * this function and through the SQL function and fails when the two disagree, so the restatement
  * cannot drift into a second opinion.
  */
+/**
+ * What a writer must add to a row before inserting it, so the row can state its recitation.
+ *
+ * The creation-time trigger refuses a row that cannot state its recitation, and every in-repo
+ * writer goes through createVideoGenerationRequest, so the declaration is written there rather than
+ * hoped for. Two outcomes, and neither is a shrug:
+ *
+ *   - the row already states it (a source, chapters, or an explicit false) - nothing to add;
+ *   - the row declares no audio at all - write hasRecitation: false, which is true rather than a
+ *     convenience, and which the publish gate reads as "nothing to clear";
+ *   - the row declares audio and no source - refused here, in the writer, with the reason, because
+ *     the one thing this must never do is write hasRecitation: false over a film that has audio.
+ */
+export function recitationDeclarationForWrite(
+  content: Record<string, unknown> | null | undefined,
+): { content: Record<string, unknown> } | { refused: string } {
+  const value = content ?? {};
+  const verdict = statesItsRecitation(value);
+  if (verdict.states) return { content: value };
+  const declaresAudio = [value.audioUrl, value.humanAudioUrl].some(
+    (url) => typeof url === "string" && url.trim() !== "",
+  ) || (Array.isArray(value.recitationAudioUrls) && value.recitationAudioUrls.length > 0);
+  if (declaresAudio) {
+    return {
+      refused:
+        "this request declares audio and no recitation source, so it cannot state what it is: " +
+        "name the approved source and the chapters it recites, or remove the audio",
+    };
+  }
+  return { content: { ...value, hasRecitation: false } };
+}
+
 export type RecitationDeclaration =
   | { states: true; because: "source" | "chapters" | "none" }
   | { states: false; reason: string };

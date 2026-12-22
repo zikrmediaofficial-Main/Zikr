@@ -22,6 +22,8 @@ import { assertNarrationFitsAutoCeiling } from './render-duration';
 import { resolveVideoRequestAudience } from './video-audience-visibility';
 import { sourceHash, videoContentHash } from '../providers/content-hash';
 import { filmContentHash } from '../providers/film-content-hash';
+import { recitationDeclarationForWrite } from "./recitation-approval";
+import { ServiceError } from "@/lib/types/common";
 import { resolveFilmIdentity } from './film-identity';
 import { assertNoDuplicateFilm, DuplicateFilmError } from './film-duplicate-guard';
 import { CURRENT_VIDEO_RENDERER_VERSION } from './video-template-version';
@@ -207,6 +209,16 @@ export async function createVideoGenerationRequest(data: {
         contentHash: contentHashValue,
       };
     }
+
+    // The row must be able to state its recitation before it exists, which is what the database's
+    // before-insert guard checks. A writer that declares no audio writes hasRecitation: false; a
+    // writer that declares audio and no source is refused here, in the writer, rather than by the
+    // database with a message that cannot name the caller's own fields.
+    const recitation = recitationDeclarationForWrite(content);
+    if ("refused" in recitation) {
+      throw new ServiceError(recitation.refused, "RECITATION_SOURCE_REQUIRED", 422);
+    }
+    content = recitation.content;
 
     // A script that cannot render is refused here, in the form that wrote it, with the message the
     // render would have given - not hours later in a failed row. The ceiling itself is unchanged.
