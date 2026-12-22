@@ -1,5 +1,5 @@
 {
-  "_doc": "Which cell in each character's blink row holds which state. Verified by eye; the generator refuses a sheet with no entry, an entry whose cell count does not match the row, and an index the row does not contain. The anchor is measured from the verified patch artefact (eye centres and ellipse radii as fractions of head width, dy below the head top) and is never re-derived per run.",
+  "_doc": "Which cell in each character's blink row holds which state. Verified by eye; the generator refuses a sheet with no entry, an entry whose cell count does not match the row, and an index the row does not contain. The anchor is measured from the verified patch artefact (eye centres and ellipse radii as fractions of head width, dy below the head top) and is never re-derived per run. anchor.feather_frac is optional: the mask feather as a fraction of the ellipse's vertical radius, default 0.22 with a 3 px floor. Fathi needs 0.05 because his sclera is drawn in the same cream as the sheet ground, so a 3 px feather left the open cell's white showing through the patch at the inner corners.",
   "yasin": {
     "cells": 5,
     "open": 0,
@@ -9,12 +9,14 @@
       2,
       4
     ],
-    "note": "closed corrected to cell 3: cell 1 is a half-lid with the iris visible",
+    "note": "Anchor re-measured off a 4x grid of the aligned open cell after the coverage gate refused the old one at 70.7 % sclera outside: eye centres x130 and x231.5, y221, head top 31, head width 264.",
     "anchor": {
-      "dx_frac": 0.3125,
-      "dy_frac": 0.6212,
-      "rx_frac": 0.1667,
-      "ry_frac": 0.0871
+      "dx_frac": 0.192,
+      "dy_frac": 0.72,
+      "rx_frac": 0.095,
+      "ry_frac": 0.1,
+      "feather_frac": 0.03,
+      "face_dx_frac": 0.005
     }
   },
   "hasan": {
@@ -26,12 +28,14 @@
       2,
       4
     ],
-    "note": "closed is cell 3: cell 2 is a deeper half with the iris still visible (checked side by side)",
+    "note": "Anchor re-measured off a 4x grid of the aligned open cell after the coverage gate refused the old one (no sclera inside): eye centres x162 and x227, y176, head top 33, head width 194.",
     "anchor": {
-      "dx_frac": 0.2809,
-      "dy_frac": 0.6134,
-      "rx_frac": 0.1649,
-      "ry_frac": 0.0876
+      "dx_frac": 0.171,
+      "dy_frac": 0.737,
+      "rx_frac": 0.108,
+      "ry_frac": 0.08,
+      "feather_frac": 0.03,
+      "face_dx_frac": -0.036
     }
   },
   "omkhalil": {
@@ -61,11 +65,14 @@
       2
     ],
     "anchor": {
-      "dx_frac": 0.2621,
-      "dy_frac": 0.6123,
-      "rx_frac": 0.1674,
-      "ry_frac": 0.0881
-    }
+      "dx_frac": 0.156,
+      "dy_frac": 0.601,
+      "rx_frac": 0.085,
+      "ry_frac": 0.055,
+      "feather_frac": 0.03,
+      "face_dx_frac": 0.039
+    },
+    "note": "Anchor re-measured off a 4x grid of the aligned open cell after the coverage gate refused the old one at 52.1 % outside: eye centres x165.8 and x237, y167, head top 30, head width 228."
   },
   "ruwad": {
     "cells": 5,
@@ -76,26 +83,33 @@
       2,
       4
     ],
-    "note": "from measurement, not yet checked by eye",
+    "note": "Anchor re-measured off a 4x grid of the aligned open cell after the coverage gate refused the old one at 37.7 % outside: eye centres x167 and x227, y153, head top 30, head width 206.",
     "anchor": {
-      "dx_frac": 0.2799,
-      "dy_frac": 0.5981,
-      "rx_frac": 0.1675,
-      "ry_frac": 0.0861
+      "dx_frac": 0.146,
+      "dy_frac": 0.597,
+      "rx_frac": 0.075,
+      "ry_frac": 0.065,
+      "feather_frac": 0.03,
+      "face_dx_frac": 0.019
     }
   },
   "fathi": {
     "cells": 5,
     "open": 0,
-    "half": null,
-    "closed": null,
+    "half": 1,
+    "closed": 3,
     "extras": [
-      1,
       2,
-      3,
       4
     ],
-    "note": "NO closed state in this row - needs redraw"
+    "note": "blink row redrawn 2026-12-22 on cream (old row had no closed state; kept as fathi-blink-turn-legacy.png). Cell 3 is the deeper half, cell 4 the closed pair. The red mark at his left ear is the pencil from his canon, present in all five cells.",
+    "anchor": {
+      "dx_frac": 0.1777,
+      "dy_frac": 0.4688,
+      "rx_frac": 0.113,
+      "ry_frac": 0.065,
+      "feather_frac": 0.05
+    }
   },
   "nour": {
     "cells": 5,
@@ -106,7 +120,15 @@
       3,
       4
     ],
-    "note": "no turn row in this file"
+    "note": "Turn row is roll 2: white collar and low ponytail with red band restored; side curls as on the source sheet. Anchor read off a 5x grid of the aligned open cell: eye centres x132/x243, y226, head top 30, head w 333. Feather stays at 1 px: at 3 px the half state measured 359 near-white px against the open cell's 207, i.e. the feather ring pulled the open eye's white into the half state. 1 px keeps the half at 219 and the closed at 19. Second anchor pass: the eye pair is not centred on the head's widest row. Measured sclera gives eye centres 136.5 and 239.7 (face centre 188.1, head-widest-row centre 192.5), so face_dx_frac -0.0132 shifts the pair and dx_frac 0.155 sets the half distance; the first symmetric anchor left 20.1 % of the sclera outside the ellipse, which the new coverage gate caught.",
+    "anchor": {
+      "dx_frac": 0.155,
+      "dy_frac": 0.6,
+      "rx_frac": 0.08,
+      "ry_frac": 0.07,
+      "feather_frac": 0.03,
+      "face_dx_frac": -0.0132
+    }
   },
   "seif": {
     "cells": 5,
@@ -117,6 +139,14 @@
       3,
       4
     ],
-    "note": "figures touch; no turn row"
+    "note": "Row cut with the new splitter: five touching figures separated, registered to one head width (274-275 px, 0.36 %). Anchor measured off a 4x grid of the aligned open cell: eye centres x162.8 and x246.5, y203, head top 30, head width 275.",
+    "anchor": {
+      "dx_frac": 0.152,
+      "dy_frac": 0.629,
+      "rx_frac": 0.08,
+      "ry_frac": 0.07,
+      "feather_frac": 0.03,
+      "face_dx_frac": -0.014
+    }
   }
 }
