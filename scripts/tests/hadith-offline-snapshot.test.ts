@@ -95,7 +95,7 @@ assert.equal(reads, 1, "the large local corpus must be read and normalized once 
 const service = readFileSync("src/features/hadith/services/hadith.ts", "utf8");
 assert.match(service, /if \(dbBooks === null\) \{\s*const mirrored = await mirroredBookPage\(clean, page, limit, locale\);\s*if \(mirrored\) return mirrored;\s*const offline = await getOfflineHadithBookPageForFallback\(clean, page, limit, locale\);\s*if \(offline\) return offline;\s*throw hadithUnavailable\(clean\);/,
   "a failed book-page read goes to the D1 mirror, then the snapshot, then an honest 503 - never the network");
-assert.match(service, /if \(dbBooks === null\)\s*\{\s*const mirrored = numeric === null \? null : await readMirrorHadith\(book, numeric\);\s*if \(mirrored\) return mapMirrorHadith\(mirrored, book\);\s*const offline = await getOfflineHadithByNumber/,
+assert.match(service, /const mirrored = numeric === null \? null : await readMirrorHadith\(book, numeric\);\s*if \(mirrored\) return mapMirrorHadith\(mirrored, book\);\s*const offline = numeric === null \? null : await getOfflineHadithByNumber\(book, numeric\);/,
   "a failed single-hadith lookup reads the D1 mirror before parsing the snapshot, and the snapshot before failing");
 // The snapshot keys a row by Number(hadith_number), so it can answer a numeric number and cannot
 // answer a lettered one (969b). A lettered number therefore skips the snapshot and the mirror - both
