@@ -31,6 +31,8 @@ import { loadVideoPublishSlots } from "../../src/features/social/services/video-
 import { isAuthBlocked, type SocialPlatform } from "../../src/features/social/services/platform-availability";
 import { describeRetiredRows } from "../../src/features/social/services/queue-retirement";
 import { cachePurgeFailureIsLive, readCachePurgeFailure } from "../../src/features/social/services/cache-purge-failure";
+import { readDeployShipment, type DeployShipment } from "../../src/features/social/services/deploy-shipment";
+import { evaluateDeployLag, planDeployLagPersistence, readDeployLagStateResult, readServedCommit, writeDeployLagState, type DeployLagVerdict } from "../../src/features/social/services/deploy-lag";
 
 type QueueRow = { id: string; title?: string | null; scheduled_at: string | null; video_url?: string | null; metadata?: Record<string, unknown> | null };
 type PublishedRow = { published_at: string | null };
@@ -751,6 +753,84 @@ async function sendEmail(subject: string, text: string) {
 
 const STALL_TITLE_PREFIX = "STALL: publishing stopped";
 
+/** A deploy that finished without shipping all three Workers. */
+const DEPLOY_TITLE_PREFIX = "STALL: a deploy did not ship every Worker";
+
+/**
+ * The last completed deploy run, and the conclusions of its three deploy steps.
+ *
+ * Null when the run or its jobs cannot be read: an unreadable deploy is not a shipped one, and it is
+ * not a half deploy either - the guard stays quiet rather than closing an issue on a failed read.
+ */
+async function readLastDeployShipment(): Promise<DeployShipment | null> {
+  try {
+    const runs = await githubFetch("/actions/workflows/deploy-cloudflare.yml/runs?per_page=5");
+    if (!runs) return null;
+    if (!runs.ok) throw new Error("the deploy run list answered HTTP " + runs.status);
+    const listing = (await runs.json()) as { workflow_runs?: Array<{ id?: number; status?: string | null; conclusion?: string | null; created_at?: string | null }> };
+    const last = (listing.workflow_runs ?? []).find((run) => run.status === "completed");
+    if (!last) return null;
+    const jobs = await githubFetch("/actions/runs/" + String(last.id ?? "") + "/jobs?per_page=10");
+    if (!jobs) return null;
+    if (!jobs.ok) throw new Error("the deploy job list answered HTTP " + jobs.status);
+    const jobListing = (await jobs.json()) as { jobs?: Array<{ steps?: Array<{ name?: string | null; conclusion?: string | null; status?: string | null }> }> };
+    const steps = (jobListing.jobs ?? []).flatMap((job) => job.steps ?? []);
+    return readDeployShipment({ run: last, steps });
+  } catch (error) {
+    console.log("[publish-stall-guard] deploy shipment skipped: the deploy run could not be read (" + (error instanceof Error ? error.message : String(error)) + ")");
+    return null;
+  }
+}
+
+/** Production serving a commit that is not main's head. */
+const DEPLOY_LAG_TITLE_PREFIX = "STALL: production is behind main";
+
+/**
+ * Production's own answer about the commit it serves, against main's head.
+ *
+ * The site is asked, not a run: /api/health reports the commit the Worker is running, and main's head
+ * comes from the API. Null when neither can be read - an unreadable pair is not a lag and not a pass,
+ * and it must not clear a lag that is already open.
+ */
+async function readDeployLag(): Promise<{ verdict: DeployLagVerdict; stateUnreadable: boolean; persistenceFailed: boolean; loud: boolean } | null> {
+  try {
+    const origin = (configured(process.env.ZIKR_PUBLIC_ORIGIN) ?? "https://zikrmediaofficial.dpdns.org").replace(/\/$/, "");
+    const healthResponse = await fetch(origin + "/api/health", {
+      headers: { Accept: "application/json" },
+      cache: "no-store",
+      signal: AbortSignal.timeout(15_000),
+    });
+    const health = healthResponse.ok ? await healthResponse.json().catch(() => null) : null;
+    const mainResponse = await githubFetch("/commits/main");
+    const mainCommit = mainResponse && mainResponse.ok
+      ? ((await mainResponse.json().catch(() => ({}))) as { sha?: string }).sha ?? null
+      : null;
+    const stateRead = await readDeployLagStateResult();
+    const verdict = evaluateDeployLag({
+      servedCommit: readServedCommit(health),
+      mainCommit: typeof mainCommit === "string" ? mainCommit : null,
+      previous: stateRead.state,
+      now: Date.now(),
+    });
+    // The grace lives in storage so it survives between runs. Only a served commit equal to main's
+    // head clears it; an unreadable pair leaves whatever was there alone. An unreadable STATE STORE
+    // is a third case and must not be read as a fresh start - see planDeployLagPersistence.
+    const plan = planDeployLagPersistence({ verdict, stateReadable: stateRead.readable, hasStoredState: Boolean(stateRead.state) });
+    if (plan.note) console.log((plan.loud ? "::error::" : "::warning::") + "[publish-stall-guard] " + plan.note);
+    let persistenceFailed = false;
+    if (plan.write !== undefined) {
+      if (!(await writeDeployLagState(plan.write))) {
+        persistenceFailed = true;
+        console.log("::error::[publish-stall-guard] the deploy lag state could not be " + (plan.write ? "written" : "cleared") + ", so " + (plan.write ? "this lag's grace can never elapse" : "the next lag would inherit this one's clock") + ". Failing loudly rather than going quiet.");
+      }
+    }
+    return { verdict, stateUnreadable: !stateRead.readable, persistenceFailed, loud: plan.loud };
+  } catch (error) {
+    console.log("[publish-stall-guard] deploy lag skipped: production could not be compared to main (" + (error instanceof Error ? error.message : String(error)) + ")");
+    return null;
+  }
+}
+
 function githubEnv() {
   const token = configured(process.env.GH_TOKEN) ?? configured(process.env.GITHUB_TOKEN);
   const repo = configured(process.env.GITHUB_REPOSITORY);
@@ -1116,6 +1196,90 @@ async function main() {
       UNREADABLE_TITLE_PREFIX,
     );
     if (!unreadableClosed.includes("none open")) console.log("[publish-stall-guard] " + unreadableClosed);
+  }
+
+  // A deploy that finished without shipping all three Workers, as its own named condition.
+  //
+  // The guard used to be satisfied by a secret being present. On 2026-12-22 the purge-secret step
+  // failed, the admin Worker and the cron-trigger Worker were skipped, and nothing said so: the
+  // secret was set, the run was red, and the two facts never met. This reads the run's own record of
+  // its steps instead - a skipped deploy is not a shipped Worker - so a green guard cannot sit
+  // beside a half deploy.
+  if ((process.env.STALL_ALERT_DRY_RUN ?? "").trim().toLowerCase() !== "true") {
+    const shipment = await readLastDeployShipment();
+    if (shipment) {
+      if (!shipment.shipped) {
+        const deployBody = [
+          shipment.reason,
+          "",
+          ...shipment.workers.map((entry) => "- " + entry.worker + ": `" + entry.step + "` concluded " + (entry.conclusion ?? "not run")),
+          "",
+          "What this means: a Worker that did not deploy is still serving its previous version. The public Worker can ship in the same run, so production can be newer than the admin surface and the cron surface at the same time.",
+          "",
+          "This is not a publishing stall: the queue is untouched. The issue closes itself when a deploy ships all three Workers.",
+        ].join("\n");
+        const deployResult = await openOrUpdateStallIssue(
+          "STALL: a deploy did not ship every Worker" + (shipment.runId ? " (run " + shipment.runId + ")" : ""),
+          deployBody,
+          DEPLOY_TITLE_PREFIX,
+        );
+        console.log("[publish-stall-guard] " + deployResult);
+      } else {
+        const deployClosed = await closeStallIssues(
+          "The last deploy shipped every Worker: " + shipment.reason + " Closing.",
+          DEPLOY_TITLE_PREFIX,
+        );
+        if (!deployClosed.includes("none open")) console.log("[publish-stall-guard] " + deployClosed);
+      }
+    }
+  }
+
+  // Production behind main, as its own named condition.
+  //
+  // Every reading of a deploy's colour failed on 2026-12-22: a red run that had shipped, a green run
+  // that had not, a cancelled run that shipped everything, a half deploy that skipped two Workers,
+  // and a guard green because a secret existed. The fact a person cares about is one line lower -
+  // what the site serves, and whether that is what main holds - so the condition is that difference.
+  // The shipment of the last deploy run is the explanation in the body, not the trigger.
+  if ((process.env.STALL_ALERT_DRY_RUN ?? "").trim().toLowerCase() !== "true") {
+    const lag = await readDeployLag();
+    if (lag) {
+      if (lag.verdict.report) {
+        const shipment = await readLastDeployShipment();
+        const lines = [
+          lag.verdict.reason + ".",
+          "",
+          "What the last deploy run did: " + (shipment ? shipment.reason : "the run could not be read"),
+        ];
+        if (shipment) {
+          for (const entry of shipment.workers) {
+            lines.push("- " + entry.worker + ": `" + entry.step + "` concluded " + (entry.conclusion ?? "not run"));
+          }
+        }
+        lines.push(
+          "",
+          "This is not a publishing stall: the queue is untouched. Production can serve an older commit while every run is green, and that is the state this names. The issue closes itself when /api/health serves main's head.",
+        );
+        const lagResult = await openOrUpdateStallIssue(
+          "STALL: production is behind main (" + (lag.verdict.servedCommit ?? "unknown").slice(0, 12) + ")",
+          lines.join("\n"),
+          DEPLOY_LAG_TITLE_PREFIX,
+        );
+        console.log("[publish-stall-guard] " + lagResult);
+      } else if (!lag.verdict.behind) {
+        const lagClosed = await closeStallIssues(
+          "Production serves main again: " + lag.verdict.reason + ". Closing.",
+          DEPLOY_LAG_TITLE_PREFIX,
+        );
+        if (!lagClosed.includes("none open")) console.log("[publish-stall-guard] " + lagClosed);
+      }
+      // A guard that cannot tell how long production has been behind, or cannot store what it found,
+      // must not end green: that is the silence this condition exists to break. The issue above is
+      // still opened when it can be; the exit code carries the part the issue cannot say.
+      if (lag.persistenceFailed || lag.loud) {
+        process.exitCode = 1;
+      }
+    }
   }
 
   const lastPublishedAt = recent[0]?.published_at ? Date.parse(recent[0].published_at) : 0;

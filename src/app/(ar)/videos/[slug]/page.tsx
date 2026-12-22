@@ -2,10 +2,13 @@ import type { Metadata } from 'next';
 import { cache } from 'react';
 import { notFound } from 'next/navigation';
 import { LocaleLink as Link } from "@/components/layout/locale-link";
+import { Card } from '@/components/ui/card';
 import { Container } from '@/components/ui/container';
 import { getPublishedVideoSlugs, getVideoBySlug } from '@/features/videos/services/videos';
+import { ServiceError } from '@/lib/types/common';
 import { readVideoContentKind } from '@/features/videos/services/video-content-kind';
 import { readRequestLocaleSlot } from '@/lib/i18n/locale-slot';
+import { t } from "@/lib/i18n/messages";
 import { selectRenderableVideoSlugs } from '@/features/videos/services/prerenderable-video-slugs';
 import { isTrustedGeneratedMediaUrl } from '@/features/videos/services/video-media-contract';
 import { masterAnswers, resolveMasterUrl } from '@/features/videos/services/master-playback';
@@ -23,6 +26,35 @@ import { DetailCard, DetailShell } from "@/features/sections/components/detail-s
 // prerender, and getVideoBySlug keeps its no-store read.
 
 const loadVideo = cache((slug: string) => getVideoBySlug(slug));
+
+/**
+ * The read, with its one honest failure caught instead of thrown.
+ *
+ * getVideoBySlug throws ServiceError("VIDEO_UNAVAILABLE") when the database does not answer and the
+ * D1 table mirror has nothing for this slug. That throw is correct - it is the difference between
+ * "no such film" and "we could not ask" - but it was reaching the route, and a throw out of
+ * generateMetadata or the page renders the 500 page. On 22 December every film page in both locales
+ * answered 500 for exactly that reason.
+ *
+ * So the boundary is here: a missing film stays a 404 (notFound below), and a read that failed
+ * renders the same unavailable card the hub renders, which the Worker refuses to store because it
+ * carries data-zikr-unavailable.
+ */
+type VideoRead =
+  | { kind: "video"; video: Awaited<ReturnType<typeof getVideoBySlug>> }
+  | { kind: "unavailable"; message: string };
+
+async function readVideo(slug: string): Promise<VideoRead> {
+  try {
+    return { kind: "video", video: await loadVideo(slug) };
+  } catch (error) {
+    if (error instanceof ServiceError) {
+      console.warn(`[videos] /videos/${slug} could not be read: ${error.message}`);
+      return { kind: "unavailable", message: error.message };
+    }
+    throw error;
+  }
+}
 
 // The slugs that exist, so this route is prerendered for them. Without generateStaticParams the
 // route is purely dynamic, and on a dynamic route inside a segment with a loading.tsx the shell is
@@ -76,7 +108,19 @@ type VideoDetailPageProps = {
 
 export async function generateMetadata({ params }: VideoDetailPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const video = await loadVideo(slug);
+  const read = await readVideo(slug);
+  if (read.kind === "unavailable") {
+    // The status is already set by the time metadata streams, so this cannot be a 503. What it can
+    // do is stop the page from being indexed as a film and stop the throw: the page below renders
+    // the unavailable card.
+    return pageMetadata({
+      title: "الفيديو غير متاح مؤقتًا",
+      description: "تعذر تحميل هذا الفيديو الآن. حاول مرة أخرى بعد قليل.",
+      path: `/videos/${slug}`,
+      noindex: true,
+    });
+  }
+  const video = read.video;
   if (!video) {
     // A video that is not public must answer 404, not 200 with a "not found" card: a 200
     // tells a crawler and every link checker that the URL is a real page. This throw lives
@@ -107,7 +151,27 @@ function formatDuration(seconds: number) {
 
 export default async function VideoDetailPage({ params }: VideoDetailPageProps) {
   const { slug } = await params;
-  const video = await loadVideo(slug);
+  const read = await readVideo(slug);
+  if (read.kind === "unavailable") {
+    // The English route renders this page through withEnglishLocale, so the card's words follow the
+    // request's locale. They used to be Arabic literals, which made an English page apologise in Arabic -
+    // measured in a browser on 22 December: the card rendered, was legible, and was in the wrong language.
+    const unavailableLocale = readRequestLocaleSlot() === "en" ? "en" : "ar";
+    return (
+      <Container className="py-16">
+        <Card data-zikr-unavailable className="space-y-4 p-8 text-center">
+          <h1 className="text-xl font-bold text-brand-gold">{t(unavailableLocale, "videos.detail.unavailable.title")}</h1>
+          <p className="text-sm leading-6 text-brand-cream/70">
+            {t(unavailableLocale, "videos.detail.unavailable.body")}
+          </p>
+          <Link href="/videos" className="inline-block text-sm font-semibold text-brand-gold underline">
+            {t(unavailableLocale, "videos.detail.unavailable.back")}
+          </Link>
+        </Card>
+      </Container>
+    );
+  }
+  const video = read.video;
   if (!video) {
     // A page that is not there must answer 404, not 200 with a not-found card. This rendered the
     // card instead, on the theory that generateMetadata's notFound() had already set the status -

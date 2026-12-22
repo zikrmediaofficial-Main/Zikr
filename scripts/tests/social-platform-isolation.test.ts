@@ -841,24 +841,35 @@ assert.ok(
   socialPublishWorkflowSource.includes(`SOCIAL_PUBLISH_AFTER: "${DEFAULT_SOCIAL_PUBLISH_AFTER}"`),
   "the production publisher workflow and queue recovery must share the same historical-row cutoff",
 );
+// The credential row is now read over the database connection: the REST read is 402 while the
+// project is over its egress quota, and a lookup that never reached the row read as a dead Facebook
+// page. The property this assertion exists for is unchanged and is asserted here in the new shape:
+// the psql read is guarded, so a failed or empty lookup falls back to `[]` and cannot abort the step
+// before the independent YouTube readiness check runs.
 assert.ok(
-  socialPublishWorkflowSource.includes('if ! facebook_json="$(curl -fsS'),
-  "a Facebook credential API failure must disable Facebook only, not abort the independent YouTube readiness check",
+  socialPublishWorkflowSource.includes(
+    'if ! facebook_json="$(psql "$SUPABASE_DB_URL" -tA -c "$facebook_sql" 2>/dev/null)"',
+  ),
+  "a Facebook credential read failure must disable Facebook only, not abort the independent YouTube readiness check",
 );
 assert.ok(
   socialPublishWorkflowSource.includes("facebook_json='[]'") &&
     socialPublishWorkflowSource.includes("facebook_readiness='false|false'"),
   "an unavailable or malformed Facebook credential response must fail closed for Facebook only",
 );
-// The YouTube read no longer collapses into a boolean: it captures the HTTP status so the failing
-// step can say whether the database did not answer or the token was refused (2026-12-18: a 522 read
-// failure was reported to the owner as invalid_grant). The property this assertion exists for is
-// unchanged and is asserted here in the new shape: the read cannot abort the step - curl's status is
-// captured with `|| true` and defaulted - so a YouTube failure still cannot take Facebook with it.
+// The YouTube read no longer collapses into a boolean: it captures why the read failed so the
+// failing step can say whether the database did not answer or the token was refused (2026-12-18: a
+// 522 read failure was reported to the owner as invalid_grant). That read is over the database
+// connection too now. The property this assertion exists for is unchanged and is asserted here in
+// the new shape: the read sits in an `if` condition, so a failed lookup becomes a captured status
+// and a default rather than an abort, and a YouTube failure still cannot take Facebook with it.
 assert.ok(
-  socialPublishWorkflowSource.includes('youtube_lookup_status="$(curl -sS') &&
-    socialPublishWorkflowSource.includes('youtube_lookup_status="${youtube_lookup_status:-000}"'),
-  "a YouTube credential API failure must disable YouTube only, not abort the independent Facebook readiness check",
+  socialPublishWorkflowSource.includes(
+    'if youtube_json="$(psql "$SUPABASE_DB_URL" -tA -c "$youtube_sql" 2>/dev/null)"',
+  ) &&
+    socialPublishWorkflowSource.includes('youtube_lookup_status=database') &&
+    socialPublishWorkflowSource.includes('if [[ "$youtube_lookup_status" != "200" ]]'),
+  "a YouTube credential read failure must disable YouTube only, not abort the independent Facebook readiness check",
 );
 assert.ok(
   socialPublishWorkflowSource.includes("youtube_json='[]'") &&

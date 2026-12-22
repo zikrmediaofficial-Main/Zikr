@@ -25,6 +25,7 @@
 export type D1Statement = {
   bind?: (...values: unknown[]) => D1Statement;
   first?: <T = unknown>() => Promise<T | null>;
+  all?: <T = unknown>() => Promise<{ results?: T[] } | null>;
   run?: () => Promise<unknown>;
 };
 
@@ -508,6 +509,58 @@ export async function readTableMirrorBody(
 ): Promise<string | null> {
   const stored = await readCachedContentRead(env, `table|${barePath}`, log);
   return stored?.body ?? null;
+}
+
+/**
+ * The D1 copy of the `videos` table, read directly, for a read the origin cannot answer.
+ *
+ * Why this rather than the table-body cache above: a detail read used to ask for `table|/rest/v1/videos`,
+ * a key written only when a live read succeeds - and none had succeeded since that writer landed, so the
+ * key never existed and every film answered "unavailable" while the row sat in D1. Parsing the cached
+ * listing body instead would work and would rot: one eviction or a different query string and the detail
+ * read breaks again, and on the public Worker it means parsing a quarter of a megabyte per request.
+ *
+ * A slug lookup here is an indexed read of the table the sync keeps current, and it is the same table the
+ * listing fallback reads, so both reads have one source of truth rather than two.
+ *
+ * Returns null when there is no binding or the query throws, which is the caller's cue to say "unavailable"
+ * rather than "no such film". An empty array is a real answer: the row is not there.
+ */
+export async function readVideoRowsFromMirrorTable(
+  env: Record<string, unknown> | null | undefined,
+  options: { slug?: string; limit?: number } = {},
+  log: (message: string) => void = message => console.warn(message),
+): Promise<Array<Record<string, unknown>> | null> {
+  const binding = env?.CACHE_DB as D1LikeBinding | undefined;
+  if (!binding || typeof binding.prepare !== "function") return null;
+  const slug = typeof options.slug === "string" && options.slug.trim() ? options.slug.trim() : "";
+  const limit = Number.isFinite(options.limit) && Number(options.limit) > 0 ? Math.floor(Number(options.limit)) : slug ? 1 : 100;
+  const sql =
+    "select id, category_id, title, slug, description, youtube_id, thumbnail_url, duration, views, published, metadata, created_at, updated_at " +
+    "from videos where published = 1" + (slug ? " and slug = ?" : "") + " order by created_at desc limit ?";
+  try {
+    const statement = binding.prepare(sql);
+    if (!statement || typeof statement.bind !== "function" || typeof statement.all !== "function") return null;
+    const bound = slug ? statement.bind(slug, limit) : statement.bind(limit);
+    const result = await bound.all?.<Record<string, unknown>>();
+    const rows = Array.isArray(result?.results) ? result.results : [];
+    return rows.map((row) => ({ ...row, metadata: parseMirrorMetadata(row.metadata) }));
+  } catch (error) {
+    log(`[content-read-cache] videos mirror read failed: ${describe(error)}`);
+    return null;
+  }
+}
+
+/** D1 stores metadata as TEXT; the REST shape the callers expect is an object. */
+function parseMirrorMetadata(value: unknown): Record<string, unknown> {
+  if (value && typeof value === "object" && !Array.isArray(value)) return value as Record<string, unknown>;
+  if (typeof value !== "string" || value.trim().length === 0) return {};
+  try {
+    const parsed = JSON.parse(value);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
 }
 
 export function isCacheableContentPath(path: string): boolean {

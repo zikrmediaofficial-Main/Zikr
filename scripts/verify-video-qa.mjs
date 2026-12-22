@@ -32,7 +32,7 @@ for (const token of [
   "const generalVideos: Video[] = renderableRows.map",
   "getKidsGeneratedVideos(safeLimit, options)",
   "const publicVideos = [...combined.values()]",
-  "publicVideos.length > 0",
+  ".slice(0, safeLimit)",
 ]) {
   if (!service.includes(token)) failures.push(`video service missing QA contract: ${token}`);
 }
@@ -47,7 +47,11 @@ for (const token of [
 }
 if (service.includes("metadata.content_ref")) failures.push("generic content_ref must not be treated as a playable video URL");
 if (!service.includes("Math.min(100, safeLimit * 2)")) failures.push("video query must over-fetch enough rows to fill the public renderable limit");
-if (!service.includes("publicVideos.length > 0 ? publicVideos : fallback.slice(0, safeLimit)")) {
+// The listing no longer ends with a hand-written fallback, so the property is asserted in the shape
+// that now carries it: the general and Kids-suitable feeds are merged into one map, and the merged
+// result is capped at the caller's limit. Asserting the old expression would fail on a change that
+// keeps the property and pass on one that keeps the text.
+if (!service.includes("for (const video of [...generalVideos, ...kidsVideos])") || !service.includes(".slice(0, safeLimit)")) {
   failures.push("general video listing must merge validated Kids-suitable stories into the public feed and cap the merged result");
 }
 if (!service.includes("getKidsGeneratedVideoBySlug(slug)")) {

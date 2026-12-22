@@ -5,7 +5,7 @@ export type { ApprovalState } from "@/features/admin/video-detail/approval-state
 import { describeFailureAr, readFailure, type FailureRead } from "@/features/videos/services/failure-record";
 import { resolveCuratedVideoSource } from "@/features/videos/data/curated-content";
 import { readHadyApprovalRecord } from "@/features/videos/services/hady-episode-approval";
-import type { HadyEpisodeApprovalRecord } from "@/features/videos/shows/hady-approval-types";
+import type { HadyEpisodeRecord } from "@/features/videos/shows/hady-approval-types";
 import { getSurahName } from "@/features/quran/utils/surah-names";
 
 /**
@@ -47,10 +47,12 @@ export type VideoDetail = {
   } | null;
   series: { episode: number | null; fromAyah: number | null; toAyah: number | null } | null;
   /**
-   * A هادي episode's verification record, when the row carries one. The gate writes it into the row
-   * at seed time; this is the row's own record, not a fresh opinion about the film.
+   * A هادي episode's verification record, when the row carries one - an approval or a refusal. The
+   * gate writes it into the row at seed time; this is the row's own record, not a fresh opinion
+   * about the film. A refusal is here for the same reason an approval is: a refused Thursday has to
+   * leave something a person can read, or the panel cannot tell it from a seed that never ran.
    */
-  hadyApproval: HadyEpisodeApprovalRecord | null;
+  hadyApproval: HadyEpisodeRecord | null;
   metadata: Record<string, unknown> | null;
 };
 
