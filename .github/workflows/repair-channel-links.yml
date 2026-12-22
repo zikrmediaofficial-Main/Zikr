@@ -75,11 +75,11 @@ jobs:
         env:
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL || secrets.POSTGRES_URL_NON_POOLING }}
         run: |
           set -euo pipefail
           missing=""
-          for name in YOUTUBE_CLIENT_ID YOUTUBE_CLIENT_SECRET SUPABASE_SERVICE_ROLE_KEY; do
+          for name in YOUTUBE_CLIENT_ID YOUTUBE_CLIENT_SECRET SUPABASE_DB_URL; do
             eval "value=\${$name:-}"
             [ -n "$value" ] || missing="$missing $name"
           done
@@ -111,12 +111,34 @@ jobs:
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          # The queue reads go over the pooler, not the REST gateway. On 2026-12-22 this job died at
+          # t+1s on `Supabase REST 402: ... exceed_egress_quota` before it edited anything, while the
+          # database itself was serving every other lane. The runner can hold the connection, so it
+          # does; the script registers the driver when it sees this flag.
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL || secrets.POSTGRES_URL_NON_POOLING }}
+          QUEUE_BACKEND: postgres
+          # The run writes each description down before it overwrites it. A capture taken outside the
+          # run is a guess at which videos it will pick, and the order moves: on 2026-12-22 two runs in
+          # a row each edited descriptions nobody had a before-text for. Taken here, every edit has one
+          # by construction, and the file is uploaded below even when the run dies half way.
+          REPAIR_CAPTURE_PATH: /tmp/repair-channel-links-capture.jsonl
         run: |
           set -euo pipefail
           # The mode the script will actually read, printed before it runs, so the log and the
           # summary both say which one this was even if the run dies half way through.
           echo "Mode: ${REPAIR_LINK_MODE}. Budget for this run: ${REPAIR_LINK_QUOTA_UNITS} quota units."
           pnpm exec tsx scripts/jobs/repair-channel-links.ts | tee /tmp/repair-channel-links.log
+
+      - name: Keep the before-text of every description this run overwrote
+        # Always, and before the summary check below can fail the job: a run that dies mid-pass is the
+        # one whose capture matters most, and a failed step must not take the file with it.
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: repair-capture-${{ github.run_id }}
+          path: /tmp/repair-channel-links-capture.jsonl
+          if-no-files-found: warn
+          retention-days: 90
 
       - name: Summarise what the run did
         if: always()

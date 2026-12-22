@@ -569,8 +569,17 @@ export async function processSocialPublishQueue(limit = 10) {
     console.log("[social-worker] Published video staging-retention markers refreshed:", JSON.stringify(retentionMarkers));
   }
   const enabledPlatforms = getEnabledSocialPlatforms(process.env);
+  // One line per row the selection passes over, with the reason. A due row that is not claimed is
+  // the case that went unexplained on 2026-12-22: the worker's own overdue alarm named row 5e1e2445
+  // in the same run in which the claim took nothing, and no field, log or audit said why. The
+  // reasons come from the selection itself, so they cannot drift from the decision they describe.
   const items = enabledPlatforms.length > 0
-    ? await claimPendingSocialPublishItems(limit, enabledPlatforms)
+    ? await claimPendingSocialPublishItems(limit, enabledPlatforms, (entry) => {
+      console.log(
+        "[social-worker] not claimed: " + entry.id + " reason " + entry.reason
+        + (entry.detail ? " (" + entry.detail + ")" : ""),
+      );
+    })
     : [];
   let succeeded = 0;
   let deferred = 0;

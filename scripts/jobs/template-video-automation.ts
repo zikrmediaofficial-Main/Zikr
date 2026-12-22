@@ -99,8 +99,17 @@ import { buildVideoSocialQueueUpdateFilter } from "../../src/features/social/ser
 import { resolveSocialPublishCutoff } from "../../src/features/social/services/facebook-queue-recovery-policy";
 import { calculateDailyVideoQuotaState, resolveZonedDailyVideoQuotaWindow } from "../../src/features/videos/services/video-automation-quota";
 import { resolveAutomatedVideoMode } from "../../src/features/videos/services/video-content-distribution";
+import {
+  allTypeModes,
+  countRequestsByType,
+  dayModes,
+  programmeModeType,
+  resolveProgrammeSlotTime,
+  typedMinutesForWeekday,
+} from "../../src/features/videos/services/studio-slot-schedule";
 import { quranPipelineAudioReciter, quranPipelineReciterNameAr, quranReciterArabicNameForCode, quranReciterAttribution, quranReciterAuditTrail, resolveQuranVideoReciter, writableQuranReciterSource, type QuranVideoReciter } from "../../src/features/videos/services/quran-reciter";
 import { BUNDLED_QURAN_RECITER, BUNDLED_QURAN_SURAH_IDS, bundledQuranAudioUrl, bundledQuranAyahCount, bundledQuranCaptionCredit, bundledQuranCardText, bundledQuranDurationSeconds, bundledQuranLocalPath, bundledQuranSurahIdFromAudioUrl } from "../../src/features/videos/services/bundled-quran-audio";
+import { BUNDLED_QURAN_AYAH_RECITER, bundledQuranAyahLocalPath, parseBundledQuranAyahUrl } from "../../src/features/videos/services/bundled-quran-ayah-audio";
 import { APPROVED_BUNDLED_RECITATION_SOURCE_ID } from "../../src/features/videos/services/recitation-approval";
 import { assertApprovedAudioSource } from "../../src/features/media/services/video-audio-source";
 import { verifyHadithAgainstCorpus } from "../../src/features/videos/services/source-verification";
@@ -2329,7 +2338,7 @@ async function bundledQuranSurahContent(
 
 /** True when a row's audio is the bundled CC0 recitation rather than a per-ayah CDN file. */
 function isBundledQuranAudio(content: Record<string, unknown>): boolean {
-  return content.audioSource === "bundled_quran_recitation" || bundledQuranSurahIdFromAudioUrl(content.audioUrl) !== null;
+  return content.audioSource === "bundled_quran_recitation" || bundledQuranSurahIdFromAudioUrl(content.audioUrl) !== null || parseBundledQuranAyahUrl(content.audioUrl) !== null;
 }
 
 async function getHadithRow(index: number): Promise<HadithRow> {
@@ -2732,8 +2741,74 @@ export async function seedWeeklyHadyEpisodeRequest(now: Date): Promise<number> {
     now,
   });
   if (!approval.approved) {
+    // A refusal is written down, not only logged. Returning here used to leave no row at all, so a
+    // refused Thursday looked exactly like a Thursday on which nothing ran - and the seed runs with
+    // nobody watching. The row carries the gate's own refusal record, so the admin can show which
+    // week refused and why, and the row is 'cancelled' so nothing downstream can pick it up: the
+    // worker claims 'pending', the publisher reads the queue, and neither ever selects this status.
     console.log("[template-video] Hady week " + episode.week + " is not approved for rendering: " + approval.reason);
-    return 0;
+    if (engineConfig().dryRun) {
+      console.log("[template-video] dry-run planned refusal record " + automationKey + ":refused");
+      return 1;
+    }
+    try {
+      const script = segments.map((segment) => segment.text).join("\n\n");
+      const refusalDescription = approval.reason.slice(0, 900);
+      // The refusal row carries the film's own text, so it carries the film's hash for the same reason
+      // every other seed does: a row without one is invisible to the duplicate guard, which reads
+      // film_hash and treats a null as "no film here".
+      const refusalContent = {
+        renderer: "template",
+        type: "hady_episode",
+        workflow: "hady-program",
+        hadyShowId: HADY_SHOW.id,
+        hadyRefused: true,
+        hadyReview: approval.record,
+        week: episode.week,
+        theme: episode.theme,
+        sourceType: "editorial",
+        sourceLabel: "برنامج دقيقتين مع هادي — نص محرر راجع مصدره",
+        sourceUrl: source.sourceUrl,
+        sourceId: source.id,
+        textAr: script,
+        text: script,
+        script,
+        prompt: script,
+        aiMode: "hady_program",
+        audience: "general",
+        visualTheme: "calm",
+        visualBackground: background,
+        videoFormat: "vertical",
+        resolution: "1080x1920",
+        publicPath: "/videos",
+        language: "ar-EG",
+        automationKey: automationKey + ":refused",
+      };
+      await supabaseServerAdminRequest("/rest/v1/video_generation_requests", {
+        method: "POST",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({
+          title: episode.titleAr + " (مرفوضة من فحص المصدر)",
+          description: refusalDescription,
+          category: "other",
+          content: refusalContent,
+          film_hash: filmHashFor({ category: "other", description: refusalDescription, content: refusalContent }),
+          duration: 120,
+          status: "cancelled",
+          automation_key: automationKey + ":refused",
+          provider: "template",
+          template_version: VIDEO_TEMPLATE_VERSION,
+          error_message: refusalDescription,
+        }),
+      });
+      console.log("[template-video] Recorded the refusal of Hady week " + episode.week + " as a cancelled row.");
+      return 1;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (message.includes("duplicate key value violates unique constraint") && message.toLowerCase().includes("automation_key")) return 0;
+      console.error("[template-video] Recording the Hady refusal failed; the refusal is still in this log:", message.slice(0, 500));
+      return 0;
+    }
   }
   const review = approval.record;
   console.log("[template-video] Hady week " + episode.week + " approved by " + review.approvedBy.kind + ": " + review.measured.summary);
@@ -2852,9 +2927,7 @@ export async function seedWeeklyHadyEpisodeRequest(now: Date): Promise<number> {
 const SOCIAL_QUEUE_ENQUEUE_MAX_ATTEMPTS = 5;
 const SOCIAL_QUEUE_ENQUEUE_DETERMINISTIC = /ENOENT|ENOTFOUND|not found|drew boxes|substitut/i;
 
-export const ALL_TYPE_VIDEO_MODES = process.env.DAILY_VIDEO_PROGRAM === "quran-adhkar-series"
-  ? [0, 3, 0, 3] as const
-  : [0, 1, 2, 3, 4, 5] as const;
+export const ALL_TYPE_VIDEO_MODES = allTypeModes(process.env.DAILY_VIDEO_PROGRAM === "quran-adhkar-series");
 
 
 function cairoDateKeyFor(value: Date): string {
@@ -2957,6 +3030,69 @@ function programScheduledAtForSlot(slot: number, friday = false): string {
   return cairoWallClockToUtc({ year, month, day, hour, minute }).toISOString();
 }
 
+/** The Cairo weekday, 0 = Sunday, which is the column studio_publish_slots stores. */
+function cairoWeekdayFor(value: Date): number {
+  const short = new Intl.DateTimeFormat("en-US", { timeZone: "Africa/Cairo", weekday: "short" }).format(value);
+  return Math.max(0, ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(short));
+}
+
+/** A Cairo minute of the day as HH:MM, for a log line a person can read. */
+function minuteLabel(minuteOfDay: number): string {
+  const minute = ((Math.round(minuteOfDay) % 1440) + 1440) % 1440;
+  return `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
+}
+
+/**
+ * What the owner set for today: which types make the day, and the publish times each type set.
+ *
+ * Two reads, both failing to an empty answer rather than a throw. A failed read here must leave the day
+ * exactly as it was - the factory ran four films a day for weeks before these tables existed, and a
+ * misconfigured studio read is not a reason for it to stop.
+ */
+async function loadStudioDayPlan(now: Date): Promise<{
+  dayTypes: string[] | null;
+  typedMinutes: Map<string, number[]>;
+  targets: Map<string, number>;
+}> {
+  try {
+    const [dayRows, slotRows, settingRows] = await Promise.all([
+      supabaseServerAdminRequest<Array<{ type_slugs: string[] | null }>>(
+        `/rest/v1/studio_programme_days?day=eq.${cairoDateKeyFor(now)}&select=type_slugs&limit=1`,
+      ),
+      supabaseServerAdminRequest<Array<{ type_slug: string | null; weekday: number | null; time_local: string | null; active: boolean | null }>>(
+        "/rest/v1/studio_publish_slots?select=type_slug,weekday,time_local,active&active=eq.true",
+      ),
+      supabaseServerAdminRequest<Array<{ type_slug: string; daily_target: number | null; active: boolean | null }>>(
+        "/rest/v1/studio_type_settings?select=type_slug,daily_target,active",
+      ),
+    ]);
+    const targets = new Map<string, number>();
+    for (const row of settingRows ?? []) {
+      if (row.active === false) continue;
+      if (typeof row.daily_target === "number") targets.set(row.type_slug, row.daily_target);
+    }
+    return {
+      dayTypes: dayRows?.[0]?.type_slugs ?? null,
+      targets,
+      typedMinutes: typedMinutesForWeekday(
+        (slotRows ?? []).map((row) => ({
+          type_slug: row.type_slug ?? "",
+          weekday: row.weekday,
+          time_local: row.time_local,
+          active: row.active,
+        })),
+        cairoWeekdayFor(now),
+      ),
+    };
+  } catch (error) {
+    console.warn(
+      "[video-worker] could not read the studio day plan; the programme runs exactly as it did:",
+      error instanceof Error ? error.message : error,
+    );
+    return { dayTypes: null, typedMinutes: new Map(), targets: new Map() };
+  }
+}
+
 export async function seedAutomatedVideoRequests(
   batchSize = BATCH_SIZE,
   options: { allTypes?: boolean; signal?: AbortSignal } = {},
@@ -2999,8 +3135,8 @@ export async function seedAutomatedVideoRequests(
   // the thing that seeded them. It no longer seeds one (19 Dec 2026): a promo is rendered from the
   // library, so there is no promo key for a campaign to slip past the daily ceiling. Rows of that
   // shape already in the table are still counted, because this query is the table.
-  const dailyRows = await supabaseServerAdminRequest<Array<{ id: string; status: string; automation_key: string | null }>>(
-    `/rest/v1/video_generation_requests?created_at=gte.${quotaDayStartIso}&created_at=lt.${quotaNextDayStartIso}&select=id,status,automation_key&limit=1000`,
+  const dailyRows = await supabaseServerAdminRequest<Array<{ id: string; status: string; automation_key: string | null; category: string | null }>>(
+    `/rest/v1/video_generation_requests?created_at=gte.${quotaDayStartIso}&created_at=lt.${quotaNextDayStartIso}&select=id,status,automation_key,category&limit=1000`,
   );
   const quotaInventoryRows = [...new Map(
     (dailyRows ?? []).map((row) => [row.id, row] as const),
@@ -3062,6 +3198,17 @@ export async function seedAutomatedVideoRequests(
   // The counter cannot call itself: it is built around the recorder it was given.
   const { recordSkip, skipped: skippedSlots } = createSkipRecorder(recordBranchSkip);
 
+  // The owner's own settings for today, read once for the whole run: which types make the day, and the
+  // publish time each type set. Both are absent today, which is the state that leaves this loop exactly as
+  // it was - four films at the programme's four minutes.
+  const studioDay = await loadStudioDayPlan(now);
+  const runDayModes = allTypes && studioDay.dayTypes
+    ? dayModes({ modes: ALL_TYPE_VIDEO_MODES, slotsInDay: allowed, dayTypes: studioDay.dayTypes })
+    : null;
+  const typedTimesTaken = new Map<string, number>();
+  // Films each type has already been asked for today, counted from the quota read rather than a second query.
+  const perTypeToday = countRequestsByType(dailyRows ?? []);
+
   for (let i = 0; i < allowed; i += 1) {
     let branchKey = "";
     try {
@@ -3076,13 +3223,49 @@ export async function seedAutomatedVideoRequests(
     // that moves when any earlier row exists in the Cairo day, so reading the time of day from it made the
     // morning film publish in the evening branch on a day that already had a row.
     const publishTimes = fridayProgramEnabled ? FRIDAY_PROGRAM_PUBLISH_SLOTS : PROGRAM_PUBLISH_SLOTS;
-    const [publishHour, publishMinuteOfHour] = publishTimes[publishSlot] ?? publishTimes[0];
-    const publishMinuteOfDay = publishHour * 60 + publishMinuteOfHour;
-    const slotStamp = await publishSlotStampFor(publishMinuteOfDay);
+    const programmeMinutes = publishTimes.map(([hour, minute]) => hour * 60 + minute);
     // A global three-video/day ordinal prevents the daily reset from repeating only Quran and Dua.
+    // A day the owner swapped keeps its own four types, in the same positions and the same count.
     const mode = allTypes
-      ? (fridayProgramEnabled ? ([0, 1, 2, 2] as const)[i] : ALL_TYPE_VIDEO_MODES[i])
+      ? (fridayProgramEnabled ? ([0, 1, 2, 2] as const)[i] : (runDayModes?.[i] ?? ALL_TYPE_VIDEO_MODES[i]))
       : resolveAutomatedVideoMode(day * 3 + slot);
+    // A type with its own publish time publishes at it; a type with none keeps the programme's minute for
+    // this position, which is today's behaviour to the minute. A type whose times do not reach this film -
+    // the wrong weekday, or more films than times - keeps the programme minute as well, and says so. A type
+    // that goes dark because someone typed a time is worse than one that runs at the old time for a day.
+    const slotTime = resolveProgrammeSlotTime({
+      index: publishSlot,
+      mode,
+      programmeMinutes,
+      typedMinutesByType: studioDay.typedMinutes,
+      takenByType: typedTimesTaken,
+    });
+    if (slotTime.typeSlug) typedTimesTaken.set(slotTime.typeSlug, (typedTimesTaken.get(slotTime.typeSlug) ?? 0) + 1);
+    if (slotTime.fellBack) {
+      console.log(
+        `[video-worker] type ${slotTime.typeSlug} has publish times set and none of them reaches this film on ${cairoDateKeyFor(now)}; ` +
+          `it keeps the programme time ${minuteLabel(slotTime.minuteOfDay)} rather than not being made.`,
+      );
+    }
+    const publishMinuteOfDay = slotTime.minuteOfDay;
+    // A type's own daily target, when it sets one, caps that type and nothing else. No target is no cap: the
+    // global ceiling above still governs, so a type without a number behaves exactly as it did.
+    const targetType = programmeModeType(mode);
+    const typeTarget = targetType ? studioDay.targets.get(targetType) : undefined;
+    if (targetType && typeof typeTarget === "number" && (perTypeToday.get(targetType) ?? 0) >= typeTarget) {
+      console.log(
+        `[video-worker] type ${targetType} has reached its daily target of ${typeTarget} on ${cairoDateKeyFor(now)}; ` +
+          `its slot is skipped and the reason is recorded rather than the type being made anyway.`,
+      );
+      await recordSkip({
+        branch: targetType,
+        automationKey: `daily-target:${targetType}:${cairoDateKeyFor(now)}:${i}`,
+        reasonAr: `النوع ${targetType} وصل إلى هدفه اليومي (${typeTarget}) في ${cairoDateKeyFor(now)}؛ الفتحة تُترك لليوم التالي بدل تجاوز الهدف.`,
+        refusedIds: [],
+      });
+      continue;
+    }
+    const slotStamp = await publishSlotStampFor(publishMinuteOfDay);
 
     let payload: Record<string, unknown>;
     let key = "";
@@ -3937,6 +4120,7 @@ export async function seedAutomatedVideoRequests(
       console.log(`[video-worker] ${key}: ${describeFilmSeedCollision(filmCollision, seedFilmHash)}.`);
       continue;
     }
+    if (targetType) perTypeToday.set(targetType, (perTypeToday.get(targetType) ?? 0) + 1);
     if (engineConfig().dryRun) {
       console.log(`[template-video] dry-run planned ${key} (${contentHash.slice(0, 12)})`);
       created += 1;
@@ -4525,8 +4709,11 @@ export async function validateSourceContent(request: GeneratedRequest) {
     // TTS narration and has no register entry to check - the first version of this gate sent
     // "editorial-friday-dua-mercy" to a register that lists recitations, and refused a Friday dua for
     // having no licence on audio it does not use.
+    // A per-ayah bundled file is our own copy of the same recitation the register clears, so it counts
+    // as playing a recitation and is checked against the register like the chapter scheme is.
     const playsRecitation = Boolean(recitationSourceId) ||
-      playedAudio.some((url) => url.startsWith("bundled-quran://"));
+      playedAudio.some((url) => url.startsWith("bundled-quran://")) ||
+      playedAudio.some((url) => parseBundledQuranAyahUrl(url) !== null);
     if (playsRecitation) {
       const rights = assertApprovedAudioSource({ sourceId: recitationSourceId, urls: playedAudio });
       if (!rights.ok) throw new Error(`${request.category} video rejected at render: ${rights.reason}`);
@@ -5464,7 +5651,10 @@ const assPath = temp + "/captions.ass";
       for (const partPath of partPaths) await rm(partPath, { force: true });
     } else {
       const bundledAudioSurahId = bundledQuranSurahIdFromAudioUrl(audioUrl);
-      const bundledAudioPath = bundledAudioSurahId === null ? null : bundledQuranLocalPath(bundledAudioSurahId);
+      const bundledAyah = parseBundledQuranAyahUrl(audioUrl);
+      const bundledAudioPath = bundledAyah
+        ? bundledQuranAyahLocalPath(bundledAyah.surahId, bundledAyah.ayahNumber)
+        : bundledAudioSurahId === null ? null : bundledQuranLocalPath(bundledAudioSurahId);
       if (audioUrl && bundledAudioPath) {
         // Read from the checkout, never over the network: the site's bot filter would refuse
         // the worker's own request and fail every render.
@@ -5540,7 +5730,15 @@ const assPath = temp + "/captions.ass";
     throwIfVideoLeaseAborted(signal);
     const audioProbe = await probeMedia(audioPath, signal);
     const audioDuration = Number(audioProbe.format?.duration ?? 0);
-    const duration = resolveRenderDuration(audioDuration, TARGET_VIDEO_SECONDS, maxDurationSeconds);
+    // A quran film may not be under a minute. Where the recitation comes to just under it - Al-Fatiha is
+    // 58.8 seconds - the film holds its last frame and the audio is padded with silence for the difference,
+    // rather than the chapter being refused or the recitation being slowed.
+    const duration = resolveRenderDuration(
+      audioDuration,
+      TARGET_VIDEO_SECONDS,
+      maxDurationSeconds,
+      request.category === "quran" ? QURAN_MIN_NARRATION_SECONDS : 0,
+    );
     const storyboard = !isTemplatePreview &&
       !isLaylProgram &&
       !isHadyProgram &&

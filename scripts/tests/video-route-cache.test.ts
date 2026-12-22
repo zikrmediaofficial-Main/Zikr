@@ -6,7 +6,13 @@ const source = readFileSync(routePath, "utf8");
 
 assert.match(source, /import \{ cache \} from ['"]react['"]/);
 assert.match(source, /const loadVideo = cache\(\(slug: string\) => getVideoBySlug\(slug\)\);/);
-assert.equal((source.match(/await loadVideo\(slug\)/g) ?? []).length, 2);
+// The read goes through readVideo, which is the boundary that turns the service's honest
+// ServiceError into the unavailable card instead of letting it render the 500 page. loadVideo stays
+// the cached reader underneath, and both call sites - metadata and the page - go through the
+// boundary, or one of them can throw its way back to a 500.
+assert.equal((source.match(/await readVideo\(slug\)/g) ?? []).length, 2, "both the metadata and the page read through the boundary");
+assert.match(source, /const readVideo = |async function readVideo\(/, "the boundary exists");
+assert.match(source, /await loadVideo\(slug\)/, "the boundary still reads through the cached loader");
 // The page may prerender its published slugs - that is what makes an unknown film answer 404
 // instead of a 200 shell. What it may not do is build that list from the unbounded catalogue, or
 // freeze a fallback into the output when the read failed at build time. The old blanket ban on

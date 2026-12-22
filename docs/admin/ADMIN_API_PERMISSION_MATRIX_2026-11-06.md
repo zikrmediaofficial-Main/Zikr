@@ -53,6 +53,7 @@
 | POST | `/api/admin/video/look-defaults` | `video.manage` |
 | GET | `/api/admin/video/manual-episode` | `video.manage` (step-up) + `social.publish`; reports placement state, which is publishing state |
 | POST | `/api/admin/video/manual-episode` | `video.manage` (step-up) + `social.publish`; places a finished handmade film and writes the queue row the publishers act on |
+| POST | `/api/admin/video/programme-day` | `video.manage` |
 | GET | `/api/admin/video/publish-defaults` | `video.read` |
 | POST | `/api/admin/video/publish-defaults` | `video.manage` |
 | POST | `/api/admin/video/requests/[id]/master` | `video.manage` (step-up); replaces the file a request points at and withdraws its review |

@@ -362,6 +362,16 @@ jobs:
         run: bash scripts/tests/site-audio-upload-intents.integration.sh
         timeout-minutes: 5
 
+      - name: Verify the recitation creation-time guard refuses a row before it exists, against PostgreSQL 17
+        shell: bash
+        run: bash scripts/tests/video-request-recitation-guard.integration.sh
+        timeout-minutes: 5
+
+      - name: Verify the recitation declaration agrees in TypeScript and in SQL against PostgreSQL 17
+        shell: bash
+        run: bash scripts/tests/recitation-guard-drift.integration.sh
+        timeout-minutes: 5
+
       - name: Verify social-publish target-platform contract against PostgreSQL 17
         shell: bash
         run: bash scripts/tests/social-publish-target-platforms.integration.sh

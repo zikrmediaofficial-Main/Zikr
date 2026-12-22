@@ -419,6 +419,78 @@ function describeDeclaration(label: string, value: Record<string, unknown> | nul
   return label + ": " + parts.join("; ");
 }
 
+/**
+ * THE definition of "this row states its recitation", and the only one.
+ *
+ * A row answers in one of three ways, and they are not equal alternatives:
+ *   - it names the source its recitation came from (recitationSourceId), or
+ *   - it names the chapters it recites (recitationChapters), or
+ *   - it says it carries no recitation at all (hasRecitation === false).
+ *
+ * `hasRecitation: true` is NOT an answer. It says the row has recitation and does not say whose,
+ * which is Badr's row with one field filled in instead of none - the shape this exists to refuse.
+ * It is refused with a reason that names it, rather than folded into a three-way OR where a bare
+ * boolean would read as a declaration.
+ *
+ * The creation-time trigger in the database restates this in SQL, because a trigger cannot call
+ * TypeScript. scripts/tests/recitation-declaration-drift.test.ts feeds the same fixture rows through
+ * this function and through the SQL function and fails when the two disagree, so the restatement
+ * cannot drift into a second opinion.
+ */
+/**
+ * What a writer must add to a row before inserting it, so the row can state its recitation.
+ *
+ * The creation-time trigger refuses a row that cannot state its recitation, and every in-repo
+ * writer goes through createVideoGenerationRequest, so the declaration is written there rather than
+ * hoped for. Two outcomes, and neither is a shrug:
+ *
+ *   - the row already states it (a source, chapters, or an explicit false) - nothing to add;
+ *   - the row declares no audio at all - write hasRecitation: false, which is true rather than a
+ *     convenience, and which the publish gate reads as "nothing to clear";
+ *   - the row declares audio and no source - refused here, in the writer, with the reason, because
+ *     the one thing this must never do is write hasRecitation: false over a film that has audio.
+ */
+export function recitationDeclarationForWrite(
+  content: Record<string, unknown> | null | undefined,
+): { content: Record<string, unknown> } | { refused: string } {
+  const value = content ?? {};
+  const verdict = statesItsRecitation(value);
+  if (verdict.states) return { content: value };
+  const declaresAudio = [value.audioUrl, value.humanAudioUrl].some(
+    (url) => typeof url === "string" && url.trim() !== "",
+  ) || (Array.isArray(value.recitationAudioUrls) && value.recitationAudioUrls.length > 0);
+  if (declaresAudio) {
+    return {
+      refused:
+        "this request declares audio and no recitation source, so it cannot state what it is: " +
+        "name the approved source and the chapters it recites, or remove the audio",
+    };
+  }
+  return { content: { ...value, hasRecitation: false } };
+}
+
+export type RecitationDeclaration =
+  | { states: true; because: "source" | "chapters" | "none" }
+  | { states: false; reason: string };
+
+export function statesItsRecitation(value: Record<string, unknown> | null | undefined): RecitationDeclaration {
+  if (!value) {
+    return { states: false, reason: "the row declares no recitation source and does not say it carries no recitation" };
+  }
+  const source = typeof value.recitationSourceId === "string" ? value.recitationSourceId.trim() : "";
+  if (source) return { states: true, because: "source" };
+  const chapters = Array.isArray(value.recitationChapters) ? value.recitationChapters : [];
+  if (chapters.length > 0) return { states: true, because: "chapters" };
+  if (value.hasRecitation === false) return { states: true, because: "none" };
+  if (value.hasRecitation === true) {
+    return {
+      states: false,
+      reason: "the row says it carries recitation and does not say whose: hasRecitation is true with no source and no chapters",
+    };
+  }
+  return { states: false, reason: "the row declares no recitation source and does not say it carries no recitation" };
+}
+
 function hasDeclaration(value: Record<string, unknown> | null | undefined): boolean {
   return value?.recitationSourceId != null || value?.recitationChapters != null || value?.hasRecitation != null;
 }
@@ -667,7 +739,10 @@ function judgeRecitationSource(input: RecitationInspectionInput): RecitationSour
     return { ok: true };
   }
 
-  if (declaration?.hasRecitation === false && declared == null && declaration.recitationChapters == null) return { ok: true };
+  // The decision, not the three-way selector above: a row that says hasRecitation: true and names
+  // nothing is refused here with that reason, where the selector would have called it a declaration.
+  const declarationVerdict = statesItsRecitation(declaration);
+  if (declarationVerdict.states) return { ok: true };
 
   const lookedFor = typeof input.sidecarUrl === "string" && input.sidecarUrl.trim() ? input.sidecarUrl.trim() : "";
   if (lookedFor && !sidecar) {
@@ -685,7 +760,7 @@ function judgeRecitationSource(input: RecitationInspectionInput): RecitationSour
   return {
     ok: false,
     reason:
-      "the film declares no recitation source and does not say it carries no recitation; " +
-      "a film with recitation needs a source from the approved list",
+      declarationVerdict.reason +
+      "; a film with recitation needs a source from the approved list",
   };
 }

@@ -48,6 +48,10 @@ const RUNNERS = {
   // Imports a service that reaches the database through server-only modules; the same dead-database
   // proof as the ramadan bake test, for the companions fallback.
   "companions-fallback-dead-database.test.ts": ["node", "--conditions=react-server", "--import", "tsx"],
+  // Imports the companions service to compare its static category list with the exported label
+  // map. That service carries the server-only guard, so without the server condition the import
+  // throws before a single assertion runs and the test fails for a reason it is not about.
+  "companions-category-vocabulary.test.ts": ["node", "--conditions=react-server", "--import", "tsx"],
   // Reads the baked audio artefact through src/lib/server/public-asset, which carries the
   // server-only guard: without the server condition it throws on import instead of falling back.
   "site-audio-bake.test.ts": ["node", "--conditions=react-server", "--import", "tsx"],

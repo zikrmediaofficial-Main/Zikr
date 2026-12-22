@@ -1,7 +1,7 @@
 /**
  * The reads behind the video-types screen.
  *
- * Five reads, each of which reports its own failure. A screen that answers "I could not read the templates"
+ * Six reads, each of which reports its own failure. A screen that answers "I could not read the templates"
  * is more useful than one that answers nothing, and a failed read must never be rendered as an empty list:
  * an empty template list and an unreadable one look the same on screen and mean opposite things.
  */
@@ -9,6 +9,12 @@
 import { supabaseServerAdminRequest } from "@/lib/supabase/admin-rest";
 
 import { templatePinVerdict } from "@/features/videos/services/video-template-selection";
+import {
+  allTypeModes,
+  dayModes,
+  resolveProgrammeSlotTime,
+  typedMinutesForWeekday,
+} from "@/features/videos/services/studio-slot-schedule";
 
 import { publishTimesFromRows, type TypePublishTime } from "./type-settings";
 
@@ -89,12 +95,41 @@ async function readJson<T>(path: string): Promise<ReadResult<T>> {
   }
 }
 
+/** One film of today's programme: which type, and the minute it publishes. */
+export type ProgrammeDaySlot = {
+  typeSlug: string;
+  nameAr: string;
+  minuteOfDay: number;
+  source: "type" | "programme";
+  fellBack: boolean;
+};
+
+export type ProgrammeDay = {
+  day: string;
+  /** True when the day is a stored swap rather than the default four. */
+  swapped: boolean;
+  slots: ProgrammeDaySlot[];
+  /** Types that have publish times and are not in today's four. */
+  waiting: Array<{ typeSlug: string; nameAr: string }>;
+};
+
+/** One film the factory was asked for, with the state a person needs to see at a glance. */
+export type TypeFilmRow = {
+  id: string;
+  typeSlug: string;
+  status: string;
+  createdAt: string | null;
+  label: string | null;
+};
+
 export type TypePanelSnapshot = {
   types: ReadResult<TypePanelRow[]>;
   publishTimes: ReadResult<Record<string, TypePublishTime[]>>;
   templates: ReadResult<TemplateOption[]>;
   khatmah: ReadResult<KhatmahPlanProgress | null>;
   khatmahNext: ReadResult<KhatmahNextUnit[]>;
+  programmeDay: ReadResult<ProgrammeDay | null>;
+  recentFilms: ReadResult<Record<string, TypeFilmRow[]>>;
 };
 
 export async function loadTypePanel(): Promise<TypePanelSnapshot> {
@@ -102,7 +137,20 @@ export async function loadTypePanel(): Promise<TypePanelSnapshot> {
   // its next units used to be two reads (the plan, then its units by id); they are one read that embeds the
   // plan and the surah into each unit row, and the progress numbers are counted here from those rows rather
   // than asked for separately by a view.
-  const [types, slots, templates, units] = await Promise.all([
+  const todayCairo = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Cairo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+  const weekdayCairo = Math.max(
+    0,
+    ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(
+      new Intl.DateTimeFormat("en-US", { timeZone: "Africa/Cairo", weekday: "short" }).format(new Date()),
+    ),
+  );
+
+  const [types, slots, templates, units, programmeRow, filmRows] = await Promise.all([
     readJson<TypePanelRow[]>("/rest/v1/studio_type_panel?select=*&order=sort_order.asc"),
     readJson<Array<{ type_slug: string; time_local: string | null; weekday: number | null; platforms: string[] | null }>>(
       "/rest/v1/studio_publish_slots?select=type_slug,time_local,weekday,platforms&order=time_local.asc",
@@ -112,6 +160,12 @@ export async function loadTypePanel(): Promise<TypePanelSnapshot> {
       "/rest/v1/quran_khatmah_units?select=position,surah_id,from_ayah,to_ayah,status,request_id,video_id," +
         "quran_khatmah_plans!inner(slug,name_ar,status),quran_surahs!inner(name_ar,ayahs_count)" +
         "&quran_khatmah_plans.slug=eq.mushaf-khatmah&order=position.asc&limit=200",
+    ),
+    readJson<Array<{ type_slugs: string[] | null }>>(
+      `/rest/v1/studio_programme_days?day=eq.${todayCairo}&select=type_slugs&limit=1`,
+    ),
+    readJson<Array<{ id: string; category: string | null; status: string | null; created_at: string | null; automation_key: string | null }>>(
+      "/rest/v1/video_generation_requests?select=id,category,status,created_at,automation_key&order=created_at.desc&limit=80",
     ),
   ]);
 
@@ -161,7 +215,38 @@ export async function loadTypePanel(): Promise<TypePanelSnapshot> {
       ? { state: "failed", reasonAr: units.reasonAr }
       : { state: "ok", value: nextKhatmahUnits(units.value ?? [], 6) };
 
-  return { types, publishTimes, templates: templateOptions, khatmah, khatmahNext: nextUnits };
+  const programmeDay = buildProgrammeDay({
+    types,
+    slots,
+    programmeRow,
+    weekday: weekdayCairo,
+    day: todayCairo,
+  });
+
+  const recentFilms: ReadResult<Record<string, TypeFilmRow[]>> =
+    filmRows.state === "failed"
+      ? { state: "failed", reasonAr: filmRows.reasonAr }
+      : {
+          state: "ok",
+          value: (() => {
+            const grouped: Record<string, TypeFilmRow[]> = {};
+            for (const row of filmRows.value ?? []) {
+              const slug = (row.category ?? "").trim();
+              if (!slug) continue;
+              (grouped[slug] ??= []).push({
+                id: row.id,
+                typeSlug: slug,
+                status: (row.status ?? "unknown").trim(),
+                createdAt: row.created_at,
+                label: row.automation_key,
+              });
+            }
+            for (const slug of Object.keys(grouped)) grouped[slug] = grouped[slug].slice(0, 4);
+            return grouped;
+          })(),
+        };
+
+  return { types, publishTimes, templates: templateOptions, khatmah, khatmahNext: nextUnits, programmeDay, recentFilms };
 }
 
 type KhatmahUnitRow = {
@@ -224,4 +309,76 @@ export function nextKhatmahUnits(rows: readonly KhatmahUnitRow[], limit: number)
       film_count: row.video_id ? 1 : 0,
       surah_ayah_count: row.quran_surahs?.ayahs_count ?? row.to_ayah,
     }));
+}
+
+/**
+ * Today's programme, computed from the same decision the worker uses.
+ *
+ * A type with its own time shows that time; a type without one shows the programme's minute for its position;
+ * a type whose times do not reach today shows the programme minute and is marked, because the worker prints
+ * that same fallback and the screen must not disagree with the run.
+ */
+function buildProgrammeDay(input: {
+  types: ReadResult<TypePanelRow[]>;
+  slots: ReadResult<Array<{ type_slug: string; time_local: string | null; weekday: number | null; platforms: string[] | null }>>;
+  programmeRow: ReadResult<Array<{ type_slugs: string[] | null }>>;
+  weekday: number;
+  day: string;
+}): ReadResult<ProgrammeDay | null> {
+  if (input.types.state === "failed") return { state: "failed", reasonAr: input.types.reasonAr };
+  if (input.programmeRow.state === "failed") return { state: "failed", reasonAr: input.programmeRow.reasonAr };
+
+  const rows = input.types.value ?? [];
+  const nameBySlug = new Map(rows.map((row) => [row.type_slug, row.name_ar]));
+  const modes = allTypeModes(process.env.DAILY_VIDEO_PROGRAM === "quran-adhkar-series");
+  const slotsInDay = modes.length;
+  const storedTypes = input.programmeRow.value?.[0]?.type_slugs ?? null;
+  const dayTypes = dayModes({ modes, slotsInDay, dayTypes: storedTypes });
+
+  const typedMinutes = typedMinutesForWeekday(
+    (input.slots.state === "ok" ? input.slots.value ?? [] : []).map((row) => ({
+      type_slug: row.type_slug ?? "",
+      weekday: row.weekday,
+      time_local: row.time_local,
+      active: true,
+    })),
+    input.weekday,
+  );
+
+  // The programme's own minutes, in the order PROGRAM_PUBLISH_SLOTS holds them. Kept here as a list rather than
+  // imported from the worker: the worker owns the schedule it seeds, and this is the screen reading it back.
+  const programmeMinutes = [8 * 60, 6 * 60 + 30, 20 * 60, 18 * 60];
+  const taken = new Map<string, number>();
+  const slots: ProgrammeDaySlot[] = dayTypes.map((mode, index) => {
+    const resolved = resolveProgrammeSlotTime({
+      index,
+      mode,
+      programmeMinutes,
+      typedMinutesByType: typedMinutes,
+      takenByType: taken,
+    });
+    if (resolved.typeSlug) taken.set(resolved.typeSlug, (taken.get(resolved.typeSlug) ?? 0) + 1);
+    return {
+      typeSlug: resolved.typeSlug ?? "",
+      nameAr: resolved.typeSlug ? nameBySlug.get(resolved.typeSlug) ?? resolved.typeSlug : "",
+      minuteOfDay: resolved.minuteOfDay,
+      source: resolved.source,
+      fellBack: resolved.fellBack,
+    };
+  });
+
+  const inDay = new Set(slots.map((slot) => slot.typeSlug));
+  const waiting = [...typedMinutes.entries()]
+    .filter(([slug]) => !inDay.has(slug) && slug.length > 0)
+    .map(([slug]) => ({ typeSlug: slug, nameAr: nameBySlug.get(slug) ?? slug }));
+
+  return {
+    state: "ok",
+    value: {
+      day: input.day,
+      swapped: Array.isArray(storedTypes) && storedTypes.length === slotsInDay,
+      slots,
+      waiting,
+    },
+  };
 }

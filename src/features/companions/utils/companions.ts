@@ -9,7 +9,7 @@ export type CompanionSummary = {
 // supabase/migrations/20261217190000_companions_one_category_vocabulary.sql). A free-text column
 // let ten labels accumulate for sixteen people, with two pairs meaning the same thing and the
 // first caliph filed under «الصحابة»; the slugs are the vocabulary and these maps are its words.
-const CATEGORY_LABELS: Record<string, string> = {
+export const CATEGORY_LABELS: Record<string, string> = {
   khulafa: 'الخلفاء الراشدون',
   mothers: 'أمهات المؤمنين',
   sabiqun: 'السابقون إلى الإسلام',

@@ -337,6 +337,12 @@ export async function readThroughContentCache<T>(options: {
       stored,
       lastGoodCacheKey(key),
     );
+    // And once per table, with no version and no query, so a differently-shaped read of the same
+    // table can still be answered when the origin is refusing (see tableMirrorKey).
+    const tableKey = tableMirrorKey(key);
+    if (tableKey) {
+      await writeCachedContentRead(env, tableKey, body, ttlSeconds, at, log, null);
+    }
     // Bytes, not chars: this is the number that maps to what Supabase bills, and it is measured
     // only here, on the expensive path, so a hit does not pay for an encode.
     log(
@@ -474,6 +480,36 @@ export function resetContentReadCacheBudgetForTests(): void {
 }
 
 /** True when this path is one of the shapes the cache is allowed to hold. */
+/**
+ * The last good body for a TABLE, under a key with no version and no query string.
+ *
+ * The versioned key and the last-good key both carry the full path INCLUDING the query, so a table
+ * read with a different query is a different key and misses. That is correct for a cache and wrong
+ * for a mirror: on 2026-12-22 the videos hub had cached `/rest/v1/videos?select=id,title,...&limit=100`
+ * while the detail page asked `/rest/v1/videos?select=*&slug=eq.<slug>&limit=1`, so with the gateway
+ * answering 402 the detail read found nothing and the page told a visitor the film does not exist.
+ * Every one of the site's published films answered 404 that way.
+ *
+ * So a successful read also stores its body here, once per table, and a caller that needs to answer
+ * a differently-shaped read can filter this body itself instead of pretending the row is absent.
+ */
+export function tableMirrorKey(cacheKey: string): string | null {
+  const parts = cacheKey.split("|");
+  if (parts.length < 4 || parts[0] !== "content-read") return null;
+  const path = parts.slice(3).join("|").split("?")[0];
+  return path ? `table|${path}` : null;
+}
+
+/** The last good body for a table, or null when none was ever stored. */
+export async function readTableMirrorBody(
+  env: Record<string, unknown> | null | undefined,
+  barePath: string,
+  log: (message: string) => void = message => console.warn(message),
+): Promise<string | null> {
+  const stored = await readCachedContentRead(env, `table|${barePath}`, log);
+  return stored?.body ?? null;
+}
+
 export function isCacheableContentPath(path: string): boolean {
   const bare = path.split("?")[0] ?? "";
   return CACHEABLE_CONTENT_PATHS.some(allowed => bare === allowed);

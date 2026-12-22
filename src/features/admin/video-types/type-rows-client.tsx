@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
-import type { ReadResult, TemplateOption, TypePanelRow } from "./load-type-panel";
+import type { ProgrammeDay, ReadResult, TemplateOption, TypeFilmRow, TypePanelRow } from "./load-type-panel";
 import {
   BACKGROUND_FAMILIES,
   BACKGROUND_FAMILY_LABELS_AR,
@@ -27,10 +27,12 @@ import {
  */
 
 type Props = {
+  programmeDay: ProgrammeDay | null;
   canManage: boolean;
   rows: TypePanelRow[];
   publishTimes: ReadResult<Record<string, TypePublishTime[]>>;
   templates: ReadResult<TemplateOption[]>;
+  recentFilms: ReadResult<Record<string, TypeFilmRow[]>>;
 };
 
 type Outcome = { kind: "idle" } | { kind: "busy" } | { kind: "ok"; text: string } | { kind: "error"; text: string };
@@ -52,7 +54,7 @@ function WiringNote({ control }: { control: keyof typeof CONTROL_WIRING }) {
   );
 }
 
-export default function TypeRowsClient({ canManage, rows, publishTimes, templates }: Props) {
+export default function TypeRowsClient({ programmeDay, canManage, rows, publishTimes, templates, recentFilms }: Props) {
   const router = useRouter();
   const [openSlug, setOpenSlug] = useState<string | null>(null);
 
@@ -67,11 +69,13 @@ export default function TypeRowsClient({ canManage, rows, publishTimes, template
         <TypeRow
           key={row.type_slug}
           row={row}
+          programmeDay={programmeDay}
           canManage={canManage}
           open={openSlug === row.type_slug}
           onToggle={() => setOpenSlug((current) => (current === row.type_slug ? null : row.type_slug))}
           templates={templates.state === "ok" ? templates.value : []}
           templatesUnreadable={templates.state === "failed"}
+          films={recentFilms.state === "ok" ? (recentFilms.value[row.type_slug] ?? []) : { failed: recentFilms.reasonAr }}
           times={
             publishTimes.state === "ok"
               ? (publishTimes.value[row.type_slug] ?? [])
@@ -86,21 +90,25 @@ export default function TypeRowsClient({ canManage, rows, publishTimes, template
 
 function TypeRow({
   row,
+  programmeDay,
   canManage,
   open,
   onToggle,
   templates,
   templatesUnreadable,
   times,
+  films,
   onSaved,
 }: {
   row: TypePanelRow;
+  programmeDay: ProgrammeDay | null;
   canManage: boolean;
   open: boolean;
   onToggle: () => void;
   templates: TemplateOption[];
   templatesUnreadable: boolean;
   times: TypePublishTime[] | { failed: string };
+  films: TypeFilmRow[] | { failed: string };
   onSaved: () => void;
 }) {
   const initialTimes = useMemo(() => (Array.isArray(times) ? times : []), [times]);
@@ -148,6 +156,32 @@ function TypeRow({
         return;
       }
       setOutcome({ kind: "ok", text: "حُفظ. الخانات المعلّمة «محفوظ» لم يقرأها المصنع بعد." });
+      onSaved();
+    } catch (error) {
+      setOutcome({ kind: "error", text: error instanceof Error ? error.message : String(error) });
+    }
+  }
+
+  // A type with times that is not in today's four can come in for one of them, today only. The owner picks
+  // which type gives way; nothing here picks for him, and the count stays four.
+  const inToday = programmeDay ? programmeDay.slots.some((slot) => slot.typeSlug === row.type_slug) : true;
+  const hasTimes = Array.isArray(times) && times.length > 0;
+  const canSwapIn = canManage && programmeDay !== null && hasTimes && !inToday;
+
+  async function swapIn(outSlug: string) {
+    setOutcome({ kind: "busy" });
+    try {
+      const response = await fetch("/api/admin/video/programme-day", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ outSlug, inSlug: row.type_slug }),
+      });
+      const body = (await response.json().catch(() => null)) as { error?: string } | null;
+      if (!response.ok) {
+        setOutcome({ kind: "error", text: body?.error ?? "لم يتم التبديل." });
+        return;
+      }
+      setOutcome({ kind: "ok", text: "دخل برنامج اليوم بدل النوع اللي اخترته. التبديل لليوم ده فقط." });
       onSaved();
     } catch (error) {
       setOutcome({ kind: "error", text: error instanceof Error ? error.message : String(error) });
@@ -279,6 +313,10 @@ function TypeRow({
               <span className="block text-brand-cream/70">
                 مهلة التوليد قبل النشر (دقائق) <WiringNote control="generationLead" />
               </span>
+              <span className="block text-[11px] leading-6 text-brand-cream/45">
+                المصنع يبدأ التوليد قبل وقت النشر بالمهلة الأكبر بين رقمك ده والمهلة اللي بيحسبها من قياسات
+                الطابور، لا الأصغر: رقمك يقدر يبدأ التوليد بدري، ومش يقدر يأخّره عن الوقت اللي محتاجه الفيلم.
+              </span>
               <input
                 type="number"
                 min={0}
@@ -294,6 +332,10 @@ function TypeRow({
             <label className="space-y-1 text-sm">
               <span className="block text-brand-cream/70">
                 الهدف اليومي <WiringNote control="dailyTarget" />
+              </span>
+              <span className="block text-[11px] leading-6 text-brand-cream/45">
+                عدد أفلام هذا النوع في اليوم. تركه فارغًا يعني أن النوع يخضع للسقف العام وحده، وهو ما كان يحدث
+                قبل هذه الخانة. الرقم هنا يقصّ هذا النوع وحده ولا يرفع السقف العام.
               </span>
               <input
                 type="number"
@@ -312,6 +354,12 @@ function TypeRow({
           <div className="space-y-2">
             <p className="text-sm text-brand-cream/70">
               أوقات النشر <WiringNote control="publishTimes" />
+            </p>
+            <p className="text-[11px] leading-6 text-brand-cream/45">
+              النوع اللي له أوقات بيخرج فيلمه في أقرب وقت منها. النوع اللي مالوش أوقات بيفضل على برنامج
+              المصنع: أربعة أفلام في اليوم — القرآن ٠٨:٠٠، الحديث ٠٦:٣٠، الدعاء ٢٠:٠٠، الأذكار ١٨:٠٠ — ومفيش
+              نوع تاني بيخرج في البرنامج دلوقتي. النوع اللي مش من الأربعة دول محتاج تدخّله بدل واحد منهم،
+              وهياخد وقته بدل وقت اللي خرج.
             </p>
             {times && !Array.isArray(times) ? (
               <p className="text-sm leading-7 text-red-200">تعذّرت قراءة الأوقات: {times.failed}</p>
@@ -337,7 +385,7 @@ function TypeRow({
                         </bdi>
                       ) : null}
                       <span className="text-[11px] text-brand-gold/70">
-                        يبدأ التوليد {generationStartFor(slot.time, Number(lead) || 0) ?? "—"}
+                        يبدأ التوليد {generationStartFor(slot.time, Number(lead) || 0) ?? "—"} على الأكثر
                       </span>
                     </span>
                     {canManage ? (
@@ -384,6 +432,61 @@ function TypeRow({
             ) : null}
           </div>
 
+          <div className="space-y-2 rounded-xl border border-brand-gold/10 bg-black/15 p-3">
+            <p className="text-sm text-brand-cream/70">
+              آخر ما طُلب لهذا النوع، وحالته
+            </p>
+            {!Array.isArray(films) ? (
+              <p className="text-sm leading-7 text-red-200">تعذّرت قراءة أفلام النوع: {films.failed}</p>
+            ) : films.length === 0 ? (
+              <p className="text-sm leading-7 text-brand-cream/55">لا فيلم مسجّل لهذا النوع بعد.</p>
+            ) : (
+              <ul className="space-y-1">
+                {films.map((film) => {
+                  const state =
+                    film.status === "published"
+                      ? { label: "منشور", tone: "text-emerald-200 border-emerald-400/30" }
+                      : film.status === "completed"
+                        ? { label: "مولّد، لم يُنشر", tone: "text-brand-gold border-brand-gold/30" }
+                        : film.status === "queued" || film.status === "processing"
+                          ? { label: "في الطابور", tone: "text-brand-cream/60 border-brand-cream/20" }
+                          : film.status === "failed" || film.status === "cancelled"
+                            ? { label: "فشل", tone: "text-red-200 border-red-400/30" }
+                            : { label: film.status, tone: "text-brand-cream/60 border-brand-cream/20" };
+                  return (
+                    <li key={film.id} className="flex flex-wrap items-center gap-2 text-sm">
+                      <span className={`rounded-full border px-2 py-0.5 text-[11px] ${state.tone}`}>{state.label}</span>
+                      <bdi dir="ltr" className="text-[11px] text-ink-faint">
+                        {film.label ?? film.id.slice(0, 8)}
+                      </bdi>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+
+          {canSwapIn && programmeDay ? (
+            <div className="space-y-2 rounded-xl border border-brand-gold/20 bg-brand-gold/5 p-3">
+              <p className="text-sm leading-7 text-brand-cream/75">
+                النوع ده مش في برنامج اليوم، وله أوقات. تدخّله بدل نوع من الأربعة؟ البرنامج يفضل أربعة.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {programmeDay.slots.map((slot) => (
+                  <button
+                    key={slot.typeSlug}
+                    type="button"
+                    onClick={() => swapIn(slot.typeSlug)}
+                    disabled={outcome.kind === "busy"}
+                    className="rounded-xl border border-brand-gold/25 px-3 py-1.5 text-sm text-brand-cream/85 hover:bg-brand-gold/10 disabled:opacity-50"
+                  >
+                    بدل {slot.nameAr || slot.typeSlug}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
           <div className="flex flex-wrap items-center gap-3">
             <label className="flex items-center gap-2 text-sm text-brand-cream/70">
               <input
@@ -409,8 +512,8 @@ function TypeRow({
           </div>
 
           <p className="text-[11px] leading-5 text-brand-cream/40">
-            الحقول المعلّمة «محفوظ — لا يقرأه المصنع بعد» تُحفظ في <bdi dir="ltr">studio_type_settings</bdi> و{" "}
-            <bdi dir="ltr">studio_publish_slots</bdi>، والخطوة التالية أن يقرأها العامل. الخطة وحدها تُقرأ الآن.
+            المصنع يقرأ الخانات الستة كلها الآن: الخطة والقالب والخلفية وأوقات النشر ومهلة التوليد والهدف
+            اليومي. لا خانة على هذه الصفحة محفوظة بلا قارئ.
           </p>
         </div>
       ) : null}

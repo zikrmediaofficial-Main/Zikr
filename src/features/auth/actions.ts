@@ -10,6 +10,7 @@ import { isPwnedPassword } from '@/lib/security/pwned-password';
 import { updateCurrentProfile } from '@/features/profile/services/profile';
 import { sanitizeInternalPath } from '@/lib/safe-redirect';
 import { runPostAuthenticationTasks } from '@/lib/auth/post-auth';
+import { classifySignInFailure, loginFailureMessage } from '@/features/auth/sign-in-failure';
 
 type AuthActionResult =
   | { ok: true; next?: string; message?: string }
@@ -35,16 +36,6 @@ function safeNext(value: FormDataEntryValue | null): string {
   return sanitizeInternalPath(String(value || '/profile'));
 }
 
-function loginErrorMessage(message: string): string {
-  const normalized = message.toLowerCase();
-  if (normalized.includes('logins are disabled') || normalized.includes('email_provider_disabled')) {
-    return 'الدخول بالبريد الإلكتروني غير مُفعّل حالياً. فعّل مزوّد Email في إعدادات المصادقة بمشروع Supabase أو استخدم الدخول عبر Google.';
-  }
-  if (normalized.includes('email not confirmed')) return 'يجب تأكيد البريد الإلكتروني قبل تسجيل الدخول.';
-  if (normalized.includes('rate limit')) return 'تم تجاوز عدد المحاولات المسموح بها مؤقتاً. حاول مرة أخرى بعد قليل.';
-  return 'البريد الإلكتروني أو كلمة المرور غير صحيحة.';
-}
-
 export async function loginAction(formData: FormData): Promise<AuthActionResult> {
   const email = String(formData.get('email') || '').trim().toLowerCase();
   const password = String(formData.get('password') || '');
@@ -60,7 +51,11 @@ export async function loginAction(formData: FormData): Promise<AuthActionResult>
       email,
       password,
     });
-    if (error) return { ok: false, message: loginErrorMessage(error.message) };
+    if (error) {
+      const failure = classifySignInFailure({ message: error.message, status: error.status, code: error.code });
+      console.error('[auth] loginAction refused:', failure, error.status ?? '-', error.message);
+      return { ok: false, message: loginFailureMessage(failure) };
+    }
 
     // A password sign-in finalises its own session here and never passes through
     // the OAuth callback, so it must run the same post-authentication hook that
@@ -70,8 +65,10 @@ export async function loginAction(formData: FormData): Promise<AuthActionResult>
 
     return { ok: true, next };
   } catch (error) {
-    console.error('[auth] loginAction error:', error);
-    return { ok: false, message: 'تعذر إتمام تسجيل الدخول. حاول مرة أخرى.' };
+    // A throw here is a transport failure - the request never got an answer - so it is reported as the
+    // service being unreachable, never as a wrong password.
+    console.error('[auth] loginAction transport failure:', error);
+    return { ok: false, message: loginFailureMessage('unavailable') };
   }
 }
 
@@ -146,6 +143,9 @@ export async function registerAction(formData: FormData): Promise<AuthActionResu
         return { ok: false, message: 'تم تجاوز عدد المحاولات المسموح بها مؤقتاً. حاول مرة أخرى بعد قليل.' };
       }
       console.error('[auth] registerAction Supabase error:', error.message, error.status);
+      if (classifySignInFailure({ message: error.message, status: error.status }) === 'unavailable') {
+        return { ok: false, message: loginFailureMessage('unavailable') };
+      }
       return { ok: false, message: 'تعذر إنشاء الحساب. تحقق من البيانات وحاول مرة أخرى.' };
     }
 
@@ -162,8 +162,8 @@ export async function registerAction(formData: FormData): Promise<AuthActionResu
       message: 'تم التسجيل! يرجى التحقق من بريدك الإلكتروني لتفعيل الحساب.',
     };
   } catch (error) {
-    console.error('[auth] registerAction error:', error);
-    return { ok: false, message: 'تعذر إنشاء الحساب. حاول مرة أخرى.' };
+    console.error('[auth] registerAction transport failure:', error);
+    return { ok: false, message: loginFailureMessage('unavailable') };
   }
 }
 

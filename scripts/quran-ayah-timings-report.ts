@@ -14,10 +14,21 @@ import { join } from "node:path";
 
 import { checkQuranAlignment, type HeardWord, type MushafAyah } from "../src/features/videos/services/quran-alignment-check";
 import { planQuranAyahWindows, type AyahTiming } from "../src/features/videos/services/quran-ayah-windows";
+import { QURAN_MIN_NARRATION_SECONDS } from "../src/features/videos/services/quran-verse-span";
+import { MEDIA_MAX_DURATION_SECONDS } from "../src/features/videos/services/video-frame-diversity";
 
 const dumpsDir = process.argv[2] ?? "/downloads/quran-align-20261217";
 const audioDir = process.argv[3] ?? "public/audio/quran";
-const MAX_SECONDS = 30;
+/**
+ * The window a span may occupy: the floor the owner set to the ceiling the render already applies.
+ *
+ * It was 30 - the shorts envelope - and that was wrong the moment the floor became a minute: a planner
+ * told to cut at 30 produces films of 28 and 13 seconds, every one of them under the floor, and the seed
+ * gate then refuses each of them. A window is a floor AND a ceiling, and both are shared constants now
+ * rather than a number typed here.
+ */
+const MIN_SECONDS = QURAN_MIN_NARRATION_SECONDS;
+const MAX_SECONDS = MEDIA_MAX_DURATION_SECONDS;
 
 type MushafRow = { surah_id: number; ayah_number: number; text_uthmani: string };
 const mushaf = JSON.parse(readFileSync("public/quran/mushaf-hafs.json", "utf8")) as MushafRow[];
@@ -62,6 +73,7 @@ for (const surahId of chapters) {
     surahId,
     timings,
     audioDurationSeconds: duration,
+    minSeconds: MIN_SECONDS,
     maxSeconds: MAX_SECONDS,
     preambleSeconds: 0,
     tailSeconds,
@@ -95,4 +107,14 @@ console.log(`\n${Object.keys(ready).length} chapter(s) ready, ${refused.length} 
 for (const item of refused) console.log(`  refused ${item.surahId}: ${item.reason}`);
 if (process.argv.includes("--emit")) {
   console.log("\n=== QURAN_AYAH_TIMINGS ===\n" + literal);
+  const tails = Object.keys(ready)
+    .map(Number)
+    .sort((a, b) => a - b)
+    .map((surahId) => {
+      const lastEnd = ready[surahId][ready[surahId].length - 1].endMs / 1000;
+      const tail = Number(Math.max(0, durationOf(surahId) - lastEnd).toFixed(2));
+      return `  [${surahId}, ${tail}],`;
+    })
+    .join("\n");
+  console.log("\n=== QURAN_AYAH_TIMING_TAIL_SECONDS ===\n" + tails);
 }

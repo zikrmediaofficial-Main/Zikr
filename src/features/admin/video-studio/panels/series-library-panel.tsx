@@ -123,7 +123,11 @@ node scripts/studio/seed-series-library.mjs --apply  # يكتب`}
                 </dl>
 
                 <p className={`mt-2 ${quiet}`}>
-                  {linked > 0 ? `${linked} شخصية مرتبطة بالمسلسل` : "مفيش شخصيات مرتبطة — الحلقة هتتولد من غير طاقم"}
+                  {linked > 0
+                    ? `${linked} شخصية مرتبطة بالمسلسل`
+                    : series.metadata?.castDesign === "none"
+                      ? "بدون شخصيات — بالتصميم: ناس مصوَّرين، مش طاقم مرسوم"
+                      : "مفيش شخصيات مرتبطة — وده مش إعلان إنه من غيرها"}
                 </p>
 
                 {plan.ok ? (

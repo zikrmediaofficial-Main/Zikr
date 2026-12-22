@@ -13,6 +13,7 @@ source_kind: transmitted
 source_citation: القرآن الكريم — سورة البقرة، الآية ١٨٣
 characters: 
 premise: أول صيام
+cast: none
 ---
 
 أول مرة

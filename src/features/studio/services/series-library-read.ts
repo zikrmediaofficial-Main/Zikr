@@ -22,7 +22,7 @@ export type SeriesLibraryRead =
   | { ok: false; error: string };
 
 const SERIES_COLUMNS =
-  "id,slug,name_ar,name_en,type_slug,format,status,episodes_planned,cadence,character_ids,description";
+  "id,slug,name_ar,name_en,type_slug,format,status,episodes_planned,cadence,character_ids,description,metadata";
 const SCENARIO_COLUMNS =
   "id,series_id,part_number,episode_number,title,status,version,scenario_body";
 const EPISODE_COLUMNS = "id,series_id,part_number,episode_number,status,scenario_id";

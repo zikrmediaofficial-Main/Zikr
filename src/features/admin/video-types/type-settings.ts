@@ -277,12 +277,18 @@ export const CONTROL_WIRING: Record<"plan" | "template" | "background" | "genera
   // The worker now reads studio_type_settings.background_family and passes it to pickFilmSequence, which
   // uses it when it is eligible for the film's topic and falls back to the rotation when it is not.
   background: "wired",
-  // The scheduler derives one lead for every slot from admin_settings today, not one per type.
-  generationLead: "stored",
-  // The scheduler reads video_publish_slots (global). studio_publish_slots is type-scoped and nothing reads
-  // it yet, which is why the times are saved here and labelled as saved.
-  publishTimes: "stored",
-  dailyTarget: "stored",
+  // The scheduler reads this type's lead and starts its generation that long before the type's publish time.
+  // It uses the larger of this number and the lead the queue derives, never the smaller: a type may start
+  // earlier than the queue's estimate, but a number typed here must not start a render later than a render
+  // needs, which is what leaves a slot with nothing to publish.
+  generationLead: "wired",
+  // The worker reads studio_publish_slots and publishes a type's film at the time it set, and the scheduler
+  // starts that film's generation before it. A type with no times keeps the programme's four minutes.
+  publishTimes: "wired",
+  // The worker counts the films each type was asked for today from the rows it already reads for the daily
+  // quota, and stops a type at its own number. A type with no number keeps the global ceiling, which is
+  // unchanged and still caps the whole day.
+  dailyTarget: "wired",
 };
 
 export const WIRING_LABELS_AR: Record<ControlWiring, string> = {

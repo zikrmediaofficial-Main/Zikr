@@ -6,7 +6,13 @@ import { Container } from "@/components/ui/container";
 import { getCatalogItem, getCatalogItemKey } from "@/lib/navigation/catalog";
 import { useLanguage } from "./language-provider";
 import { BookOpen, Scroll, Star } from "lucide-react";
-import packageJson from "../../../package.json";
+import { useEffect, useState } from "react";
+import {
+  appVersionLabel,
+  readAdvertisedAppVersion,
+  type AdvertisedAppVersion,
+  type AppVersionPayload,
+} from "@/lib/app-release";
 import {
   OFFICIAL_FACEBOOK_URL,
   OFFICIAL_TIKTOK_URL,
@@ -18,10 +24,20 @@ import {
 // and a URL copied per surface drifts again the moment one of them changes.
 const FACEBOOK_PAGE_URL = OFFICIAL_FACEBOOK_URL;
 const YOUTUBE_CHANNEL_URL = OFFICIAL_YOUTUBE_URL;
-// Read from package.json rather than repeated here: a version badge that stops
-// tracking releases is worse than no badge, and this one had already been copied
-// into the README, RELEASE_STATUS and the release notes by hand.
-const APP_VERSION = packageJson.version;
+// The badge names the artefact the download link serves, so it asks the same endpoint that link
+// resolves through and shows nothing rather than a number when the endpoint cannot answer. It used
+// to print package.json's version, which said 1.1.25 while the download served v1.1.24.
+// One request per page load, not per route: the promise is shared by every footer on the page.
+let appVersionRequest: Promise<AdvertisedAppVersion> | null = null;
+function loadAdvertisedAppVersion(): Promise<AdvertisedAppVersion> {
+  if (!appVersionRequest) {
+    appVersionRequest = fetch("/api/app-version", { cache: "no-store" })
+      .then(async (response) => (response.ok ? ((await response.json()) as AppVersionPayload) : null))
+      .then((payload) => readAdvertisedAppVersion(payload))
+      .catch(() => readAdvertisedAppVersion(null));
+  }
+  return appVersionRequest;
+}
 
 type FooterSocialLinks = {
   facebookPageUrl?: string | null;
@@ -110,6 +126,18 @@ const legalLinks: FooterLink[] = [
  */
 export function Footer({ socialLinks, hiddenHrefs = [], sectionOrder = [], inApp = false }: { socialLinks?: FooterSocialLinks; hiddenHrefs?: string[]; sectionOrder?: string[]; inApp?: boolean }) {
   const { isEnglish } = useLanguage();
+  // Null until the endpoint answers, so the first client render matches the server HTML and the
+  // badge never prints a version the server did not have.
+  const [advertised, setAdvertised] = useState<AdvertisedAppVersion | null>(null);
+  useEffect(() => {
+    let live = true;
+    loadAdvertisedAppVersion().then((next) => {
+      if (live) setAdvertised(next);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
   const hidden = new Set(hiddenHrefs);
   const orderIndex = new Map(sectionOrder.map((key, index) => [key, index]));
   const sortLinks = (links: FooterLink[]) => [...links].sort((a, b) => (orderIndex.get(getCatalogItemKey(a.href)) ?? Number.MAX_SAFE_INTEGER) - (orderIndex.get(getCatalogItemKey(b.href)) ?? Number.MAX_SAFE_INTEGER));
@@ -153,7 +181,10 @@ export function Footer({ socialLinks, hiddenHrefs = [], sectionOrder = [], inApp
             <Link key={link.href} href={link.href} className="hover:text-brand-gold">{isEnglish ? link.en : link.ar}</Link>
           ))}
         </nav>
-        <p className="mt-3" dir={isEnglish ? "ltr" : "rtl"}>{copy.copyright} · v{APP_VERSION}</p>
+        <p className="mt-3" dir={isEnglish ? "ltr" : "rtl"}>
+          {copy.copyright}
+          {advertised ? ` · v${appVersionLabel(advertised, isEnglish)}` : null}
+        </p>
       </footer>
     );
   }
@@ -256,7 +287,8 @@ export function Footer({ socialLinks, hiddenHrefs = [], sectionOrder = [], inApp
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-brand-gold/15 pt-4 text-xs text-brand-cream/60 lg:mt-8 lg:pt-6">
           <p dir={isEnglish ? "ltr" : "rtl"}>{copy.copyright}</p>
           <Badge variant="outline" className="border-brand-gold/20 text-[10px] text-brand-gold/70">
-            {isEnglish ? "App version" : "إصدار التطبيق"} {APP_VERSION}
+            {isEnglish ? "App version" : "إصدار التطبيق"}{" "}
+            {advertised ? appVersionLabel(advertised, isEnglish) : "…"}
           </Badge>
         </div>
       </Container>

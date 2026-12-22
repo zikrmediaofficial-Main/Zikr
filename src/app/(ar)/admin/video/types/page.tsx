@@ -1,4 +1,4 @@
-// resource-gate: cost requests=4 bytes=40000
+// resource-gate: cost requests=6 bytes=50000
 //
 // Four reads behind one view: the type panel, the publish times, the templates, and the khatmah units with
 // their plan and surah embedded in each row. The plan's progress and its next units are counted from that one
@@ -11,6 +11,7 @@ import { requireAdminPermission } from "@/features/admin/services/admin";
 import { loadTypePanel } from "@/features/admin/video-types/load-type-panel";
 import TypeRowsClient from "@/features/admin/video-types/type-rows-client";
 import { khatmahUnitLabelAr, khatmahUnitRefusalAr } from "@/features/videos/services/quran-khatmah-plan";
+import type { ProgrammeDay } from "@/features/admin/video-types/load-type-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -33,6 +34,10 @@ export default async function AdminVideoTypesPage() {
 
   const khatmah = snapshot.khatmah.state === "ok" ? snapshot.khatmah.value : null;
   const nextUnits = snapshot.khatmahNext.state === "ok" ? snapshot.khatmahNext.value : [];
+  const programmeDay: ProgrammeDay | null = snapshot.programmeDay.state === "ok" ? snapshot.programmeDay.value : null;
+  const programmeDayError = snapshot.programmeDay.state === "failed" ? snapshot.programmeDay.reasonAr : null;
+  const clockAr = (minuteOfDay: number) =>
+    `${String(Math.floor(minuteOfDay / 60)).padStart(2, "0")}:${String(minuteOfDay % 60).padStart(2, "0")}`;
 
   return (
     <Container className="space-y-8 py-10 text-right" dir="rtl">
@@ -47,6 +52,48 @@ export default async function AdminVideoTypesPage() {
           خانة، وما هو محفوظ ولم يُقرأ بعد مكتوب كذلك — لا خانة تُوهم بأنها تعمل.
         </p>
       </header>
+
+      <section className="space-y-3">
+        <h2 className="text-lg font-bold text-brand-cream/85">برنامج اليوم</h2>
+        {programmeDayError ? (
+          <p className="text-sm leading-7 text-red-200">تعذّرت قراءة برنامج اليوم: {programmeDayError}</p>
+        ) : programmeDay ? (
+          <>
+            <p className="max-w-3xl text-sm leading-7 text-brand-cream/55">
+              أربعة أفلام في اليوم، وكل فيلم نوع. النوع اللي له أوقات بيخرج في وقته، والنوع اللي مالوش أوقات
+              بياخد وقت البرنامج في موضعه. الترتيب والعدد ما بيتغيّرش بالتبديل.
+            </p>
+            <ul className="grid gap-2 md:grid-cols-2 xl:grid-cols-4">
+              {programmeDay.slots.map((slot, index) => (
+                <li
+                  key={`${slot.typeSlug}-${index}`}
+                  className="rounded-2xl border border-brand-gold/10 bg-black/15 p-4"
+                >
+                  <p className="text-xs text-ink-faint">{NUMBER_AR.format(index + 1)}</p>
+                  <p className="mt-1 text-lg font-bold text-brand-cream/85">{slot.nameAr || slot.typeSlug}</p>
+                  <p className="mt-1 text-sm text-brand-cream/70">
+                    <bdi dir="ltr">{clockAr(slot.minuteOfDay)}</bdi>
+                  </p>
+                  <p className="mt-1 text-[11px] text-ink-faint">
+                    {slot.source === "type"
+                      ? "وقت النوع نفسه"
+                      : slot.fellBack
+                        ? "للنوع أوقات ولا واحد منها ينطبق اليوم — أخذ وقت البرنامج"
+                        : "وقت البرنامج"}
+                  </p>
+                </li>
+              ))}
+            </ul>
+            {programmeDay.waiting.length ? (
+              <p className="text-sm leading-7 text-brand-cream/55">
+                أنواع لها أوقات وليست في برنامج اليوم:{" "}
+                {programmeDay.waiting.map((item) => item.nameAr).join("، ")}. تُدخل بدل نوع من الأربعة من صف
+                النوع تحت.
+              </p>
+            ) : null}
+          </>
+        ) : null}
+      </section>
 
       {khatmah ? (
         <section className="space-y-3">
@@ -165,10 +212,12 @@ export default async function AdminVideoTypesPage() {
           </div>
         ) : (
           <TypeRowsClient
+            programmeDay={programmeDay}
             canManage={canManage}
             rows={snapshot.types.value}
             publishTimes={snapshot.publishTimes}
             templates={snapshot.templates}
+            recentFilms={snapshot.recentFilms}
           />
         )}
       </section>

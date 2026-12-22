@@ -12,6 +12,7 @@ status: approved
 source_kind: invented
 characters: 
 premise: باب واحد في إسكندرية واللي عايش وراه
+cast: none
 ---
 
 باب

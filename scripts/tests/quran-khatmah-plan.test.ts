@@ -149,6 +149,8 @@ assert.match(
 );
 //    A passage inside a chapter needs the measured boundary of every ayah it covers.
 assert.equal(khatmahUnitRefusalAr({ surahId: 105, fromAyah: 1, toAyah: 2 }), null);
-assert.equal(khatmahUnitRefusalAr({ surahId: 103, fromAyah: 1, toAyah: 2 }), MANUAL_QURAN_PATH_UNAVAILABLE_AR);
+// Ash-Sharh is the example because it is the one bundled chapter the alignment gate still refuses, so it
+// is the one bundled chapter with no measured boundaries. Al-Asr was the example until it was measured.
+assert.equal(khatmahUnitRefusalAr({ surahId: 94, fromAyah: 1, toAyah: 2 }), MANUAL_QURAN_PATH_UNAVAILABLE_AR);
 
 console.log("quran-khatmah-plan: ok");

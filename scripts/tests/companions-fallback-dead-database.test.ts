@@ -12,6 +12,7 @@
  * by pointing every Supabase entry point at a host that does not resolve, then asking the service.
  */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 process.env.SUPABASE_URL = "https://dead-supabase.invalid";
 process.env.NEXT_PUBLIC_SUPABASE_URL = "https://dead-supabase.invalid";
@@ -50,6 +51,33 @@ const detail = await getCompanionBySlug(slug);
 assert.ok(detail, `the detail route answers for ${slug} with the database dead`);
 assert.equal(detail?.slug, slug);
 
+// The story fallback, asserted by behaviour rather than by the shape of the source.
+//
+// services/companions.ts used to return `stories: isSupabaseConfigured() ? [] : localStories`, and a
+// source-text guard in publication-visibility.test.ts pinned exactly that line. The rule was written
+// when "configured" and "reachable" were the same thing; they are not, and under the restriction a
+// configured-but-unreachable database is the normal state, so that rule emptied every companion page.
+// The contract is: a FAILED read falls back to the bundle, a SUCCESSFUL answer stays authoritative.
+// This is the first half, measured on a database that does not resolve.
+const bundledStories: Array<{ id: string; companion_id: string }> = JSON.parse(
+  readFileSync("public/offline-content/v1/companion_stories.json", "utf8"),
+);
+const withStories = listing.companions.find((row) =>
+  bundledStories.some((story) => story.companion_id === row.id),
+);
+assert.ok(withStories, "the bundled catalogue carries a companion with bundled stories, or this proves nothing");
+const detailWithStories = await getCompanionBySlug(withStories.slug);
+const expectedStoryIds = bundledStories
+  .filter((story) => story.companion_id === withStories.id)
+  .map((story) => story.id)
+  .sort();
+const servedStoryIds = (detailWithStories?.stories ?? []).map((story) => story.id).sort();
+assert.deepEqual(
+  servedStoryIds,
+  expectedStoryIds,
+  `${withStories.slug}: a failed story read must serve the bundle, and exactly it`,
+);
+
 console.log(
-  `companions fallback: ${listing.companions.length} rows with the database unreachable, unavailable=false, detail ${slug} answers`,
+  `companions fallback: ${listing.companions.length} rows with the database unreachable, unavailable=false, detail ${slug} answers, ${withStories.slug} serves ${servedStoryIds.length} bundled stories`,
 );

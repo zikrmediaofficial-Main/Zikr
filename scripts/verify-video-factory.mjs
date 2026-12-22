@@ -1,13 +1,19 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync } from "node:fs";
 
+import { stripComments } from "./lib/source-code.mjs";
+
 const failures = [];
 const read = (path) => {
   if (!existsSync(path)) {
     failures.push(`missing required Video Factory file: ${path}`);
     return "";
   }
-  return readFileSync(path, "utf8");
+  const source = readFileSync(path, "utf8");
+  // Every check below asks whether the code says something, so the code is read without its
+  // comments: a file that only writes about `availability check threw` in a comment must not pass a
+  // check that is about handling the throw. Assets are not code and are read as they are.
+  return /\.(ts|tsx|mjs|cjs|js|jsx)$/.test(path) ? stripComments(source) : source;
 };
 
 const router = read("src/features/videos/providers/provider-router.ts");
@@ -26,7 +32,12 @@ if (!template.includes("legacySceneAssets") || !template.includes("videoTemplate
   failures.push("renderer must resolve legacy scene classes through the shared audience-safe visual asset registry");
 }
 if (!durationService.includes("MAX_AUTO_VIDEO_SECONDS = 60")) failures.push("automated video duration policy must support narrated shorts up to 60 seconds");
-if (!template.includes("resolveRenderDuration(audioDuration, TARGET_VIDEO_SECONDS, maxDurationSeconds)")) failures.push("video renderer must use the shared tested render-duration policy and scoped Layl duration ceiling");
+// The call grew a fourth argument - the floor the FILM must reach, which is the quran recitation floor for a
+// quran film and zero everywhere else. The policy is unchanged: the request's own ceiling in the third position.
+const durationCall = stripComments(template).slice(template.indexOf("resolveRenderDuration("), template.indexOf("resolveRenderDuration(") + 400);
+if (!/resolveRenderDuration\(\s*audioDuration,\s*TARGET_VIDEO_SECONDS,\s*maxDurationSeconds,/.test(durationCall)) {
+  failures.push("video renderer must use the shared tested render-duration policy and scoped Layl duration ceiling");
+}
 const renderContract = read("src/features/videos/services/video-render-contract.ts");
 if (!renderContract.includes("1080x1920") || !renderContract.includes("1920x1080")) failures.push("automated renders must be restricted to the two QA-approved resolutions");
 if (!template.includes("resolveVideoResolution(request.content?.resolution, request.content?.videoFormat)")) failures.push("video worker must reject arbitrary render dimensions before invoking FFmpeg");

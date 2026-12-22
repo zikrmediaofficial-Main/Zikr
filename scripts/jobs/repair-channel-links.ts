@@ -27,7 +27,8 @@
  * job cannot see what earlier runs already spent, so the operator passes the
  * day's remaining allowance; the upload reserve is subtracted from it here.
  */
-import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
+import { appendFileSync, writeFileSync } from "node:fs";
+import { queueRequest, queueStoreMode, registerQueueBackend } from "../../src/lib/queue-d1/client";
 import { getYouTubeUploadRefreshToken } from "../../src/features/social/services/youtube-oauth-credentials";
 import { canonicalPublicOrigin } from "../../src/lib/site";
 import { reserveForUploads, type QueuedUploadRow } from "../../src/features/social/services/upload-quota-reserve";
@@ -46,6 +47,20 @@ const UPDATE_QUOTA_UNITS = 50;
  */
 const REPAIR_EDITS_PER_RUN = 40;
 const LIST_BATCH_SIZE = 50;
+/**
+ * Where the run writes down the description it is about to overwrite, one JSON line per edit.
+ *
+ * A before-text kept in a file someone made earlier is a guess about which videos a run will pick,
+ * and the guess is wrong more often than it looks: candidates are ordered by CURRENT view count, so
+ * the order moves between the capture and the run. On 2026-12-22 two runs in a row each rewrote two
+ * descriptions nobody had a before-text for, and a description has no undo - the edit is reversible
+ * in principle and not to the byte.
+ *
+ * So the capture is taken inside the run, from the candidate list this run actually selected, and
+ * written BEFORE the update that overwrites it. That makes a recorded before-text a property of the
+ * pass rather than of whoever prepared it. Unset means no file is written and the summary says so.
+ */
+const CAPTURE_PATH = (process.env.REPAIR_CAPTURE_PATH ?? "").trim();
 
 type Video = {
   id: string;
@@ -76,6 +91,33 @@ type Summary = {
   uploadsNotReserved: Array<{ id: string; reason: string }>;
   /** In a rehearsal, the first twenty before/after pairs, so the words can be read before a bulk edit. */
   samples: Array<{ id: string; title: string; before: string; after: string }>;
+  /**
+   * The videos this run actually rewrote, in the order it rewrote them.
+   *
+   * A live run used to report a count and name only its failures, so the one question anyone asks
+   * afterwards - which descriptions changed - could not be answered from the run at all. On
+   * 2026-12-22 that cost an hour: the run said twelve, ten were visible on the channel, and the two
+   * missing could not be identified because candidates are ordered by CURRENT view count and the
+   * order moves between a rehearsal and a live pass. A run that cannot name what it did is a run
+   * whose result has to be inferred from the outside.
+   */
+  repairedIds: string[];
+  /**
+   * The first five of those with their before and after text.
+   *
+   * The eye check on the first edits is the thing that gates raising the cap, and it needs the
+   * words, not a count. Printing them from the run means the material exists even when the ids were
+   * not known in advance.
+   */
+  repairedSamples: Array<{ id: string; title: string; before: string; after: string }>;
+  /**
+   * Where the before-text of each edit was written, and how many lines went into it.
+   *
+   * Empty path and a zero count mean this run kept no capture, which is worth seeing in the summary
+   * rather than inferring from a file that is not there.
+   */
+  capturePath: string;
+  captured: number;
   /** How many candidates would lose a URL they carry now. Not zero is a stop sign, not a statistic. */
   wouldLoseLinks: number;
   /** The first few of those, with the URLs that would disappear. */
@@ -90,6 +132,35 @@ function bounded(name: string, fallback: number, min: number, max: number) {
   const value = Number(raw);
   if (!Number.isFinite(value)) return fallback;
   return Math.max(min, Math.min(max, Math.floor(value)));
+}
+
+/**
+ * Point the queue calls at Postgres instead of the REST gateway, when the run asks for it.
+ *
+ * On 2026-12-22 this job died at t+1s with `Supabase REST 402: ... exceed_egress_quota`, on the
+ * first statement it makes (`queuedUploadRows`), before the OAuth token and long before any
+ * description edit. The database was serving every other lane at that moment - the mirror, the
+ * seeder and the row reads all went over the pooler - so the thing that was restricted was the REST
+ * gateway, not the data. A pass whose first statement is a REST call cannot start while that is
+ * true, whatever else is right about it.
+ *
+ * The runner can open the connection itself, which is the same shape scripts/run-background-jobs.ts
+ * uses: the driver is imported here, where Node is the only runtime, and registered before the first
+ * queue call. QUEUE_BACKEND decides, and it is set in the workflow so the cutover is a line somebody
+ * can see and revert. With no flag nothing changes and the old path is used.
+ */
+async function installQueueBackend(): Promise<void> {
+  if (queueStoreMode() !== "postgres") return;
+  const { pgRequest, pgExactCount } = await import("../../src/lib/queue-pg/client");
+  registerQueueBackend({ request: pgRequest, exactCount: pgExactCount });
+  console.log("[repair-channel-links] Queue backend: postgres (direct connection, registered by the runner).");
+}
+
+/** Let the step exit once the pass is over instead of waiting on the pool's idle timer. */
+async function closeQueueBackend(): Promise<void> {
+  if (queueStoreMode() !== "postgres") return;
+  const { closeQueuePool } = await import("../../src/lib/queue-pg/client");
+  await closeQueuePool();
 }
 
 async function accessToken(): Promise<string> {
@@ -113,9 +184,16 @@ async function accessToken(): Promise<string> {
   return payload.access_token;
 }
 
-/** The queue rows that could still spend upload quota, for the reserve calculation. */
+/**
+ * The queue rows that could still spend upload quota, for the reserve calculation.
+ *
+ * Through the queue backend, not the REST gateway: this is the first statement the pass makes, and on
+ * 2026-12-22 it was the one that died on a 402 before anything was read, let alone edited. Registering
+ * a Postgres adapter and then calling the REST client here would have changed nothing - the fix and the
+ * statement it was meant to fix have to be the same statement.
+ */
 async function queuedUploadRows(): Promise<QueuedUploadRow[]> {
-  return supabaseServerAdminRequest<QueuedUploadRow[]>(
+  return queueRequest<QueuedUploadRow[]>(
     "/rest/v1/social_publish_queue?status=in.(queued,processing)&target_platforms=cs.%7Byoutube%7D&select=id,status,scheduled_at,published_at,metadata&limit=200",
   );
 }
@@ -160,6 +238,22 @@ async function videosByIds(token: string, ids: string[]): Promise<Video[]> {
   return Array.isArray(payload.items) ? payload.items : [];
 }
 
+/**
+ * Records the description as it was read, before the call that overwrites it.
+ *
+ * Synchronous on purpose: an append that is still in flight when the update lands is not a record of
+ * anything. If this throws, the edit has not happened yet and the run should stop rather than edit
+ * something it cannot account for.
+ */
+function recordBeforeEdit(
+  summary: Summary,
+  entry: { id: string; title: string; before: string; after: string },
+): void {
+  if (!CAPTURE_PATH) return;
+  appendFileSync(CAPTURE_PATH, `${JSON.stringify({ ...entry, at: new Date().toISOString() })}\n`);
+  summary.captured += 1;
+}
+
 async function updateDescription(token: string, video: Video, description: string) {
   const snippet = video.snippet ?? {};
   const url = new URL("https://www.googleapis.com/youtube/v3/videos");
@@ -196,6 +290,7 @@ async function updateDescription(token: string, video: Video, description: strin
 }
 
 async function main(): Promise<Summary> {
+  await installQueueBackend();
   const canonicalOrigin = canonicalPublicOrigin();
   // The mode must be stated. It used to be an inverted flag - absence of REPAIR_LINK_DRY_RUN meant a
   // LIVE repair - so a forgotten variable spent real quota on the channel, and the wake prompt that
@@ -243,6 +338,10 @@ async function main(): Promise<Summary> {
     quotaDayEndsAt: reserve.quotaDayEndsAt,
     uploadsNotReserved: reserve.ignored,
     samples: [],
+    repairedIds: [],
+    repairedSamples: [],
+    capturePath: CAPTURE_PATH,
+    captured: 0,
     wouldLoseLinks: 0,
     lostLinkSamples: [],
   };
@@ -256,6 +355,10 @@ async function main(): Promise<Summary> {
       JSON.stringify({ reservedForUploads, quotaBudget }),
     );
   }
+
+  // Truncated at the start, not appended to: a run must not inherit the previous run's lines and
+  // read as having captured something it never saw.
+  if (CAPTURE_PATH) writeFileSync(CAPTURE_PATH, "");
 
   const token = await accessToken();
   const ids = await channelVideoIds(token);
@@ -324,6 +427,14 @@ async function main(): Promise<Summary> {
       summary.skippedNonLinkChange.push({ id: video.id, unexplained: change.unexplained.length });
       continue;
     }
+    // Written before the branch, so a rehearsal records what it WOULD have overwritten and a live run
+    // records what it is about to. Either way the line exists before the description changes.
+    recordBeforeEdit(summary, {
+      id: video.id,
+      title: (video.snippet?.title ?? "").slice(0, 80),
+      before: current,
+      after: repair.description,
+    });
     if (dryRun) {
       summary.repaired += 1;
       // A rehearsal is only worth reading if it shows the words. The first twenty are printed so a
@@ -355,6 +466,15 @@ async function main(): Promise<Summary> {
     if (result.ok) {
       summary.repaired += 1;
       summary.remaining -= 1;
+      summary.repairedIds.push(video.id);
+      if (summary.repairedSamples.length < 5) {
+        summary.repairedSamples.push({
+          id: video.id,
+          title: (video.snippet?.title ?? "").slice(0, 80),
+          before: current,
+          after: repair.description,
+        });
+      }
       continue;
     }
     // 403/404 is the channel telling us it will not be edited: private, deleted,
@@ -371,7 +491,13 @@ async function main(): Promise<Summary> {
   return summary;
 }
 
-main().catch((error) => {
-  console.error("[repair-channel-links] Failed:", error instanceof Error ? error.message : error);
-  process.exitCode = 1;
-});
+main()
+  .then(async (summary) => {
+    await closeQueueBackend();
+    return summary;
+  })
+  .catch(async (error) => {
+    await closeQueueBackend();
+    console.error("[repair-channel-links] Failed:", error instanceof Error ? error.message : error);
+    process.exitCode = 1;
+  });

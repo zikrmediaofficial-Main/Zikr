@@ -1,0 +1,40 @@
+name: App version agreement
+
+# The footer's app-version badge and the APK the download link serves must name the same release.
+# On 22 December 2026 they did not: the badge said 1.1.25, /api/download/android redirected to
+# v1.1.24, and /releases/tags/v1.1.25 was a 404.
+#
+# Daily rather than per-push, because this measures two live surfaces: it can only change when a
+# release is cut or a deploy lands, both rare, and neither is visible from the repository. It is
+# also dispatch-only-able for the moment a release is cut. The script exits 2 when neither surface
+# names a release - "nothing was measured" is not a pass, and this workflow is red until it is not.
+
+on:
+  schedule:
+    - cron: "20 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-version-agreement
+  cancel-in-progress: false
+
+jobs:
+  agreement:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Compare the advertised version with the artefact the download serves
+        env:
+          SITE_URL: ${{ vars.SITE_URL || 'https://zikrmediaofficial.dpdns.org' }}
+          # The canonical host's bot rules challenge a scripted client without this header, and a
+          # 403 would read as "the release cannot be read" rather than "the check was refused".
+          ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/verify-app-version-agreement.mjs
