@@ -218,6 +218,78 @@
       "repoPath": "media/background-store/scenes/clay-ablution-step-dusk-sway.mp4"
     },
     {
+      "id": "clay-bridge-morning-push",
+      "topic": "general",
+      "family": "clay",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-bridge-morning.jpg",
+        "plateSha256": "31ed462a4ca53960d7742f9dbb5c2e181149bcf0fcae833ef7921573272c9418",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 431832,
+      "sha256": "3e6e9783120592397e9992bc664f35836ce567b84d147c2693cedb76cf8621f3",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 4.34,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.366,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-bridge-morning-push.mp4"
+    },
+    {
+      "id": "clay-bridge-morning-sway",
+      "topic": "general",
+      "family": "clay",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/clay-bridge-morning.jpg",
+        "plateSha256": "31ed462a4ca53960d7742f9dbb5c2e181149bcf0fcae833ef7921573272c9418",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 196218,
+      "sha256": "31e0089b9b2851875bb5dd7ed65ff2984db0afcbc135c69b463dfe1c90530441",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 6.81,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.371,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/clay-bridge-morning-sway.mp4"
+    },
+    {
       "id": "clay-cave-dawn-push",
       "topic": "general",
       "family": "clay",
@@ -10552,6 +10624,78 @@
       "repoPath": "media/background-store/scenes/painted-well-night-sway.mp4"
     },
     {
+      "id": "paper-cut-alley-dusk-push",
+      "topic": "general",
+      "family": "paper",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-cut-alley-dusk.jpg",
+        "plateSha256": "56eb0c0767c06ea6afb9244c696e48cbc98fbac7a606e202682f943813ccf41c",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 512829,
+      "sha256": "c53717442089144e2696e4ea9d14b09419686b0812da9989d060aab754f40578",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.23,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.422,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/paper-cut-alley-dusk-push.mp4"
+    },
+    {
+      "id": "paper-cut-alley-dusk-sway",
+      "topic": "general",
+      "family": "paper",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-cut-alley-dusk.jpg",
+        "plateSha256": "56eb0c0767c06ea6afb9244c696e48cbc98fbac7a606e202682f943813ccf41c",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 228418,
+      "sha256": "b26f009bf56dfcfc002a6b65987dba126d2bfda739ae133d3cb8531bed5ba135",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 5.69,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.432,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/paper-cut-alley-dusk-sway.mp4"
+    },
+    {
       "id": "paper-cut-cave-lantern-push",
       "topic": "general",
       "family": "paper-cut",
@@ -14294,6 +14438,78 @@
       },
       "refusal": null,
       "repoPath": "media/background-store/scenes/shadow-tent-haze-sway.mp4"
+    },
+    {
+      "id": "shadow-tower-dusk-push",
+      "topic": "general",
+      "family": "shadow",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/shadow-tower-dusk.jpg",
+        "plateSha256": "601bdfd629f2598d28de99dcaa569a53403360a6bd08d77ae105af311c7f6dc6",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 328218,
+      "sha256": "0c1d6fae5a78535bc0846c41b61017fb09b02711a68107df198cc06647627df2",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 1.55,
+        "changingPairs": 29.2,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.872,
+        "floor": 0.08
+      },
+      "refusal": "motion 29.2% under the 50% floor",
+      "repoPath": "media/background-store/scenes/shadow-tower-dusk-push.mp4"
+    },
+    {
+      "id": "shadow-tower-dusk-sway",
+      "topic": "general",
+      "family": "shadow",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/shadow-tower-dusk.jpg",
+        "plateSha256": "601bdfd629f2598d28de99dcaa569a53403360a6bd08d77ae105af311c7f6dc6",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 170866,
+      "sha256": "151c385f006adcc1eec6217632831c0f351318270a915054d2f5d0d896ba083e",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.72,
+        "changingPairs": 79.2,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.877,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/shadow-tower-dusk-sway.mp4"
     },
     {
       "id": "shadow-water-lamp-push",

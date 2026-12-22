@@ -32,6 +32,16 @@
       "motionScore": 1
     },
     {
+      "id": "clay-bridge-morning-push",
+      "family": "clay",
+      "register": null,
+      "topic": "general",
+      "path": "media/background-store/plates/clay-bridge-morning.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate clay-bridge-morning.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
       "id": "clay-cave-dawn-push",
       "family": "clay",
       "register": null,
@@ -1322,6 +1332,16 @@
       "motionScore": 0.833
     },
     {
+      "id": "paper-cut-alley-dusk-push",
+      "family": "paper",
+      "register": null,
+      "topic": "general",
+      "path": "media/background-store/plates/paper-cut-alley-dusk.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate paper-cut-alley-dusk.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
       "id": "paper-cut-cave-lantern-push",
       "family": "paper-cut",
       "register": null,
@@ -1932,6 +1952,16 @@
       "motionScore": 0.75
     },
     {
+      "id": "shadow-tower-dusk-sway",
+      "family": "shadow",
+      "register": null,
+      "topic": "general",
+      "path": "media/background-store/plates/shadow-tower-dusk.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate shadow-tower-dusk.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.792
+    },
+    {
       "id": "shadow-water-lamp-sway",
       "family": "shadow",
       "register": null,
@@ -2045,40 +2075,40 @@
       "id": "fam-clay-general-1",
       "topic": "general",
       "plateIds": [
+        "clay-bridge-morning-push",
         "clay-cave-dawn-push",
         "clay-courtyard-dawn-rain-push",
-        "clay-courtyard-lamp-night-sway",
-        "clay-desert-dawn-push"
+        "clay-courtyard-lamp-night-sway"
       ]
     },
     {
       "id": "fam-clay-general-2",
       "topic": "general",
       "plateIds": [
+        "clay-desert-dawn-push",
         "clay-desert-overcast-push",
         "clay-forest-dawn-push",
-        "clay-market-morning-push",
-        "clay-mosque-dawn-sway"
+        "clay-market-morning-push"
       ]
     },
     {
       "id": "fam-clay-general-3",
       "topic": "general",
       "plateIds": [
+        "clay-mosque-dawn-sway",
         "clay-mosque-night-push",
         "clay-niche-dawn-push",
-        "clay-orchard-dusk-push",
-        "clay-room-day-push"
+        "clay-orchard-dusk-push"
       ]
     },
     {
       "id": "fam-clay-general-4",
       "topic": "general",
       "plateIds": [
+        "clay-room-day-push",
         "clay-street-morning-push",
         "clay-threshold-night-push",
-        "clay-wall-dawn-push",
-        "clay-window-lamp-night-sway"
+        "clay-wall-dawn-push"
       ]
     },
     {
@@ -2398,6 +2428,7 @@
       "id": "fam-paper-general-1",
       "topic": "general",
       "plateIds": [
+        "paper-cut-alley-dusk-push",
         "paper-cut-courtyard-morning-push",
         "paper-cut-study-morning-sway"
       ]
@@ -2468,8 +2499,8 @@
       "plateIds": [
         "shadow-street-dusk-sway",
         "shadow-tent-haze-sway",
-        "shadow-water-lamp-sway",
-        "shadow-water-overcast-push"
+        "shadow-tower-dusk-sway",
+        "shadow-water-lamp-sway"
       ]
     },
     {
