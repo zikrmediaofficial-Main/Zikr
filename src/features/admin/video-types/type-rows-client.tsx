@@ -279,6 +279,10 @@ function TypeRow({
               <span className="block text-brand-cream/70">
                 مهلة التوليد قبل النشر (دقائق) <WiringNote control="generationLead" />
               </span>
+              <span className="block text-[11px] leading-6 text-brand-cream/45">
+                المصنع يبدأ التوليد قبل وقت النشر بالمهلة الأكبر بين رقمك ده والمهلة اللي بيحسبها من قياسات
+                الطابور، لا الأصغر: رقمك يقدر يبدأ التوليد بدري، ومش يقدر يأخّره عن الوقت اللي محتاجه الفيلم.
+              </span>
               <input
                 type="number"
                 min={0}
@@ -313,6 +317,12 @@ function TypeRow({
             <p className="text-sm text-brand-cream/70">
               أوقات النشر <WiringNote control="publishTimes" />
             </p>
+            <p className="text-[11px] leading-6 text-brand-cream/45">
+              النوع اللي له أوقات بيخرج فيلمه في أقرب وقت منها. النوع اللي مالوش أوقات بيفضل على برنامج
+              المصنع: أربعة أفلام في اليوم — القرآن ٠٨:٠٠، الحديث ٠٦:٣٠، الدعاء ٢٠:٠٠، الأذكار ١٨:٠٠ — ومفيش
+              نوع تاني بيخرج في البرنامج دلوقتي. النوع اللي مش من الأربعة دول محتاج تدخّله بدل واحد منهم،
+              وهياخد وقته بدل وقت اللي خرج.
+            </p>
             {times && !Array.isArray(times) ? (
               <p className="text-sm leading-7 text-red-200">تعذّرت قراءة الأوقات: {times.failed}</p>
             ) : slotTimes.length === 0 ? (
@@ -337,7 +347,7 @@ function TypeRow({
                         </bdi>
                       ) : null}
                       <span className="text-[11px] text-brand-gold/70">
-                        يبدأ التوليد {generationStartFor(slot.time, Number(lead) || 0) ?? "—"}
+                        يبدأ التوليد {generationStartFor(slot.time, Number(lead) || 0) ?? "—"} على الأكثر
                       </span>
                     </span>
                     {canManage ? (
