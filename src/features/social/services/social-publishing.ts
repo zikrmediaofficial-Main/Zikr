@@ -42,6 +42,7 @@ import {
   guardPublishedVideoGlyphs,
   readVideoDurationSeconds,
 } from "@/features/social/services/published-glyph-gate";
+import { readFileSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -55,6 +56,8 @@ import { queueRetirementReason, retiredRowMetadata } from "@/features/social/ser
 import { deliveredQueueFinalization } from "@/features/social/services/social-queue-finalization";
 import { checkFilmRecitation, citesScripture, isFilmContentType } from "@/features/videos/services/recitation-approval";
 import { expandTargetPlatformsForClaim, TARGET_PLATFORMS_DEFAULTED_KEY } from "@/features/social/services/social-target-platform-defaults";
+import { claimExpansionNeedsFormat } from "@/features/social/services/social-target-platform-defaults";
+import { resolveQueueRowFilmFormat, type ManifestReader } from "@/features/social/services/film-format";
 import { readManualEpisodeApproval, verifyManualEpisodeApproval } from "@/features/social/services/social-manual-episode-approval";
 import { shouldRestorePurgedPublishedVideo } from "@/features/videos/services/video-media-contract";
 import { verifyApprovedMasterBytes } from "@/features/videos/services/master-file-digest";
@@ -2135,6 +2138,13 @@ export async function retryPendingPublishedVideoCleanup(limit = 25): Promise<{
   return { attempted, markedForRetention, pending: Math.max(0, attempted - markedForRetention) };
 }
 
+/**
+ * The one filesystem contact in the format decision: film-format.ts stays pure and decides, this
+ * reads the manifest the row names. File reading already lives in this module, which is the module
+ * the server-fs-imports guard allows for the publish path.
+ */
+const readNamedManifest: ManifestReader = (manifestPath) => readFileSync(join(process.cwd(), manifestPath), "utf8");
+
 export async function processSocialPublishItem(
   item: SocialPublishQueueItem,
   options: { alreadyClaimed?: boolean; enabledPlatforms?: readonly SocialPlatform[] } = {},
@@ -2195,7 +2205,29 @@ export async function processSocialPublishItem(
     }, claimLease);
     return updated ? "failed" : "deferred";
   }
-  const claimedPlatforms = expandTargetPlatformsForClaim(item.content_type, item.metadata ?? null, item.target_platforms ?? []);
+  // A row that names fewer than two platforms makes the claim choose a target set, and the two
+  // possible defaults do not cost the same when they are wrong. So the format is settled from the
+  // film itself - the row's metadata, else the size its manifest declares - and a row where neither
+  // answers is refused rather than defaulted. On 21 December the long-form default published one
+  // film to the Facebook page AND to Reels, which is the duplicate a viewer sees.
+  const needsFormat = claimExpansionNeedsFormat(item.content_type, item.metadata ?? null, item.target_platforms ?? []);
+  const filmFormat = needsFormat ? resolveQueueRowFilmFormat(item.metadata ?? null, readNamedManifest) : null;
+  if (needsFormat && !filmFormat?.format) {
+    const reason = filmFormat?.reason ?? "no format source";
+    const updated = await markQueueItem(item.id, "queued", {
+      error_message: "The claim cannot tell a Reel from a page video for this row: " + reason + ". Refused rather than defaulted, because the long-form default publishes to two Facebook surfaces.",
+      metadata: {
+        ...(item.metadata ?? {}),
+        formatUnresolved: { at: new Date().toISOString(), reason, manifestPath: filmFormat?.manifestPath ?? null },
+      },
+    }, claimLease);
+    if (!updated) console.warn("[social-publishing] the refusal for " + item.id + " was not recorded on the row: " + reason);
+    return "deferred";
+  }
+  const claimedPlatforms = expandTargetPlatformsForClaim(item.content_type, item.metadata ?? null, item.target_platforms ?? [], {
+    format: filmFormat?.format ?? null,
+    formatSource: filmFormat?.source ?? null,
+  });
   // The expansion is the list this run publishes to, whether or not it added a
   // platform. It used to be written into the item and then ignored: the publish
   // path read targetValidation.platforms, computed before the expansion, so a row
@@ -2209,8 +2241,20 @@ export async function processSocialPublishItem(
         at: new Date().toISOString(),
         from: targetValidation.platforms,
         to: claimedPlatforms.platforms,
+        // What was added, what was deliberately not added, and which source settled the format.
+        // A list that changes without saying who changed it cost two hours on 21 December.
+        added: claimedPlatforms.added,
+        suppressed: claimedPlatforms.suppressed,
+        formatSource: claimedPlatforms.formatSource,
       },
     };
+    if (claimedPlatforms.added.length > 0 || claimedPlatforms.suppressed.length > 0) {
+      console.info(
+        "[social-publishing] " + item.id + " targets expanded: added [" + claimedPlatforms.added.join(",") +
+        "] suppressed [" + claimedPlatforms.suppressed.join(",") + "] format from " +
+        (claimedPlatforms.formatSource ?? "nothing") + " -> [" + claimedPlatforms.platforms.join(",") + "]",
+      );
+    }
   }
   if (!(await hasVideoApprovalForQueueItem(item))) {
     const updated = await markQueueItem(item.id, "queued", {
