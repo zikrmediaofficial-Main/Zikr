@@ -1089,3 +1089,24 @@ loads the catalogue or the picker store, and the only consumer, the render job, 
 null here is a delivery copy for a consumer that does not exist yet, not a broken image on a page anyone
 can open. The field gets filled when something reads it. It should be said out loud to the owner once, with
 the reason, rather than left for him to find an empty column and guess.
+
+## The top quarter is where the dark must not go
+
+Two drawings of the same plate on 22 December, both refused by `check-plate.mjs --family clay` on the same two
+checks, both for the same reason. `cornerVoid` reads the share of near-black (luminance below 12) in the top 18% by
+12% of each upper corner, and the limit is 0.08. The first drawing measured 0.175, the second 0.163, and both
+refused `holdsBehindCaption` and `readsAsPlace` with it.
+
+The prompts had put the dark mass where the light did not reach - in the top corners, where the canopy and the
+trunks fell off into shadow. That reads as a defect in measurement and it is a worse defect in use: **the top
+quarter is where the caption sits and where a character's head goes.** A near-black corner up there is a hole the
+film has to avoid, not a shadow the picture gains from.
+
+The fix is a prompt line, not a brighter picture. The dark clay sits low - in the lower third and along one edge -
+and the top of the frame is lit: pressed bark in warm mid-tone, a leaf lump lit on its face, thumbprints visible.
+Saying "nothing in the top quarter of the picture is near-black" is the sentence that worked; asking for the corners
+to be "filled with detail" was not enough, because detail in shadow still measures as void. The third drawing came
+back at cornerVoid 0.031 and p5 15 - the dark floor intact, the void gone.
+
+Both refusals are in the commit message of the plate they refused, because a refusal by a check is evidence and the
+next person to write a prompt should not have to rediscover it.
