@@ -18,7 +18,7 @@
  * over the cards that are already published with no media.
  */
 
-import { cardSlugFromContent } from "./catalog-card-link";
+import { cardFilmRequestId, cardSlugFromContent } from "./catalog-card-link";
 import { createVideoGenerationRequest } from "./video-automation";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -189,9 +189,12 @@ export async function requestFilmForCard(input: {
 
   const card = await readCard(request, slug);
   if (!card) return { status: "refused", cardSlug: slug, reason: "the card does not exist" };
-  const existing = card.metadata?.videoGenerationRequestId;
-  if (typeof existing === "string" && existing.trim()) {
-    return { status: "refused", cardSlug: slug, reason: `the card already carries the film ${existing.trim()}` };
+  // The duplicate-film guard: a card that already carries a film is not re-pointed. It reads the
+  // same field the publish-time refusal reads (cardFilmRequestId), so the two cannot disagree about
+  // whether a card is free.
+  const existing = cardFilmRequestId(card.metadata);
+  if (existing) {
+    return { status: "refused", cardSlug: slug, reason: `the card already carries the film ${existing}` };
   }
   if (await requestExists(request, plan.automationKey)) {
     return { status: "exists", cardSlug: slug, automationKey: plan.automationKey };
