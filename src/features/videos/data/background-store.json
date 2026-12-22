@@ -1282,6 +1282,16 @@
       "motionScore": 1
     },
     {
+      "id": "paper-cut-courtyard-morning-push",
+      "family": "paper",
+      "register": null,
+      "topic": "general",
+      "path": "media/background-store/plates/paper-cut-courtyard-morning.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate paper-cut-courtyard-morning.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
       "id": "paper-cut-courtyard-well-sway",
       "family": "paper-cut",
       "register": null,

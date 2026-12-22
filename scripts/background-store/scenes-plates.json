@@ -10264,6 +10264,78 @@
       "repoPath": "media/background-store/scenes/paper-cut-cave-lantern-sway.mp4"
     },
     {
+      "id": "paper-cut-courtyard-morning-push",
+      "topic": "general",
+      "family": "paper",
+      "subject": "place",
+      "mood": "calm",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-cut-courtyard-morning.jpg",
+        "plateSha256": "6e0b1b92221e10327070e3158d583dcbc029dea81c4d6619cdcdb678ff6ddb20",
+        "move": "push",
+        "breath": 0.016,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 544915,
+      "sha256": "81cee22f49812db0f94d8d61f84971bf1a63322e488e012a7b624b4d47ee8091",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 3.75,
+        "changingPairs": 100,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.306,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/paper-cut-courtyard-morning-push.mp4"
+    },
+    {
+      "id": "paper-cut-courtyard-morning-sway",
+      "topic": "general",
+      "family": "paper",
+      "subject": "place",
+      "mood": "reflective",
+      "timeOfDay": "night",
+      "recipe": {
+        "plate": "media/background-store/plates/paper-cut-courtyard-morning.jpg",
+        "plateSha256": "6e0b1b92221e10327070e3158d583dcbc029dea81c4d6619cdcdb678ff6ddb20",
+        "move": "sway-gentle",
+        "breath": 0.014,
+        "grain": 4,
+        "seconds": 5
+      },
+      "fileSeconds": 5,
+      "bytes": 251441,
+      "sha256": "5a1818c0ccac2da2e6fffc3982d16000500b1300cef805d506c3bfc10ab9059f",
+      "delivery": {
+        "width": 1080,
+        "height": 1920,
+        "fps": 30
+      },
+      "motion": {
+        "frames": 25,
+        "medianDiff": 6.78,
+        "changingPairs": 95.8,
+        "floor": 50
+      },
+      "chroma": {
+        "meanSaturation": 0.313,
+        "floor": 0.08
+      },
+      "refusal": null,
+      "repoPath": "media/background-store/scenes/paper-cut-courtyard-morning-sway.mp4"
+    },
+    {
       "id": "paper-cut-courtyard-well-push",
       "topic": "general",
       "family": "paper-cut",
