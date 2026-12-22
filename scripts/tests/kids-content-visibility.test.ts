@@ -20,6 +20,7 @@ import {
   mergeKidsContentWithFallback,
   prepareKidsFallbackContent,
   shouldTreatKidsContentLookupAsUnavailable,
+  classifyKidsDetailRead,
 } from "../../src/features/kids/services/kids-content-visibility";
 import { isKidsVideoGenerationRequestContent } from "../../src/features/kids/services/kids-video-request-visibility";
 
@@ -911,11 +912,31 @@ assert.match(kidsDetailPage, /getKidsQuizQuestions/, "the detail page must use t
 // The resolver, not the exact argument list: the read is cacheable now (a no-store read throws
 // inside this route's static generation context), and pinning the closing parenthesis made a
 // correct call look like a different resolver. A different resolver still fails this.
-assert.match(kidsDetailLayout, /getKidsContentBySlug\(slug, "ar"/, "SEO metadata must use the same visibility-aware resolver");
+// The resolver, not the exact argument list: the read is cacheable now (a no-store read throws
+// inside this route's static generation context), and one read now serves both the metadata and
+// the layout body through cache(), so the route names the shared resolver rather than the raw
+// reader. A different resolver still fails this.
+assert.match(kidsDetailLayout, /getKidsDetailContent\(slug\)/, "SEO metadata must use the same visibility-aware resolver as the page");
+assert.doesNotMatch(kidsDetailLayout, /getKidsContentBySlug\(/, "the route must read through the shared per-request resolver, not the raw reader");
 assert.match(kidsDetailLayout, /title:\s*item\.title_ar\s*\|\|\s*item\.title_en/, "Kids SEO metadata must use the localized KidsItem title fields");
 assert.doesNotMatch(kidsDetailLayout, /item\.title(?!_)/, "Kids SEO metadata must not reference a non-existent generic title field");
 assert.ok(kidsDetailLayout.includes("robots: { index: false, follow: false }"), "hidden or unavailable Kids slugs must not be indexed as generic 200 pages");
-assert.ok(kidsDetailLayout.includes("if (!item) notFound()"), "hidden or unavailable Kids slugs must resolve as 404s before rendering the client page");
+// Three states, three assertions. This was one line - `if (!item) notFound()` - because the
+// layout flattened every outcome into "no item", and on 2026-12-22 that turned a database it
+// could not reach into a page it said did not exist: /kids served 200 with 126 KB while every
+// item under it answered 404, including slugs that are in the bundled content and need no row.
+//
+// HIDDEN and ABSENT stay 404s - hiding existence is deliberate and must not become a 500 that
+// leaks the row. A FAILED read is its own third state: neither a 404 nor a 200 carrying a
+// "not found" card. kids-detail-read-cost.test.ts forces that failure through a mocked fetch,
+// because a guard that waits for the project to be restricted passes by accident the day it is
+// fixed.
+assert.equal(classifyKidsDetailRead({ ok: true, item: { slug: "hidden-story" } }), "item");
+assert.equal(classifyKidsDetailRead({ ok: true, item: null }), "missing");
+assert.equal(classifyKidsDetailRead({ ok: false, error: new Error("Supabase REST 402") }), "unavailable");
+assert.match(kidsDetailLayout, /outcome === "missing"\) notFound\(\)/, "hidden or absent Kids slugs must resolve as 404s before rendering the client page");
+assert.match(kidsDetailLayout, /outcome === "unavailable"\) return <KidsUnavailableCard/, "a read that failed must answer its own state, not the not-found page");
+assert.doesNotMatch(kidsDetailLayout, /if \(!item\) notFound\(\)/, "a failed read must not be flattened into a missing page again");
 assert.ok(kidsSitemap.includes('getKidsContent("ar")'), "the sitemap must source Kids URLs through the visibility-aware resolver with a stable canonical locale");
 assert.equal(kidsSitemap.includes("getKidsContent()"), false, "the sitemap must not vary its Kids URL inventory by the requesting visitor locale");
 assert.ok(kidsSitemap.includes("`/kids/${item.slug}`"), "active published Kids content must have discoverable sitemap entries");

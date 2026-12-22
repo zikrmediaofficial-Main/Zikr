@@ -1,5 +1,7 @@
 import "server-only";
 
+import { cache } from "react";
+
 import { isSupabaseConfigured, supabaseServerAdminRequest, supabaseServerAnonRequest } from "@/lib/supabase/server";
 import { requireSupabaseRows } from "@/lib/supabase/array-response";
 import {
@@ -10,6 +12,7 @@ import {
 import type { Locale } from "@/lib/i18n";
 import { getRequestLocale } from "@/lib/i18n/server";
 import {
+  KidsContentUnavailableError,
   getFallbackKidsContentBySlug,
   hasKidsEnglishContent,
   isKidsContentPubliclyVisible,
@@ -69,7 +72,7 @@ async function getDatabaseKidsContent(): Promise<KidsDatabaseState> {
     console.error("[kids] Failed to load published content:", publicResult.reason);
   }
   if (shouldTreatKidsContentLookupAsUnavailable(publicResult.status, visibilityResult.status)) {
-    throw new Error("Kids content lookup is temporarily unavailable.");
+    throw new KidsContentUnavailableError();
   }
   if (visibilityResult.status === "rejected") {
     console.error("[kids] Failed to verify fallback content visibility:", visibilityResult.reason);
@@ -145,7 +148,7 @@ async function getDatabaseKidsContentBySlug(slug: string, cache?: KidsReadCache)
     console.error("[kids] Failed to verify fallback slug visibility:", visibilityResult.reason);
   }
   if (shouldTreatKidsContentLookupAsUnavailable(publicResult.status, visibilityResult.status)) {
-    throw new Error("Kids content lookup is temporarily unavailable.");
+    throw new KidsContentUnavailableError();
   }
 
   const normalizedItem = publicResult.status === "fulfilled" && publicResult.value[0]
@@ -212,3 +215,27 @@ export async function getKidsContentBySlug(
   if (activeLocale === "en" && (!fallback || !hasKidsEnglishContent(fallback))) return null;
   return fallback;
 }
+
+/**
+ * One read per request, shared by the layout body and its metadata.
+ *
+ * `generateMetadata` and the layout body ask the same question about the same slug, and before
+ * this each call issued its own pair of Supabase requests - the published row as anon, and the
+ * service-role visibility row - so one view of a kids detail page spent four REST round trips
+ * inside the Worker before it rendered anything. On 2026-12-22, with the project answering 402 to
+ * every call, that was enough work on the failure path to put the invocation over its CPU limit:
+ * /kids/wudu-steps answered 503 "error code: 1102" on one try and a bare 500 on the next, seconds
+ * apart, while /kids/zikr-coloring answered 200.
+ *
+ * cache() scopes the memo to one render, which is exactly the scope the two callers share - the
+ * same reason the hadith service memoizes its book and hadith reads. It is keyed on the
+ * arguments, so the cacheable flag is a module constant rather than an object literal: two
+ * literals with the same contents are two different keys, and the dedupe would quietly not
+ * happen.
+ */
+const DETAIL_READ_CACHE: KidsReadCache = { cacheable: true };
+
+export const getKidsDetailContent = cache(
+  (slug: string, locale: Locale = "ar"): Promise<KidsItem | null> =>
+    getKidsContentBySlug(slug, locale, DETAIL_READ_CACHE),
+);
