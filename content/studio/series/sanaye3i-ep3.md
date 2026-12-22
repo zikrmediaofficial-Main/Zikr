@@ -10,6 +10,7 @@ title: البنّاء
 duration_target_seconds: 150
 status: approved
 source_kind: transmitted
+source_citation: صحيح البخاري ٤٥٠
 characters: 
 premise: واحد بيشتغل بإيده، والحلقة عن شغله وأمانته
 cast: none

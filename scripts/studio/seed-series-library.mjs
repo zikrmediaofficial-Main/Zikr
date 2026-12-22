@@ -256,6 +256,14 @@ function parseFile(file) {
   for (const required of ["series_slug", "series_name_ar", "type_slug", "part_number", "episode_number", "title", "status"]) {
     if (!meta[required]) throw new Error(`${file}: missing ${required}`);
   }
+
+  // A transmitted episode with no citation seeds a row that looks complete and is missing
+  // the one field saying where the words came from. Fail the seed rather than write it.
+  if ((meta.source_kind ?? "invented") === "transmitted" && !meta.source_citation) {
+    throw new Error(
+      `${file}: source_kind is transmitted but there is no source_citation, so its row would seed with no citation while its own source note says the card shows the collection and number`,
+    );
+  }
   return {
     file: path.relative(process.cwd(), file),
     meta,
