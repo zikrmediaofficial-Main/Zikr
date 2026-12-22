@@ -57,11 +57,15 @@ const DRAWN_SHEETS = {
   "عم رجب": "rajab",
   "حسن": "hasan",
   "الرواد": "ruwad",
-  // Drawn and gated by the cast lane on 22 December; recorded here ahead of their publish so the run
-  // that carries the files also carries the record.
   "نور": "nour",
   "سيف": "seif",
   "أم خليل": "omkhalil",
+  "ستي زينب": "zeynab",
+  "عم سالم": "salem",
+  "حمادة": "hamada",
+  "مصطفى": "mostafa",
+  "ليل": "layl",
+  "هدى": "huda",
 };
 
 // kind in studio_character_assets -> the suffix the character lane gives that block's file.
@@ -91,20 +95,31 @@ function sheetAssetStatements() {
     }
   }
   for (const [nameAr, dir] of Object.entries(DRAWN_SHEETS)) {
+    const charDir = path.join(process.cwd(), "public", "video", "shows", "characters", dir);
+    // No directory at all means nobody has drawn this character yet: no rows, so the library reads
+    // "no record". A directory that exists is a character somebody started, and there the six blocks
+    // are a fact we can check - present or missing. Writing only the blocks that exist would have
+    // been worse than writing none: a character with one sheet would read complete 1 of 1, and the
+    // view calls that ready.
+    if (!fs.existsSync(charDir)) continue;
     let recorded = 0;
     for (const [kind, suffix] of SHEET_KINDS) {
       const rel = `public/video/shows/characters/${dir}/${dir}-${suffix}.png`;
-      if (!fs.existsSync(path.join(process.cwd(), rel))) continue;
-      recorded += 1;
+      const present = fs.existsSync(path.join(process.cwd(), rel));
+      if (present) recorded += 1;
       lines.push(
         "INSERT INTO public.studio_character_assets (character_id, kind, state, asset_url, note)\n" +
-          `SELECT c.id, ${quote(kind)}, 'present', ${quote(`/video/shows/characters/${dir}/${dir}-${suffix}.png`)}, ` +
-          "'recorded from the file in the repository'\n" +
+          `SELECT c.id, ${quote(kind)}, ${present ? "'present'" : "'missing'"}, ` +
+          `${present ? quote(`/video/shows/characters/${dir}/${dir}-${suffix}.png`) : "NULL"}, ` +
+          `${quote(present ? "recorded from the file in the repository" : "checked: the block is not drawn")}\n` +
           `FROM public.studio_characters c WHERE c.name_ar = ${quote(nameAr)}\n` +
           "ON CONFLICT (character_id, kind) DO NOTHING;",
       );
     }
-    if (recorded > 0) characters += 1;
+    characters += 1;
+    if (recorded < SHEET_KINDS.length) {
+      lines.push(`-- NOTE: ${dir} is drawn ${recorded} of ${SHEET_KINDS.length} blocks, so it reads incomplete on purpose.`);
+    }
   }
   return { lines, characters };
 }
