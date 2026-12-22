@@ -8,7 +8,7 @@
 // moves every few minutes on a busy day, so the clock must key on the SERVED commit and not on main.
 
 import assert from "node:assert/strict";
-import { evaluateDeployLag, readServedCommit, DEPLOY_LAG_GRACE_MS } from "../../src/features/social/services/deploy-lag";
+import { evaluateDeployLag, planDeployLagPersistence, readServedCommit, DEPLOY_LAG_GRACE_MS } from "../../src/features/social/services/deploy-lag";
 
 const SERVED = "cde3c7b363bd5c0629564913dadfb813a4632673";
 const MAIN = "1e68d73a94d4b0558f9e96de8aba7ffa0bbb22f9";
@@ -79,5 +79,29 @@ assert.match(unknownServed.reason, /could not be read/);
 // A corrupt stored timestamp starts the clock fresh rather than reporting a lag of decades.
 const corrupt = evaluateDeployLag({ servedCommit: SERVED, mainCommit: MAIN, previous: { servedCommit: SERVED, firstSeenAt: "not a date" }, now: NOW });
 assert.equal(corrupt.firstSeenAt, new Date(NOW).toISOString());
+
+// WHAT HAPPENS TO THE STORED GRACE, which is the other half of "unreadable does not clear".
+//
+// The first draft treated an unreadable state store as a first sighting, so a real lag would write a
+// fresh firstSeenAt on every run and never outlast its grace - a guard that goes quiet because its
+// own store is unreachable, which is the same defect as a deploy that reports nothing shipped.
+const storeUnreadable = planDeployLagPersistence({ verdict: firstSight, stateReadable: false, hasStoredState: false });
+assert.equal(storeUnreadable.write, undefined, "an unreadable store must not start a new clock");
+assert.equal(storeUnreadable.loud, true, "a run that cannot tell how long production has been behind must not end green");
+assert.match(storeUnreadable.note ?? "", /could not be read/);
+
+const storeUnreadableAndCurrent = planDeployLagPersistence({ verdict: clear, stateReadable: false, hasStoredState: true });
+assert.equal(storeUnreadableAndCurrent.write, undefined, "nor may it clear one");
+assert.equal(storeUnreadableAndCurrent.loud, false, "being unable to read the store while production is current is not an alarm");
+
+const readableBehind = planDeployLagPersistence({ verdict: firstSight, stateReadable: true, hasStoredState: false });
+assert.deepEqual(readableBehind.write, firstSight.state, "a readable store records the first sighting");
+assert.equal(readableBehind.loud, false);
+
+const readableCaughtUp = planDeployLagPersistence({ verdict: clear, stateReadable: true, hasStoredState: true });
+assert.equal(readableCaughtUp.write, null, "catching up clears the stored state");
+
+const readableCaughtUpWithNothingStored = planDeployLagPersistence({ verdict: clear, stateReadable: true, hasStoredState: false });
+assert.equal(readableCaughtUpWithNothingStored.write, undefined, "nothing stored, nothing to clear");
 
 console.log("deploy lag: production behind main, and only once it has stayed behind");

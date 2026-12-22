@@ -114,37 +114,103 @@ export function evaluateDeployLag(input: {
   return { behind: true, report, servedCommit: served, mainCommit: main, firstSeenAt, state, reason };
 }
 
-/** The stored state, so the grace survives between runs. Unreadable storage is "no state", not "clear". */
-export async function readDeployLagState(): Promise<DeployLagState | null> {
+/**
+ * The stored state, so the grace survives between runs. Unreadable storage is "no state", not "clear".
+ *
+ * `readable` is the difference between "nothing is stored" and "the store could not be read". The
+ * caller must not treat the second as a fresh start: a guard whose store is unreachable would then
+ * restart the clock on every run and a real lag would never outlast its grace, which is the failure
+ * this whole module exists to name.
+ */
+export type DeployLagStateRead = { readable: boolean; state: DeployLagState | null };
+
+export async function readDeployLagStateResult(): Promise<DeployLagStateRead> {
   try {
     const rows = await supabaseServerAdminRequest<Array<{ value?: unknown }>>(
       "/rest/v1/admin_settings?key=eq." + DEPLOY_LAG_STATE_KEY + "&select=value&limit=1",
     );
     const value = Array.isArray(rows) ? rows[0]?.value : null;
-    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+    if (!value || typeof value !== "object" || Array.isArray(value)) return { readable: true, state: null };
     const record = value as Partial<DeployLagState>;
-    if (typeof record.servedCommit !== "string" || typeof record.firstSeenAt !== "string") return null;
-    if (!Number.isFinite(Date.parse(record.firstSeenAt))) return null;
-    return { servedCommit: record.servedCommit, firstSeenAt: record.firstSeenAt };
+    if (typeof record.servedCommit !== "string" || typeof record.firstSeenAt !== "string") return { readable: true, state: null };
+    if (!Number.isFinite(Date.parse(record.firstSeenAt))) return { readable: true, state: null };
+    return { readable: true, state: { servedCommit: record.servedCommit, firstSeenAt: record.firstSeenAt } };
   } catch (error) {
     console.log("[publish-stall-guard] deploy lag state unreadable: " + (error instanceof Error ? error.message : String(error)));
-    return null;
+    return { readable: false, state: null };
   }
 }
 
-/** Persist the state, or clear it when production has caught up. A failed write is logged, not thrown. */
-export async function writeDeployLagState(state: DeployLagState | null): Promise<void> {
+/**
+ * What to do with the stored state, decided from the verdict and whether the store could be read.
+ *
+ * Pure on purpose: this is the rule that decides whether a run writes, leaves alone, or goes loud,
+ * and it is the rule that was wrong in the first draft - an unreadable store looked exactly like a
+ * first sighting, so a real lag restarted its clock on every run and never outlasted its grace.
+ */
+export type DeployLagPersistence = {
+  /** The state to store: a value to write, null to clear, undefined to leave the store untouched. */
+  write: DeployLagState | null | undefined;
+  /** True when the run must not end green: it could not tell, or could not record, a real lag. */
+  loud: boolean;
+  /** One line for the run output, so the silence has a reason attached. */
+  note: string | null;
+};
+
+export function planDeployLagPersistence(input: {
+  verdict: DeployLagVerdict;
+  stateReadable: boolean;
+  hasStoredState: boolean;
+}): DeployLagPersistence {
+  const { verdict, stateReadable, hasStoredState } = input;
+  if (!stateReadable) {
+    return verdict.behind
+      ? {
+          write: undefined,
+          loud: true,
+          note: "production is behind main and the deploy lag state could not be read, so this run cannot say how long it has been behind and will not start a new clock. The stored state is left alone.",
+        }
+      : {
+          write: undefined,
+          loud: false,
+          note: "the deploy lag state could not be read; nothing was written, so any stored grace is left as it was.",
+        };
+  }
+  if (verdict.behind) {
+    return { write: verdict.state, loud: false, note: null };
+  }
+  if (verdict.servedCommit && verdict.mainCommit && hasStoredState) {
+    return { write: null, loud: false, note: null };
+  }
+  return { write: undefined, loud: false, note: null };
+}
+
+/** The stored state alone, for callers that only want the value. */
+export async function readDeployLagState(): Promise<DeployLagState | null> {
+  return (await readDeployLagStateResult()).state;
+}
+
+/**
+ * Persist the state, or clear it when production has caught up.
+ *
+ * Returns false when the write failed. A failed write is not swallowed into a log line: the guard
+ * treats it as loud, because a lag that cannot be stored can never outlast its grace and the
+ * condition would stay silent for as long as the store stays broken.
+ */
+export async function writeDeployLagState(state: DeployLagState | null): Promise<boolean> {
   try {
     if (!state) {
       await supabaseServerAdminRequest("/rest/v1/admin_settings?key=eq." + DEPLOY_LAG_STATE_KEY, { method: "DELETE" });
-      return;
+      return true;
     }
     await supabaseServerAdminRequest("/rest/v1/admin_settings?on_conflict=key", {
       method: "POST",
       headers: { "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" },
       body: JSON.stringify({ key: DEPLOY_LAG_STATE_KEY, value: state, updated_at: new Date().toISOString() }),
     });
+    return true;
   } catch (error) {
     console.log("[publish-stall-guard] deploy lag state could not be written: " + (error instanceof Error ? error.message : String(error)));
+    return false;
   }
 }

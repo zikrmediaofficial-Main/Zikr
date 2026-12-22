@@ -32,7 +32,7 @@ import { isAuthBlocked, type SocialPlatform } from "../../src/features/social/se
 import { describeRetiredRows } from "../../src/features/social/services/queue-retirement";
 import { cachePurgeFailureIsLive, readCachePurgeFailure } from "../../src/features/social/services/cache-purge-failure";
 import { readDeployShipment, type DeployShipment } from "../../src/features/social/services/deploy-shipment";
-import { evaluateDeployLag, readDeployLagState, readServedCommit, writeDeployLagState, type DeployLagVerdict } from "../../src/features/social/services/deploy-lag";
+import { evaluateDeployLag, planDeployLagPersistence, readDeployLagStateResult, readServedCommit, writeDeployLagState, type DeployLagVerdict } from "../../src/features/social/services/deploy-lag";
 
 type QueueRow = { id: string; title?: string | null; scheduled_at: string | null; video_url?: string | null; metadata?: Record<string, unknown> | null };
 type PublishedRow = { published_at: string | null };
@@ -792,7 +792,7 @@ const DEPLOY_LAG_TITLE_PREFIX = "STALL: production is behind main";
  * comes from the API. Null when neither can be read - an unreadable pair is not a lag and not a pass,
  * and it must not clear a lag that is already open.
  */
-async function readDeployLag(): Promise<{ verdict: DeployLagVerdict } | null> {
+async function readDeployLag(): Promise<{ verdict: DeployLagVerdict; stateUnreadable: boolean; persistenceFailed: boolean; loud: boolean } | null> {
   try {
     const origin = (configured(process.env.ZIKR_PUBLIC_ORIGIN) ?? "https://zikrmediaofficial.dpdns.org").replace(/\/$/, "");
     const healthResponse = await fetch(origin + "/api/health", {
@@ -805,18 +805,26 @@ async function readDeployLag(): Promise<{ verdict: DeployLagVerdict } | null> {
     const mainCommit = mainResponse && mainResponse.ok
       ? ((await mainResponse.json().catch(() => ({}))) as { sha?: string }).sha ?? null
       : null;
-    const previous = await readDeployLagState();
+    const stateRead = await readDeployLagStateResult();
     const verdict = evaluateDeployLag({
       servedCommit: readServedCommit(health),
       mainCommit: typeof mainCommit === "string" ? mainCommit : null,
-      previous,
+      previous: stateRead.state,
       now: Date.now(),
     });
     // The grace lives in storage so it survives between runs. Only a served commit equal to main's
-    // head clears it; an unreadable pair leaves whatever was there alone.
-    if (verdict.behind) await writeDeployLagState(verdict.state);
-    else if (verdict.servedCommit && verdict.mainCommit && previous) await writeDeployLagState(null);
-    return { verdict };
+    // head clears it; an unreadable pair leaves whatever was there alone. An unreadable STATE STORE
+    // is a third case and must not be read as a fresh start - see planDeployLagPersistence.
+    const plan = planDeployLagPersistence({ verdict, stateReadable: stateRead.readable, hasStoredState: Boolean(stateRead.state) });
+    if (plan.note) console.log((plan.loud ? "::error::" : "::warning::") + "[publish-stall-guard] " + plan.note);
+    let persistenceFailed = false;
+    if (plan.write !== undefined) {
+      if (!(await writeDeployLagState(plan.write))) {
+        persistenceFailed = true;
+        console.log("::error::[publish-stall-guard] the deploy lag state could not be " + (plan.write ? "written" : "cleared") + ", so " + (plan.write ? "this lag's grace can never elapse" : "the next lag would inherit this one's clock") + ". Failing loudly rather than going quiet.");
+      }
+    }
+    return { verdict, stateUnreadable: !stateRead.readable, persistenceFailed, loud: plan.loud };
   } catch (error) {
     console.log("[publish-stall-guard] deploy lag skipped: production could not be compared to main (" + (error instanceof Error ? error.message : String(error)) + ")");
     return null;
@@ -1290,6 +1298,12 @@ async function main() {
           DEPLOY_LAG_TITLE_PREFIX,
         );
         if (!lagClosed.includes("none open")) console.log("[publish-stall-guard] " + lagClosed);
+      }
+      // A guard that cannot tell how long production has been behind, or cannot store what it found,
+      // must not end green: that is the silence this condition exists to break. The issue above is
+      // still opened when it can be; the exit code carries the part the issue cannot say.
+      if (lag.persistenceFailed || lag.loud) {
+        process.exitCode = 1;
       }
     }
   }
