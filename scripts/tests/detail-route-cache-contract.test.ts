@@ -33,10 +33,10 @@ assert.deepEqual(
   [
     "/companions", "/competitions", "/dua", "/en/companions", "/en/competitions",
     "/en/dua", "/en/hadith", "/en/library", "/en/occasions", "/en/prophets",
-    "/en/quran", "/en/search", "/en/videos", "/hadith", "/library", "/occasions",
-    "/prophets", "/quran", "/search", "/videos",
+    "/en/quran", "/en/search", "/en/stories", "/en/videos", "/hadith", "/library",
+    "/occasions", "/prophets", "/quran", "/search", "/stories", "/videos",
   ],
-  "the hub set must be exactly these twenty, in both trees",
+  "the hub set must be exactly these twenty-two, in both trees",
 );
 
 // ── How long a stored entry lives ───────────────────────────────────────────
@@ -54,6 +54,18 @@ assert.equal(cacheTtlSeconds("/competitions"), 86_400, "competitions render fixe
 assert.equal(cacheTtlSeconds("/hadith/bukhari/1"), 86_400, "a detail page keeps the day");
 assert.equal(cacheTtlSeconds("/occasions/ramadan"), 86_400, "a single occasion is a fixed date, not a countdown page");
 
+// The two families added on 2026-12-22, with the numbers chosen for them rather than the default.
+// A story page keeps the day, because its rows change only when something publishes and a publish
+// retires the entry anyway. A verse page keeps six hours: its own text cannot drift, but the tafsir
+// rendered beside it is edited in the database, and it must not sit here for a day while the edge
+// copy of the same page has already expired.
+assert.equal(cacheTtlSeconds("/stories/the-cave"), 86_400, "a story page keeps the day");
+assert.equal(cacheTtlSeconds("/en/stories/the-cave"), 86_400, "the English story page too");
+assert.equal(cacheTtlSeconds("/quran/1/1"), 21_600, "a verse page keeps six hours, the edge's own content TTL");
+assert.equal(cacheTtlSeconds("/en/quran/2/255"), 21_600, "the English verse page too");
+assert.equal(cacheTtlSeconds("/quran"), 86_400, "the Qur'an hub keeps the day: it is a catalogue, not a page with edited text on it");
+assert.equal(cacheTtlSeconds("/stories"), 86_400, "the stories hub keeps the day");
+
 assert.deepEqual(
   CACHEABLE_DETAIL_ROOTS.map((entry) => [entry.root, entry.maxDepth, entry.slugPrefixes ?? null]),
   [
@@ -65,6 +77,8 @@ assert.deepEqual(
     ["/library/", 2, null], ["/en/library/", 2, null],
     ["/mushaf/", 1, null], ["/en/mushaf/", 1, null],
     ["/kids/", 1, KIDS_CONTENT_SLUG_PREFIXES], ["/en/kids/", 1, KIDS_CONTENT_SLUG_PREFIXES],
+    ["/quran/", 2, null], ["/en/quran/", 2, null],
+    ["/stories/", 1, null], ["/en/stories/", 1, null],
   ],
   "the detail roots and their depths must be exactly these",
 );
@@ -99,6 +113,16 @@ for (const { root, maxDepth, slugPrefixes } of CACHEABLE_DETAIL_ROOTS) {
     const path = root + segments.join("/");
     assert.equal(cacheablePublicPath(path), true, `${path} is within ${root} at depth ${depth}`);
   }
+  // And the other direction, for every root: one segment deeper than the root declares is refused.
+  // Asserting only the admitted depth is how a maxDepth of 3 gets written where 2 was meant and
+  // nothing notices - the path that should be refused is never asked about.
+  const tooDeepFirst = slugPrefixes ? `${slugPrefixes[0]}seg1` : "seg1";
+  const tooDeep = root + [tooDeepFirst, ...Array.from({ length: maxDepth }, (_, i) => `seg${i + 2}`)].join("/");
+  assert.equal(
+    cacheablePublicPath(tooDeep),
+    false,
+    `${tooDeep} is one segment deeper than ${root} declares and must be refused`,
+  );
 }
 
 // Named cases, so the shapes that matter are visible rather than implied.
@@ -110,6 +134,12 @@ for (const path of [
   "/library/fiqh/zakat",
   "/videos/scene-one",
   "/prophets/nuh",
+  // The routes that were dark on 2026-12-22 while their neighbours served: measured 200 and
+  // cacheStatus none, because neither family was in this allowlist at all.
+  "/stories/the-cave",
+  "/en/stories/the-cave",
+  "/quran/1/1",
+  "/en/quran/2/255",
   // The kids content pages, one case per family, all measured at 100% 5xx in the error-rate
   // guard on 2026-12-17 before the cache covered them.
   "/kids/story-sharing-water",
@@ -165,6 +195,16 @@ assert.equal(
   cacheablePublicPath("/videos/a/b"),
   false,
   "/videos/ takes one slug, so a second segment must be refused",
+);
+assert.equal(
+  cacheablePublicPath("/quran/1/1/1"),
+  false,
+  "a verse page is two segments; a third is not a route this app serves",
+);
+assert.equal(
+  cacheablePublicPath("/stories/a/b"),
+  false,
+  "a story page is one slug, so a second segment must be refused",
 );
 
 // There is no "root with no slug is refused" case to assert, and pretending otherwise would

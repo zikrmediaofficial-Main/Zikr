@@ -55,6 +55,18 @@ export const CACHEABLE_DETAIL_ROOTS: ReadonlyArray<{ root: string; maxDepth: num
   // only when the content publishes, so they are exactly what this cache is for.
   { root: "/kids/", maxDepth: 1, slugPrefixes: KIDS_CONTENT_SLUG_PREFIXES },
   { root: "/en/kids/", maxDepth: 1, slugPrefixes: KIDS_CONTENT_SLUG_PREFIXES },
+  // The verse page. /quran was cached as a hub and /quran/<surah>/<ayah> was in no list at all, so
+  // every verse page was a Worker render on every visit: measured 2026-12-22, it answered 200 at
+  // 18:15 and 503 at 18:28 while its own index kept serving from the asset layer. Two segments is
+  // the depth of the route and of nothing else - /quran/<surah> alone is answered by
+  // public/_redirects at the asset layer before the Worker runs, and a third segment is not a route
+  // this app serves.
+  { root: "/quran/", maxDepth: 2 },
+  { root: "/en/quran/", maxDepth: 2 },
+  // Stories: the story page. The hub is in CACHEABLE_HUBS and this is its detail; neither was in
+  // any list, so /stories was a Worker render for every visitor with nothing stored behind it.
+  { root: "/stories/", maxDepth: 1 },
+  { root: "/en/stories/", maxDepth: 1 },
 ];
 
 /**
@@ -74,6 +86,11 @@ export const CACHEABLE_HUBS: readonly string[] = [
   // visitor, and /quran is its index. Neither carries a reader's own data - the reader's position
   // is a cookie, and a request carrying one is refused before this list is consulted.
   "/quran", "/en/quran",
+  // The stories tree. Its hub was in no list at all on 2026-12-22, so it was the one content hub
+  // that reached the Worker on every visit and stored nothing; its neighbours were cached and kept
+  // serving through the same outage. Identical for every reader: the story rows are published
+  // content and the category counts come from the same list.
+  "/stories", "/en/stories",
   // The three hubs that render on the Worker for every visit: measured 2026-12-20 at 99 ms
   // (/search), 523 ms (/occasions) and 99 ms (/competitions) of wall time and 90 to 156 KB of
   // HTML, against /qibla at 75 ms, which is cached. They carry nothing that ties them to one
@@ -105,6 +122,16 @@ export function cacheTtlSeconds(pathname: string): number {
   const path = normalisePath(pathname);
   if (path === "/search" || path === "/en/search") return 900;
   if (path === "/occasions" || path === "/en/occasions") return 900;
+  // The families this cache gained on 2026-12-22, each with its own number rather than the default.
+  //
+  // A story page keeps the day: its rows change only when something publishes, and a publish
+  // retires every entry through the version token, so the TTL is a backstop and not the mechanism.
+  if (path.startsWith("/stories/") || path.startsWith("/en/stories/")) return 86_400;
+  // A verse page keeps six hours, which is the number the edge already holds a content page for
+  // during the Supabase restriction (next.config.ts, s-maxage=21600). The verse text cannot drift,
+  // but the tafsir on the same page is edited in the database, and a correction should not sit in
+  // the Worker's cache for a day while the edge copy of the same page has already expired.
+  if (path.startsWith("/quran/") || path.startsWith("/en/quran/")) return 21_600;
   return 86_400;
 }
 
