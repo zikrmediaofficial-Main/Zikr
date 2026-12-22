@@ -88,6 +88,126 @@ if (episodeFiles.length === 0) {
   process.exit(1);
 }
 
+if (process.argv.includes("--sql")) {
+  // Print only: the workflow pipes this into psql. `--series <slug>` limits it to one series, which
+  // is how one series is seeded without touching the other eight in the database.
+  const at = process.argv.indexOf("--series");
+  const only = at === -1 ? null : (process.argv[at + 1] ?? null);
+  const selected = only ? episodeFiles.filter((entry) => entry.meta.series_slug === only) : episodeFiles;
+  if (selected.length === 0) {
+    console.error(`No episode files for series ${only}`);
+    process.exit(1);
+  }
+  console.log("BEGIN;");
+  for (const entry of selected) console.log(sqlForEntry(entry) + "\n");
+  console.log("COMMIT;");
+  process.exit(0);
+}
+
+// ---------------------------------------------------------------------------------------------
+// The Postgres path: print the SQL, let a workflow pipe it to psql.
+//
+// On 22 December the REST gateway answers 402 (the project's egress quota is exhausted) while the
+// direct connection keeps working - the factory's own queue moved to it hours earlier for exactly
+// this reason. So the seeder can print the statements it would run, and the workflow that already
+// carries the connection secret runs them with psql. No service key, no gateway.
+//
+// The rules are the same four the REST path applies, written as SQL so the database enforces them
+// instead of a script that has to read first:
+//   series      inserted once, never updated (another lane may own its description)
+//   characters  inserted only when that Arabic name does not already exist
+//   scenario    inserted once per series/part/episode/version
+//   episode     inserted once; an existing row is completed only while scenario_id is still null
+// Nothing is deleted and nothing is overwritten.
+//
+// Dollar-quoted literals carry the Arabic and the newlines exactly: no escaping, no lost diacritics.
+
+function quote(value) {
+  const text = String(value ?? "");
+  if (text.includes("$q$")) throw new Error("a script contains the dollar-quote tag $q$");
+  return `$q$${text}$q$`;
+}
+
+function jsonb(value) {
+  const text = JSON.stringify(value);
+  if (text.includes("$j$")) throw new Error("a metadata value contains the dollar-quote tag $j$");
+  return `$j$${text}$j$::jsonb`;
+}
+
+function sqlForEntry(entry) {
+  const { meta, characters } = entry;
+  const slug = quote(meta.series_slug);
+  const part = Number(meta.part_number);
+  const episode = Number(meta.episode_number);
+  const lines = [];
+
+  lines.push(`-- ${meta.series_name_ar} · ${meta.title} (${entry.file})`);
+  lines.push(
+    "INSERT INTO public.studio_series (slug, name_ar, name_en, type_slug, format, status, metadata)\n" +
+      `VALUES (${slug}, ${quote(meta.series_name_ar)}, ${meta.series_name_en ? quote(meta.series_name_en) : "NULL"}, ` +
+      `${quote(meta.type_slug)}, ${quote(meta.format ?? "story")}, 'active', ${jsonb({
+        sourceKind: meta.source_kind ?? "invented",
+        ...(meta.source_citation ? { sourceCitation: meta.source_citation } : {}),
+        episodeOne: entry.file,
+      })})\n` +
+      "ON CONFLICT (slug) DO NOTHING;",
+  );
+
+  for (const name of characters) {
+    const characterSlug = CHARACTER_SLUGS[name] ?? `char-${meta.series_slug}-${characters.indexOf(name) + 1}`;
+    lines.push(
+      "INSERT INTO public.studio_characters (slug, name_ar)\n" +
+        `SELECT ${quote(characterSlug)}, ${quote(name)}\n` +
+        `WHERE NOT EXISTS (SELECT 1 FROM public.studio_characters WHERE name_ar = ${quote(name)})\n` +
+        "ON CONFLICT (slug) DO NOTHING;",
+    );
+  }
+
+  if (characters.length > 0) {
+    const list = characters.map(quote).join(", ");
+    lines.push(
+      "UPDATE public.studio_series s SET character_ids = (\n" +
+        `  SELECT array_agg(c.id ORDER BY c.name_ar) FROM public.studio_characters c WHERE c.name_ar IN (${list})\n` +
+        ")\n" +
+        `WHERE s.slug = ${slug} AND (s.character_ids IS NULL OR cardinality(s.character_ids) = 0);`,
+    );
+  }
+
+  lines.push(
+    "INSERT INTO public.studio_scenarios (series_id, type_slug, part_number, episode_number, title, scenario_body, status, version, source, approved_at, spec)\n" +
+      `SELECT s.id, ${quote(meta.type_slug)}, ${part}, ${episode}, ${quote(meta.title)}, ${quote(entry.body)}, ` +
+      `${quote(meta.status)}, 1, 'human', ${meta.status === "approved" ? "now()" : "NULL"}, ${jsonb({
+        characters,
+        sourceKind: meta.source_kind ?? "invented",
+        ...(meta.source_citation ? { sourceCitation: meta.source_citation } : {}),
+        durationTargetSeconds: Number(meta.duration_target_seconds ?? 0) || null,
+        file: entry.file,
+      })}\n` +
+      `FROM public.studio_series s WHERE s.slug = ${slug}\n` +
+      "ON CONFLICT (series_id, part_number, episode_number, version)\n" +
+      "  WHERE series_id IS NOT NULL AND episode_number IS NOT NULL DO NOTHING;",
+  );
+
+  lines.push(
+    "INSERT INTO public.studio_episodes (series_id, scenario_id, part_number, episode_number, status, character_ids)\n" +
+      `SELECT s.id, sc.id, ${part}, ${episode}, 'scenario_ready', s.character_ids\n` +
+      "FROM public.studio_series s\n" +
+      `LEFT JOIN public.studio_scenarios sc ON sc.series_id = s.id AND sc.part_number = ${part} AND sc.episode_number = ${episode} AND sc.version = 1\n` +
+      `WHERE s.slug = ${slug}\n` +
+      "ON CONFLICT (series_id, part_number, episode_number) DO NOTHING;",
+  );
+
+  lines.push(
+    "UPDATE public.studio_episodes e SET scenario_id = sc.id, character_ids = s.character_ids\n" +
+      "FROM public.studio_series s, public.studio_scenarios sc\n" +
+      `WHERE e.series_id = s.id AND s.slug = ${slug}\n` +
+      `  AND sc.series_id = s.id AND sc.part_number = ${part} AND sc.episode_number = ${episode} AND sc.version = 1\n` +
+      `  AND e.part_number = ${part} AND e.episode_number = ${episode} AND e.scenario_id IS NULL;`,
+  );
+
+  return lines.join("\n");
+}
+
 if (APPLY && (!URL_BASE || !KEY)) {
   console.error("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required with --apply.");
   process.exit(1);
