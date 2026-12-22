@@ -229,10 +229,25 @@ export async function deferYoutubeLegToNextQuotaDay(input: {
       : {};
     if (!youtubeOnly) {
       // The rest of the film still goes out today; only the YouTube leg is deferred.
+      const alreadyDeferred = Array.isArray(metadata.deferredPlatforms)
+        ? metadata.deferredPlatforms.filter((value): value is string => typeof value === "string" && value.length > 0)
+        : [];
       await supabaseServerAdminRequest("/rest/v1/social_publish_queue?id=eq." + encodeURIComponent(row.id), {
         method: "PATCH",
         headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
-        body: JSON.stringify({ target_platforms: targets }),
+        body: JSON.stringify({
+          target_platforms: targets,
+          // Say on the row that YouTube did not disappear, it moved to a leg. Without this the
+          // claim-time expansion saw a one-platform row, merged the default pair back in and
+          // published the film to YouTube from here as well as from the leg - twice, on 21 Dec.
+          metadata: {
+            ...metadata,
+            deferredPlatforms: [...new Set([...alreadyDeferred, "youtube"])],
+            deferredBy: "youtube-quota-cap",
+            deferredReason: input.reason,
+            deferredAt: now.toISOString(),
+          },
+        }),
       });
     } else {
       // A YouTube-only row is simply moved: nothing else on it can publish.

@@ -67,4 +67,56 @@ const written = expandTargetPlatformsForClaim("written_post", null, ["facebook"]
 assert.deepEqual(written.platforms, ["facebook"]);
 assert.equal(written.defaulted, false);
 
+// 21 December: a row narrowed by the YouTube quota policy had youtube merged straight back in by the
+// claim-time expansion, and the film published to YouTube twice - once from the row and once from the
+// leg the policy had just created. A platform the row deferred is not missing.
+{
+  const deferred = expandTargetPlatformsForClaim(
+    "clay_video",
+    { deferredPlatforms: ["youtube"], deferredBy: "youtube-quota-cap" },
+    ["facebook_reels"],
+    { format: "vertical", formatSource: "manifest" },
+  );
+  assert.deepEqual(deferred.platforms, ["facebook_reels"], "a deferred platform is not added back");
+  assert.deepEqual(deferred.added, [], "nothing was added");
+  assert.deepEqual(deferred.suppressed, ["youtube"], "and the suppression is reported");
+  assert.equal(deferred.defaulted, false);
+}
+
+// The format decides which default the expansion merges, and it is passed in rather than guessed.
+{
+  const vertical = expandTargetPlatformsForClaim("clay_video", {}, ["facebook_reels"], {
+    format: "vertical",
+    formatSource: "manifest",
+  });
+  assert.deepEqual(vertical.platforms, ["facebook_reels", "youtube"], "a vertical film adds youtube, never the page");
+  assert.deepEqual(vertical.added, ["youtube"]);
+  assert.equal(vertical.formatSource, "manifest");
+
+  const landscape = expandTargetPlatformsForClaim("clay_video", {}, ["youtube"], {
+    format: "landscape",
+    formatSource: "metadata",
+  });
+  assert.deepEqual(landscape.platforms, ["youtube", "facebook"], "a landscape film adds the page");
+  assert.deepEqual(landscape.added, ["facebook"]);
+}
+
+// A row that already names two platforms needs no format at all.
+{
+  const pair = expandTargetPlatformsForClaim("clay_video", {}, ["youtube", "facebook_reels"]);
+  assert.deepEqual(pair.added, []);
+  assert.equal(pair.formatSource, null);
+}
+
+// A leg is single-platform by design: it carries the platform the budget moved off another row.
+{
+  const leg = expandTargetPlatformsForClaim("clay_video", { youtubeLegOf: "5c414887-70a5-4532-9f1c-1b533fc20ee8" }, ["youtube"], {
+    format: "vertical",
+    formatSource: "manifest",
+  });
+  assert.deepEqual(leg.platforms, ["youtube"], "a leg is not widened");
+  assert.deepEqual(leg.added, []);
+  assert.equal(leg.defaulted, false);
+}
+
 console.log("social-target-platform-defaults: ok");

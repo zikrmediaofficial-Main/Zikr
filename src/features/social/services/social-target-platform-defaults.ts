@@ -24,9 +24,60 @@ function isShortForm(contentType: string, metadata: Record<string, unknown> | nu
 export function defaultTargetPlatformsFor(
   contentType: string,
   metadata: Record<string, unknown> | null,
+  /**
+   * The film's format, when something outside metadata settled it - the manifest's declared size is
+   * the usual source. Passing it is not an optimisation: a row that says nothing about its format
+   * used to fall through to the long-form pair, and on 21 December that published a 1080x1920 film
+   * to the Facebook page as well as to Reels. An explicit answer beats a guess even when the guess
+   * is usually right.
+   */
+  format?: FilmFormat | null,
 ): SocialPlatform[] {
   if (!isVideoContentType(contentType)) return [];
-  return [...(isShortForm(contentType, metadata) ? DEFAULT_SHORT_TARGET_PLATFORMS : DEFAULT_VIDEO_TARGET_PLATFORMS)];
+  const shortForm = format ? format === "vertical" : isShortForm(contentType, metadata);
+  return [...(shortForm ? DEFAULT_SHORT_TARGET_PLATFORMS : DEFAULT_VIDEO_TARGET_PLATFORMS)];
+}
+
+/** The formats a film can be. Vertical reaches Reels; landscape reaches the page. */
+export type FilmFormat = "vertical" | "landscape";
+
+/**
+ * The platforms this row says, elsewhere, that it is not publishing.
+ *
+ * The quota budget narrows a row to the targets it can still afford and writes the YouTube leg to a
+ * sibling row. Before this list existed the narrowing was invisible to the claim-time expansion, so
+ * the expansion merged the platform straight back in and the film published to YouTube twice: once
+ * from the narrowed row and once from the leg it had just created.
+ */
+export function readDeferredPlatforms(metadata: Record<string, unknown> | null): string[] {
+  const raw = metadata?.deferredPlatforms;
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((value): value is string => typeof value === "string" && value.length > 0);
+}
+
+/**
+ * Whether the claim has to decide a target set at all. When it does, the format has to come from
+ * somewhere real - metadata or the manifest - because the two defaults differ in what they cost:
+ * guessing long-form publishes twice, guessing short-form publishes once to one surface.
+ */
+export function claimExpansionNeedsFormat(
+  contentType: string,
+  metadata: Record<string, unknown> | null,
+  stored: readonly SocialPlatform[],
+): boolean {
+  if (!isVideoContentType(contentType)) return false;
+  // A leg is a row that exists to carry one platform the budget moved off another row. It is
+  // single-platform by design, so there is nothing to decide and nothing to widen.
+  if (isDeferralLeg(metadata)) return false;
+  if (stored.length >= 2) return false;
+  if (readSinglePlatformJustification(metadata)) return false;
+  return defaultTargetPlatformsFor(contentType, metadata).length > 0;
+}
+
+/** A row the quota budget created to carry a deferred platform. */
+export function isDeferralLeg(metadata: Record<string, unknown> | null): boolean {
+  const legOf = metadata?.youtubeLegOf;
+  return typeof legOf === "string" && legOf.trim().length > 0;
 }
 
 export function readSinglePlatformJustification(metadata: Record<string, unknown> | null): string | null {
@@ -75,6 +126,12 @@ export type ClaimedTargetPlatforms = {
   platforms: SocialPlatform[];
   defaulted: boolean;
   justification: string | null;
+  /** Platforms this expansion added, in the order it added them. Empty when it added nothing. */
+  added: SocialPlatform[];
+  /** Platforms it would have added but did not, because the row deferred them elsewhere. */
+  suppressed: SocialPlatform[];
+  /** Where the format came from when the expansion had to decide one. */
+  formatSource: "metadata" | "manifest" | null;
 };
 
 /**
@@ -85,13 +142,46 @@ export function expandTargetPlatformsForClaim(
   contentType: string,
   metadata: Record<string, unknown> | null,
   stored: readonly SocialPlatform[],
+  options: { format?: FilmFormat | null; formatSource?: "metadata" | "manifest" | null } = {},
 ): ClaimedTargetPlatforms {
   const justification = readSinglePlatformJustification(metadata);
-  if (stored.length >= 2) return { platforms: [...stored], defaulted: false, justification };
-  if (justification) return { platforms: [...stored], defaulted: false, justification };
-  const defaults = defaultTargetPlatformsFor(contentType, metadata);
-  if (defaults.length === 0) return { platforms: [...stored], defaulted: false, justification: null };
+  const formatSource = options.formatSource ?? null;
+  // A leg carries exactly the platform it was created for. Widening it would publish the film to
+  // surfaces the budget deliberately moved it away from.
+  if (isDeferralLeg(metadata)) {
+    return { platforms: [...stored], defaulted: false, justification, added: [], suppressed: [], formatSource };
+  }
+  if (stored.length >= 2) {
+    return { platforms: [...stored], defaulted: false, justification, added: [], suppressed: [], formatSource };
+  }
+  if (justification) {
+    return { platforms: [...stored], defaulted: false, justification, added: [], suppressed: [], formatSource };
+  }
+  const defaults = defaultTargetPlatformsFor(contentType, metadata, options.format ?? null);
+  if (defaults.length === 0) {
+    return { platforms: [...stored], defaulted: false, justification: null, added: [], suppressed: [], formatSource };
+  }
+  const deferred = readDeferredPlatforms(metadata);
   const merged = [...stored];
-  for (const platform of defaults) if (!merged.includes(platform)) merged.push(platform);
-  return { platforms: merged, defaulted: merged.length > stored.length, justification: null };
+  const added: SocialPlatform[] = [];
+  const suppressed: SocialPlatform[] = [];
+  for (const platform of defaults) {
+    if (merged.includes(platform)) continue;
+    // A platform this row moved to a sibling is not missing; it is somewhere else. Adding it back
+    // is how the same film published to YouTube twice on 21 December.
+    if (deferred.includes(platform)) {
+      suppressed.push(platform);
+      continue;
+    }
+    merged.push(platform);
+    added.push(platform);
+  }
+  return {
+    platforms: merged,
+    defaulted: merged.length > stored.length,
+    justification: null,
+    added,
+    suppressed,
+    formatSource,
+  };
 }
