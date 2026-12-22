@@ -1,0 +1,22 @@
+{
+  "expressions": {
+    "rows": 2,
+    "cols": 3
+  },
+  "mouths": {
+    "rows": 2,
+    "cols": 4
+  },
+  "poses": {
+    "figures": 6,
+    "bands": 2
+  },
+  "turn": {
+    "rows": 1,
+    "cols": 3
+  },
+  "turnaround": {
+    "rows": 2,
+    "cols": 2
+  }
+}
