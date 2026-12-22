@@ -8,10 +8,11 @@ on:
       - "scripts/verify-supabase-production.mjs"
       - "supabase/**"
       - ".github/workflows/supabase-production-health.yml"
-  # SCHEDULED RUNS STOPPED 2026-12-22 by the owner's decision, until the Supabase egress quota
-  # resets. This workflow cost real Actions minutes and, for the two that probe Supabase, real
-  # egress against a project that was already cut off. It still runs on demand: the way back is
-  # one cron line under this comment.
+  # WEEKLY, 2026-12-22, by the owner's decision: this probe was hourly against a project that
+  # was cut off for egress, and the monitoring is worth keeping at a price. One run a week keeps
+  # the signal; the way back to hourly is this one line.
+  schedule:
+    - cron: "23 4 * * 1"
   workflow_dispatch:
 
 permissions:
@@ -51,6 +52,7 @@ jobs:
       - name: Open an issue when the health gate fails
         if: failure()
         env:
+          HEARTBEAT_MAX_AGE_MINUTES: "1560"
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
@@ -77,7 +79,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
         run: |
           set -eu
-          node scripts/heartbeat.mjs check --name heartbeat-watchdog --max-age-minutes 60
+          node scripts/heartbeat.mjs check --name heartbeat-watchdog --max-age-minutes "$HEARTBEAT_MAX_AGE_MINUTES"
 
   # The heartbeat runs whatever the gate found, because the question it answers is "did this run at
   # all", not "did it pass". It is its own job so that the token that can write to a branch is the
