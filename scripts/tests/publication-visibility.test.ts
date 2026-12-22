@@ -97,7 +97,11 @@ assert.match(companionDetail, /if \(isSupabaseConfigured\(\) && hasLocalFallback
 assert.doesNotMatch(companionDetail, /databaseLookupFailed/, "a failed primary read must not bypass the authoritative publication-state check");
 assert.match(companionDetail, /stories: dbStories/, "a successful empty companion-story query must remain authoritative");
 assert.doesNotMatch(companionDetail, /dbStories\.length \? dbStories : localStories/, "deleted companion stories must not be resurrected from a stale offline snapshot");
-assert.match(companionDetail, /stories: isSupabaseConfigured\(\) \? \[\] : localStories/, "offline stories may be used only when Supabase is not configured");
+// The story fallback is asserted by behaviour, not by this line's spelling: see
+// scripts/tests/companions-fallback-dead-database.test.ts, which runs the service against a
+// database that does not resolve and requires the bundled stories to be served. A source-text
+// match here could only see the shape of the code, and the shape it pinned - `configured ? [] :
+// localStories` - emptied every companion page while the database was configured and unreachable.
 
 assert.match(prophetService, /database !== null/, "successful empty prophet queries must be distinguished from failed queries");
 assert.match(prophetService, /!databaseLookupFailed && hasLocalFallback/, "prophet visibility checks must be limited to known fallback slugs");
