@@ -27,6 +27,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import "./ci-fetch-header.mjs"; // sends the CI header the canonical host skips on
 import { judgeOverflow } from "./lib/smoke-overflow.mjs";
+import { checkKidsHub, SMOKE_USER_AGENT as KIDS_SMOKE_USER_AGENT } from "./lib/kids-hub-check.mjs";
 
 const args = process.argv.slice(2);
 const BASE = (
@@ -244,25 +245,14 @@ ok(`signed-out sweep done over ${PUBLIC_ROUTES.length} routes`);
 
 // The shape this measures: a page that answers 200 while the thing it points at does not. On
 // 2026-12-22 /kids answered 200 (126 KB) and every kids content slug under it answered 404,
-// because the Supabase project was restricted for exceeding its egress quota and the Arabic
-// detail layout turned the failed read into notFound(). The deploy smoke's one database-backed
-// route was a hardcoded slug, so the run had no way to notice that the hub was advertising pages
-// it could not serve.
+// because the Supabase project was restricted and the Arabic detail layout turned the failed read
+// into notFound().
 //
-// So the check takes the slug from the page a visitor is shown, then asks for it. It fails on a
-// status, on a body too small to be a page, and on the app's own "unavailable" card, because a
-// 200 that renders a card instead of the item is the film-page defect of 2026-12-22 in a
-// different route.
-const HUB_SECTIONS = new Set([
-  "games", "videos", "audio", "adventures", "achievements", "progress", "parent-dashboard", "puzzle",
-]);
-const KIDS_UNAVAILABLE_SENTINELS = [
-  "النشاط غير متاح",
-  "This activity is unavailable",
-];
-// A real kids detail page is the app shell plus the item; the not-found and unavailable answers
-// are an order of magnitude smaller. This is a floor, not a budget.
-const KIDS_DETAIL_MIN_BYTES = 40_000;
+// The check takes the slug from the hub a visitor is shown and then asks for it, so no slug is
+// written here. It used to be a hardcoded /kids/zikr-kids-07, which is not one of the 53 bundled
+// items: that route was red on every deploy from 22 December for a reason that said nothing about
+// the site. The logic lives in scripts/lib/kids-hub-check.mjs so it can be driven without a
+// deployment, including the case where the item is missing - see its test.
 
 async function supabaseRestCause() {
   const url = process.env.SMOKE_SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -282,65 +272,17 @@ async function supabaseRestCause() {
   }
 }
 
-const hubRes = await fetch(`${BASE}/kids`, { redirect: "manual" });
-const hubBody = await hubRes.text();
-const hubSlugs = [];
-for (const match of hubBody.matchAll(/href="\/kids\/([a-z0-9][a-z0-9-]*)"/g)) {
-  const slug = match[1];
-  if (!HUB_SECTIONS.has(slug) && !hubSlugs.includes(slug)) hubSlugs.push(slug);
-}
-
-if (hubRes.status !== 200) {
-  const hint =
-    hubRes.status === 403 || hubRes.status === 429
-      ? " (403/429 is the edge guard challenging this runner, not a broken hub: the smoke targets the Worker hostname because the public domain challenges a datacenter IP)"
-      : "";
-  fail(`/kids answered ${hubRes.status} to a signed-out visitor, so there is no hub to take an item from${hint}`);
-} else if (hubSlugs.length === 0) {
-  fail("/kids answered 200 and named no item under it, so the hub is serving without a catalogue");
-} else {
-  const slug = hubSlugs[0];
-  const route = `/kids/${slug}`;
-  let status = 0;
-  let body = "";
-  for (let attempt = 1; attempt <= 3; attempt += 1) {
-    try {
-      const res = await fetch(BASE + route, { redirect: "manual" });
-      body = await res.text();
-      status = res.status;
-    } catch (error) {
-      status = 0;
-      body = "";
-      if (attempt === 3) fail(`${route} did not answer: ${String(error).slice(0, 120)}`);
-    }
-    if (status === 200) break;
-    if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, 4000));
-  }
-  const unavailable = KIDS_UNAVAILABLE_SENTINELS.find((text) => body.includes(text));
-  if (status !== 200) {
-    const hint =
-      status === 403 || status === 429
-        ? " (403/429 is the edge guard challenging this runner, not a broken route)"
-        : "";
-    fail(
-      `${route} is the first item the hub offers and it answered ${status || "nothing"} to a signed-out visitor while /kids answered 200${hint}` +
-        supabaseRestCause(),
-    );
-  } else if (body.length < KIDS_DETAIL_MIN_BYTES) {
-    fail(
-      `${route} answered 200 with ${body.length} bytes, too little to be the item: the hub offers ${hubSlugs.length} item(s) and this one is not being served` +
-        supabaseRestCause(),
-    );
-  } else if (unavailable) {
-    fail(
-      `${route} answered 200 and rendered its unavailable card ("${unavailable}") instead of the item, so the hub offers a page the site cannot serve` +
-        supabaseRestCause(),
-    );
-  } else {
-    ok(`/kids offers ${hubSlugs.length} item(s) and the first, ${route}, answers 200 with the item`);
-  }
-}
-
+const kidsCheck = await checkKidsHub({
+  base: BASE,
+  fetchText: async (url) => {
+    const res = await fetch(url, { redirect: "manual", headers: { "user-agent": KIDS_SMOKE_USER_AGENT } });
+    return { status: res.status, body: await res.text() };
+  },
+  cause: supabaseRestCause,
+  forceSlug: process.env.SMOKE_FORCE_KIDS_SLUG || undefined,
+});
+if (kidsCheck.ok) ok(kidsCheck.message);
+else fail(kidsCheck.message);
 
 // ---------------------------------------------------------------- session
 
