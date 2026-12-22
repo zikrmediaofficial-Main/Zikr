@@ -219,6 +219,26 @@ export function quranAyahWindowCardText(input: {
  * Re-measured with scripts/quran-ayah-timings-report.ts, which re-runs the gate and the planner
  * over a directory of aligner dumps and prints the entries plus every chapter it refused and why.
  */
+/**
+ * How long a run of ayahs actually lasts in the recording we play, from the timings the splitter cuts on.
+ *
+ * Null when this chapter has no timings, or the run runs past the last one: an unmeasured span is not a
+ * zero-second span, and the caller must be able to tell the difference. The floor is judged on this
+ * number, so a guessed one would move the gate.
+ */
+export function quranSpanSecondsFromTimings(
+  timings: readonly AyahTiming[] | null | undefined,
+  fromAyah: number,
+  width: number,
+): number | null {
+  if (!timings || width < 1) return null;
+  const first = timings.find((timing) => timing.ayahNumber === fromAyah);
+  const last = timings.find((timing) => timing.ayahNumber === fromAyah + width - 1);
+  if (!first || !last || !Number.isFinite(first.startMs) || !Number.isFinite(last.endMs)) return null;
+  const seconds = (last.endMs - first.startMs) / 1000;
+  return Number.isFinite(seconds) && seconds > 0 ? seconds : null;
+}
+
 export const QURAN_AYAH_TIMINGS: ReadonlyMap<number, readonly AyahTiming[]> = new Map([
   [93, [
     { surahId: 93, ayahNumber: 1, startMs: 0, endMs: 10320 },

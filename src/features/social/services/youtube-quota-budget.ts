@@ -197,12 +197,83 @@ export function planYoutubeLegSplit(row: {
 }
 
 /**
+ * Whether this row's YouTube leg has ALREADY published, which means there is nothing left to defer.
+ *
+ * The target list says what a row INTENDS, and it survives the upload: the publisher writes the
+ * result to platformResults and leaves target_platforms as it found it. So a row that published to
+ * YouTube at 21:47 and stayed partial was still a candidate at the next quota-day boundary, and the
+ * leg row the split minted uploaded the same film a second time - the same title, the same 0:41, the
+ * same description, on the channel twice.
+ *
+ * platformResults.youtube says what HAPPENED. Both checks are needed and neither replaces the other:
+ * without the target list, a row whose youtube was stripped would publish it again from its own claim
+ * (21 Dec); without this one, a spent leg gets deferred into a second upload (22 Dec).
+ *
+ * The row's own published_at is deliberately not read here: on a multi-platform row it is set by
+ * whichever platform published first, so it would refuse to defer a row whose YouTube leg is still
+ * waiting.
+ */
+export function youtubeLegAlreadyPublished(row: { metadata?: unknown }): boolean {
+  const metadata = row.metadata && typeof row.metadata === "object" && !Array.isArray(row.metadata)
+    ? row.metadata as Record<string, unknown>
+    : {};
+  const results = metadata.platformResults && typeof metadata.platformResults === "object" && !Array.isArray(metadata.platformResults)
+    ? metadata.platformResults as Record<string, unknown>
+    : {};
+  const youtube = results.youtube && typeof results.youtube === "object" && !Array.isArray(results.youtube)
+    ? results.youtube as Record<string, unknown>
+    : {};
+  if (youtube.ok === true) return true;
+  for (const value of [youtube.uploadedAt, youtube.receiptAt]) {
+    if (typeof value === "string" && value.trim() && Number.isFinite(Date.parse(value))) return true;
+  }
+  return false;
+}
+
+/**
+ * Which backlog rows the cap may split, and which it must leave alone because the leg is spent.
+ *
+ * Pure, so the rule can be asserted without a database: the negative case (a partial row that still
+ * lists youtube but whose leg already published) must produce no leg row at all, and the positive case
+ * (a row that genuinely never published its YouTube leg) must still split - otherwise the fix could be
+ * "never split anything", which passes the first assertion and silently breaks the cap.
+ */
+export function selectYoutubeDeferralRows<T extends { scheduled_at: string | null; metadata?: unknown }>(
+  rows: readonly T[],
+  now: Date,
+  quotaDayEndsAt: Date,
+  keepBacklogAtMost?: number,
+): { deferred: T[]; slots: T[]; skippedPublished: T[] } {
+  const partition = partitionYoutubeDeferralCandidates(rows, now, quotaDayEndsAt);
+  const skippedPublished: T[] = [];
+  const eligible: T[] = [];
+  for (const row of partition.backlog) {
+    (youtubeLegAlreadyPublished(row) ? skippedPublished : eligible).push(row);
+  }
+  const keep = Number.isFinite(keepBacklogAtMost)
+    ? Math.max(0, Math.floor(Number(keepBacklogAtMost)))
+    : 0;
+  return { deferred: eligible.slice(Math.min(keep, eligible.length)), slots: partition.slots, skippedPublished };
+}
+
+/**
  * Take YouTube off a row and give it its own row on the next quota day.
  *
  * The row's other platforms are not the cap's business. A film that also goes to Facebook publishes
  * there now, and only the YouTube leg waits - so the cap costs a platform a day, not a film. The
  * YouTube leg becomes its own row targeting youtube alone, which is what makes a double post
  * impossible: the original no longer lists youtube, and the new row lists nothing else.
+ *
+ * This function has produced the same class of defect twice, from two different paths, and both are
+ * worth keeping next to the code that caused them:
+ *
+ * - 21 Dec: a split left youtube on the original row, the claim-time expansion merged the default
+ *   platform pair back in, and the film published from the original as well as from the leg. Fixed by
+ *   recording deferredPlatforms on the original so the expansion cannot put youtube back.
+ * - 22 Dec: the split itself picked a row whose YouTube leg had ALREADY published. The target list
+ *   still said youtube because it says what the row intends, not what happened, so the leg row
+ *   uploaded film 94b57dcc a second time (d5dF0lCo0JQ at 08:02:33Z, after -uhertx3C0Q at
+ *   2026-12-21T21:47:34Z). Fixed by asking platformResults.youtube before splitting.
  */
 export async function deferYoutubeLegToNextQuotaDay(input: {
   nextDayStart: Date;
@@ -214,7 +285,7 @@ export async function deferYoutubeLegToNextQuotaDay(input: {
    * cap can still pay for are left alone and the rest wait for the next quota day.
    */
   keepBacklogAtMost?: number;
-}): Promise<{ moved: number; keptForSlots: number }> {
+}): Promise<{ moved: number; keptForSlots: number; skippedPublished: number }> {
   const now = input.now ?? new Date();
   const rows = await supabaseServerAdminRequest<Array<{
     id: string;
@@ -235,13 +306,15 @@ export async function deferYoutubeLegToNextQuotaDay(input: {
       "&limit=100",
   );
   // A row whose slot is still ahead is a promise the cap does not get to cancel; only the backlog is
-  // deferred, and only as far as the backlog budget allows.
-  const partition = partitionYoutubeDeferralCandidates(rows ?? [], now, input.nextDayStart);
-  const keep = Number.isFinite(input.keepBacklogAtMost)
-    ? Math.max(0, Math.floor(Number(input.keepBacklogAtMost)))
-    : 0;
-  // Everything past the rows the budget can still pay for is deferred; the budgeted ones stay.
-  const candidates = partition.backlog.slice(Math.min(keep, partition.backlog.length));
+  // deferred, and only as far as the backlog budget allows. A row whose YouTube leg already published
+  // is not backlog at all: there is nothing to move, and splitting it uploads the film a second time.
+  const selection = selectYoutubeDeferralRows(rows ?? [], now, input.nextDayStart, input.keepBacklogAtMost);
+  if (selection.skippedPublished.length > 0) {
+    console.log(
+      `[social-worker] YouTube quota cap: ${selection.skippedPublished.length} row(s) left alone because their YouTube leg already published (nothing to defer, and a split would post the film twice).`,
+    );
+  }
+  const candidates = selection.deferred;
   let moved = 0;
   for (const row of candidates) {
     const { remainingTargets: targets, youtubeOnly } = planYoutubeLegSplit(row);
@@ -308,5 +381,5 @@ export async function deferYoutubeLegToNextQuotaDay(input: {
     });
     moved += 1;
   }
-  return { moved, keptForSlots: partition.slots.length };
+  return { moved, keptForSlots: selection.slots.length, skippedPublished: selection.skippedPublished.length };
 }

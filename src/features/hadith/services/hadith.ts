@@ -4,7 +4,8 @@ import { recordHadithReadAttempt, recordHadithSnapshotFallback } from "./hadith-
 import { cache } from "react";
 import { hadithRowCollectionName, hadithRowCollectionSlug } from "@/features/search/services/hadith-result-link";
 
-import { readPublicJson } from "@/lib/server/public-asset";
+import { hadithNumberSegment } from "@/lib/hadith-number";
+import { readPublicJson, readPublicText } from "@/lib/server/public-asset";
 import { normalizeArabicSearchText } from "@/lib/search/arabic-normalization";
 
 import { supabaseServerContentRequest } from "@/lib/supabase/server";
@@ -364,11 +365,17 @@ async function getHadithBookImpl(
 
 async function getHadithByNumberImpl(
   book: string,
-  number: number,
-  // As above: the row carries both languages, and the renderer decides which one a reader sees.
+  number: string | number,
+  // The row carries both languages, and the renderer decides which one a reader sees.
   _locale: Locale = "ar",
 ): Promise<Hadith | null> {
-  if (!book.trim() || number < 1) return null;
+  // The number is text: 2244 and 969b are both numbers a reader can be sent. `numeric` is only for
+  // the two fallbacks that cannot address a lettered row (the bundled snapshot and the D1 mirror,
+  // both keyed by an integer), and when it is null those fallbacks are skipped rather than answered
+  // with a neighbour.
+  const raw = hadithNumberSegment(String(number));
+  if (!book.trim() || raw === null) return null;
+  const numeric = /^[0-9]+$/.test(raw) ? Number(raw) : null;
 
   recordHadithReadAttempt();
   const dbBooks = await readSupabase<Pick<DbHadithBook, "id">[]>(
@@ -376,27 +383,28 @@ async function getHadithByNumberImpl(
   );
   if (dbBooks?.[0]) {
     const dbHadiths = await readSupabase<DbHadith[]>(
-      `/rest/v1/hadiths?select=hadith_number,text_ar,text_en,ref,grade_ar,grade_en&book_id=eq.${dbBooks[0].id}&hadith_number=eq.${number}&published=eq.true&limit=1`,
+      `/rest/v1/hadiths?select=hadith_number,text_ar,text_en,ref,grade_ar,grade_en&book_id=eq.${dbBooks[0].id}&hadith_number=eq.${encodeURIComponent(raw)}&published=eq.true&limit=1`,
     );
     if (dbHadiths) {
       // The database answered: no row at this number is a 404, not an outage.
       return dbHadiths[0] ? mapDbHadith(dbHadiths[0], book) : null;
     }
-    const mirrored = await readMirrorHadith(book, number);
+    const mirrored = numeric === null ? null : await readMirrorHadith(book, numeric);
     if (mirrored) return mapMirrorHadith(mirrored, book);
-    const offline = await getOfflineHadithByNumber(book, number);
+    const offline = numeric === null ? null : await getOfflineHadithByNumber(book, numeric);
     if (offline) return offline;
     throw hadithUnavailable(book);
   }
 
   if (dbBooks === null) {
-    const mirrored = await readMirrorHadith(book, number);
+    const mirrored = numeric === null ? null : await readMirrorHadith(book, numeric);
     if (mirrored) return mapMirrorHadith(mirrored, book);
-    const offline = await getOfflineHadithByNumber(book, number);
+    const offline = numeric === null ? null : await getOfflineHadithByNumber(book, numeric);
     if (offline) return offline;
     throw hadithUnavailable(book);
   }
 
+  // The database answered and does not know this book. That is a 404, not an outage.
   return null;
 }
 
@@ -538,6 +546,11 @@ export const HADITH_PRERENDER_LIMIT = 1000;
  * changes rarely. The deploy build still sets this and still bakes the pages; a gate build now
  * renders them on demand instead, and the route has no `dynamicParams = false`, so nothing 404s.
  */
+// The segment rule lives in @/lib/hadith-number: it is a regex the route needs and the service must
+// not disagree with, and importing this file for it would drag the Supabase client into the edge
+// bundle for eight characters of pattern.
+export { HADITH_NUMBER_SEGMENT, hadithNumberSegment } from "@/lib/hadith-number";
+
 export const HADITH_PRERENDER_ENABLED = process.env.HADITH_PRERENDER === "1";
 
 export type HadithPrerenderTarget = { book: string; id: string };

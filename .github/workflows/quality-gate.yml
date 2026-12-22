@@ -239,6 +239,15 @@ jobs:
         run: node scripts/verify-declared-names-have-readers.mjs
 
 
+      # The suite itself is discovered by scripts/run-tests.mjs, but nothing in this repository runs
+      # `pnpm test`, so none of those files has ever run in CI. Wiring the whole suite in is its own
+      # task: it needs the generated content bundles built first, and it has never been measured as a
+      # whole. This step runs the one file whose behaviour the admin dashboard depends on - the
+      # decision behind the video worker banner - so that file at least cannot rot unnoticed.
+      - name: "The video worker health decision, run where the gate can see it"
+        run: pnpm exec tsx scripts/tests/video-worker-health.test.ts
+        timeout-minutes: 3
+
       - name: Verify Kids result trigger against PostgreSQL 17
         shell: bash
         run: pnpm kids:db-trigger:check

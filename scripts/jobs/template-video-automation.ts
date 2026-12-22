@@ -112,7 +112,7 @@ import { parseVideoAudioDefaults, videoAudioDefaultReciterCode, videoAudioDefaul
 import { buildGeneratedSceneRecord, isSceneCaptureRecorded, sceneCaptureSkipReason, shouldCaptureGeneratedScene } from "../../src/features/videos/services/scene-library-record";
 import { captionBandFromContent, envelopeForRender } from "../../src/features/videos/services/legacy-render-envelope";
 import { resolveQuranFilmBody } from "../../src/features/videos/services/quran-film-body";
-import { QURAN_MIN_NARRATION_SECONDS, quranSpanFitsFloor } from "../../src/features/videos/services/quran-verse-span";
+import { QURAN_AUTO_MAX_SPAN_AYAHS, QURAN_MIN_NARRATION_SECONDS, QURAN_SPAN_JOIN_START_AYAHS, quranSpanFitsFloor } from "../../src/features/videos/services/quran-verse-span";
 import { declaredLengthClass } from "../../src/features/videos/services/video-auto-approval";
 import {
   TRUE_PEAK_CEILING_DBFS,
@@ -158,7 +158,7 @@ import {
   MOTION_STILL_RUN_LIMIT_SECONDS,
 } from "../../src/features/videos/services/film-motion";
 import { pickFilmSequence, type BackgroundSequence, type BackgroundStore } from "../../src/features/videos/services/background-store";
-import { quranAyahWindowCardText } from "../../src/features/videos/services/quran-ayah-windows";
+import { QURAN_AYAH_TIMINGS, quranAyahWindowCardText, quranSpanSecondsFromTimings } from "../../src/features/videos/services/quran-ayah-windows";
 import { buildProphetEpisodeCandidate, validateProphetEpisodeForQueue } from "../../src/features/videos/data/prophet-story-series";
 import { HADY_SHOW } from "../../src/features/videos/shows/hady-show";
 import { unpreparedSlotsAheadToday } from "../../src/features/videos/services/unprepared-slots";
@@ -2254,7 +2254,17 @@ async function nextBundledQuranWindow(reserved: readonly QuranWindow[] = []): Pr
       surahIds: BUNDLED_QURAN_SURAH_IDS,
       ayahCountOf: bundledQuranAyahCount,
       filmed,
-      maxAyahsPerWindow: 2,
+      // The ceiling is the shared constant, not a literal: a second number here is a number that
+      // drifts from the one the gate reads, and scripts/tests/quran-span-floor.test.ts fails if the
+      // two ever part company.
+      maxAyahsPerWindow: QURAN_AUTO_MAX_SPAN_AYAHS,
+      joinStartAyahs: QURAN_SPAN_JOIN_START_AYAHS,
+      floorSeconds: QURAN_MIN_NARRATION_SECONDS,
+      // Extension happens only on a measured shortfall, and the measurement is the bundled
+      // recording's own ayah timings - the same numbers the splitter cuts on. No timing for this
+      // chapter means no measurement, and no measurement means no extension.
+      secondsForWidth: (width, fromAyah, surahId) =>
+        quranSpanSecondsFromTimings(QURAN_AYAH_TIMINGS.get(surahId), fromAyah, width),
       // The windows already spoken for on the day this film will publish, so the second film of a day is
       // the next passage of the same chapter rather than a repeat or a jump.
       reserved,

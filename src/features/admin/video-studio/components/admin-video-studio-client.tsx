@@ -43,6 +43,8 @@ import {
   deriveRequestText,
   type QuranCollectionMatch,
 } from "@/features/videos/data/quran-collection-match";
+import { targetExceedsCap } from "@/features/videos/services/video-daily-cap";
+import type { VideoDailyCap } from "@/features/videos/services/video-daily-cap";
 
 type Category = "quran" | "hadith" | "story" | "dua" | "adhkar" | "other";
 type Format = "horizontal" | "vertical";
@@ -291,6 +293,7 @@ export default function AdminVideoStudioClient({
   theme = "dark",
   publishSlots = null,
   dailyTarget = null,
+  dailyCap,
 }: {
   /** The admin shell is deep green, so the studio opens dark there. */
   theme?: "dark" | "light";
@@ -307,6 +310,13 @@ export default function AdminVideoStudioClient({
    * numbers for one idea on the same screen, and the one a person could change was not shown at all.
    */
   dailyTarget?: number | null;
+  /**
+   * How many films a Cairo day can actually hold, and the sentence that says where that number
+   * comes from. The target above is a number a person sets; this is the number the factory can
+   * reach. On 22 December the setting read 20 while the schedules could express 4, and the box
+   * printed the 20 alone - so a reader saw three films against a promise of twenty.
+   */
+  dailyCap?: VideoDailyCap;
 }) {
   const [step, setStep] = useState<StepId>("type");
   const [category, setCategory] = useState<Category>("quran");
@@ -1198,6 +1208,17 @@ export default function AdminVideoStudioClient({
             <p className="text-[11px]" style={{ color: "var(--s-ink-faint)" }}>
               القيمة التي يقرأها المصنع، وتُضبط في «المصنع»
             </p>
+            {dailyCap ? (
+              <p
+                className="mt-1 text-[11px] leading-5"
+                style={{ color: targetExceedsCap({ target: dailyTarget, cap: dailyCap }) ? "var(--s-warn)" : "var(--s-ink-faint)" }}
+              >
+                {dailyCap.sentenceAr}
+                {targetExceedsCap({ target: dailyTarget, cap: dailyCap })
+                  ? " الهدف أكبر من ذلك، فلن يصل إليه المصنع مهما عمل: السقف هو ما يمكن جدولته."
+                  : ""}
+              </p>
+            ) : null}
           </div>
           <div className="rounded-2xl border px-4 py-3" style={panelStyle}>
             <p className="text-[11px]" style={{ color: "var(--s-ink-faint)" }}>

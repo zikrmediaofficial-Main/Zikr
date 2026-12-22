@@ -95,8 +95,13 @@ assert.equal(reads, 1, "the large local corpus must be read and normalized once 
 const service = readFileSync("src/features/hadith/services/hadith.ts", "utf8");
 assert.match(service, /if \(dbBooks === null\) \{\s*const mirrored = await mirroredBookPage\(clean, page, limit, locale\);\s*if \(mirrored\) return mirrored;\s*const offline = await getOfflineHadithBookPageForFallback\(clean, page, limit, locale\);\s*if \(offline\) return offline;\s*throw hadithUnavailable\(clean\);/,
   "a failed book-page read goes to the D1 mirror, then the snapshot, then an honest 503 - never the network");
-assert.match(service, /if \(dbBooks === null\)\s*\{\s*const mirrored = await readMirrorHadith\(book, number\);\s*if \(mirrored\) return mapMirrorHadith\(mirrored, book\);\s*const offline = await getOfflineHadithByNumber/,
+assert.match(service, /if \(dbBooks === null\)\s*\{\s*const mirrored = numeric === null \? null : await readMirrorHadith\(book, numeric\);\s*if \(mirrored\) return mapMirrorHadith\(mirrored, book\);\s*const offline = await getOfflineHadithByNumber/,
   "a failed single-hadith lookup reads the D1 mirror before parsing the snapshot, and the snapshot before failing");
+// The snapshot keys a row by Number(hadith_number), so it can answer a numeric number and cannot
+// answer a lettered one (969b). A lettered number therefore skips the snapshot and the mirror - both
+// address an integer - instead of being served the row its integer part happens to name.
+assert.match(service, /numeric === null \? null : await getOfflineHadithByNumber\(book, numeric\)/,
+  "a failed single-hadith lookup must use the local published snapshot, for a number the snapshot can address");
 assert.match(service, /const offlineMatches = await searchOfflineHadith\(q\)/,
   "hadith search must use the local corpus after an actual backend failure");
 assert.match(service, /if \(dbHadiths\) \{[\s\S]*?dbHadiths\.map\(mapDbHadith\)/,
