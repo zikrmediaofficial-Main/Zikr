@@ -14,8 +14,13 @@ import {
   QURAN_AYAH_TIMING_TAIL_SECONDS,
   planQuranAyahWindows,
 } from "../../src/features/videos/services/quran-ayah-windows";
+import { QURAN_MIN_NARRATION_SECONDS } from "../../src/features/videos/services/quran-verse-span";
+import { MEDIA_MAX_DURATION_SECONDS } from "../../src/features/videos/services/video-frame-diversity";
 
-const MAX_SECONDS = 30;
+// The envelope the worker actually plans in, not a number typed here. It was 30 - the shorts
+// envelope - and at a one-minute floor that plans films of 28 seconds, every one under the floor.
+const MAX_SECONDS = MEDIA_MAX_DURATION_SECONDS;
+const MIN_SECONDS = QURAN_MIN_NARRATION_SECONDS;
 
 function main() {
   assert.ok(QURAN_AYAH_TIMINGS.size > 0, "at least one chapter has measured timings");
@@ -37,6 +42,7 @@ function main() {
       timings: ordered,
       audioDurationSeconds,
       maxSeconds: MAX_SECONDS,
+      minSeconds: MIN_SECONDS,
       preambleSeconds: 0,
       tailSeconds: tail,
     });
@@ -48,11 +54,16 @@ function main() {
       assert.equal(window.fromAyah, next, `surah ${surahId} leaves a gap or repeats an ayah`);
       next = window.toAyah + 1;
       assert.ok(window.durationSeconds <= MAX_SECONDS, `surah ${surahId}:${window.fromAyah}-${window.toAyah} is over the ceiling`);
-      assert.ok(window.durationSeconds >= 4, `surah ${surahId}:${window.fromAyah}-${window.toAyah} is under the floor`);
+      // A chapter shorter than the floor is one film and nothing can be done about that here; a
+      // chapter split into several films never has one under the floor, which is the planner's job.
+      assert.ok(
+        plan.windows.length === 1 || window.durationSeconds >= MIN_SECONDS,
+        `surah ${surahId}:${window.fromAyah}-${window.toAyah} is under the floor beside ${plan.windows.length - 1} other films`,
+      );
     }
     assert.equal(next, ordered.length + 1, `surah ${surahId} does not tile its own ayahs`);
   }
-  console.log(`quran-ayah-timings: ${QURAN_AYAH_TIMINGS.size} chapters plan into ${films} films at ${MAX_SECONDS}s`);
+  console.log(`quran-ayah-timings: ${QURAN_AYAH_TIMINGS.size} chapters plan into ${films} films between ${MIN_SECONDS}s and ${MAX_SECONDS}s`);
 }
 
 main();
