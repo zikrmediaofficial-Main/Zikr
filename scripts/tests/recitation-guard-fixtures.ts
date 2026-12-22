@@ -24,6 +24,11 @@ export const RECITATION_GUARD_CASES: Array<{ id: string; content: Record<string,
   { id: "silent", content: { audioUrl: "https://cdn.example/x.mp3" }, why: "declares nothing at all" },
   { id: "source-and-false", content: { recitationSourceId: "aqib-azeez-cc0", hasRecitation: false }, why: "the source wins over a stray false" },
   { id: "null-content", content: {}, why: "an empty object declares nothing" },
+  // The condition another lane built its own trigger for, kept here as a named case so the record
+  // shows it was considered rather than absorbed: a request that cites scripture and declares no
+  // recitation is refused by the silence branch, because statesItsRecitation reads only the three
+  // typed keys and a verse reference is not one of them.
+  { id: "verse-citing-no-declaration", content: { surah: 8, ayahFrom: 7, ayahTo: 11, text: "..." }, why: "cites scripture and declares no recitation" },
 ];
 
 if (process.argv.includes("--csv")) {
