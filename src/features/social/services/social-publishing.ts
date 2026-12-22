@@ -75,6 +75,7 @@ import {
 import { getPublishedVideoStagingCleanupEligibleAt, PUBLISHED_VIDEO_CLEANUP_POSTGREST_FILTER, shouldRetryPublishedVideoCleanup } from "@/features/social/services/published-video-cleanup";
 import { patchSocialQueueMetadataWithCas } from "@/features/social/services/social-queue-metadata";
 import { buildNextRowVersionUpdatedAt } from "@/lib/supabase/row-version";
+import { buildSocialClaimRejectionRecord, socialClaimRejectionState } from "@/features/social/services/social-claim-rejection-record";
 import { linkPublishedFilmToCard } from "@/features/videos/services/catalog-card-link";
 import {
   buildKidsSocialCatalogReconciliationQuery,
@@ -997,6 +998,92 @@ export async function markVideoApprovalHolds(limit = 5): Promise<{ held: number;
     }
   }
   return { held, checked: videoRows.length };
+}
+
+/**
+ * Write each passed-over row's reason onto the row, so the reason outlives the run that produced it.
+ *
+ * The claim's rejection callback already names the reason, and since 22 December it is also an
+ * annotation. Both live on the run. The row is what the next tick, the operator and the overdue guard
+ * read, and on 2026-12-22 row 346b9e99 was passed over for video_not_approved while the row itself
+ * said nothing: the guard failed the tick, and the queue could not answer for itself.
+ *
+ * Two boundaries, both deliberate:
+ *
+ * - Only reasons that are facts about the row are written. A run-budget reason (batch_full,
+ *   limit_zero) or an operational one (no_attemptable_platform) is not written, so the guard keeps
+ *   failing while the row cannot publish. The row is explained, never excused.
+ * - Nothing but error_message, metadata and updated_at is written. A rejection is not an approval, a
+ *   publication, a deferral or a schedule change.
+ *
+ * A write that fails is counted, not thrown: the overdue guard still fails the tick on the row that
+ * stayed unexplained, which is the honest outcome, and one unreadable row must not stop the rest.
+ */
+export type SocialClaimRejectionRecordOutcome = {
+  attempted: number;
+  recorded: number;
+  unrecordable: string[];
+  failed: number;
+};
+
+export async function recordSocialClaimRejections(
+  rejections: ReadonlyArray<{ id: string; reason: string; detail?: string }>,
+  limit = 10,
+): Promise<SocialClaimRejectionRecordOutcome> {
+  const outcome: SocialClaimRejectionRecordOutcome = { attempted: 0, recorded: 0, unrecordable: [], failed: 0 };
+  const entries = rejections ?? [];
+  const candidates = entries
+    .filter((entry) => socialClaimRejectionState(entry.reason) !== null)
+    .slice(0, Math.max(1, limit));
+  outcome.unrecordable = entries
+    .filter((entry) => socialClaimRejectionState(entry.reason) === null)
+    .map((entry) => entry.id + "=" + entry.reason);
+  for (const entry of candidates) {
+    outcome.attempted += 1;
+    try {
+      const rows = await supabaseServerAdminRequest<Array<{
+        id: string;
+        status: string;
+        updated_at: string | null;
+        metadata: Record<string, unknown> | null;
+      }>>(
+        "/rest/v1/social_publish_queue?id=eq." + encodeURIComponent(entry.id) +
+          "&select=id,status,updated_at,metadata&limit=1",
+      );
+      const row = Array.isArray(rows) ? rows[0] : undefined;
+      if (!row) {
+        outcome.failed += 1;
+        continue;
+      }
+      const record = buildSocialClaimRejectionRecord({
+        id: row.id,
+        reason: entry.reason,
+        detail: entry.detail,
+        status: row.status,
+        updatedAt: row.updated_at,
+        metadata: row.metadata,
+        at: new Date().toISOString(),
+      });
+      if (!record) {
+        outcome.failed += 1;
+        continue;
+      }
+      const updated = await supabaseServerAdminRequest<Array<{ id: string }>>(
+        "/rest/v1/social_publish_queue?" + record.filter,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+          body: JSON.stringify(record.body),
+        },
+      );
+      if (Array.isArray(updated) && updated.length > 0) outcome.recorded += 1;
+      else outcome.failed += 1;
+    } catch (error) {
+      outcome.failed += 1;
+      console.error("[social-publishing] Could not record the claim rejection for", entry.id, error);
+    }
+  }
+  return outcome;
 }
 
 /**

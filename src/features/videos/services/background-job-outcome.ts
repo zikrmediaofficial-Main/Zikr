@@ -130,12 +130,19 @@ export function shouldRunScheduledContentPublishing(input: ScheduledContentPubli
  * row waiting on a named reason both reddened the run, and the run stopped telling anyone anything
  * useful about either. The three states:
  *
- * - held: the publisher recorded an approval block on the row (metadata.approvalBlocked), so the row
- *   is waiting on a decision a person has to make, not on a job that failed to pick it up.
- * - explained: the row carries a reason of its own, so whatever is keeping it is written on it.
+ * - held: the row is waiting on a decision a person has to make, not on a job that failed to pick it up.
+ *   A film whose review passed and which nobody has approved yet is this state, and it is quiet.
+ * - blocked: the row cannot publish until something is fixed - its own review refused it (a QA failure,
+ *   a duration ceiling), its source media is gone, or its review state cannot be read. A row blocked by
+ *   a defect still fails the pass, naming the defect: a queue stopped by a defect is an alarm, and a
+ *   queue waiting on a person is not. Writing a defect down as "held" would make the pass green over a
+ *   defect no approval can clear, which is the same shape as a guard failing on the wrong thing, only
+ *   inverted.
+ * - explained: the row carries a reason of its own that is neither of the above, so whatever is keeping
+ *   it is written on it.
  * - stall: no reason anywhere. This is the state that cost hours on 2026-12-18, and it still fails.
  */
-export type OverdueQueueVerdict = "held" | "explained" | "stall";
+export type OverdueQueueVerdict = "held" | "explained" | "blocked" | "stall";
 
 export type OverdueQueueRowFacts = {
   id: string;
@@ -144,12 +151,18 @@ export type OverdueQueueRowFacts = {
   status?: string | null;
   reason?: string | null;
   approvalBlocked?: boolean | null;
+  claimRejectedState?: string | null;
+  defect?: string | null;
 };
 
 export function classifyOverdueQueueRow(row: {
   reason?: string | null;
   approvalBlocked?: boolean | null;
+  claimRejectedState?: string | null;
 }): OverdueQueueVerdict {
+  // The claim's own record of why it passed the row over is the most specific fact on the row, and a
+  // blocked row must not be read as held just because an approval hold is also stamped on it.
+  if ((row.claimRejectedState ?? "").trim() === "blocked") return "blocked";
   if (row.approvalBlocked === true) return "held";
   const reason = (row.reason ?? "").trim();
   if (!reason) return "stall";
@@ -159,19 +172,21 @@ export function classifyOverdueQueueRow(row: {
 export type OverdueQueueVerdicts = {
   held: string[];
   explained: string[];
+  blocked: string[];
   stalls: string[];
   shouldFail: boolean;
 };
 
-/** Sort the past-due rows into the three states. Nothing is dropped: every row lands in exactly one. */
+/** Sort the past-due rows into the four states. Nothing is dropped: every row lands in exactly one. */
 export function evaluateOverdueQueueRows(rows: readonly OverdueQueueRowFacts[]): OverdueQueueVerdicts {
-  const verdicts: OverdueQueueVerdicts = { held: [], explained: [], stalls: [], shouldFail: false };
+  const verdicts: OverdueQueueVerdicts = { held: [], explained: [], blocked: [], stalls: [], shouldFail: false };
   for (const row of rows) {
     const verdict = classifyOverdueQueueRow(row);
     if (verdict === "held") verdicts.held.push(row.id);
+    else if (verdict === "blocked") verdicts.blocked.push(row.id);
     else if (verdict === "explained") verdicts.explained.push(row.id);
     else verdicts.stalls.push(row.id);
   }
-  verdicts.shouldFail = verdicts.stalls.length > 0;
+  verdicts.shouldFail = verdicts.stalls.length > 0 || verdicts.blocked.length > 0;
   return verdicts;
 }

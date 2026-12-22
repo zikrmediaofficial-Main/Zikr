@@ -408,18 +408,38 @@ async function processSocial(settings: VideoAutomationSettings) {
       // an approval is not a job that broke. Only a row with no reason at all is a stall.
       const verdict = classifyOverdueQueueRow(row);
       if (verdict === "stall") console.error("::error::" + named);
-      else if (verdict === "held") console.log("::warning::" + named + " [held: approval blocked on the row]");
+      else if (verdict === "blocked") {
+        // A defect that no approval can clear is an alarm, not a hold: the row is named with the defect
+        // and the pass fails, so a queue stopped by a broken film is loud.
+        console.error("::error::" + named + " [blocked by a defect: " + (row.defect ?? "no defect named on the row") + "]");
+      } else if (verdict === "held") console.log("::warning::" + named + " [held: approval blocked on the row]");
       else console.log("::warning::" + named + " [explained by the row's own reason]");
     }
     console.log(
       "[background-jobs] overdue queue verdicts: " +
-        JSON.stringify({ pastDue: overdue.length, held: verdicts.held.length, explained: verdicts.explained.length, stalls: verdicts.stalls.length }),
+        JSON.stringify({
+          pastDue: overdue.length,
+          held: verdicts.held.length,
+          explained: verdicts.explained.length,
+          blocked: verdicts.blocked.length,
+          stalls: verdicts.stalls.length,
+        }),
     );
     if (verdicts.shouldFail) {
+      const blockedDefects = overdue
+        .filter((row) => classifyOverdueQueueRow(row) === "blocked")
+        .map((row) => row.id + " (" + (row.defect ?? "no defect named on the row") + ")");
+      const reasons: string[] = [];
+      if (verdicts.stalls.length > 0) {
+        reasons.push(verdicts.stalls.length + " row(s) past due by more than 90 minutes with no reason recorded on the row");
+      }
+      if (verdicts.blocked.length > 0) {
+        reasons.push(verdicts.blocked.length + " row(s) blocked by a defect that no approval can clear: " + blockedDefects.join(", "));
+      }
       throw new Error(
-        "The social pass left " + verdicts.stalls.length + " row(s) past due by more than 90 minutes with no reason " +
-          "recorded on the row; each one is named above. " + verdicts.held.length + " held for approval and " +
-          verdicts.explained.length + " explained are named and counted, not failed.",
+        "The social pass left " + reasons.join(" and ") + "; each one is named above. " +
+          verdicts.held.length + " held for approval and " + verdicts.explained.length +
+          " explained are named and counted, not failed.",
       );
     }
   }
