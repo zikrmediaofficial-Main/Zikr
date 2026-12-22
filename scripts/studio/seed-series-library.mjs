@@ -57,6 +57,11 @@ const DRAWN_SHEETS = {
   "عم رجب": "rajab",
   "حسن": "hasan",
   "الرواد": "ruwad",
+  // Drawn and gated by the cast lane on 22 December; recorded here ahead of their publish so the run
+  // that carries the files also carries the record.
+  "نور": "nour",
+  "سيف": "seif",
+  "أم خليل": "omkhalil",
 };
 
 // kind in studio_character_assets -> the suffix the character lane gives that block's file.
@@ -73,6 +78,18 @@ const SHEET_KINDS = [
 function sheetAssetStatements() {
   const lines = [];
   let characters = 0;
+
+  // A directory nobody mapped is a character that will never be recorded, and it would look exactly
+  // like a character that was never drawn. Say so in the output instead of skipping it in silence.
+  const root = path.join(process.cwd(), "public", "video", "shows", "characters");
+  if (fs.existsSync(root)) {
+    const known = new Set(Object.values(DRAWN_SHEETS));
+    for (const dir of fs.readdirSync(root)) {
+      if (known.has(dir)) continue;
+      if (!fs.statSync(path.join(root, dir)).isDirectory()) continue;
+      lines.push(`-- NOTE: ${dir} has blocks on disk but no entry in DRAWN_SHEETS, so it is not recorded.`);
+    }
+  }
   for (const [nameAr, dir] of Object.entries(DRAWN_SHEETS)) {
     let recorded = 0;
     for (const [kind, suffix] of SHEET_KINDS) {
