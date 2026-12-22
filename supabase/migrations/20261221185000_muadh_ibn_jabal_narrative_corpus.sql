@@ -10,6 +10,18 @@
 
 begin;
 
+-- A migration that updates a row by slug and then inserts stories keyed on the
+-- same slug does nothing, and reports success, if the row is not there: the
+-- update matches nothing and the insert takes a null companion_id. Fail loudly
+-- instead, so a missing companion row stops the migration rather than shipping
+-- an entry that will never render.
+do $$
+begin
+  if not exists (select 1 from public.companions where slug = 'muadh-ibn-jabal') then
+    raise exception 'companion row muadh-ibn-jabal is missing: insert the companion before applying its narrative corpus';
+  end if;
+end $$;
+
 update public.companions
 set bio_ar = $bio$معاذ بن جبل رضي الله عنه، من الأنصار، من أعلم الصحابة بالحلال والحرام، بعثه النبي ﷺ إلى اليمن، وأخبر أن القرآن يُستقرأ من أربعة أحدهم معاذ، وأسَرّ إليه بكلمة في حق الله على عباده. وهذا المدخل يروي ما ثبت من محطاته في الصحيح بإحالته.$bio$,
     metadata = coalesce(metadata, '{}'::jsonb) || $meta${

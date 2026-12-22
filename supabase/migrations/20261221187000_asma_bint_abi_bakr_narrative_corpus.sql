@@ -10,6 +10,18 @@
 
 begin;
 
+-- A migration that updates a row by slug and then inserts stories keyed on the
+-- same slug does nothing, and reports success, if the row is not there: the
+-- update matches nothing and the insert takes a null companion_id. Fail loudly
+-- instead, so a missing companion row stops the migration rather than shipping
+-- an entry that will never render.
+do $$
+begin
+  if not exists (select 1 from public.companions where slug = 'asma-bint-abi-bakr') then
+    raise exception 'companion row asma-bint-abi-bakr is missing: insert the companion before applying its narrative corpus';
+  end if;
+end $$;
+
 update public.companions
 set bio_ar = $bio$أسماء بنت أبي بكر الصديق رضي الله عنها، أخت عائشة، من أوائل من أسلم بمكة، شهدت تجهيز النبي ﷺ وأبيها للهجرة فقطعت نطاقها لتربط به الجراب فسُمّيت ذات النطاقين، وروت عن النبي ﷺ في صلة الأم المشركة وفي أحكام النساء. وهذا المدخل يروي ما ثبت من محطاتها في الصحيح بإحالته.$bio$,
     metadata = coalesce(metadata, '{}'::jsonb) || $meta${
