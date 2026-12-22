@@ -941,6 +941,10 @@ jobs:
         env:
           SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          # The same hold and the same date. A bump that answers 402 is not a deploy defect while
+          # the project is restricted: the cache key carries the build commit, so this build's pages
+          # are retired by the deploy itself, and the row is what a PUBLISH reads.
+          CACHE_RETIRE_HOLD_UNTIL: "2027-01-06"
         run: |
           # pipefail is the whole point of this line: on 2026-12-22 at 01:21Z the bump answered
           # HTTP 402 and this step still reported SUCCESS, because the pipeline's status was tee's.
@@ -952,7 +956,7 @@ jobs:
           # bumpCacheVersion() a publish uses, so there is one implementation of "retire the page
           # cache" and not two that can disagree. It exits non-zero if the row is missing, so a
           # deploy cannot report success while the cache still serves the previous build.
-          node scripts/ci/bump-cache-version.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+          node scripts/ci/bump-cache-version.mjs --hold-until "${CACHE_RETIRE_HOLD_UNTIL:-}" | tee -a "$GITHUB_STEP_SUMMARY"
           # worker.ts memoises the token for 60 s per isolate. Waiting past it means the purge and
           # the warm below act on the new token instead of repopulating the retired one.
           sleep 65
@@ -2335,6 +2339,11 @@ jobs:
           SMOKE_TEST_PASSWORD: ${{ secrets.SMOKE_TEST_PASSWORD }}
           SMOKE_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
           SMOKE_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          # The same hold, the same date and the same module as the sweep step below. On 22 December
+          # this step was the one that ran FIRST: the password grant answered 402, it aborted the
+          # deploy, and the hold on the sweep could never take effect because the sweep was never
+          # reached. Two steps failed for one reason and were found hours apart.
+          ADMIN_SWEEP_HOLD_UNTIL: "2027-01-06"
         run: node scripts/mint-admin-sweep-cookie.mjs
 
       # One step, not two: this block used to be pasted twice, so a working sweep would have walked
@@ -2384,20 +2393,14 @@ jobs:
             # colour result and must never revert a deploy.
             echo "verdict=unmeasured" >> "$GITHUB_OUTPUT"
             hold_until="${ADMIN_SWEEP_HOLD_UNTIL:-}"
-            today="$(date -u +%Y-%m-%d)"
-            held="false"
-            if [ -n "$hold_until" ] && { [ "$today" \< "$hold_until" ] || [ "$today" = "$hold_until" ]; }; then
-              held="true"
-            fi
-            if [ "${ADMIN_SWEEP_REQUIRED:-false}" = "true" ] && [ "$held" != "true" ]; then
-              echo "::error::ADMIN SURFACE UNMEASURED. $1"
-              exit 1
-            fi
-            if [ "$held" = "true" ]; then
-              echo "::warning::ADMIN SURFACE UNMEASURED - HELD UNTIL ${hold_until} by the owner's decision of 22 Dec (the panel is shut and its auth answers 402, so no session exists). This deploy proceeds unmeasured; it is NOT a pass. $1"
-            else
-              echo "::notice::ADMIN SURFACE UNMEASURED. $1"
-            fi
+            # One decision, shared with the mint step above and the cache retirement below, so a
+            # reader never has to work out that the hold on one step covers another.
+            node scripts/ci/restriction-hold.mjs \
+              --label "ADMIN SURFACE UNMEASURED" \
+              --reason "$1" \
+              --required "${ADMIN_SWEEP_REQUIRED:-false}" \
+              --hold-until "${hold_until}"
+            exit $?
             echo "COVERAGE: the admin surface was not measured - $1" >> /tmp/measurement-coverage.txt
             exit 0
           }
@@ -2779,6 +2782,10 @@ jobs:
           # which the runner took with it: the failure had to be reproduced by hand to be
           # understood. Evidence that dies with the runner cannot be read twice.
           SMOKE_SHOT_DIR: ${{ runner.temp }}/smoke
+          # The same hold and the same date as every other restricted step. This smoke signs an
+          # account in with the password grant, so it dies on the same 402 the admin sweep's mint
+          # dies on - it simply never got there, because the mint runs first and failed.
+          SMOKE_HOLD_UNTIL: "2027-01-06"
         run: node scripts/postdeploy-smoke.mjs "$SMOKE_BASE_URL"
 
       # The smoke's evidence, kept whether it passed or failed. A red deploy whose only image was

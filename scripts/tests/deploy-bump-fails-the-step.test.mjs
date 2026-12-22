@@ -78,10 +78,20 @@ assert.match(
 // Half two: the script itself must fail. A pipefail around a script that always exits 0 is the same
 // green step with more lines.
 const script = stripComments(readFileSync("scripts/ci/bump-cache-version.mjs", "utf8"));
+// The one failure this script may hold is the Supabase restriction, and it holds it through the
+// shared decision. Everything else still exits 1: a bump that failed for any other reason is the
+// defect this script exists to make loud.
 assert.match(
   script,
-  /catch[\s\S]{0,600}?process\.exit\(1\)/,
-  "scripts/ci/bump-cache-version.mjs must exit non-zero when the bump fails: pipefail only carries a verdict that exists",
+  /if \(isRestriction\(message\)\)[\s\S]{0,900}?process\.exit\(verdict\.exitCode\)[\s\S]{0,200}?process\.exit\(1\)/,
+  "scripts/ci/bump-cache-version.mjs must exit non-zero when the bump fails for anything but the restriction: pipefail only carries a verdict that exists",
 );
+{
+  const { decide } = await import("../ci/restriction-hold.mjs");
+  const held = decide({ label: "PAGE CACHE ROW NOT BUMPED", reason: "bump answered 402", required: true, today: "2026-12-22", holdUntil: "2027-01-06" });
+  assert.equal(held.exitCode, 0, "the restriction is held, not red");
+  const expired = decide({ label: "PAGE CACHE ROW NOT BUMPED", reason: "bump answered 402", required: true, today: "2027-01-07", holdUntil: "2027-01-06" });
+  assert.equal(expired.exitCode, 1, "and after the hold it fails the deploy again");
+}
 
 console.log(`deploy cache step: "${STEP}" fails when the bump fails, and the bump reports the failure`);
