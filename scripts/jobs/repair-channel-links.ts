@@ -33,6 +33,7 @@ import { getYouTubeUploadRefreshToken } from "../../src/features/social/services
 import { canonicalPublicOrigin } from "../../src/lib/site";
 import { reserveForUploads, type QueuedUploadRow } from "../../src/features/social/services/upload-quota-reserve";
 import { classifyDescriptionLinks, describeChange, repairPublishedDescription, RETIRED_PUBLIC_HOSTS } from "../../src/features/social/services/published-link-repair";
+import { effectiveLimit, freeTierRegistry } from "../../src/features/ops/free-tier-budget";
 
 const CHANNEL_ID = "UCIq_kU6XE1WuEmQXKaGF6ow";
 const UPDATE_QUOTA_UNITS = 50;
@@ -123,6 +124,63 @@ type Summary = {
   /** The first few of those, with the URLs that would disappear. */
   lostLinkSamples: Array<{ id: string; lost: string[] }>;
 };
+
+/**
+ * The project's own daily ceiling for the shared YouTube pool, read from the registry.
+ *
+ * Not a constant here, and deliberately not a copy of the number: `config/free-tier-budget.json` is
+ * where the project records that the API allows 10,000 units a day and that we hold ourselves to
+ * 8,000. On 2026-12-22 this script carried its own default of 9,000 while the registry said 8,000,
+ * and the script won because the script is the thing that runs - one number, two files, disagreeing.
+ * A default that reads the registry cannot drift from it.
+ *
+ * A missing or unreadable entry is a stop, not a fallback. A quota ceiling nobody chose is how a
+ * pass spends more than the project decided it would.
+ */
+function dailyQuotaCeiling(): number {
+  const service = freeTierRegistry.services.find((entry) => entry.id === "youtube-quota-units");
+  if (!service) {
+    throw new Error(
+      'config/free-tier-budget.json has no "youtube-quota-units" entry, so this run has no ceiling it can justify. ' +
+        "Add the entry rather than passing a number the script would have to trust.",
+    );
+  }
+  const ceiling = effectiveLimit(service);
+  if (!Number.isFinite(ceiling) || ceiling <= 0) {
+    throw new Error(
+      `config/free-tier-budget.json gives "youtube-quota-units" a ceiling of ${String(ceiling)}, which is not a usable budget.`,
+    );
+  }
+  return ceiling;
+}
+
+/**
+ * What this run may spend: the operator's remaining allowance for the day, inside the registry ceiling.
+ *
+ * REPAIR_LINK_QUOTA_UNITS is what is LEFT of today, not the day's ceiling - the job cannot see what
+ * earlier runs spent. Leaving it unset spends the registry ceiling, which is the most a first run of
+ * the day can honestly claim. Asking for more than the ceiling is refused rather than quietly
+ * trimmed: an operator asking for 9,000 when the project has capped itself at 8,000 is asking to
+ * exceed a decision, and that should be a stop with both numbers in the message.
+ */
+function quotaBudgetForRun(): number {
+  const ceiling = dailyQuotaCeiling();
+  const requested = (process.env.REPAIR_LINK_QUOTA_UNITS ?? "").trim();
+  if (requested === "") return ceiling;
+  const budget = Number(requested);
+  if (!Number.isFinite(budget) || budget < UPDATE_QUOTA_UNITS) {
+    throw new Error(
+      `REPAIR_LINK_QUOTA_UNITS=${requested} is not a budget: it must be a number of at least ${UPDATE_QUOTA_UNITS} units (one description edit).`,
+    );
+  }
+  if (budget > ceiling) {
+    throw new Error(
+      `REPAIR_LINK_QUOTA_UNITS=${budget} is above the ceiling this project set for itself: ${ceiling} units a day ` +
+        '(config/free-tier-budget.json, "youtube-quota-units"). Pass what is LEFT of today, not more than a day allows.',
+    );
+  }
+  return budget;
+}
 
 function bounded(name: string, fallback: number, min: number, max: number) {
   // An unset variable must fall back, not read as zero: Number("") is 0, which
@@ -310,7 +368,7 @@ async function main(): Promise<Summary> {
     );
   }
   const dryRun = mode === "dry";
-  const quotaBudget = bounded("REPAIR_LINK_QUOTA_UNITS", 9_000, UPDATE_QUOTA_UNITS, 10_000);
+  const quotaBudget = quotaBudgetForRun();
   const pendingUploads = await queuedUploadRows();
   const reserve = reserveForUploads(pendingUploads, new Date());
   const reservedForUploads = reserve.reservedForUploads;

@@ -17,10 +17,15 @@ on:
         type: choice
         options: [dry, live]
       quota_units:
-        description: "YouTube quota units THIS run may spend (50 per description edit, max 10000)"
-        required: true
+        # Empty on purpose. The script reads the project's own ceiling from config/free-tier-budget.json
+        # (8,000 units a day) and refuses a request above it. A default here was a second copy of that
+        # number, and on 2026-12-22 the two disagreed - the workflow said 9,000, the registry said
+        # 8,000 - with the copy winning because it is the one that ran. Pass what is LEFT of today,
+        # not the day's ceiling: the job cannot see what earlier runs spent.
+        description: "Units THIS run may spend, at most the registry ceiling (50 per description edit). Leave empty to spend the registry ceiling."
+        required: false
         type: string
-        default: "9000"
+        default: ""
       confirmation:
         description: "Type REPAIR_CHANNEL_LINKS to authorize rewriting published descriptions"
         required: false
