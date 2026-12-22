@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {
   applyAutomatedVideoTemplateBinding,
   selectAutomatedVideoTemplate,
+  templatePinVerdict,
   type VideoTemplateCandidateInput,
   type VideoTemplateUsage,
 } from "../../src/features/videos/services/video-template-selection";
@@ -164,4 +165,15 @@ for (const category of ["hadith", "dua", "quran", "adhkar"]) {
     }
   }
 }
+// The types screen offers exactly the templates automation accepts, from this one function. A control that
+// offers a choice the worker silently ignores is worse than no control.
+assert.equal(templatePinVerdict("paper", "general").pinnable, true, "a bright general background is pinnable");
+assert.equal(templatePinVerdict("calm", "general").pinnable, false, "a near-black background is not pinnable");
+assert.match(String(templatePinVerdict("calm", "general").reasonAr), /السواد/);
+assert.equal(templatePinVerdict("layl", "general").pinnable, false, "a background excluded from automation is not pinnable");
+assert.match(String(templatePinVerdict("layl", "general").reasonAr), /مستبعدة/);
+assert.equal(templatePinVerdict("kids-garden", "general").pinnable, false, "a kids background is not pinnable for a general type");
+assert.equal(templatePinVerdict("kids-garden", "kids").pinnable, true, "a kids background is pinnable for a kids type");
+assert.equal(templatePinVerdict("", "general").pinnable, false, "an unknown background is never pinnable");
+
 console.log("✅ Automated template selection is deterministic, audience-safe, balanced, and pins immutable Studio versions.");

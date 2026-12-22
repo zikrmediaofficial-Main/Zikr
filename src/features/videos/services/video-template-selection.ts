@@ -1,6 +1,7 @@
 import {
   isVideoTemplateAssetAllowedForAudience,
   parseVideoTemplateConfig,
+  type VideoTemplateAsset,
   type VideoTemplateAudience,
   type VideoTemplateConfig,
 } from "./template-config";
@@ -99,6 +100,31 @@ const TIER_WEIGHT = 300;
 const CATEGORY_USE_WEIGHT = 400;
 const GLOBAL_USE_WEIGHT = 10;
 
+/**
+ * Whether automation may use a background at all, and why not when it may not.
+ *
+ * One definition, used by the ranking and by the types screen, so the screen cannot offer a template the
+ * worker will refuse. The screen showed every row of `video_templates`, including the ones excluded here,
+ * and pinning one did nothing at all - the most confusing answer a control can give.
+ */
+export type TemplatePinVerdict = { pinnable: boolean; reasonAr: string | null };
+
+export function templatePinVerdict(assetKey: string, audience: VideoTemplateAudience): TemplatePinVerdict {
+  if (!isVideoTemplateAssetAllowedForAudience(assetKey as VideoTemplateAsset, audience)) {
+    return {
+      pinnable: false,
+      reasonAr: audience === "kids" ? "خلفية غير مسموحة لقسم الأطفال" : "خلفية غير مسموحة للقسم العام",
+    };
+  }
+  if (EXCLUDED_FROM_AUTOMATION.has(assetKey)) {
+    return { pinnable: false, reasonAr: "مستبعدة من التوليد الآلي" };
+  }
+  if (isNearBlackVideoAsset(assetKey)) {
+    return { pinnable: false, reasonAr: "خلفية شديدة السواد - تحت حد الإطار" };
+  }
+  return { pinnable: true, reasonAr: null };
+}
+
 const KIDS_CATEGORY_PREFERENCES = [
   "kids-adventure",
   "kids-nature",
@@ -174,11 +200,10 @@ export function selectAutomatedVideoTemplate(
     ) return [];
 
     const config = parseVideoTemplateConfig(candidate.config);
-    if (!config || !isVideoTemplateAssetAllowedForAudience(config.assetKey, candidate.audience)) return [];
-    if (EXCLUDED_FROM_AUTOMATION.has(config.assetKey)) return [];
-    // Near-black backgrounds render under the P08 near-black frame threshold, so
-    // automated videos are never pinned to one. Operator pins still work.
-    if (isNearBlackVideoAsset(config.assetKey)) return [];
+    if (!config) return [];
+    // Audience, exclusion and near-black are the same three checks the types screen uses to say which
+    // templates a type can pin, so a template the screen offers is exactly one this will accept.
+    if (!templatePinVerdict(config.assetKey, candidate.audience).pinnable) return [];
 
     const categoryCount = categoryUsage.get(candidate.templateId) ?? 0;
     const globalCount = totalUsage.get(candidate.templateId) ?? 0;
