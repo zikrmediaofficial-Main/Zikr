@@ -1100,8 +1100,42 @@
       1280
     ]
   },
+  "/video/shows/characters/rajab/rajab-blink-closed.png": {
+    "height": 452,
+    "width": 386,
+    "widths": [
+      320
+    ]
+  },
+  "/video/shows/characters/rajab/rajab-blink-half.png": {
+    "height": 452,
+    "width": 386,
+    "widths": [
+      320
+    ]
+  },
+  "/video/shows/characters/rajab/rajab-blink-open.png": {
+    "height": 452,
+    "width": 386,
+    "widths": [
+      320
+    ]
+  },
   "/video/shows/characters/rajab/rajab-blink-turn.png": {
     "height": 940,
+    "width": 1672,
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ]
+  },
+  "/video/shows/characters/rajab/rajab-blink.png": {
+    "height": 420,
     "width": 1672,
     "widths": [
       320,
@@ -1136,6 +1170,32 @@
       828,
       1080,
       1280
+    ]
+  },
+  "/video/shows/characters/rajab/rajab-eye-patch-closed.png": {
+    "height": 452,
+    "width": 386,
+    "widths": [
+      320
+    ]
+  },
+  "/video/shows/characters/rajab/rajab-eye-patch-half.png": {
+    "height": 452,
+    "width": 386,
+    "widths": [
+      320
+    ]
+  },
+  "/video/shows/characters/rajab/rajab-eyepatches.png": {
+    "height": 452,
+    "width": 1178,
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080
     ]
   },
   "/video/shows/characters/rajab/rajab-mouths-eight-legacy.png": {
@@ -1190,6 +1250,19 @@
       1280
     ]
   },
+  "/video/shows/characters/rajab/rajab-turn.png": {
+    "height": 427,
+    "width": 1672,
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ]
+  },
   "/video/shows/characters/rajab/rajab-turnaround.png": {
     "height": 941,
     "width": 1672,
@@ -1201,6 +1274,27 @@
       828,
       1080,
       1280
+    ]
+  },
+  "/video/shows/characters/ruwad/ruwad-blink-closed.png": {
+    "height": 416,
+    "width": 386,
+    "widths": [
+      320
+    ]
+  },
+  "/video/shows/characters/ruwad/ruwad-blink-half.png": {
+    "height": 416,
+    "width": 386,
+    "widths": [
+      320
+    ]
+  },
+  "/video/shows/characters/ruwad/ruwad-blink-open.png": {
+    "height": 416,
+    "width": 386,
+    "widths": [
+      320
     ]
   },
   "/video/shows/characters/ruwad/ruwad-blink-turn.png": {
@@ -1218,6 +1312,19 @@
   },
   "/video/shows/characters/ruwad/ruwad-blink-two.png": {
     "height": 941,
+    "width": 1672,
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ]
+  },
+  "/video/shows/characters/ruwad/ruwad-blink.png": {
+    "height": 384,
     "width": 1672,
     "widths": [
       320,
@@ -1253,6 +1360,32 @@
       828,
       1080,
       1280
+    ]
+  },
+  "/video/shows/characters/ruwad/ruwad-eye-patch-closed.png": {
+    "height": 416,
+    "width": 386,
+    "widths": [
+      320
+    ]
+  },
+  "/video/shows/characters/ruwad/ruwad-eye-patch-half.png": {
+    "height": 416,
+    "width": 386,
+    "widths": [
+      320
+    ]
+  },
+  "/video/shows/characters/ruwad/ruwad-eyepatches.png": {
+    "height": 416,
+    "width": 1178,
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080
     ]
   },
   "/video/shows/characters/ruwad/ruwad-mouths-two.png": {
@@ -1322,6 +1455,19 @@
   },
   "/video/shows/characters/ruwad/ruwad-turn-two.png": {
     "height": 941,
+    "width": 1672,
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ]
+  },
+  "/video/shows/characters/ruwad/ruwad-turn.png": {
+    "height": 411,
     "width": 1672,
     "widths": [
       320,
@@ -1425,8 +1571,42 @@
       1920
     ]
   },
+  "/video/shows/characters/yasin/yasin-blink-closed.png": {
+    "height": 464,
+    "width": 359,
+    "widths": [
+      320
+    ]
+  },
+  "/video/shows/characters/yasin/yasin-blink-half.png": {
+    "height": 464,
+    "width": 359,
+    "widths": [
+      320
+    ]
+  },
+  "/video/shows/characters/yasin/yasin-blink-open.png": {
+    "height": 464,
+    "width": 359,
+    "widths": [
+      320
+    ]
+  },
   "/video/shows/characters/yasin/yasin-blink-turn.png": {
     "height": 941,
+    "width": 1672,
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ]
+  },
+  "/video/shows/characters/yasin/yasin-blink.png": {
+    "height": 432,
     "width": 1672,
     "widths": [
       320,
@@ -1461,6 +1641,32 @@
       828,
       1080,
       1280
+    ]
+  },
+  "/video/shows/characters/yasin/yasin-eye-patch-closed.png": {
+    "height": 464,
+    "width": 359,
+    "widths": [
+      320
+    ]
+  },
+  "/video/shows/characters/yasin/yasin-eye-patch-half.png": {
+    "height": 464,
+    "width": 359,
+    "widths": [
+      320
+    ]
+  },
+  "/video/shows/characters/yasin/yasin-eyepatches.png": {
+    "height": 464,
+    "width": 1097,
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080
     ]
   },
   "/video/shows/characters/yasin/yasin-mouths-eight-legacy.png": {
@@ -1518,6 +1724,19 @@
   "/video/shows/characters/yasin/yasin-sheet-1400.jpg": {
     "height": 6742,
     "width": 1400,
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ]
+  },
+  "/video/shows/characters/yasin/yasin-turn.png": {
+    "height": 436,
+    "width": 1672,
     "widths": [
       320,
       390,

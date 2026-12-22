@@ -1,0 +1,11 @@
+{
+  "_doc": "Which cell in each character's blink row holds which state. Verified by eye; the generator refuses a sheet with no entry, an entry whose cell count does not match the row, and an index the row does not contain.",
+  "yasin":    {"cells": 5, "open": 0, "half": 2, "closed": 1, "extras": [3, 4]},
+  "hasan":    {"cells": 5, "open": 0, "half": 1, "closed": 2, "extras": [3, 4]},
+  "omkhalil": {"cells": 5, "open": 4, "half": 1, "closed": 3, "extras": [0, 2]},
+  "rajab":    {"cells": 5, "open": 4, "half": 1, "closed": 3, "extras": [0, 2]},
+  "ruwad":    {"cells": 5, "open": 0, "half": 1, "closed": 3, "extras": [2, 4], "note": "from measurement, not yet checked by eye"},
+  "fathi":    {"cells": 5, "open": 0, "half": null, "closed": null, "extras": [1, 2, 3, 4], "note": "NO closed state in this row - needs redraw"},
+  "nour":     {"cells": 5, "open": 0, "half": 1, "closed": 2, "extras": [3, 4], "note": "no turn row in this file"},
+  "seif":     {"cells": 5, "open": 0, "half": 1, "closed": 2, "extras": [3, 4], "note": "figures touch; no turn row"}
+}
