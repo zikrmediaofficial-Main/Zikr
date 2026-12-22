@@ -179,6 +179,34 @@ const nextConfig: NextConfig = {
         },
       ],
     })),
+    // A kids detail page that cannot read its row still has to answer something the edge can keep.
+    //
+    // Measured 2026-12-22 18:29: /videos, /stories and /quran/1/1 answered 503 with no cache entry
+    // at all while /, /quran, /library, /kids and /hadith/<book>/<n> answered 200 with
+    // cf-cache-status HIT. Every uncached request re-invokes a Worker that cannot render, so an
+    // uncached failure is a permanent one - and the detail pages that fail are exactly the ones
+    // that fall through to the Worker every time. A 5xx is never cached; the unavailable card the
+    // detail layout now renders is a 200, and this is the header that lets the edge hold it.
+    //
+    // The window is deliberately short. The card is a statement about the outage, not about the
+    // item, so it must not outlive the outage: a minute of freshness with five minutes of
+    // stale-while-revalidate means a burst during an outage is served from the edge instead of
+    // from a Worker that will fail, and the first request after the database returns replaces it
+    // within the minute. Do not "tidy" this to no-store: an uncacheable answer here is the defect
+    // this rule exists to fix.
+    {
+      source: '/kids/:slug',
+      headers: [
+        { key: 'Cache-Control', value: 'public, s-maxage=60, max-age=0, stale-while-revalidate=300' },
+      ],
+    },
+    // The one-segment kids screens that are not content pages keep the private answer: they render
+    // per-child state, and a shared cache must never hold them. Listed rather than pattern-matched
+    // so a new screen under /kids has to be added here on purpose.
+    ...['games', 'videos', 'audio', 'adventures', 'achievements', 'progress', 'parent-dashboard', 'puzzle'].map((section) => ({
+      source: `/kids/${section}`,
+      headers: [{ key: 'Cache-Control', value: 'private, no-store' }],
+    })),
   ],
   rewrites: async () => [
     { source: '/sitemap-content/:id.xml', destination: '/sitemap-content/:id' },
