@@ -1,3 +1,5 @@
+import { isWorkerRuntime, readTableMirrorBody } from "@/lib/content-read-cache-d1";
+import { ServiceError } from "@/lib/types/common";
 import "server-only";
 
 import { isSupabaseConfigured, supabaseServerContentRequest } from "@/lib/supabase/server";
@@ -92,14 +94,24 @@ async function readVideos(
 
   query += `&limit=${Math.min(100, safeLimit * 2)}`;
 
-  const rows = await supabaseServerContentRequest<Array<Record<string, unknown>>>(
+  let rows = await supabaseServerContentRequest<Array<Record<string, unknown>>>(
     query,
     options?.cacheable ? PUBLIC_VIDEO_CACHE : undefined
   ).catch(error => {
     console.error("[content] Failed to fetch videos:", error);
     status.failed = true;
-    return [];
+    return [] as Array<Record<string, unknown>>;
   });
+
+  // The database did not answer. The table mirror holds the last body that did, and a listing is
+  // exactly what it can still serve: the same rows, filtered by the same rules below.
+  if (status.failed) {
+    const mirrored = await mirrorVideoRows();
+    if (mirrored && mirrored.length) {
+      console.warn(`[videos] listing served from the D1 table mirror: ${mirrored.length} rows, the database did not answer`);
+      rows = mirrored;
+    }
+  }
 
   const renderableRows = rows.filter((row) =>
     !isSiteHiddenVideoMetadata(row.metadata) &&
@@ -208,18 +220,96 @@ export async function getPublishedVideoSlugs(): Promise<{ slug: string }[]> {
     .map((row) => ({ slug: row.slug.trim() }));
 }
 
+
+/**
+ * The last good body of the videos table, or null when the mirror has none.
+ *
+ * The read cache is keyed on the full path including the query, so a hub listing and a by-slug
+ * detail read are different keys and neither can answer the other. On 2026-12-22 the gateway
+ * answered 402 to every read, the hub's body was the only copy left, and every film's detail page
+ * told a visitor the film does not exist. The table mirror is that copy, addressable by table.
+ */
+
+/** A videos row as the app knows a film. One shape, whether it came from the database or the mirror. */
+function mapVideoRow(r: Record<string, unknown>): Video {
+  return {
+    id: r.id as string,
+    title: r.title as string,
+    slug: r.slug as string,
+    description: r.description as string | undefined,
+    youtubeId: resolveVideoYoutubeId(r) ?? undefined,
+    thumbnailUrl: resolveVideoThumbnail(r, defaultOgImage),
+    duration: (r.duration as number) || undefined,
+    views: (r.views as number) || 0,
+    published: r.published as boolean,
+    categoryId: r.category_id as string | undefined,
+    metadata: r.metadata as Record<string, unknown> | undefined,
+    createdAt: r.created_at as string,
+  };
+}
+
+async function mirrorVideoRows(): Promise<Array<Record<string, unknown>> | null> {
+  const body = await readTableMirrorBody(await workerEnvForMirror(), "/rest/v1/videos").catch(() => null);
+  if (!body) return null;
+  try {
+    const parsed = JSON.parse(body);
+    return Array.isArray(parsed) ? (parsed as Array<Record<string, unknown>>) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function workerEnvForMirror(): Promise<Record<string, unknown> | null> {
+  // Only in the Worker: getCloudflareContext outside it starts a local workerd instance with its
+  // own SQLite state, which is what made a build collide with itself on 2026-12-13.
+  if (!isWorkerRuntime()) return null;
+  try {
+    const { getCloudflareContext } = await import("@opennextjs/cloudflare");
+    const { env } = await getCloudflareContext({ async: true });
+    return env as unknown as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
 export async function getVideoBySlug(slug: string): Promise<Video | null> {
   const safeSlug = encodeURIComponent(slug?.trim() ?? '');
   if (!safeSlug) return null;
   if (!isSupabaseConfigured()) return FALLBACK_VIDEOS.find((video) => video.slug === slug.trim()) ?? null;
 
+  let readFailed = false;
   const rows = await supabaseServerContentRequest<Array<Record<string, unknown>>>(
     `/rest/v1/videos?select=*&slug=eq.${safeSlug}&published=eq.true&or=(metadata->>audience.is.null,metadata->>audience.eq.general)&limit=1`,
     { timeoutMs: 5000, retries: 1, cache: "no-store" },
   ).catch(error => {
     console.error("[content] Failed to fetch video by slug:", error);
-    return [];
+    readFailed = true;
+    return [] as Array<Record<string, unknown>>;
   });
+
+  // A FAILED READ IS NOT A MISSING FILM.
+  //
+  // Until 2026-12-22 both arrived here as an empty array, and the page answered 404 for an outage -
+  // so every published film on the site was 404 for a visitor while the gateway answered 402. The
+  // mirror holds the last good body of the table; a row in it is the film, and its absence there
+  // is the only thing that means "no such film" while the database is closed.
+  if (readFailed) {
+    const mirrored = await mirrorVideoRows();
+    if (mirrored) {
+      const match = mirrored.find((row) => String(row.slug ?? "") === slug.trim());
+      if (!match) return null;
+      if (isSiteHiddenVideoMetadata(match.metadata)) return null;
+      if (!isGeneralAudienceVideoMetadata(match.metadata)) return null;
+      if (!isPubliclyRenderableVideo(match)) return null;
+      console.warn(`[videos] served /videos/${slug} from the D1 table mirror: the database did not answer`);
+      return mapVideoRow(match);
+    }
+    throw new ServiceError(
+      "This film could not be loaded right now. Please try again shortly.",
+      "VIDEO_UNAVAILABLE",
+      503,
+    );
+  }
 
   if (rows.length && isSiteHiddenVideoMetadata(rows[0].metadata)) return null;
 
@@ -237,17 +327,7 @@ export async function getVideoBySlug(slug: string): Promise<Video | null> {
   const r = rows[0];
 
   return {
-    id: r.id as string,
-    title: r.title as string,
-    slug: r.slug as string,
-    description: r.description as string | undefined,
-    youtubeId: resolveVideoYoutubeId(r) ?? undefined,
-    thumbnailUrl: resolveVideoThumbnail(r, defaultOgImage),
-    duration: (r.duration as number) || undefined,
-    views: (r.views as number) || 0,
-    published: r.published as boolean,
-    categoryId: r.category_id as string | undefined,
-    metadata: r.metadata as Record<string, unknown> | undefined,
+    ...mapVideoRow(r),
     createdAt: r.created_at as string,
   };
 }
