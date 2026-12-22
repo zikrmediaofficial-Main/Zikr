@@ -85,3 +85,22 @@ The rule: **a response that reports a failure must not be storable.** `worker.ts
 200 that carries `data-zikr-unavailable`, which the failure branch renders; the response handed to the
 reader still streams, and only the copy that was going to be stored pays for the read. A failure should
 be cheap and self-correcting, not sticky - the next request tries again instead of inheriting a verdict.
+
+## A positional assertion must fail when you rename the thing it watches
+
+2026-12-22: a test asserting that the deploy's cache steps sit above the step that needs the origin
+passed three times in a row while being unable to tell those steps apart.
+
+- It searched the whole workflow file, so a step in another job could have answered for the deploy
+  job's step.
+- It matched a prefix. `Deploy` is a prefix of `Deploy the admin worker`, so the assertion about
+  `Deploy` was reading the position of a different step and passing on it.
+- A renamed step would have been a silent zero matches, and a positional check that finds nothing is
+  usually written to pass.
+
+Each of the three is the same defect the note above describes: a passing output indistinguishable from
+a failing one. It was caught by trying to break the test rather than by running it.
+
+A positional assertion must match a whole line, be scoped to the job it is about, refuse duplicate
+names, and fail by naming the step it could not find. The proof that it works is not that it passes on
+the real file; it is that it fails when you rename the thing it is watching.
