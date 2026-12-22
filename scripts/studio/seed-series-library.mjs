@@ -42,6 +42,88 @@ const CHARACTER_SLUGS = {
   "مصطفى": "mostafa", "ليل": "layl",
 };
 
+// Where a drawn character's blocks live, and which file is which kind.
+//
+// The character lane draws into public/video/shows/characters/<dir>/, and the directory name is not
+// the Arabic name and not the library slug either: ياسين is yasin on disk and yaseen in the library.
+// This map is the one place that correspondence is written down.
+//
+// A block whose file is not there gets no row at all. Absent is not the same as missing: no row means
+// "nobody recorded this", a row with state 'missing' means "we looked and it is not drawn". Writing
+// 'missing' from a guess would make every undrawn character look drawn-and-broken.
+const DRAWN_SHEETS = {
+  "ياسين": "yasin",
+  "عم فتحي": "fathi",
+  "عم رجب": "rajab",
+  "حسن": "hasan",
+  "الرواد": "ruwad",
+  "نور": "nour",
+  "سيف": "seif",
+  "أم خليل": "omkhalil",
+  "ستي زينب": "zeynab",
+  "عم سالم": "salem",
+  "حمادة": "hamada",
+  "مصطفى": "mostafa",
+  "ليل": "layl",
+  "هدى": "huda",
+};
+
+// kind in studio_character_assets -> the suffix the character lane gives that block's file.
+// blink and head_turn are one sheet: a row of five blink frames and a second row of three head turns.
+const SHEET_KINDS = [
+  ["turnaround", "turnaround"],
+  ["expressions", "expressions"],
+  ["poses", "poses"],
+  ["speech_shapes", "mouths"],
+  ["blink", "blink-turn"],
+  ["head_turn", "blink-turn"],
+];
+
+function sheetAssetStatements() {
+  const lines = [];
+  let characters = 0;
+
+  // A directory nobody mapped is a character that will never be recorded, and it would look exactly
+  // like a character that was never drawn. Say so in the output instead of skipping it in silence.
+  const root = path.join(process.cwd(), "public", "video", "shows", "characters");
+  if (fs.existsSync(root)) {
+    const known = new Set(Object.values(DRAWN_SHEETS));
+    for (const dir of fs.readdirSync(root)) {
+      if (known.has(dir)) continue;
+      if (!fs.statSync(path.join(root, dir)).isDirectory()) continue;
+      lines.push(`-- NOTE: ${dir} has blocks on disk but no entry in DRAWN_SHEETS, so it is not recorded.`);
+    }
+  }
+  for (const [nameAr, dir] of Object.entries(DRAWN_SHEETS)) {
+    const charDir = path.join(process.cwd(), "public", "video", "shows", "characters", dir);
+    // No directory at all means nobody has drawn this character yet: no rows, so the library reads
+    // "no record". A directory that exists is a character somebody started, and there the six blocks
+    // are a fact we can check - present or missing. Writing only the blocks that exist would have
+    // been worse than writing none: a character with one sheet would read complete 1 of 1, and the
+    // view calls that ready.
+    if (!fs.existsSync(charDir)) continue;
+    let recorded = 0;
+    for (const [kind, suffix] of SHEET_KINDS) {
+      const rel = `public/video/shows/characters/${dir}/${dir}-${suffix}.png`;
+      const present = fs.existsSync(path.join(process.cwd(), rel));
+      if (present) recorded += 1;
+      lines.push(
+        "INSERT INTO public.studio_character_assets (character_id, kind, state, asset_url, note)\n" +
+          `SELECT c.id, ${quote(kind)}, ${present ? "'present'" : "'missing'"}, ` +
+          `${present ? quote(`/video/shows/characters/${dir}/${dir}-${suffix}.png`) : "NULL"}, ` +
+          `${quote(present ? "recorded from the file in the repository" : "checked: the block is not drawn")}\n` +
+          `FROM public.studio_characters c WHERE c.name_ar = ${quote(nameAr)}\n` +
+          "ON CONFLICT (character_id, kind) DO NOTHING;",
+      );
+    }
+    characters += 1;
+    if (recorded < SHEET_KINDS.length) {
+      lines.push(`-- NOTE: ${dir} is drawn ${recorded} of ${SHEET_KINDS.length} blocks, so it reads incomplete on purpose.`);
+    }
+  }
+  return { lines, characters };
+}
+
 function parseFile(file) {
   const raw = fs.readFileSync(file, "utf8");
   const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/u.exec(raw);
@@ -102,7 +184,20 @@ if (process.argv.includes("--sql")) {
   // discards whatever is still buffered. With one series the buffer held; with nine it did not, and
   // the file ended mid-statement. A truncated script under ON_ERROR_STOP fails the whole run, which
   // is the loud way to lose, but it is still a way to lose - so the bytes go out before the exit.
-  const out = ["BEGIN;", ...selected.map((entry) => sqlForEntry(entry) + "\n"), "COMMIT;", ""].join("\n");
+  // Readiness is a view over these rows, so a character with no row reads as present 0, required 0,
+  // complete false - which is what the library showed for eighteen characters whose sheets were
+  // already drawn. Recording the blocks that are on disk is what turns that into a fact.
+  const assets = sheetAssetStatements();
+  // `--assets` prints only the readiness rows, so the blocks can be recorded without touching a
+  // single series: the character lane draws, the next run says so, and nothing else moves.
+  const onlyAssets = process.argv.includes("--assets");
+  const out = [
+    "BEGIN;",
+    ...(onlyAssets ? [] : selected.map((entry) => sqlForEntry(entry) + "\n")),
+    ...assets.lines,
+    "COMMIT;",
+    "",
+  ].join("\n");
   fs.writeSync(1, out);
   process.exit(0);
 }
