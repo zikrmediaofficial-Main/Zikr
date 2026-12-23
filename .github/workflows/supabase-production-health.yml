@@ -153,8 +153,6 @@ jobs:
     timeout-minutes: 10
     env:
       SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
-      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-      GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       # Deliberate, not a ratchet. 41 was the count on 13 December after three manual rediscoveries.
       # A number above this is the publishing pipeline, not a single draft.
@@ -170,6 +168,9 @@ jobs:
 
       - name: Published articles without an English body
         if: github.event_name != 'push' && github.event.schedule != '52 4 * * 1'
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -uo pipefail
           title="Published articles without an English body"
@@ -221,6 +222,8 @@ jobs:
       - name: The search fold answers the same for both spellings
         id: hamza
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event.schedule == '52 4 * * 1'
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
           set -uo pipefail
           if [ -z "${SUPABASE_SERVICE_ROLE_KEY:-}" ]; then
@@ -233,6 +236,8 @@ jobs:
       # nobody opens the Actions tab for is the silent failure this file exists to refuse.
       - name: Open an issue when the search fold regresses
         if: failure() && steps.hamza.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
           title="Arabic search fold regressed"
