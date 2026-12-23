@@ -293,7 +293,13 @@ jobs:
             # Every literal the file's check lists must appear in the definition the catalog holds.
             # That is what makes this a proof that the file applied rather than that some constraint
             # with the right name exists.
-            literals=$(grep -hoE "check \(.*\)" "$MIGRATION" | grep -oE "'[^']+'" | tr -d "'" | sort -u || true)
+            # -i, matching every sibling grep in this file: a migration written in uppercase SQL
+            # was invisible to this line, and the failure was silent rather than loud - `literals`
+            # came back empty, the `if [ -n "$literals" ]` guard below skipped the whole check, and
+            # the step reported success having proved nothing. 52 migrations in the repository write
+            # CHECK in capitals, so this was most of the check's surface. A proof that quietly
+            # measures nothing is the defect this file exists to catch elsewhere.
+            literals=$(grep -hoiE "check \(.*\)" "$MIGRATION" | grep -oE "'[^']+'" | tr -d "'" | sort -u || true)
             if [ -n "$literals" ]; then
               for lit in $literals; do
                 echo "$out" | grep -q "$lit" || { echo "ASSERT FAILED: the definition does not allow '$lit'"; exit 1; }
