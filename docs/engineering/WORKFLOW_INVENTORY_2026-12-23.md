@@ -58,6 +58,30 @@ The only manually disabled workflow found by reading the state endpoint for ever
 
 This topology is not proof that duplicate work is occurring. The intended design may be a fallback for dropped GitHub schedule events. To close the issue, correlate recent runs by event, verify per-slot keys/concurrency, and inspect provider-side effects. Tracing must include Cloudflare Worker Cron configuration and its own last executions, GitHub run history, and the workload's idempotency implementation. See [issue #2006](https://github.com/zikrmediaofficial-Main/Zikr/issues/2006).
 
+## Scheduler fallback evidence from production runs
+
+The publish-slot scheduler is explicitly designed with two layers: Cloudflare Cron sends the frequent ten-minute primary dispatch, while the native GitHub `7 * * * *` schedule is documented as an hourly fallback if the Worker or its dispatch token is unavailable.
+
+On 2026-12-23 the following two completed run records were inspected:
+- Native schedule: run `51422430146`, event `schedule`, created `19:45:19Z`.
+- Cloudflare-dispatched fallback/primary tick: run `51423431755`, event `workflow_dispatch`, created `19:50:25Z`, run title marked `cron-worker`.
+
+The job logs show the two executions were serialized by the shared concurrency group and each evaluated the slots, reporting `0 due` at Cairo local times 21:46 and 21:51. A read-only query found no dispatch rows in the corresponding 19:35–20:00 UTC window. No generation workflow was dispatched by these two evaluations.
+
+The live database confirms layered uniqueness:
+- `video_publish_slot_dispatches_slot_id_slot_date_key` uniquely constrains `(slot_id, slot_date)`.
+- `video_generation_requests_slot_day_unique` uniquely constrains `(publish_slot_id, Cairo day of created_at)` for rows with a slot ID.
+
+This is evidence of two nearby scheduler evaluations, not duplicate generation or publication. The native schedule appeared later than its nominal minute, while the Worker continued its normal ten-minute tick. Keep the fallback until additional run windows and stopped-Worker behavior have been measured; do not remove it based on this single example. The evidence and remaining work are tracked in [issue #2006](https://github.com/zikrmediaofficial-Main/Zikr/issues/2006).
+
+## Monitoring failures separated by root cause
+
+Two failed scheduled monitors were inspected and are tracked independently:
+- `repo-health.yml` run `51417099775` failed with `actionsRuns.map is not a function`, a GitHub API response-shape handling defect: [issue #2009](https://github.com/zikrmediaofficial-Main/Zikr/issues/2009).
+- The `beat` job in Supabase Production Health run `51421676704` failed because the GitHub API returned 404 for branch `ops/heartbeat`: [issue #2010](https://github.com/zikrmediaofficial-Main/Zikr/issues/2010).
+
+These failures are separate from Supabase Data API HTTP 402. The health job's own probes failed due `exceed_egress_quota` and are recorded in [issue #2004](https://github.com/zikrmediaofficial-Main/Zikr/issues/2004).
+
 ## Other notable state and documentation discrepancy
 
 The file `docs/PAUSED_SCHEDULED_WORKFLOWS_2026-12-18.md` says every repository workflow was restored and active on 2026-12-18. The current API state read on 2026-12-23 shows that this no longer holds for `postdeploy-load-check.yml`. The dated incident record remains valid as historical evidence; it must not be used as a current state guarantee.
