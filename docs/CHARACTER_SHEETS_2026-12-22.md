@@ -186,3 +186,23 @@
 ## عيب معروف — الحد المنقّط على الشال
 
 في بعض حالات وش ليل، الحد الخارجي للشال فيه خط منقّط رفيع من القص. مش بيلمس الرأس ولا منطقة الماسك، ومش بيتشاف في فريم ٧٢٠ على ٢٤ فريم/ثانية. اتقرر نسايبه: أي محاولة تنضيفه بتفتح القص من تاني، وده أسوأ من خط منقّط. مكتوب هنا عشان يفضل حاجة معروفة مش لغز.
+
+
+## A name is not an identity (22 December, late)
+
+Two rigs in `src/features/videos/services/kids-video-production.ts` are called مريم and سلمى, and neither
+is a child of فريق الصف:
+
+- `mariam` is `garden-friends:mariam:v1`, role "صديقة تلاحظ وتعتني بالطبيعة", palette outfit #6A9B68.
+- `salma` is `little-good-steps:salma:v1`, role "صديقة مبادرة", palette outfit #628B9F.
+
+فريق الصف's مريم wears an olive cardigan and carries a notebook; فريق الصف's سلمى wears a purple
+pinafore over a yellow tee and carries a satchel. Different series, different continuity keys, different
+designs. The green cardigan on the rig and the green cardigan on the sheet are two Egyptian schoolgirls
+in green, not one character.
+
+So: never resolve a character by its Arabic first name. Resolve it by `continuityKey`, or by the series
+id plus the character id. A rig is also not a state set - it declares a palette of five colours and six
+body poses (`idle, curious, thinking, listening, helping, celebrating`), with one fixed face, no
+expressions, no speech shapes, no blink, no head turn, no turnaround. The kids pipeline renders a rig
+per pose and overlays it on a scene SVG; it does not animate a face.
