@@ -22,6 +22,10 @@ process.env.DISPATCH_VISIBILITY_DELAY_MS = "0";
 process.env.GH_TOKEN = "test-token";
 process.env.PUBLISH_LOG = logPath;
 process.env.PUBLISHER_WORKFLOW = "publish-social.yml";
+// The already-reported check compares the previous publisher run's head_sha against the current
+// run's GITHUB_SHA. Without this the test inherits whatever the runner exported, and the
+// comparison silently depends on the environment the gate happens to run in.
+process.env.GITHUB_SHA = "d".repeat(40);
 delete process.env.DRY_RUN;
 delete process.env.GITHUB_STEP_SUMMARY;
 
