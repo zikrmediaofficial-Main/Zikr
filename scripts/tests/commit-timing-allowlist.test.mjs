@@ -17,6 +17,7 @@ import { join, resolve } from "node:path";
 const script = resolve("scripts/quran/commit-timing-allowlist.mjs");
 const ALLOWLIST = "src/quran/allowlist.json";
 const MANIFEST = "public/offline-content/v1/quran_audio.json";
+const PUSH_BRANCH = "automation/timing-allowlist-test";
 
 const sh = (cwd, ...argv) => execFileSync("git", argv, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 
@@ -57,7 +58,7 @@ function world() {
 
 function run(w) {
   try {
-    const out = execFileSync(process.execPath, [script, "--allowlist", ALLOWLIST, "--input", MANIFEST, "--input", "scripts/quran/commit-timing-allowlist.mjs"], {
+    const out = execFileSync(process.execPath, [script, "--allowlist", ALLOWLIST, "--input", MANIFEST, "--input", "scripts/quran/commit-timing-allowlist.mjs", "--push-branch", PUSH_BRANCH], {
       cwd: w.a,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
@@ -75,6 +76,11 @@ function run(w) {
 }
 
 const allowlistOnMain = (w) => sh(w.root, "--git-dir", w.origin, "show", "main:" + ALLOWLIST);
+const allowlistOnPushBranch = (w) => sh(w.root, "--git-dir", w.origin, "show", PUSH_BRANCH + ":" + ALLOWLIST);
+const pushBranchExists = (w) => {
+  try { sh(w.root, "--git-dir", w.origin, "rev-parse", "--verify", "refs/heads/" + PUSH_BRANCH); return true; }
+  catch { return false; }
+};
 
 // 1. An unrelated change lands while the verifier measures: the allowlist is still valid and is
 //    published, on top of that change rather than over it.
@@ -87,7 +93,8 @@ const allowlistOnMain = (w) => sh(w.root, "--git-dir", w.origin, "show", "main:"
   const result = run(w);
   assert.equal(result.code, 0, result.out);
   assert.match(result.out, /opened\/updated a PR against main on attempt 1/);
-  assert.equal(allowlistOnMain(w), '["one","two"]');
+  assert.equal(allowlistOnPushBranch(w), '["one","two"]');
+  assert.equal(allowlistOnMain(w), '["one"]', "the automation branch must not write directly to main");
   assert.equal(sh(w.root, "--git-dir", w.origin, "show", "main:unrelated.txt"), "b");
 }
 
@@ -105,6 +112,7 @@ const allowlistOnMain = (w) => sh(w.root, "--git-dir", w.origin, "show", "main:"
   assert.match(result.out, /measured inputs changed/);
   assert.match(result.out, /quran_audio\.json/);
   assert.equal(allowlistOnMain(w), '["one"]', "a stale measurement must not reach main");
+  assert.equal(pushBranchExists(w), false, "a stale measurement must not create an automation branch");
 }
 
 // 3. Nothing changed: no commit, no push, and it says so rather than reporting a quiet success.
@@ -114,6 +122,7 @@ const allowlistOnMain = (w) => sh(w.root, "--git-dir", w.origin, "show", "main:"
   assert.equal(result.code, 0, result.out);
   assert.match(result.out, /did not change/);
   assert.equal(allowlistOnMain(w), '["one"]');
+  assert.equal(pushBranchExists(w), false);
 }
 
 console.log("commit-timing-allowlist: unrelated drift publishes, pinned-input drift refuses, and an unchanged allowlist does nothing");
