@@ -229,4 +229,10 @@ for (const [workflow, job] of [
   assert.match(jobBlock, /^    if: github\.ref == ['"]refs\/heads\/main['"]$/m, workflow + ": secrets must not be exposed to an unreviewed dry-run ref");
 }
 
+
+const socialPublisher = readFileSync(".github/workflows/publish-social.yml", "utf8");
+assert.match(socialPublisher, /github\.ref == ['"]refs\/heads\/main['"] && needs\.admit-trigger\.outputs\.allowed == ['"]true['"]/);
+const stallGuard = readFileSync(".github/workflows/publish-stall-guard.yml", "utf8");
+assert.match(stallGuard, /^    if: github\.ref == ['"]refs\/heads\/main['"]$/m);
+
 console.log("manual production controls: " + cases.length + " production workflow gates; Android release paths gated; promo manifest changes use PRs; arbitrary SQL input removed; asset secret scan wired");
