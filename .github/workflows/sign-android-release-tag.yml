@@ -1,9 +1,6 @@
 name: Sign Android release tag
 
 on:
-  push:
-    branches:
-      - "android-release-sign-v*"
   workflow_dispatch:
     inputs:
       tag:
@@ -26,7 +23,7 @@ concurrency:
 jobs:
   sign:
     name: Sign, verify, and create the Android Draft Release
-    if: github.event_name == 'workflow_dispatch' || github.actor == 'zikrmediaofficial-Main'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     environment:
       name: android-release-signing
