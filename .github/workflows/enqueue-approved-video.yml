@@ -80,6 +80,11 @@ jobs:
         shell: bash
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          # The same switch the publisher runs with: while the project is restricted the REST gateway
+          # answers 402 exceed_egress_quota to every call, and the script registers the pg driver
+          # itself, so this run reads requests and writes the queue row over the database.
+          QUEUE_BACKEND: postgres
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           IDS: ${{ inputs.ids }}
           SCHEDULED_AT: ${{ inputs.scheduled_at }}
           APPLY: ${{ inputs.apply }}
