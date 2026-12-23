@@ -186,4 +186,32 @@ const previewWorker = readFileSync(".github/workflows/preview-worker-without-dat
 assert.match(previewWorker, /^    if: github\.ref == ['"]refs\/heads\/main['"]$/m);
 assert.match(previewWorker, /^    environment: preview$/m);
 
+
+for (const [workflow, job] of [
+  [".github/workflows/hady-seed-dry-run.yml", "dry-run"],
+  [".github/workflows/hadith-text-guard.yml", "hadith-text"],
+  [".github/workflows/heartbeat-watchdog.yml", "watchdog"],
+  [".github/workflows/live-chrome-nightly.yml", "guard"],
+  [".github/workflows/migration-coverage-full-sweep.yml", "sweep"],
+  [".github/workflows/offline-pack-watch.yml", "pack-watch"],
+  [".github/workflows/supabase-org-usage.yml", "read"],
+]) {
+  const source = readFileSync(workflow, "utf8");
+  const lines = source.split("\n");
+  const start = lines.findIndex((line) => line === "  " + job + ":");
+  assert.notEqual(start, -1, workflow + ": expected " + job);
+  const end = lines.findIndex((line, index) => index > start && /^  [A-Za-z0-9_-]+:\s*$/.test(line));
+  const jobBlock = lines.slice(start, end < 0 ? lines.length : end).join("\n");
+  assert.match(jobBlock, /^    if: github\.ref == ['"]refs\/heads\/main['"]$/m, workflow + ": credential-bearing workflow must run only from main");
+}
+const heartbeat = readFileSync(".github/workflows/heartbeat-watchdog.yml", "utf8");
+assert.match(heartbeat, /if: always\(\) && github\.ref == ['"]refs\/heads\/main['"]/);
+const orgUsage = readFileSync(".github/workflows/supabase-org-usage.yml", "utf8");
+assert.match(orgUsage, /^    if: github\.ref == ['"]refs\/heads\/main['"] && inputs\.minutes != ['"]['"]$/m);
+assert.match(orgUsage, /^    environment: production$/m);
+const liveChrome = readFileSync(".github/workflows/live-chrome-nightly.yml", "utf8");
+assert.match(liveChrome, /^    environment: production$/m);
+const hadithGuard = readFileSync(".github/workflows/hadith-text-guard.yml", "utf8");
+assert.match(hadithGuard, /^    environment: production$/m);
+
 console.log("manual production controls: " + cases.length + " production workflow gates; Android release paths gated; promo manifest changes use PRs; arbitrary SQL input removed; asset secret scan wired");
