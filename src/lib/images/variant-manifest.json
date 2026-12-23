@@ -985,6 +985,32 @@
     "width": 1536,
     "height": 1024
   },
+  "/video/shows/characters/mostafa/mostafa-blink-turn.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1916,
+    "height": 821
+  },
+  "/video/shows/characters/mostafa/mostafa-expressions.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1536,
+    "height": 1024
+  },
   "/video/shows/characters/mostafa/mostafa-mouths.png": {
     "widths": [
       320,
@@ -997,6 +1023,32 @@
     ],
     "width": 1671,
     "height": 940
+  },
+  "/video/shows/characters/mostafa/mostafa-poses.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1672,
+    "height": 941
+  },
+  "/video/shows/characters/mostafa/mostafa-turnaround.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1672,
+    "height": 941
   },
   "/video/shows/characters/nour/nour-blink-closed.png": {
     "widths": [
