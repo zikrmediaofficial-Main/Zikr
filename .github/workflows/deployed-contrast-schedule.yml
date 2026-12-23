@@ -1,0 +1,135 @@
+name: ZIKR Deployed Contrast Sweep
+
+# The deployed-commit contrast sweep used to run inside every deploy, and on a deploy whose diff
+# named no page it swept an eight-page floor set: 215 s measured on 2026-12-18, and 402 s for the
+# sixteen-page shared-code set on 2026-12-23. A merge that cannot have changed a page should not pay
+# that inside a deploy queue, and a sweep that only runs when somebody merges is not a monitor
+# either. So the floor set runs here, on a schedule, against production, with the same instrument,
+# the same baseline artifact and the same gate the deploy uses.
+#
+# It never rolls anything back: it is a monitor, not a gate on a deploy. A regression here is a red
+# run and a step summary, not a rollback of a Worker that deployed cleanly hours ago.
+#
+# Every six hours rather than nightly: the deploy gate this replaces ran many times a day, and the
+# baseline capture in contrast-nightly.yml refuses a cron precisely because a schedule that silently
+# misses a day looks like a backstop. Six hours means a missed fire is a shorter gap than the one
+# this replaces, and the run list still shows when it last actually ran.
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: deployed-contrast-sweep
+  cancel-in-progress: true
+
+jobs:
+  sweep:
+    name: Sweep production contrast
+    runs-on: ubuntu-latest
+    # The deploy's own sweep cap is 480 s plus startup; thirty minutes is the ceiling that stops a
+    # step that waits from reading as progress, not a measurement.
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # The same reference the deploy judges against: the newest contrast-baseline artifact, or the
+      # committed file when there is none. Which one it used is printed, because a green run against
+      # a stale reference judges less than its page count suggests.
+      - name: Newest contrast baseline
+        id: baseline
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          row=$(gh api "/repos/$GITHUB_REPOSITORY/actions/artifacts?name=contrast-baseline&per_page=1" \
+            --jq '.artifacts[0] // empty | "\(.id) \(.created_at)"' 2>/dev/null || true)
+          id=${row%% *}
+          created=${row#* }
+          if [ -n "$id" ] && [ "$id" != "$row" ] \
+            && gh api "/repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > /tmp/baseline.zip 2>/dev/null \
+            && unzip -o -q /tmp/baseline.zip -d /tmp/baseline 2>/dev/null \
+            && [ -s /tmp/baseline/contrast-baseline.json ]; then
+            echo "path=/tmp/baseline/contrast-baseline.json" >> "$GITHUB_OUTPUT"
+            echo "Baseline artifact $id, written $created."
+            {
+              echo "### Contrast sweep"
+              echo ""
+              echo "Reference: baseline artifact $id, written $created."
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "path=scripts/contrast-baseline.json" >> "$GITHUB_OUTPUT"
+            echo "::warning::No readable contrast-baseline artifact; this sweep judges against the committed reference. Pages whose element counts moved since it was measured come back unmeasured rather than judged."
+            {
+              echo "### Contrast sweep"
+              echo ""
+              echo "Reference: the committed baseline file. No artifact was readable, so pages whose element counts moved since it was measured come back unmeasured rather than judged."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      # A browser that cannot be installed is not a tolerated failure: without it the measurement
+      # cannot run, and a net that cannot run has to be red rather than quiet.
+      - name: Install the sweep's browser and prove the instrument
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          if ! timeout 480 npx playwright install --with-deps chromium > /tmp/playwright-install.log 2>&1; then
+            echo "::error::Chromium could not be installed within eight minutes, so this sweep cannot run. Failing rather than passing a measurement that never happened."
+            tail -40 /tmp/playwright-install.log || true
+            exit 1
+          fi
+          node scripts/contrast-fixture-check.mjs
+
+      - name: Sweep the floor set against production
+        env:
+          # The public domain answers a GitHub runner with a Bot Fight Mode challenge, which is four
+          # text elements; the Worker's own hostname is not behind that rule, and it is what the
+          # deploy's sweep and the load check already measure.
+          ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
+          SWEEP_BASE_URL: https://zikrmediaofficial.dpdns.org
+          SWEEP_PAGES: /en,/en/kids,/en/sections,/en/hadith,/en/videos,/en/quran,/en/prophets,/en/ramadan
+          SWEEP_BASELINE: ${{ steps.baseline.outputs.path }}
+          SWEEP_JSON_OUT: /tmp/scheduled-contrast.json
+          SWEEP_PREVIEW_JSON: /tmp/scheduled-contrast.json
+          SWEEP_REPORT_UNMEASURED: "1"
+          SWEEP_UNMEASURED_OUT: /tmp/scheduled-unmeasured.json
+        run: |
+          set -uo pipefail
+          # The deploy's own cap: 120 s of startup plus 30 s a page, never below 480 s.
+          cap=$((120 + 30 * 8))
+          [ "$cap" -lt 480 ] && cap=480
+          set +e
+          timeout "$cap" node scripts/contrast-sweep.mjs
+          sweep_rc=$?
+          set -e
+          if [ "$sweep_rc" -eq 124 ]; then
+            echo "::error::The sweep was killed at its ${cap}s cap. A killed sweep is not a colour result, so this run is red rather than green."
+            exit 1
+          fi
+          # The sweep exits non-zero whenever any page carries a known below-floor element, which is
+          # normal; the artifact is what gets judged.
+          if [ ! -f /tmp/scheduled-contrast.json ]; then
+            echo "::error::The sweep produced no measurements at all, so this run cannot vouch for any page."
+            exit 1
+          fi
+          node scripts/contrast-gate.mjs
+
+      - name: Keep the measurement
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: scheduled-contrast
+          path: /tmp/scheduled-contrast.json
+          if-no-files-found: ignore
+          retention-days: 14

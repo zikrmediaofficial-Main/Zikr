@@ -2210,12 +2210,53 @@ jobs:
             fallback_to_committed "Contrast-baseline artifact $id could not be read"
           fi
 
+      # The scope is decided once, before the instrument, so the fixture check and the sweep agree
+      # about whether there is anything to measure. A diff that named no page used to fall back to
+      # an eight-page floor set inside the sweep step: 215 s measured on 2026-12-18, and the
+      # sixteen-page shared-code set cost 402 s of a 24-minute deploy on 2026-12-23. The floor set
+      # now runs on a schedule against production (.github/workflows/deployed-contrast-schedule.yml),
+      # so a merge that cannot have changed a page does not pay for it inside the deploy.
+      #
+      # A diff that cannot be read is not a diff that named no page. touched-pages.mjs exits
+      # non-zero when it cannot diff, and that case sweeps the floor set here exactly as before: the
+      # skip needs the tool to have said, positively, that no page changed.
+      #
+      # The reason the old step swept a floor set rather than nothing still holds: a diff names
+      # files, not pages, and a shared module, a layout or a theme token can change a page the diff
+      # never names. What changes is where that net runs. It runs against production every six hours
+      # in the scheduled workflow, instead of inside a deploy that already spent twenty minutes
+      # building, on a merge whose diff could not see the page it changed.
+      - name: Decide the contrast scope for this commit
+        id: contrast_scope
+        if: ${{ !cancelled() }}
+        run: |
+          set -uo pipefail
+          pages=$(node scripts/touched-pages.mjs --base HEAD~1)
+          rc=$?
+          if [ "$rc" -ne 0 ]; then
+            echo "::warning::The diff against HEAD~1 could not be read (touched-pages.mjs exited ${rc}), so this deploy sweeps the floor set as it did before the scheduled sweep existed."
+            pages="/en,/en/kids,/en/sections,/en/hadith,/en/videos,/en/quran,/en/prophets,/en/ramadan"
+            echo "sweep=true" >> "$GITHUB_OUTPUT"
+          elif [ -z "${pages//[[:space:]]/}" ]; then
+            printf 'the diff against HEAD~1 named no page\n' > /tmp/contrast-scope-empty
+            echo "::notice::This commit's diff names no page, so this deploy does not sweep contrast. That is a coverage decision, not a pass: the scheduled sweep measures the floor set against production."
+            {
+              echo "### Contrast: this deploy did not sweep"
+              echo ""
+              echo "This commit's diff names no page, so the deployed-commit contrast sweep did not run here. That is a coverage decision, not a clean measurement: \`.github/workflows/deployed-contrast-schedule.yml\` measures the floor set against production every six hours, and the admin sweep in this job is unchanged."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "sweep=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "sweep=true" >> "$GITHUB_OUTPUT"
+          fi
+          printf '%s\n' "$pages" > /tmp/contrast-scope.txt
+
       # The instrument before the measurement, on every deploy. The net's numbers decide whether
       # this commit stands, so a sweep that cannot measure a page whose ratios are known by hand
       # must stop the deploy here rather than roll back a good commit on a number it cannot trust.
       # No token and no network: the page is served from disk on an ephemeral port.
       - name: Contrast instrument, fixture page
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.contrast_scope.outputs.sweep == 'true' }}
         timeout-minutes: 10
         run: |
           set -euo pipefail
@@ -2233,7 +2274,7 @@ jobs:
 
       - name: Contrast sweep on the deployed commit
         id: contrast
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.contrast_scope.outputs.sweep == 'true' }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           # The sweep drives HeadlessChrome, and the zone's scripted-client rule blocks that shape
@@ -2241,17 +2282,15 @@ jobs:
           ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
         run: |
           set -euo pipefail
-          pages=$(node scripts/touched-pages.mjs --base HEAD~1 || true)
-          # An empty set is not a clean set. This step used to exit 0 here and finish in 0.0 s
-          # reporting success, which is exactly what 3af5b3c8 and 0017f2a2 did, while 27c62600,
-          # d9d23ac2 and aaa552b3 took 421, 403 and 405 s and actually measured. A diff names
-          # files, not pages: a shared module, a layout or a theme token can change a page the
-          # diff never names, so "no page changed" only means this instrument cannot see what
-          # changed. Sweep a floor set instead of sweeping nothing, and warn so the run says so.
-          if [ -z "${pages//[[:space:]]/}" ]; then
-            echo "::warning::The diff named no page, so this net had nothing to sweep. Sweeping the default set instead: a shared module can change a page the diff never names."
-            pages="/en,/en/kids,/en/sections,/en/hadith,/en/videos,/en/quran,/en/prophets,/en/ramadan"
+          # The scope was decided one step up, before the instrument ran, so a commit whose diff
+          # names no page does not reach this step at all. Read the decision rather than deciding
+          # again here: two decisions are two answers, and the fixture check above already acted on
+          # the first one.
+          if [ ! -s /tmp/contrast-scope.txt ]; then
+            echo "::error::The contrast scope step wrote no scope, so this sweep cannot say what it was asked to measure."
+            exit 1
           fi
+          pages=$(cat /tmp/contrast-scope.txt)
           echo "In scope: $pages"
           # Say which build this measured before it judges anything. This step runs even when
           # Deploy was skipped (!cancelled()), and then it sweeps whatever production is
@@ -2452,7 +2491,13 @@ jobs:
       # the run where nothing measured anything. A skipped step reads as skipped in the run list;
       # a green one reads as evidence.
       - name: Assert the contrast net measured the site
-        if: always() && steps.contrast.outcome != 'skipped'
+        # Runs when the sweep ran, and when it was skipped on purpose because the diff named no
+        # page. In the second case the marker the scope decision left makes this step record the
+        # coverage gap and pass - the branch it already took for an empty scope, and the case
+        # scripts/contrast-guard-proof.mjs exercises as "a missing artifact with an empty scope".
+        # A sweep skipped for any other reason still skips this step, as it did before: a green
+        # check that never ran is not evidence.
+        if: ${{ !cancelled() && (steps.contrast.outcome != 'skipped' || steps.contrast_scope.outputs.sweep == 'false') }}
         run: |
           set -euo pipefail
           if [ ! -f /tmp/deployed-contrast.json ]; then
