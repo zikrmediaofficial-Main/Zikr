@@ -29,10 +29,17 @@ const CACHE_VERSION_ID = "public-pages";
  */
 export class CachePurgeError extends Error {
   readonly paths: readonly string[];
-  constructor(message: string, paths: readonly string[]) {
+  /** The host the purge was sent to, and the Worker build that answered. Without these a transient
+   *  failure is a mystery: on 20 December the only surviving evidence was the bare word "forbidden",
+   *  which our own route does not produce, and nothing recorded which host or build had said it. */
+  readonly host?: string;
+  readonly build?: string;
+  constructor(message: string, paths: readonly string[], detail: { host?: string; build?: string } = {}) {
     super(message);
     this.name = "CachePurgeError";
     this.paths = paths;
+    this.host = detail.host;
+    this.build = detail.build;
   }
 }
 
@@ -80,6 +87,24 @@ export function videoPublishPaths(slug: string | null | undefined): string[] {
   return paths;
 }
 
+/**
+ * The Worker build that answered, from the health endpoint.
+ *
+ * Only called when a purge fails, so a working purge costs no extra request. The build is the one
+ * question a failure record could not answer on 20 December: the same route returns a different body
+ * from a different build, and production was serving a build several commits behind main.
+ */
+async function readWorkerBuild(site: string): Promise<string | undefined> {
+  try {
+    const response = await fetch(`${site}/api/health?cb=${Date.now()}`, { headers: { "cache-control": "no-cache" } });
+    if (!response.ok) return undefined;
+    const body = (await response.json().catch(() => null)) as { commit?: unknown } | null;
+    return typeof body?.commit === "string" ? body.commit.slice(0, 12) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function defaultCacheRetirementDeps(): CacheRetirementDeps {
   return {
     patchVersion: body =>
@@ -98,9 +123,19 @@ export function defaultCacheRetirementDeps(): CacheRetirementDeps {
     purgePaths: async paths => {
       const secret = (process.env.CACHE_PURGE_SECRET ?? "").trim();
       const site = (process.env.SITE_URL || PRODUCTION_URL || "").replace(/\/$/, "");
+      const host = (() => {
+        try {
+          return new URL(site).host;
+        } catch {
+          return site;
+        }
+      })();
       // No secret means no purge, and that is said out loud rather than swallowed: the bump below
       // will still retire the cache while the version read works, and will not while it does not.
-      if (!secret) throw new CachePurgeError("CACHE_PURGE_SECRET is not set, so a bumped cache cannot be purged", paths);
+      if (!secret) throw new CachePurgeError("CACHE_PURGE_SECRET is not set, so a bumped cache cannot be purged", paths, { host });
+      // Every attempt names its host, success or failure: a failure that says only "forbidden" cannot
+      // be told from a wrong host, a stale build, or a rule in front of the Worker.
+      console.log(`[cache-retirement] purge attempt host=${host} paths=${paths.length}`);
       const response = await fetch(`${site}/api/internal/cache/purge`, {
         method: "POST",
         headers: { "content-type": "application/json", "x-zikr-cache-purge": secret },
@@ -108,8 +143,18 @@ export function defaultCacheRetirementDeps(): CacheRetirementDeps {
       });
       if (!response.ok) {
         const detail = await response.text().catch(() => "");
-        throw new CachePurgeError(`cache purge failed: HTTP ${response.status} ${detail.slice(0, 200)}`, paths);
+        const build = await readWorkerBuild(site);
+        console.error(`[cache-retirement] purge failed host=${host} status=${response.status} build=${build ?? "unknown"} body=${detail.slice(0, 120)}`);
+        throw new CachePurgeError(
+          `cache purge failed: HTTP ${response.status} ${detail.slice(0, 200)} (host ${host}${build ? `, build ${build}` : ""})`,
+          paths,
+          { host, build },
+        );
       }
+      console.log(`[cache-retirement] purge ok host=${host} paths=${paths.length}`);
+      await clearCachePurgeFailure().catch(error => {
+        console.error("[cache-retirement] could not clear the purge failure record:", error instanceof Error ? error.message : String(error));
+      });
       const body = (await response.json().catch(() => null)) as { purged?: unknown; requested?: unknown } | null;
       return { purged: Number(body?.purged ?? 0), requested: Number(body?.requested ?? paths.length) };
     },
@@ -234,7 +279,7 @@ export async function retireCacheForPublishOutcome(
     // condition - not thrown, because the film is already on the channel and a throw would hand the
     // queue row back for a second publish, which is the one thing that must not happen.
     if (error instanceof CachePurgeError) {
-      await recordCachePurgeFailure({ paths: error.paths, error: error.message }).catch(recordError => {
+      await recordCachePurgeFailure({ paths: error.paths, error: error.message, host: error.host, build: error.build }).catch(recordError => {
         console.error("[social-publishing] could not record the cache purge failure:", recordError instanceof Error ? recordError.message : String(recordError));
       });
     }
