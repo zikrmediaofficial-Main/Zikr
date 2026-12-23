@@ -681,49 +681,6 @@ jobs:
           ARTICLE_CATALOGUE_STRICT=1 ARTICLE_CATALOGUE_SOURCE=committed node scripts/bake-article-catalogue.mjs
           pnpm cf:build
           node scripts/bundle-report.mjs .open-next | tee -a "$GITHUB_STEP_SUMMARY" "$RUNNER_TEMP/bundle-report.txt"
-
-      # The count the build made of its own reads. A line per node process in the log, one
-      # JSON line per process in the artifact, so a series across deploys can be plotted
-      # instead of a single number being remembered. See docs/EGRESS_2026-12-20_THE_BUILD_IS_THE_CONSUMER.md.
-      - name: Report the build's REST reads
-        if: always()
-        run: |
-          set -uo pipefail
-          f="${RUNNER_TEMP}/zikr-build-rest.jsonl"
-          if [ ! -f "$f" ]; then
-            echo "::warning::no REST report was written; the counter did not load"
-            exit 0
-          fi
-          echo "--- build REST reads ---"
-          cat "$f"
-          calls=$(jq -s "map(.restCalls) | add // 0" "$f")
-          returned=$(jq -s "map(.rowsReturned) | add // 0" "$f")
-          matched=$(jq -s "map(.rowsMatched) | add // 0" "$f")
-          echo "TOTAL rest_calls=${calls} rows_returned=${returned} rows_matched=${matched}"
-          {
-            echo "### Build REST reads"
-            echo ""
-            echo "| rest calls | rows returned | rows matched |"
-            echo "|---|---|---|"
-            echo "| ${calls} | ${returned} | ${matched} |"
-            echo ""
-            jq -r '.top[]? | "\(.calls)\t\(.rowsReturned)\t\(.shape)"' "$f" | sort -rn | head -20
-          } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Keep the REST report
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: build-rest-report
-          path: ${{ runner.temp }}/zikr-build-rest.jsonl
-          retention-days: 30
-          if-no-files-found: warn
-
-      # The other half of the same fix: the admin HTML's `/_next/static/*` URLs are served
-      # by this Worker, so this Worker's asset set has to contain them. Asset names are
-      # content hashes, so a name both builds emitted is byte-identical and `-n` leaves the
-      # public copy alone; what this adds is exactly the files only the admin build emitted.
-      # Without it /admin loads with no stylesheet and no hydration.
       # The build's own testimony about its REST reads, so the egress question stops being an
       # inference from an IP range. Both builds append to one file, so this covers the corpus walk
       # rather than whichever half happened to load the counter.
