@@ -22,6 +22,12 @@ import { cacheToken, usableCommit } from "./src/lib/worker-cache-token";
 import { publicPageCacheKey, readStoredPage, storePageUnlessUnavailable, unavailableKeyFor } from "./src/lib/worker-cache-store";
 import { hadithFallbackHealth } from "./src/features/hadith/services/hadith-fallback-health";
 import { BUILD_COMMIT } from "./src/lib/build-commit.generated";
+import {
+  RESPONSE_SOURCE_HEADER,
+  getResponseSource,
+  withResponseSource,
+  type ResponseSource,
+} from "./src/lib/response-source";
 
 const HEALTH_PATH = "/api/health";
 
@@ -219,6 +225,23 @@ function withCacheHeader(response: Response, state: "hit" | "miss" | "store-fail
 }
 
 /**
+ * Name what answered this request.
+ *
+ * A stored response must never carry this header: it was written for one request, and replaying it
+ * would tell the next reader a source that request never had. So it is stripped in forStorage(), a
+ * hit is labelled "cache" - which is true of the request that got it - and only a fresh render is
+ * labelled with what the render actually used, or left alone when nothing fell back.
+ */
+function withSourceHeader(response: Response, source: ResponseSource | undefined): Response {
+  // No source recorded means no read fell back and nothing needs saying. An absent header is honest;
+  // a default would be a label that guesses, which is the habit this header exists to end.
+  if (!source) return response;
+  const headers = new Headers(response.headers);
+  headers.set(RESPONSE_SOURCE_HEADER, source);
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+
+/**
  * A response worth storing: a success, and nothing that says it belongs to one reader.
  *
  * The first version of this tested the app's own `cache-control` and refused anything
@@ -250,6 +273,7 @@ function forStorage(response: Response, pathname: string, ttlSeconds?: number): 
   headers.delete("age");
   headers.set("cache-control", `public, max-age=${ttlSeconds ?? cacheTtlSeconds(pathname)}`);
   headers.set("x-zikr-cache", "miss");
+  headers.delete(RESPONSE_SOURCE_HEADER);
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
@@ -270,20 +294,21 @@ async function servePublicWithCache(
   // (worker-cache-store.ts), so a failed read can never overwrite a good page - and a colo with no
   // good entry still answers from the card rather than paying a render per visitor.
   const stored = await readStoredPage(cache, key);
-  if (stored) return withCacheHeader(stored, "hit");
+  if (stored) return withSourceHeader(withCacheHeader(stored, "hit"), "cache");
 
-  const response = await handler(request, env, ctx);
-  if (!storable(response)) return response;
+  const response = await withResponseSource(() => handler(request, env, ctx));
+  const sourced = withSourceHeader(response, getResponseSource());
+  if (!storable(sourced)) return sourced;
 
   // The body can only be read once: store a copy and hand the original to the reader.
-  const copy = response.clone();
+  const copy = sourced.clone();
   ctx.waitUntil(
     storePageUnlessUnavailable(cache, key, copy, (stored, ttlSeconds) => forStorage(stored, url.pathname, ttlSeconds))
       .catch(() => {
         // A refused put leaves the page unrendered nowhere and the reader unaffected.
       }),
   );
-  return withCacheHeader(response, "miss");
+  return withCacheHeader(sourced, "miss");
 }
 
 /**
@@ -491,7 +516,10 @@ export default {
     ) {
       return finish(await servePublicWithCache(request, url, env, ctx));
     }
-    return finish(await (openNextWorker as { fetch: ExportedHandlerFetchHandler }).fetch(request, env, ctx));
+    const rendered = await withResponseSource(() =>
+      (openNextWorker as { fetch: ExportedHandlerFetchHandler }).fetch(request, env, ctx),
+    );
+    return finish(withSourceHeader(rendered, getResponseSource()));
   },
   async scheduled(controller: ScheduledController, env: Record<string, unknown>, ctx: ExecutionContext) {
     const handler = (openNextWorker as { scheduled?: ExportedHandlerScheduledHandler }).scheduled;

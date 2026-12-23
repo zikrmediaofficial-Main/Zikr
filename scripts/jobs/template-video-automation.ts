@@ -11,6 +11,7 @@ import { decideSlotRearm, MAX_SLOT_REARMS } from "../../src/features/videos/serv
 // spawn. The renderer is the process that runs it, so the setup belongs here.
 import "../../src/lib/ffmpeg-path";
 import { mediaFallbackRecord, storeGeneratedFilm, uploadMediaReleaseAsset } from "../../src/features/videos/services/media-release-publish";
+import { catalogSlugForRequestId, shouldPreserveReleaseMaster, splitAlreadyPublishedRequests } from "../../src/features/videos/services/published-film-guards";
 import { attemptVideoQueueClaim, type ObserveClaim } from "./video-claim-audit";
 import { appendRevalidationEntry, revalidationEntry } from "../lib/p08-revalidation";
 import { releaseClaimedRowAfterThrow } from "@/features/videos/services/video-claim-release";
@@ -7203,6 +7204,43 @@ async function registerGeneratedVideoOnSite(
       "automatedVideoQa",
       "qualityReview",
     ] as const;
+    const existingMetadata = (existingVideo?.metadata ?? null) as Record<string, unknown> | null;
+    const publishedMediaUrl = String(existingMetadata?.generatedVideoUrl ?? existingMetadata?.videoUrl ?? "").trim();
+    if (shouldPreserveReleaseMaster({ currentMediaUrl: publishedMediaUrl, incomingVideoUrl: rendered.videoUrl })) {
+      // zikr-1878b2a5, 2026-12-20 11:43: a re-render whose release upload failed wrote the Cloudinary
+      // fallback over the release master the row was serving, and the row's audit still said
+      // release_ready. The render is not wasted - it is on Cloudinary - but the row keeps the master
+      // that is already known to play from our own archive.
+      console.error(
+        "[video-worker] REFUSED to move a published film off the media release: this re-render is on Cloudinary (" +
+          rendered.videoUrl + ") and the row serves " + publishedMediaUrl + ". The row is unchanged.",
+      );
+      const refusedRows = await adminRequest<Array<{ id: string }>>(
+        "/rest/v1/videos?id=eq." + encodeURIComponent(videoId) + "&published=eq.true",
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+          body: JSON.stringify({
+            metadata: {
+              ...(existingMetadata ?? {}),
+              mediaRefreshRefused: {
+                at: new Date().toISOString(),
+                reason: "release_upload_failed_on_re_render",
+                keptVideoUrl: publishedMediaUrl,
+                attemptedVideoUrl: rendered.videoUrl,
+              },
+            },
+            updated_at: buildNextRowVersionUpdatedAt(existingVideo?.updated_at ?? null),
+          }),
+        },
+      );
+      if (!refusedRows?.[0]?.id) {
+        throw new Error(
+          "Published video catalog record " + videoId + " changed while refusing a Cloudinary refresh; preserving the newer row.",
+        );
+      }
+      return { videoId, published: true, queued: false };
+    }
     const refreshed: Record<string, unknown> = {
       generatedVideoUrl: rendered.videoUrl,
       videoUrl: rendered.videoUrl,
@@ -8813,6 +8851,20 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
     );
     if (!recovered?.[0]) continue;
   }
+  async function publishedCatalogSlugsForRequests(requests: GeneratedRequest[]): Promise<Set<string>> {
+    const slugs = requests.map((request) => catalogSlugForRequestId(request.id));
+    if (slugs.length === 0) return new Set();
+    try {
+      const published = await supabaseServerAdminRequest<Array<{ slug: string | null }>>(
+        "/rest/v1/videos?select=slug&published=eq.true&slug=in.(" + slugs.map(encodeURIComponent).join(",") + ")",
+      );
+      return new Set((published ?? []).map((row) => row.slug ?? "").filter(Boolean));
+    } catch (error) {
+      // A guard that cannot read the catalog must not stop a run: fall back to the old behaviour.
+      console.error("[template-video] could not check which claims are already published:", error);
+      return new Set();
+    }
+  }
   const candidateLimit = Math.max(1, Math.min(10, limit));
   // Placement rows are read and then dropped instead of being excluded in the query: PostgREST's
   // `neq` does not match NULL, and "no placement key at all" is what a real render request carries.
@@ -8850,7 +8902,20 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
   if (placementRows > 0) {
     console.log(`[template-video] skipped ${placementRows} placement row(s): a handmade film is not a render request.`);
   }
-  rows = rows.filter((request) => !isPlacementOnlyRequest(request)).slice(0, candidateLimit);
+  rows = rows.filter((request) => !isPlacementOnlyRequest(request));
+  // A request keeps status=retry_wait after its film publishes, so the pool used to hand back films
+  // readers are already watching and the worker rendered them again. zikr-57c0230e and
+  // zikr-1de536df came back that way on 2026-12-20 and were only stopped by the audioRights gate.
+  const publishedSlugs = await publishedCatalogSlugsForRequests(rows);
+  const poolSplit = splitAlreadyPublishedRequests(rows, publishedSlugs);
+  if (poolSplit.skipped.length > 0) {
+    console.log(
+      "[template-video] skipped " + poolSplit.skipped.length + " request(s) whose film is already published: " +
+        poolSplit.skipped.slice(0, 4).map((request) => request.id).join(", ") +
+        " - claiming one can only re-render a live film.",
+    );
+  }
+  rows = poolSplit.claimable.slice(0, candidateLimit);
 
   let processed = 0;
   let succeeded = 0;

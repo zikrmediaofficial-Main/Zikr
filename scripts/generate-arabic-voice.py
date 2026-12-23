@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import os
+import time
 import re
 import sys
 from pathlib import Path
@@ -60,7 +61,14 @@ async def synthesize(text: str, output: Path, voice: str, rate: str, pitch: str)
 
         # Hosted-runner connections to the Edge endpoint can be rejected intermittently, so retry
         # with backoff before giving up on the requested voice.
-        attempts = int(os.getenv("ARABIC_TTS_EDGE_ATTEMPTS", "4") or "4")
+        # 24 seconds was not a window, it was a formality. On 2026-12-20 three films failed here
+        # inside 24 seconds while the workflow's own smoke test - the same voice, the same runner,
+        # the same rate and pitch - synthesized at attempt 1 four minutes later. The endpoint rejects
+        # a connection intermittently, so the film path needs a window long enough to outlast one.
+        attempts = int(os.getenv("ARABIC_TTS_EDGE_ATTEMPTS", "6") or "6")
+        backoff_seconds = float(os.getenv("ARABIC_TTS_EDGE_BACKOFF_SECONDS", "10") or "10")
+        started_at = time.monotonic()
+        attempt_errors: list[str] = []
         last_error: Exception | None = None
         for attempt in range(1, max(1, attempts) + 1):
             try:
@@ -72,18 +80,29 @@ async def synthesize(text: str, output: Path, voice: str, rate: str, pitch: str)
                 raise RuntimeError("Edge TTS returned an empty or tiny audio file")
             except Exception as attempt_error:  # noqa: BLE001
                 last_error = attempt_error
+                attempt_errors.append(str(attempt_error)[:160])
                 output.unlink(missing_ok=True)
                 if attempt < attempts:
-                    delay = 4 * attempt
-                    print(f"[arabic-tts] Edge TTS attempt {attempt} failed ({str(attempt_error)[:160]}); retrying in {delay}s", file=sys.stderr)
+                    delay = backoff_seconds * attempt
+                    print(f"[arabic-tts] Edge TTS attempt {attempt} of {attempts} failed ({str(attempt_error)[:160]}); retrying in {int(delay)}s", file=sys.stderr)
                     await asyncio.sleep(delay)
         raise last_error if last_error else RuntimeError("Edge TTS failed")
     except Exception as edge_error:
         output.unlink(missing_ok=True)
         if voice.strip().lower().startswith("ar-eg-"):
+            # The message states the unblock, not just the symptom. "The voice is unavailable" after
+            # a short window reads as a verdict about the voice; it is a symptom of one rejected
+            # connection, and the next run usually succeeds. A real outage still reads as an outage,
+            # because the attempt count and the elapsed window are in the sentence.
+            elapsed = int(time.monotonic() - started_at)
+            detail = attempt_errors[-1] if attempt_errors else str(edge_error)[:160]
             raise RuntimeError(
-                "The requested Egyptian Arabic neural voice is unavailable; "
-                "the generic Arabic fallback is disabled to preserve the requested dialect."
+                f"The requested Egyptian Arabic neural voice ({voice}) did not synthesize after "
+                f"{len(attempt_errors) or 1} attempt(s) in {elapsed}s: {detail}. "
+                "Microsoft's Edge endpoint rejects intermittent connections from hosted runners, so this "
+                "is usually transient and the next run succeeds. Unblock: re-run the worker, or raise "
+                "ARABIC_TTS_EDGE_ATTEMPTS/ARABIC_TTS_EDGE_BACKOFF_SECONDS to widen the window. "
+                "The generic Arabic fallback stays disabled to preserve the requested dialect."
             ) from edge_error
         print(
             "[arabic-tts] Edge TTS failed; trying the no-key Google Translate Arabic fallback: "
