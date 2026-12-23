@@ -23,8 +23,8 @@ assert.match(home, /getSectionVisibility/, "Home must consume the persisted admi
 assert.match(home, /getSectionDisplayOrder/, "Home must consume the persisted administrator section order");
 // The hero carries the approved companion pose; the branded illustration is no
 // longer the hero's only visual.
-assert.match(home, /layl\/layl-companion-full-1024\.png/, "The hero must render the approved full-body companion pose, feet on the band edge");
-assert.match(home, /layl\/layl-companion-full-512\.png/, "The phone band must use the 512 export, since it renders under 320px");
+assert.match(home, /layl\/layl-resting-full-1024\.png/, "The hero must render the approved full-body companion pose, feet on the band edge");
+assert.match(home, /layl\/layl-resting-full-512\.png/, "The phone band must use the 512 export, since it renders under 320px");
 // He is the companion: tapping him opens the companion chat.
 assert.match(home, /href="\/spiritual-ai"[\s\S]{0,400}?data-hero-avatar-slot/, "The companion figure must link to the companion chat");
 assert.match(home, /aria-label=\{isEnglish \? .Open the companion chat with Layl/, "The companion link must say what it opens");
