@@ -15,7 +15,9 @@ assert.equal(isSiteHiddenVideoMetadata({ siteHidden: "yes" }), false);
 
 // Both public read paths must consult it, or a hidden row stays reachable by slug.
 const videos = stripComments(readFileSync(new URL("../../src/features/videos/services/videos.ts", import.meta.url), "utf8"));
-assert.ok(videos.includes("!isSiteHiddenVideoMetadata(row.metadata)"), "the listing must drop a hidden row");
+const sharedVisibility = stripComments(readFileSync(new URL("../../src/features/videos/services/video-public-visibility.ts", import.meta.url), "utf8"));
+assert.ok(videos.includes("isPubliclyServedVideo"), "the listing must ask the shared public predicate");
+assert.ok(sharedVisibility.includes("if (isSiteHiddenVideoMetadata(row.metadata)) return false;"), "the shared predicate must drop a hidden row");
 assert.ok(
   /if \(rows\.length && isSiteHiddenVideoMetadata\(rows\[0\]\.metadata\)\) return null;/.test(videos),
   "the slug route must refuse a hidden row",
