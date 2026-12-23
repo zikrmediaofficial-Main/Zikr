@@ -17,7 +17,7 @@ const SAFE_SEGMENT = /^[a-z0-9][a-z0-9_-]{0,99}$/;
 
 export function normalizeCachePurgePaths(input, siteUrl) {
   const base = new URL(siteUrl);
-  if (base.protocol !== "https:" || base.username || base.password || base.search || base.hash) {
+  if (base.protocol !== "https:" || base.username || base.password || base.pathname !== "/" || base.search || base.hash) {
     throw new Error("SITE_URL must be a plain HTTPS origin.");
   }
 
