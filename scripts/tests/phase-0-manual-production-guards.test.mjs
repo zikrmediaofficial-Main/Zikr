@@ -423,4 +423,25 @@ assert.match(purgeValidator, /PUBLIC_SECTIONS/);
 assert.match(purgeValidator, /origin !== base\.origin/);
 assert.doesNotMatch(purgeWorkflow, /PATHS: \$\{\{ inputs\.paths \}\}[\s\S]{0,900}Purge the same paths at the edge/);
 
+
+const videoProtectionCases = [
+  [".github/workflows/enqueue-approved-video.yml", "enqueue"],
+  [".github/workflows/hf-video-provider-smoke.yml", "provider-smoke"],
+  [".github/workflows/quran-tafsir-en-sync.yml", "sync"],
+  [".github/workflows/repair-recitation-declarations.yml", "repair"],
+  [".github/workflows/youtube-readiness.yml", "readiness"],
+  [".github/workflows/youtube-video-privacy.yml", "privacy"],
+  [".github/workflows/youtube-video-privacy.yml", "readiness"],
+];
+for (const [workflow, job] of videoProtectionCases) {
+  const source = readFileSync(workflow, "utf8");
+  const lines = source.split("\n");
+  const start = lines.findIndex((line) => line === "  " + job + ":");
+  assert.notEqual(start, -1, workflow + ": expected integrated guarded job " + job);
+  const end = lines.findIndex((line, index) => index > start && /^  [A-Za-z0-9_-]+:\s*$/.test(line));
+  const block = lines.slice(start, end < 0 ? lines.length : end).join("\n");
+  assert.match(block, /^    if: .*github\.ref == ['"]refs\/heads\/main['"]/m, workflow + "#" + job + ": production execution is main-only");
+  assert.match(block, /^    environment: production$/m, workflow + "#" + job + ": production environment is protected");
+}
+
 console.log("manual production controls: " + cases.length + " production workflow gates; Android release paths gated; promo manifest changes use PRs; arbitrary SQL input removed; asset secret scan wired");
