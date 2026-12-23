@@ -7,6 +7,7 @@ Nothing was moved or deleted. Several scripts and tests read files under docs/, 
 - [ZIKR_REMEDIATION_ROADMAP.md](./engineering/ZIKR_REMEDIATION_ROADMAP.md): canonical phased repair and development sequence, dependency order, and workstream scope.
 - [PHASE_CLOSURE_MATRIX.md](./engineering/PHASE_CLOSURE_MATRIX.md): phase acceptance criteria and required evidence before closure.
 - [PHASE_0_BASELINE.md](./engineering/PHASE_0_BASELINE.md): repository/runtime observations, known discrepancies, and unresolved verification questions as of 2026-12-23.
+- [WORKFLOW_INVENTORY_2026-12-23.md](./engineering/WORKFLOW_INVENTORY_2026-12-23.md): 124-file GitHub Actions state census and first-pass scheduler ownership map.
 - [SYSTEM_DEPENDENCY_MAP.md](./architecture/SYSTEM_DEPENDENCY_MAP.md): cross-system data, deployment, queue, automation, and consumer dependencies.
 
 ## Current program
