@@ -174,4 +174,16 @@ assert.match(d1Snapshot, /SNAPSHOT_SUPABASE_TABLES_TO_D1/);
 assert.match(d1Snapshot, /^    if: github\.ref == ['"]refs\/heads\/main['"] && inputs\.confirmation == ['"]SNAPSHOT_SUPABASE_TABLES_TO_D1['"]$/m);
 assert.match(d1Snapshot, /^    environment: production$/m);
 
+
+const videoAlert = readFileSync(".github/workflows/generate-ai-video.yml", "utf8");
+assert.match(videoAlert, /^    if: github\.ref == ['"]refs\/heads\/main['"] && github\.event_name == ['"]workflow_dispatch['"] && github\.event\.inputs\.alert_self_test == ['"]true['"]$/m);
+
+const prerenderGuard = readFileSync(".github/workflows/prerender-guard-broken-build.yml", "utf8");
+assert.match(prerenderGuard, /^    if: github\.ref == ['"]refs\/heads\/main['"]$/m);
+assert.match(prerenderGuard, /^    environment: production$/m);
+
+const previewWorker = readFileSync(".github/workflows/preview-worker-without-database.yml", "utf8");
+assert.match(previewWorker, /^    if: github\.ref == ['"]refs\/heads\/main['"]$/m);
+assert.match(previewWorker, /^    environment: preview$/m);
+
 console.log("manual production controls: " + cases.length + " production workflow gates; Android release paths gated; promo manifest changes use PRs; arbitrary SQL input removed; asset secret scan wired");
