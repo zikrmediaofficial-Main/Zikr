@@ -374,6 +374,11 @@ assert.match(relatedContent, /default: "true"/);
 assert.match(relatedContent, /WRITE_RELATED_CONTENT_LINKS/);
 assert.match(relatedContent, /github\.event_name != ['"]workflow_dispatch['"] \|\| inputs\.dry_run == ['"]true['"] \|\| inputs\.confirmation == ['"]WRITE_RELATED_CONTENT_LINKS['"]/);
 
+const relatedLinker = readFileSync(".github/workflows/link-related-content.yml", "utf8");
+assert.match(relatedLinker, /default: "true"/);
+assert.match(relatedLinker, /WRITE_RELATED_CONTENT_LINKS/);
+assert.match(relatedLinker, /inputs\.dry_run == ['"]true['"] \|\| inputs\.confirmation == ['"]WRITE_RELATED_CONTENT_LINKS['"]/);
+
 const slotScheduler = readFileSync(".github/workflows/video-publish-scheduler.yml", "utf8");
 assert.match(slotScheduler, /default: true/);
 assert.match(slotScheduler, /RUN_VIDEO_PUBLISH_SCHEDULER/);
