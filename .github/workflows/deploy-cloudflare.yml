@@ -1938,8 +1938,13 @@ jobs:
             exit 1
           fi
           if [ ! -d "$RUNNER_TEMP/admin-next" ]; then
-            echo "::error::the admin build's client assets were not kept, so the panel cannot be proved"
-            exit 1
+            if [ -d "$RUNNER_TEMP/admin-open-next/assets/_next" ]; then
+              mkdir -p "$RUNNER_TEMP/admin-next"
+              cp -a "$RUNNER_TEMP/admin-open-next/assets/_next/." "$RUNNER_TEMP/admin-next/"
+            else
+              echo "::error::the admin build's client assets were not kept, so the panel cannot be proved"
+              exit 1
+            fi
           fi
           node scripts/verify-admin-assets-served.mjs --admin-dir "$RUNNER_TEMP/admin-next" --base https://zikrmediaofficial.dpdns.org | tee -a "$GITHUB_STEP_SUMMARY"
 
