@@ -573,7 +573,10 @@ report.frameMeanAll = Math.round((lum.reduce((a, b) => a + b, 0) / (W * H)) * 10
  *   ink-wash  recorded, not enforced. Ink on paper is its own medium with its own value range; a dry ink
  *             wash is light by construction and 11 of 21 sit above the floor. Redrawing them to a clay
  *             film's key would be redrawing a different art form.
- *   paper-cut recorded, not enforced, same reason: cut paper is a flat graphic medium.
+ *   paper-cut enforced since 21 December: the trial settled it - cut card is an opaque sheet, so a near-black
+ *             sheet can be laid into the picture. paper-cut-tent-haze went p5 101 -> 32 on one redraw with a black
+ *             card interior and shadow, and passed all six family readings. The plates above the floor are debt in
+ *             the baseline, not a medium that cannot meet the rule.
  *   promo     not a place at all - a ground behind type. Recorded only.
  *   kids      exempt. 20 of 24 fail, and they fail because kids plates are bright daylight by design. A
  *             rule that refuses 20 of 24 of a family is measuring the wrong property for that family.
@@ -589,8 +592,8 @@ report.frameMeanAll = Math.round((lum.reduce((a, b) => a + b, 0) / (W * H)) * 10
  * the paper families; that experiment has been run twice and the answer is the medium.
  */
 const DARK_FLOOR = 45;
-const DARK_FLOOR_ENFORCED = ["clay", "painted"];
-const DARK_FLOOR_RECORDED = ["ink-wash", "paper", "promo"];
+const DARK_FLOOR_ENFORCED = ["clay", "painted", "paper"];
+const DARK_FLOOR_RECORDED = ["ink-wash", "promo"];
 const darkFloorCheck = {
   hasDarkFloor: DARK_FLOOR_ENFORCED.includes(family)
     ? report.darkFloor <= DARK_FLOOR

@@ -73,3 +73,14 @@ jobs:
           set -euo pipefail
           test "${EXPECTED_PROJECT_REF}" = "zqtssvlvmkzeeyqghqfk" || { echo "::error::Unexpected EXPECTED_PROJECT_REF" >&2; exit 1; }
           node scripts/jobs/purge-generated-video-masters.mjs
+
+      # The purge above deletes masters, and the history tables keep pointing at where they were.
+      # Those rows were labelled with masterState on 2026-12-21 from a full probe of every Cloudinary
+      # URL; this asserts the labels are still there, because a flag that thins out silently makes a
+      # count look stable while it stops meaning anything. Runs after the purge so a row that lost
+      # its label is found the night it happens.
+      - name: Every Cloudinary pointer says whether its master is still there
+        env:
+          SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+        run: node scripts/jobs/assert-master-state-labels.mjs
