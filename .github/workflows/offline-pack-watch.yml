@@ -24,6 +24,7 @@ concurrency:
 
 jobs:
   pack-watch:
+    if: github.ref == 'refs/heads/main'
     name: ZIKR / Every pack file is declared
     runs-on: ubuntu-latest
     timeout-minutes: 5
