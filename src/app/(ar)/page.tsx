@@ -326,7 +326,7 @@ export default async function HomePage() {
               className="relative hidden w-[175px] min-w-0 shrink-0 items-end justify-start justify-self-start lg:flex lg:h-[560px] lg:ms-6"
             >
               <Image
-                src="/video/shows/layl/layl-companion-full-1024.png"
+                src="/video/shows/layl/layl-resting-full-1024.png"
                 unoptimized
                 alt={isEnglish ? 'Layl on the ZIKR home page' : 'ليل في الصفحة الرئيسية'}
                 width={1024}
@@ -679,7 +679,7 @@ export default async function HomePage() {
           className="mx-auto flex w-full max-w-[320px] justify-center rounded-2xl"
         >
           <Image
-            src="/video/shows/layl/layl-companion-full-512.png"
+            src="/video/shows/layl/layl-resting-full-512.png"
             unoptimized
             alt={isEnglish ? 'Layl on the ZIKR home page' : 'ليل في الصفحة الرئيسية'}
             width={512}

@@ -362,7 +362,7 @@ const recitationCards = RECITATIONS.map(({ surah, file, pose }) => {
     source: `تلاوة · سورة ${surahName(surah)}`,
     sourceEn: `Recitation · ${surahNameEn(surah)}`,
     audio: `/audio/quran/${file}`,
-    pose: `/video/shows/layl/${pose}-512.png`,
+    pose: `/video/shows/layl/layl-${pose}-full-512.png`,
     href: `/mushaf/${row.page}`,
   };
 });

@@ -27,11 +27,11 @@ export const metadata: Metadata = pageMetadata({
 });
 
 const POSES = [
-  { key: 'reading', file: 'reading-1024.png', ar: 'القراءة', en: 'Reading' },
-  { key: 'remembering', file: 'remembering-1024.png', ar: 'الأذكار', en: 'Remembrance' },
-  { key: 'worship', file: 'worship-1024.png', ar: 'الصلاة', en: 'Prayer' },
-  { key: 'listening', file: 'listening-1024.png', ar: 'الاستماع', en: 'Listening' },
-  { key: 'kids', file: 'kids-1024.png', ar: 'الأطفال', en: 'Kids' },
+  { key: 'reading', file: 'layl-reading-bust-1024.png', ar: 'القراءة', en: 'Reading' },
+  { key: 'remembering', file: 'layl-remembering-bust-1024.png', ar: 'الأذكار', en: 'Remembrance' },
+  { key: 'worship', file: 'layl-worship-bust-1024.png', ar: 'الصلاة', en: 'Prayer' },
+  { key: 'listening', file: 'layl-listening-bust-1024.png', ar: 'الاستماع', en: 'Listening' },
+  { key: 'kids', file: 'layl-kids-bust-1024.png', ar: 'الأطفال', en: 'Kids' },
 ] as const;
 
 export default async function LaylPage() {
@@ -69,7 +69,7 @@ export default async function LaylPage() {
 
       <section className="mx-auto mt-10 flex max-w-3xl flex-col items-center gap-4 sm:flex-row sm:items-end sm:justify-center">
         <Image
-          src="/video/shows/layl/companion-1024.png"
+          src="/video/shows/layl/layl-resting-bust-1024.png"
           alt={t('ليل، مقدّم البرنامج', 'Layl, the presenter')}
           width={1024}
           height={1024}
