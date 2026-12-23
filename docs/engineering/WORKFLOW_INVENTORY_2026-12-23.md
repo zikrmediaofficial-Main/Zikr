@@ -84,6 +84,14 @@ The live database confirms layered uniqueness:
 
 This is evidence of two nearby scheduler evaluations, not duplicate generation or publication. The native schedule appeared later than its nominal minute, while the Worker continued its normal ten-minute tick. Keep the fallback until additional run windows and stopped-Worker behavior have been measured; do not remove it based on this single example. The evidence and remaining work are tracked in [issue #2006](https://github.com/zikrmediaofficial-Main/Zikr/issues/2006).
 
+## Additional migration and Cloudinary smoke findings
+
+The deeper source review added two more production-sensitive findings:
+- Five manual migration workflows (`apply-hadith-index-migrations.yml`, `apply-library-search-migration.yml`, `apply-supabase-migration.yml`, `apply-tiktok-provider-migration.yml`, `apply-videos-public-read-policy.yml`) use `SUPABASE_ACCESS_TOKEN` and `environment: production`, but none has an explicit main-ref guard. The environment is a control, but the dispatched workflow source still comes from the selected ref. See [#2019](https://github.com/zikrmediaofficial-Main/Zikr/issues/2019).
+- `cloudinary-private-upload-smoke.yml` is enabled but its only push trigger is tied to `fix/video-wan-adapter-20261128`, a branch that does not currently exist. It uses production Cloudinary credentials and uploads an MP4 fixture if triggered. Decide whether to retire it or move to an explicitly authorized main-only/manual test. See [#2020](https://github.com/zikrmediaofficial-Main/Zikr/issues/2020).
+
+Neither finding caused a workflow dispatch during this audit; no migration or Cloudinary asset was applied/uploaded.
+
 ## Additional production-sensitive workflow guard findings
 
 Three manual workflows warrant separate guard work before further dispatch:
