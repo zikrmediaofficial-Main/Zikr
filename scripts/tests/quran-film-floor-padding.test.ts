@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 import {
   QURAN_MIN_NARRATION_SECONDS,
   quranFilmFloorSeconds,
@@ -36,7 +37,11 @@ assert.equal(Math.round(resolveRenderDuration(43.5, 18, 300, quranFilmFloorSecon
 
 // And the worker asks this function rather than restating the rule, which is how the padding got there the
 // first time. Both directions: the call is present, and the unconditional quran floor is gone.
-const worker = readFileSync(new URL("../../scripts/jobs/template-video-automation.ts", import.meta.url).pathname, "utf8");
+// Through the comment stripper: a comment saying the floor comes from quranFilmFloorSeconds must not
+// satisfy this, which is the rule the source-text ratchet enforces for every guard in the suite.
+const worker = stripComments(
+  readFileSync(new URL("../../scripts/jobs/template-video-automation.ts", import.meta.url).pathname, "utf8"),
+);
 assert.ok(worker.includes("quranFilmFloorSeconds("), "the render floor comes from quranFilmFloorSeconds");
 assert.ok(
   !worker.includes('request.category === "quran" ? QURAN_MIN_NARRATION_SECONDS : 0'),
