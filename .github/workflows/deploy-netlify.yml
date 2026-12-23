@@ -8,14 +8,21 @@ name: deploy-netlify
 # Required repository variables: NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY
 on:
   workflow_dispatch:
+    inputs:
+      confirmation:
+        description: "Type DEPLOY_NETLIFY_PRODUCTION to authorize this production operation."
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/main' && inputs.confirmation == 'DEPLOY_NETLIFY_PRODUCTION'
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    environment: production
     steps:
       - uses: actions/checkout@v7
 
