@@ -1,4 +1,4 @@
-// Fails when a page or component calls an /api path that has no route handler.
+// Fails when a page or component asks for an /api path that has no route handler.
 //
 // This exists because a taxonomy change can move pages without moving API
 // routes: during the 2026 site restructure a bulk path rewrite turned a
@@ -63,13 +63,25 @@ const seen = new Set();
 // startsWith/endsWith/includes, is being matched against something that already exists at runtime.
 // Everything else keeps the broad treatment it had - including a literal assigned to a variable and
 // fetched later, which is a real call this check should still catch.
-const COMPARED_AGAINST_A_VALUE = /(===|!==|==|!=|startsWith\(|endsWith\(|includes\()\s*$/;
+// A literal compared with ===, !==, startsWith, includes, endsWith, match, test or indexOf is a
+// predicate over a path, and a bare "/api/" is a prefix, not an endpoint. Everything else - a call,
+// a link, a redirect, a form action, a constant, a list of callback URLs - is still checked, so a
+// route that moves is still caught.
+const COMPARED_AGAINST_A_VALUE = /(?:===|!==|==|!=|\.startsWith\(|\.includes\(|\.endsWith\(|\.match\(|\.test\(|indexOf\(|\bcase\s+|!\s*)\s*$/;
+const BARE_PREFIX = /^\/api\/$/;
+
+// A reference that is deliberately not a route under src/app/api, with the reason it is not. Nothing
+// is in the list today. An entry that stops matching is reported too, so it cannot rot into a
+// permanent exemption - the rule that the ratchet and the presentation debt file both follow.
+const NOT_A_ROUTE = [
+  // { file: "src/x.ts", literal: "/api/y", reason: "..." },
+];
 
 for (const file of sourceFiles) {
   const text = readFileSync(file, 'utf8');
   for (const match of text.matchAll(/["'`](\/api\/[A-Za-z0-9\-_/[\]$.{}:]*)/g)) {
     const before = text.slice(Math.max(0, match.index - 80), match.index);
-    if (COMPARED_AGAINST_A_VALUE.test(before)) continue;
+    if (COMPARED_AGAINST_A_VALUE.test(before) || BARE_PREFIX.test(match[1])) continue;
     // A template literal is checked up to its first interpolation: a prefix that
     // matches an endpoint directory is enough, the rest is a parameter value.
     const raw = match[1];
@@ -82,9 +94,17 @@ for (const file of sourceFiles) {
     const key = literal + ' :: ' + relative(root, file);
     if (seen.has(key)) continue;
     seen.add(key);
+    const allowed = NOT_A_ROUTE.find((entry) => entry.file === relative(root, file) && entry.literal === literal);
+    if (allowed) continue;
     if (!matchesEndpoint(segments, isPrefix)) {
       failures.push(`${relative(root, file)} calls ${literal}, which has no route handler under src/app/api`);
     }
+  }
+}
+
+for (const entry of NOT_A_ROUTE) {
+  if (!seen.has(entry.literal + ' :: ' + entry.file)) {
+    failures.push(`${entry.file} no longer references ${entry.literal}; remove it from NOT_A_ROUTE`);
   }
 }
 

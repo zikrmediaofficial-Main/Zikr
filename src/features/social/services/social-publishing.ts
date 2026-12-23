@@ -36,6 +36,7 @@ import {
   readCreatorPublishToken,
   saveCreatorPublishCredential,
 } from "@/features/social/services/creator-publish-accounts";
+import { claimVideoClipPublishSlot, releaseVideoClipPublishSlot } from "@/features/social/services/video-clip-publish-pacing";
 import { getServerEnv } from "@/lib/env";
 import { canonicalPublicOrigin } from "@/lib/site";
 import { withPublicUrl } from "@/features/social/services/publish-link";
@@ -1366,6 +1367,16 @@ export async function claimPendingSocialPublishItems(
   const claimed: SocialPublishQueueItem[] = [];
 
   for (const item of items) {
+    // A clip takes one of the day's slots before it is claimed, and the day's counter is in the database,
+    // so the cap holds across two runs of the publisher as well as inside one. When the day is spent the
+    // clip stays queued: it publishes tomorrow, in order, rather than being dropped.
+    const isClip = isClipContentType(item.content_type);
+    let clipSlotTaken = false;
+    if (isClip) {
+      const slot = await claimVideoClipPublishSlot();
+      if (slot === null) continue;
+      clipSlotTaken = true;
+    }
     try {
       const claimNow = new Date();
       const claimAt = claimNow.toISOString();
@@ -1392,8 +1403,12 @@ export async function claimPendingSocialPublishItems(
         }
       );
       if (Array.isArray(result) && result[0]) claimed.push(result[0]);
+      // The row was taken by another run between the read and the claim. Give the slot back: a lost race
+      // must not spend part of the day.
+      else if (clipSlotTaken) await releaseVideoClipPublishSlot();
     } catch (error) {
       console.error(`[social-publishing] Failed to claim queue item ${item.id}:`, error);
+      if (clipSlotTaken) await releaseVideoClipPublishSlot();
     }
   }
 

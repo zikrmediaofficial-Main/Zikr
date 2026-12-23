@@ -222,6 +222,7 @@ assert.equal(
 );
 assert.equal(
   assertsAboutSourceText(
+    // source-path-ok: a synthetic fixture string inside this test, not a file it reads
     'const source = readFileSync("src/app/api/x/route.ts", "utf8");\nassert.ok(/requireAdminApi/.test(source));',
     'assert.ok(/requireAdminApi/.test(source));',
   ),

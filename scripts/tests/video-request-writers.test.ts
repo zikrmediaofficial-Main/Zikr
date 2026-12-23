@@ -41,6 +41,16 @@ const KNOWN_WRITERS: Array<{ file: string; sites: number; reason: string }> = [
       "the worker creating requests for adhkar, quran, layl and prophet automation, and the refusal row it records when the هادي gate refuses a week",
   },
   {
+    file: "scripts/jobs/film-clip-hook.ts",
+    sites: 1,
+    // The clip hook queues a cut of an already-built parent film. It cannot go through
+    // createVideoGenerationRequest: that path exists to produce a render from a template,
+    // and this row is a derivation of a finished film (source_hash/template_version copied
+    // from the parent, on_conflict=automation_key so a re-run of the hook is a no-op). The
+    // parent's own guards already ran when the parent was created and published.
+    reason: "the film clip hook queuing a cut of a finished parent film, deduplicated by automation_key",
+  },
+  {
     file: "scripts/jobs/publish-slot-scheduler.ts",
     sites: 1,
     reason: "the scheduler creating the request for a slot it has just reserved",
