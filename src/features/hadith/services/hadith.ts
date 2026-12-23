@@ -84,8 +84,13 @@ async function readSupabase<T>(path: string): Promise<T | null> {
   try {
     return await supabaseServerContentRequest<T>(path);
   } catch (error) {
+    // The message names the path in the order it is taken, because it is what a person greps for
+    // when a page is slow: Supabase read failed, the caller tries the D1 mirror next, then the
+    // bundled snapshot, and only then throws. It used to say "falling back to external API", which
+    // stopped being true when #1840 took the network out of this path - and a log that names a
+    // mechanism the code no longer has is worse than no log, because it reads as evidence.
     console.error(
-      "[hadith-service] Supabase content read failed; falling back to external API:",
+      "[hadith-service] Supabase content read failed; trying the D1 mirror, then the bundled snapshot, then throwing:",
       error,
     );
     return null;

@@ -30,7 +30,7 @@ export function hadithSourceNoteText({ locale, source }: SourceNoteInput): strin
   const isEnglish = locale === "en";
   const trimmed = source?.trim();
   if (!trimmed) {
-    // A fallback page - the bundled snapshot or the external API - does not carry the book row, so
+    // A fallback page - the D1 mirror or the bundled snapshot - does not carry the book row, so
     // it names both provenances and asserts nothing about licences. The ref on each hadith is what
     // says which source that row came from.
     return isEnglish
