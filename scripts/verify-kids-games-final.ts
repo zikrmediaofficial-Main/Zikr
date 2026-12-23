@@ -15,7 +15,7 @@ import { stripComments } from "./lib/source-code.mjs";
 // present in it. A comment naming that token is not the token, so the reads strip comments before
 // anything is matched. stripComments keeps every offset and line number, so a failure still points
 // at the line a person will find.
-const readSource = (path) => stripComments(readFileSync(path, "utf8"));
+const readSource = (path: string) => stripComments(readFileSync(path, "utf8"));
 
 const root = process.cwd();
 
