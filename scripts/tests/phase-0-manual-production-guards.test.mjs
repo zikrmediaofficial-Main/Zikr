@@ -244,4 +244,9 @@ const videoScheduler = readFileSync(".github/workflows/video-publish-scheduler.y
 assert.match(videoScheduler, /^  schedule:\n    if: github\.ref == ['"]refs\/heads\/main['"]$/m);
 assert.match(videoScheduler, /^    environment: production$/m);
 
+
+const appVersionAgreement = readFileSync(".github/workflows/app-version-agreement.yml", "utf8");
+assert.match(appVersionAgreement, /^    if: github\.ref == ['"]refs\/heads\/main['"]$/m);
+assert.match(appVersionAgreement, /^    environment: production$/m);
+
 console.log("manual production controls: " + cases.length + " production workflow gates; Android release paths gated; promo manifest changes use PRs; arbitrary SQL input removed; asset secret scan wired");
