@@ -15,11 +15,6 @@ on:
         required: false
         type: string
         default: ""
-      confirmation:
-        description: "When apply=true, type UNPUBLISH_EMPTY_KIDS_CONTENT to authorize changing published rows."
-        required: false
-        type: string
-        default: ""
 
 permissions:
   contents: read
