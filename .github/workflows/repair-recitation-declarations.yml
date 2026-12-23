@@ -1,0 +1,71 @@
+name: ZIKR Recitation Declaration Repair
+
+# Writes the recitation declaration an existing film row never made, so the publish gate can refuse an
+# undeclared row without stalling rows that are live today. Dry run by default: the census it prints is the
+# point, and `apply` is a word somebody has to type.
+#
+# It reads the same register the publish gate reads and writes only `video_generation_requests.content`,
+# stamping how the declaration was established (`audio-url` or `no-audio`) and when. A row whose audio does
+# not resolve to a registered source is left undeclared and named in the census.
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: "Write the declarations. Leave empty for a dry run that only prints the census."
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zikr-recitation-declaration-repair
+  cancel-in-progress: false
+
+jobs:
+  repair:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 20
+    env:
+      SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 9.15.0
+          run_install: false
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --prefer-offline --reporter=append-only
+        timeout-minutes: 15
+
+      - name: Repair, or report the census
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          APPLY: ${{ inputs.apply }}
+        run: |
+          set -euo pipefail
+          test -n "${SUPABASE_SERVICE_ROLE_KEY:-}" || {
+            echo "::error::Missing Supabase service-role secret for the recitation declaration repair." >&2
+            exit 1
+          }
+          if [ "${APPLY}" = "true" ]; then
+            pnpm exec tsx scripts/jobs/repair-recitation-declarations.ts --apply
+          else
+            pnpm exec tsx scripts/jobs/repair-recitation-declarations.ts
+          fi

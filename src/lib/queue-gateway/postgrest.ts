@@ -250,6 +250,13 @@ export function buildInsert(
   rows: Record<string, unknown>[],
   primaryKey: string,
   upsert: boolean,
+  /**
+   * PostgREST's `Prefer: resolution=ignore-duplicates`: insert the row, or leave the one that is
+   * already there alone, without failing. It is not upsert - nothing is overwritten - and it is not
+   * a plain insert either, because a second writer inside the same window is the normal case this
+   * header exists for (the slot scheduler writes one dispatch row per slot per date).
+   */
+  ignoreDuplicates = false,
 ): { sql: string; params: unknown[] } {
   if (rows.length === 0) throw new Error('Empty insert');
   const columns = Object.keys(rows[0]);
@@ -263,6 +270,10 @@ export function buildInsert(
     const target = query.onConflict.length ? query.onConflict : [primaryKey];
     const updates = columns.filter((col) => !target.includes(col)).map((col) => `"${col}" = excluded."${col}"`);
     sql += ` ON CONFLICT (${target.map((c) => `"${c}"`).join(',')}) ${updates.length ? `DO UPDATE SET ${updates.join(', ')}` : 'DO NOTHING'}`;
+  } else if (ignoreDuplicates) {
+    // No conflict target on purpose: the caller said "this row, or the one already holding the key",
+    // and naming one key would only cover that key. Postgres and SQLite both accept the bare form.
+    sql += ' ON CONFLICT DO NOTHING';
   }
   sql += ' RETURNING *';
   return { sql, params };

@@ -51,6 +51,10 @@ const CHARACTER_SLUGS = {
 // A block whose file is not there gets no row at all. Absent is not the same as missing: no row means
 // "nobody recorded this", a row with state 'missing' means "we looked and it is not drawn". Writing
 // 'missing' from a guess would make every undrawn character look drawn-and-broken.
+//
+// A character whose blocks are not in public/video/shows/characters/<dir>/ is named in
+// content/studio/character-blocks.json, which is where the exceptions live: ليل's state set is in the
+// presenter's asset folder, and the manifest is what lets the count see it without a second copy.
 const DRAWN_SHEETS = {
   "ياسين": "yasin",
   "عم فتحي": "fathi",
@@ -66,26 +70,93 @@ const DRAWN_SHEETS = {
   "مصطفى": "mostafa",
   "ليل": "layl",
   "هدى": "huda",
+  "فلفل": "filfil",
 };
 
-// kind in studio_character_assets -> the suffix the character lane gives that block's file.
-// blink and head_turn are one sheet: a row of five blink frames and a second row of three head turns.
+// kind in studio_character_assets -> every filename suffix that fills that block, tried in order.
+//
+// The six rows are six facts about the artwork, not six filenames, and one filename is overloaded:
+// <slug>-turn.png is a row of three head-turn heads on eight characters and a four-view TURNAROUND on
+// hamada, zeynab and huda. So the rule does not guess at it - a head turn is the combined blink-turn
+// sheet or a file the manifest names, and an overloaded name is resolved in character-blocks.json
+// where somebody has looked at the picture. Reading <slug>-turn.png as a head turn would have recorded
+// a turnaround as a head turn and left the turnaround missing: the count would have gone up while
+// describing art that is not there.
 const SHEET_KINDS = [
-  ["turnaround", "turnaround"],
-  ["expressions", "expressions"],
-  ["poses", "poses"],
-  ["speech_shapes", "mouths"],
-  ["blink", "blink-turn"],
-  ["head_turn", "blink-turn"],
+  ["turnaround", ["turnaround"]],
+  ["expressions", ["expressions"]],
+  ["poses", ["poses"]],
+  ["speech_shapes", ["mouths"]],
+  ["blink", ["blink-turn", "blink"]],
+  ["head_turn", ["blink-turn"]],
 ];
+
+// The blocks that are not in public/video/shows/characters/<dir>/ under the convention name, and the
+// files in those directories that are deliberately not blocks. Read here, and asserted by
+// scripts/tests/character-blocks-readiness.test.mjs: an unclassified file fails the suite instead of
+// looking like a character nobody drew.
+//
+// The case it was written for is ليل. He is fully drawn - eight faces, six mouths, three blinks,
+// fourteen full-body poses, a seated body - but in public/video/shows/layl/, because he is the 3D
+// presenter and his directory is the presenter's asset folder. characters/layl/ holds his rig and no
+// sheets at all, so the readiness table read 0 of 6 for a character who was finished in December. The
+// manifest maps the rows onto the files where they are; nothing is moved and nothing is copied, because
+// a second copy of the art would be a second truth.
+const BLOCK_MANIFEST = path.join(process.cwd(), "content", "studio", "character-blocks.json");
+const PUBLIC = path.join(process.cwd(), "public");
+
+function readBlockManifest() {
+  if (!fs.existsSync(BLOCK_MANIFEST)) return { characters: {}, auxiliary: {} };
+  const parsed = JSON.parse(fs.readFileSync(BLOCK_MANIFEST, "utf8"));
+  return { characters: parsed.characters ?? {}, auxiliary: parsed.auxiliary ?? {} };
+}
+
+// The url the library shows is the path under public/, because that is what the site serves.
+function publicUrl(rel) {
+  return `/${path.relative(PUBLIC, path.join(process.cwd(), rel)).split(path.sep).join("/")}`;
+}
+
+// One block, resolved. A manifest entry wins over the convention, because the manifest is where the
+// exceptions are written down; anything it does not name is looked for under the convention name.
+function resolveBlock(block, dirRel, dirName, files, suffixes) {
+  if (block?.state === "not_applicable") {
+    return { state: "not_applicable", assetUrl: null, note: block.note ?? "deliberately absent for this character" };
+  }
+  const listed = block?.files ?? (block?.file ? [block.file] : []);
+  if (listed.length > 0) {
+    const missing = listed.filter((rel) => !fs.existsSync(path.join(process.cwd(), rel)));
+    if (missing.length > 0) {
+      // The manifest naming a file that is not there is a defect in the manifest, and it is reported as
+      // missing rather than skipped: a row that quietly disappears reads exactly like a block nobody drew.
+      return {
+        state: "missing",
+        assetUrl: null,
+        note: `character-blocks.json names ${missing.length} file(s) that are not in the tree: ${missing.slice(0, 3).join(", ")}`,
+      };
+    }
+    return {
+      state: "present",
+      assetUrl: publicUrl(listed[0]),
+      note: block.note ?? `recorded from ${listed.length} file(s) named in character-blocks.json`,
+    };
+  }
+  for (const suffix of suffixes) {
+    const name = `${dirName}-${suffix}.png`;
+    if (files.includes(name)) {
+      return { state: "present", assetUrl: publicUrl(`${dirRel}/${name}`), note: "recorded from the file in the repository" };
+    }
+  }
+  return { state: "missing", assetUrl: null, note: "checked: the block is not drawn" };
+}
 
 function sheetAssetStatements() {
   const lines = [];
   let characters = 0;
+  const manifest = readBlockManifest();
 
   // A directory nobody mapped is a character that will never be recorded, and it would look exactly
   // like a character that was never drawn. Say so in the output instead of skipping it in silence.
-  const root = path.join(process.cwd(), "public", "video", "shows", "characters");
+  const root = path.join(PUBLIC, "video", "shows", "characters");
   if (fs.existsSync(root)) {
     const known = new Set(Object.values(DRAWN_SHEETS));
     for (const dir of fs.readdirSync(root)) {
@@ -94,34 +165,82 @@ function sheetAssetStatements() {
       lines.push(`-- NOTE: ${dir} has blocks on disk but no entry in DRAWN_SHEETS, so it is not recorded.`);
     }
   }
-  for (const [nameAr, dir] of Object.entries(DRAWN_SHEETS)) {
-    const charDir = path.join(process.cwd(), "public", "video", "shows", "characters", dir);
+  for (const [nameAr, dirName] of Object.entries(DRAWN_SHEETS)) {
+    const override = manifest.characters[dirName] ?? {};
+    const dirRel = override.dir ?? `public/video/shows/characters/${dirName}`;
     // No directory at all means nobody has drawn this character yet: no rows, so the library reads
     // "no record". A directory that exists is a character somebody started, and there the six blocks
     // are a fact we can check - present or missing. Writing only the blocks that exist would have
     // been worse than writing none: a character with one sheet would read complete 1 of 1, and the
     // view calls that ready.
-    if (!fs.existsSync(charDir)) continue;
+    if (!fs.existsSync(path.join(process.cwd(), dirRel))) continue;
+    const files = fs.readdirSync(path.join(process.cwd(), dirRel));
     let recorded = 0;
-    for (const [kind, suffix] of SHEET_KINDS) {
-      const rel = `public/video/shows/characters/${dir}/${dir}-${suffix}.png`;
-      const present = fs.existsSync(path.join(process.cwd(), rel));
-      if (present) recorded += 1;
+    for (const [kind, suffixes] of SHEET_KINDS) {
+      const { state, assetUrl, note } = resolveBlock(override.blocks?.[kind], dirRel, dirName, files, suffixes);
+      if (state === "present") recorded += 1;
       lines.push(
         "INSERT INTO public.studio_character_assets (character_id, kind, state, asset_url, note)\n" +
-          `SELECT c.id, ${quote(kind)}, ${present ? "'present'" : "'missing'"}, ` +
-          `${present ? quote(`/video/shows/characters/${dir}/${dir}-${suffix}.png`) : "NULL"}, ` +
-          `${quote(present ? "recorded from the file in the repository" : "checked: the block is not drawn")}\n` +
+          `SELECT c.id, ${quote(kind)}, ${quote(state)}, ${assetUrl ? quote(assetUrl) : "NULL"}, ${quote(note)}\n` +
           `FROM public.studio_characters c WHERE c.name_ar = ${quote(nameAr)}\n` +
-          "ON CONFLICT (character_id, kind) DO NOTHING;",
+          // DO UPDATE, not DO NOTHING. A row written as missing when the block had not been drawn yet
+          // would otherwise stay missing for ever, and every run after the drawing would report the same
+          // 0 of 6 while the file sat on disk - the same defect as not counting it at all, one layer down.
+          // The WHERE makes an unchanged row a no-op, so a run that changes nothing writes nothing.
+          "ON CONFLICT (character_id, kind) DO UPDATE\n" +
+          "  SET state = EXCLUDED.state, asset_url = EXCLUDED.asset_url, note = EXCLUDED.note, updated_at = now()\n" +
+          "  WHERE (public.studio_character_assets.state, public.studio_character_assets.asset_url, public.studio_character_assets.note)\n" +
+          "    IS DISTINCT FROM (EXCLUDED.state, EXCLUDED.asset_url, EXCLUDED.note);",
       );
     }
     characters += 1;
     if (recorded < SHEET_KINDS.length) {
-      lines.push(`-- NOTE: ${dir} is drawn ${recorded} of ${SHEET_KINDS.length} blocks, so it reads incomplete on purpose.`);
+      lines.push(`-- NOTE: ${dirName} is drawn ${recorded} of ${SHEET_KINDS.length} blocks, so it reads incomplete on purpose.`);
     }
   }
   return { lines, characters };
+}
+
+// The sweep, printed rather than written: every character directory, which block each row resolved to,
+// and every file in it that is neither a block nor listed as auxiliary. `--blocks` runs this and nothing
+// else, so the question "what is on disk that the count cannot see" has an answer that is not a guess.
+function blockSweep() {
+  const manifest = readBlockManifest();
+  const out = [];
+  for (const [nameAr, dirName] of Object.entries(DRAWN_SHEETS)) {
+    const override = manifest.characters[dirName] ?? {};
+    const dirRel = override.dir ?? `public/video/shows/characters/${dirName}`;
+    if (!fs.existsSync(path.join(process.cwd(), dirRel))) {
+      out.push(`${dirName} (${nameAr}): no directory - no record`);
+      continue;
+    }
+    const files = fs.readdirSync(path.join(process.cwd(), dirRel));
+    const rows = SHEET_KINDS.map(([kind, suffixes]) => {
+      const { state, assetUrl } = resolveBlock(override.blocks?.[kind], dirRel, dirName, files, suffixes);
+      return `${kind}=${state}${assetUrl ? ` (${assetUrl})` : ""}`;
+    });
+    const used = new Set(
+      SHEET_KINDS.flatMap(([kind, suffixes]) => {
+        const block = override.blocks?.[kind];
+        const listed = block?.files ?? (block?.file ? [block.file] : []);
+        if (listed.length > 0) return listed.map((rel) => path.basename(rel));
+        return suffixes.map((suffix) => `${dirName}-${suffix}.png`).filter((name) => files.includes(name));
+      }),
+    );
+    const auxiliary = new Set(manifest.auxiliary?.[dirName] ?? []);
+    const unclassified = files.filter((name) => !used.has(name) && !auxiliary.has(name) && fs.statSync(path.join(process.cwd(), dirRel, name)).isFile());
+    out.push(`${dirName} (${nameAr}) in ${dirRel}`);
+    out.push(`  ${rows.join("\n  ")}`);
+    // A relocated directory is not a block directory - ليل's is the presenter's asset folder, with
+    // variants, crops and avatars that are not blocks - so there the unclassified files are a count,
+    // not a gap. In a conventional character directory every file must be a block or be listed.
+    out.push(
+      override.dir
+        ? `  unclassified: ${unclassified.length} other files in the presenter asset folder (not a block directory)`
+        : `  unclassified: ${unclassified.length ? unclassified.join(", ") : "none"}`,
+    );
+  }
+  return out.join("\n");
 }
 
 function parseFile(file) {
@@ -168,6 +287,13 @@ const episodeFiles = fs.existsSync(ROOT)
 if (episodeFiles.length === 0) {
   console.error(`No episode files under ${path.relative(process.cwd(), ROOT)}`);
   process.exit(1);
+}
+
+if (process.argv.includes("--blocks")) {
+  // Print the sweep and exit. This is the read that answers "what is on disk that the count cannot
+  // see", and it is deliberately separate from the SQL: it reads the tree and writes nothing.
+  fs.writeSync(1, blockSweep() + "\n");
+  process.exit(0);
 }
 
 if (process.argv.includes("--sql")) {
