@@ -65,6 +65,46 @@ if (payload?.resource_type !== "video" || payload?.type !== "authenticated" || p
   throw new Error("Cloudinary response did not confirm the expected private video asset.");
 }
 
+if (payload?.public_id !== publicId) {
+  throw new Error("Cloudinary upload did not return the exact smoke-test public_id; cleanup cannot safely target an unexpected asset.");
+}
+
+// The private upload is the test; retaining it is not. Destroy the exact authenticated asset
+// immediately after the provider has confirmed its resource type and public id, so each smoke
+// run leaves the production Cloudinary account as it found it.
+const deleteTimestamp = Math.floor(Date.now() / 1000);
+const deleteType = ["authenticated", "private", "upload"].includes(payload.type) ? payload.type : "authenticated";
+const deleteParams = { public_id: publicId, timestamp: deleteTimestamp, type: deleteType };
+const deleteToSign = Object.keys(deleteParams)
+  .sort()
+  .map((key) => `${key}=${deleteParams[key]}`)
+  .join("&") + apiSecret;
+const deleteSignature = createHash("sha1").update(deleteToSign, "utf8").digest("hex");
+const deleteForm = new FormData();
+deleteForm.append("public_id", publicId);
+deleteForm.append("timestamp", String(deleteTimestamp));
+deleteForm.append("type", deleteType);
+deleteForm.append("api_key", apiKey);
+deleteForm.append("signature", deleteSignature);
+
+const deletion = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/video/destroy`, {
+  method: "POST",
+  body: deleteForm,
+});
+let deletionPayload;
+try {
+  deletionPayload = await deletion.json();
+} catch {
+  throw new Error(`Cloudinary upload succeeded but cleanup returned a non-JSON response (HTTP ${deletion.status}); asset ${publicId} may remain.`);
+}
+if (!deletion.ok || !["ok", "not found"].includes(deletionPayload?.result)) {
+  throw new Error(`Cloudinary upload succeeded but cleanup failed for ${publicId}: ${deletionPayload?.error?.message || deletionPayload?.result || `HTTP ${deletion.status}`}. Manual cleanup is required.`);
+}
+
+if (payload?.resource_type !== "video" || payload?.type !== "authenticated") {
+  throw new Error("Cloudinary response did not confirm the expected authenticated private video asset; the returned asset was cleaned up.");
+}
+
 console.log(JSON.stringify({
   provider,
   cloud_name: cloudName,
@@ -73,4 +113,5 @@ console.log(JSON.stringify({
   resource_type: payload.resource_type,
   delivery_type: payload.type,
   bytes: payload.bytes,
+  cleanup_result: deletionPayload.result,
 }, null, 2));
