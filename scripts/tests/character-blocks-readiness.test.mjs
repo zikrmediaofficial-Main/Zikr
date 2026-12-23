@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
+
+const SEEDER = join(process.cwd(), "scripts", "studio", "seed-series-library.mjs");
 
 // The readiness count has to describe the artwork, not the filenames somebody happened to choose.
 //
@@ -22,7 +25,7 @@ import { join } from "node:path";
 // These assertions read the SQL the seeder prints, because that SQL is what reaches production. A
 // count that is right in the script and wrong in the database is the defect, not the fix.
 
-const sql = execFileSync(process.execPath, ["scripts/studio/seed-series-library.mjs", "--sql", "--assets"], {
+const sql = execFileSync(process.execPath, [SEEDER, "--sql", "--assets"], {
   encoding: "utf8",
   maxBuffer: 64 * 1024 * 1024,
 });
@@ -109,15 +112,28 @@ for (const [name, dir] of [
     `/video/shows/characters/${dir}/${dir}-turn.png`,
     `${name}'s turnaround is the file this directory calls -turn.png`,
   );
-  assert.equal(
-    stateOf(name, "head_turn"),
-    "missing",
+  // The property that must never regress: a four-view turnaround is never recorded as a head turn.
+  // Whether her other five blocks exist is a fact about the artwork, not about this test, so the count
+  // is compared with the files on disk rather than with a number that goes stale the moment art lands.
+  assert.notEqual(
+    of(name).get("head_turn")?.url,
+    `/video/shows/characters/${dir}/${dir}-turn.png`,
     `${name}'s -turn.png is a turnaround; recording it as a head turn would describe art that is not there`,
   );
-  assert.deepEqual(
-    counts(name),
-    { present: 1, required: 6, complete: false },
-    `${name} is one block drawn and five missing, and must say so rather than reading zero`,
+  const drawnFiles = readdirSync(join(process.cwd(), "public", "video", "shows", "characters", dir));
+  // Five files, six rows: the combined blink-turn sheet fills both the blink and the head-turn row.
+  const onDisk = ["turn.png", "expressions.png", "poses.png", "mouths.png", "blink-turn.png"]
+    .filter((suffix) => drawnFiles.includes(`${dir}-${suffix}`))
+    .reduce((rows, suffix) => rows + (suffix === "blink-turn.png" ? 2 : 1), 0);
+  assert.equal(
+    counts(name).present,
+    onDisk,
+    `${name} must count exactly the blocks that are in her directory: ${onDisk} of 6 rows are present on disk`,
+  );
+  assert.equal(
+    counts(name).complete,
+    onDisk === 6,
+    `${name} reads complete only when all six rows are present`,
   );
 }
 
@@ -229,4 +245,78 @@ assert.doesNotMatch(
   "DO NOTHING leaves a row that was written as missing when the block was undrawn missing for ever",
 );
 
-console.log(`character blocks: ${rows.size} characters, ليل ${counts("ليل").present}/${counts("ليل").required}, حمادة وستي زينب complete, هدى 1 of 6 from a turnaround named -turn.png, every file classified`);
+console.log(`character blocks: ${rows.size} characters, ليل ${counts("ليل").present}/${counts("ليل").required}, حمادة وستي زينب complete, هدى counted from the files in her directory, and her -turn.png never recorded as a head turn, every file classified`);
+
+// A character a series casts and nobody has drawn has no directory. Before this, that produced no rows
+// at all, so the readiness table could not tell "not drawn" from "not a character" - a producer reading
+// it saw nothing wrong while the cast check refused the series.
+//
+// The fixture is built here rather than taken from the repo on purpose. The list of who is missing comes
+// from the series frontmatter, so the test has to prove the seeder reads the frontmatter: a fixture with
+// one drawn character and one cast-but-undrawn character fails if the seeder ever goes back to a
+// hardcoded list, and it cannot pass by finding the answer in the real tree.
+const fixture = mkdtempSync(join(tmpdir(), "character-blocks-"));
+mkdirSync(join(fixture, "content", "studio", "series"), { recursive: true });
+writeFileSync(join(fixture, "content", "studio", "character-blocks.json"), JSON.stringify({ characters: {}, auxiliary: {} }));
+writeFileSync(
+  join(fixture, "content", "studio", "series", "fixture-ep1.md"),
+  "---\nseries_slug: fixture\nseries_name_ar: تجربة\ntype_slug: story\npart_number: 1\nepisode_number: 1\ntitle: تجربة\nstatus: approved\nsource_kind: invented\ncharacters: ياسين, غائب\n---\nنص.\n",
+);
+const drawnDir = join(fixture, "public", "video", "shows", "characters", "yasin");
+mkdirSync(drawnDir, { recursive: true });
+for (const suffix of ["turnaround", "expressions", "poses", "mouths", "blink-turn"]) {
+  writeFileSync(join(drawnDir, `yasin-${suffix}.png`), "");
+}
+// A second directory whose character is cast in NO episode. This is هدى: six blocks of art, a
+// directory, and no row in studio_characters, because she is نور's mother and no episode's
+// `characters:` line names her. She must be seeded because the art exists.
+const uncostedDir = join(fixture, "public", "video", "shows", "characters", "huda");
+mkdirSync(uncostedDir, { recursive: true });
+for (const suffix of ["turnaround", "expressions", "poses", "mouths", "blink-turn"]) {
+  writeFileSync(join(uncostedDir, `huda-${suffix}.png`), "");
+}
+const fixtureSql = execFileSync(process.execPath, [SEEDER, "--sql", "--assets"], {
+  cwd: fixture,
+  encoding: "utf8",
+  maxBuffer: 64 * 1024 * 1024,
+});
+const fixtureRows = new Map();
+for (const match of fixtureSql.matchAll(ROW)) {
+  const [, kind, state, , , name] = match;
+  if (!fixtureRows.has(name)) fixtureRows.set(name, new Map());
+  fixtureRows.get(name).set(kind, state);
+}
+assert.deepEqual(
+  [...(fixtureRows.get("غائب") ?? new Map()).values()],
+  KINDS.map(() => "missing"),
+  "a cast member with no directory must get six missing rows, not silence",
+);
+assert.equal(
+  (fixtureRows.get("ياسين") ?? new Map()).size,
+  6,
+  "the drawn character in the same cast must still get his six rows",
+);
+assert.ok(
+  ![...(fixtureRows.get("ياسين") ?? new Map()).values()].includes("missing"),
+  "the drawn character must not be marked missing",
+);
+assert.deepEqual(
+  [...fixtureRows.keys()].sort(),
+  ["غائب", "ياسين", "هدى"].sort(),
+  "exactly three characters get rows: the two the episode casts and the one whose directory exists but which no episode casts",
+);
+assert.equal(
+  [...(fixtureRows.get("هدى") ?? new Map()).values()].filter((state) => state === "present").length,
+  6,
+  "a character with a directory is seeded because the art exists, even when no episode casts her",
+);
+const fixtureCharacterInserts = [...fixtureSql.matchAll(/INSERT INTO public\.studio_characters[\s\S]{0,200}?name_ar = \$q\$(.+?)\$q\$/gu)].map(
+  (match) => match[1],
+);
+assert.deepEqual(
+  fixtureCharacterInserts.sort(),
+  ["هدى", "ياسين"].sort(),
+  "the seeder creates a character row for every drawn directory, so a new character cannot be invisible",
+);
+rmSync(fixture, { recursive: true, force: true });
+console.log("character blocks: a cast member with no directory is recorded missing, and only him");
