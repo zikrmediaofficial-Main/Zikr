@@ -24,7 +24,7 @@ import { sourceHash, videoContentHash } from '../providers/content-hash';
 import { filmContentHash } from '../providers/film-content-hash';
 import { recitationDeclarationForWrite } from "./recitation-approval";
 import { ServiceError } from "@/lib/types/common";
-import { resolveFilmIdentity } from './film-identity';
+import { FILM_SHA256_SOURCE_ID, resolveFilmIdentity } from './film-identity';
 import { assertNoDuplicateFilm, DuplicateFilmError } from './film-duplicate-guard';
 import { CURRENT_VIDEO_RENDERER_VERSION } from './video-template-version';
 import { resolveYouTubeUploadPrivacy } from './youtube-upload-privacy';
@@ -219,6 +219,11 @@ export async function createVideoGenerationRequest(data: {
       throw new ServiceError(recitation.refused, "RECITATION_SOURCE_REQUIRED", 422);
     }
     content = recitation.content;
+    // A placed film carries the same two hashes in content and in the columns, because the publish
+    // gate reads both and a row whose two halves disagree is refused as surely as one with neither.
+    if (!deriveMeasurements && identity.sourceId === FILM_SHA256_SOURCE_ID) {
+      content = { ...content, sourceHash: sourceHashValue, contentHash: contentHashValue, templateVersion };
+    }
 
     // A script that cannot render is refused here, in the form that wrote it, with the message the
     // render would have given - not hours later in a failed row. The ceiling itself is unchanged.
@@ -245,7 +250,13 @@ export async function createVideoGenerationRequest(data: {
           // opts out keeps exactly what it wrote - its status, its video_url, its provider - and
           // no hash or template version is invented for a film no template produced. Every other
           // caller gets them, because deriveMeasurements defaults to true.
-          ...(deriveMeasurements
+          //
+          // The exception is a film whose identity IS its own bytes: a handmade film placed through
+          // the manual-episode route carries the sha256 a person approved, so the two hashes are
+          // measurements of the file rather than of a render, and the publish gate needs them or it
+          // refuses the film for having no complete approval fingerprint. The measurement was made;
+          // it was only never written here.
+          ...(deriveMeasurements || identity.sourceId === FILM_SHA256_SOURCE_ID
             ? {
                 source_hash: sourceHashValue,
                 content_hash: contentHashValue,

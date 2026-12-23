@@ -262,10 +262,15 @@ export function buildManualEpisodeQueueRow(placement: ManualEpisodePlacement): M
  * the rule.
  *
  * The shape follows scripts/upload-promo-library.mjs, which writes the same row for films that no
- * pipeline produced: what the placement actually knows, and nothing it does not. No template
- * version, no render timing, no source hash - each of those would be read downstream as a
- * measurement.
+ * pipeline produced: what the placement actually knows, and nothing it does not. No render timing
+ * and no template render's hash - those would be read downstream as a measurement. What it does
+ * know is the sha256 of the film a person approved, and that is the identity the approval
+ * fingerprint is built from; without it the publisher refuses the film for having no complete
+ * fingerprint, which is how Badr's film was blocked on 2026-12-20.
  */
+/** The template version a placed film declares, so nothing reads it as a template render. */
+export const MANUAL_EPISODE_TEMPLATE_VERSION = "manual-episode-v1";
+
 async function createGenerationRequest(
   adminRequest: AdminRequestFn,
   placement: ManualEpisodePlacement,
@@ -285,6 +290,13 @@ async function createGenerationRequest(
     content: {
       placement: "manual",
       fileSha256,
+      // The film's own bytes are its identity: the publish gate's fingerprint is built from these
+      // two hashes, and a handmade film has no words a template rendered. `filmSha256` says which
+      // kind of identity this is, so the writer derives the hashes from the file rather than from
+      // the description, and `templateVersion` is a declared value so nothing downstream reads it
+      // as a template render.
+      filmSha256: fileSha256,
+      templateVersion: MANUAL_EPISODE_TEMPLATE_VERSION,
       durationSeconds: Math.round(Number(placement.durationSeconds) || 0),
       approvedBy: placement.approver,
       approvedAt: placement.approvedAt,
