@@ -20,6 +20,10 @@ name: promo-library-upload
 on:
   workflow_dispatch:
     inputs:
+      confirmation:
+        description: "Type UPLOAD_PROMO_LIBRARY to authorize Cloudinary uploads and manifest updates."
+        required: true
+        type: string
       source_dir:
         description: Directory holding the campaign mp4s, relative to the repository root
         required: true
@@ -67,6 +71,7 @@ on:
 
 permissions:
   contents: write
+  pull-requests: write
 
 concurrency:
   group: zikr-promo-library-upload
@@ -74,6 +79,8 @@ concurrency:
 
 jobs:
   upload:
+    if: github.ref == 'refs/heads/main' && inputs.confirmation == 'UPLOAD_PROMO_LIBRARY'
+    environment: production
     name: Upload the films, then write the manifest
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -289,15 +296,22 @@ jobs:
           fi
           git config user.name "zikr-promo-upload"
           git config user.email "promo-upload@zikrmediaofficial.dpdns.org"
+          git switch -c "automation/promo-library-upload-${GITHUB_RUN_ID}"
           git add src/features/promos/data/promo-library.json
           git commit -m "chore(promos): the manifest Cloudinary's upload returned"
-          git push origin "HEAD:${{ github.ref_name }}"
+          branch="automation/promo-library-upload-${GITHUB_RUN_ID}"
+          git push origin "HEAD:refs/heads/$branch"
+          GH_TOKEN="${GH_TOKEN:-${GITHUB_TOKEN:-}}"
+          gh auth setup-git
+          gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" \
+            --title "chore(promos): update Cloudinary promo manifest" \
+            --body "Automated manifest from Cloudinary upload run $GITHUB_RUN_ID. Review the manifest diff before merging; this workflow does not write to main."
           sha=$(git rev-parse HEAD)
           {
-            echo "### manifest committed"
+            echo "### manifest proposed for review"
             echo ""
             echo "- commit: \`$sha\`"
-            echo "- branch: \`${{ github.ref_name }}\`"
+            echo "- branch: \`$branch\`"
             echo "- run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
           } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
-          echo "manifest committed as $sha on ${{ github.ref_name }}"
+          echo "manifest committed as $sha on $branch and opened as a PR"
