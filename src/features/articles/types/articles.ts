@@ -26,5 +26,13 @@ export interface Article {
   createdAt: string;
   /** True when the English body is declared not to exist yet. */
   translationPending?: boolean;
+  /**
+   * Where this body came from, which decides whether the length floor applies.
+   *
+   * `committed` - written in this repository and merged through review - is approved by
+   * construction and publishes without the floor. `row` came from the database and needs it.
+   * See isPublishableEditorialBody in src/lib/content-quality.
+   */
+  bodyOrigin?: "committed" | "row";
 }
 
