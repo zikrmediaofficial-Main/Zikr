@@ -443,4 +443,19 @@ for (const [workflow, job] of videoProtectionCases) {
   assert.match(block, /^    environment: production$/m, workflow + "#" + job + ": production environment is protected");
 }
 
+
+const canonicalOrigin = "https://zikrmediaofficial.dpdns.org";
+const supabaseConfig = readFileSync("supabase/config.toml", "utf8");
+assert.match(supabaseConfig, /site_url = "https:\/\/zikrmediaofficial\.dpdns\.org"/);
+assert.match(supabaseConfig, /"https:\/\/zikrmediaofficial\.dpdns\.org\/auth\/callback"/);
+assert.doesNotMatch(supabaseConfig, /zikrmediaofficial\.vercel\.app/);
+const exampleEnv = readFileSync(".env.example", "utf8");
+assert.match(exampleEnv, /NEXT_PUBLIC_SITE_URL=https:\/\/zikrmediaofficial\.dpdns\.org/);
+assert.match(exampleEnv, /AUTH_CALLBACK_URL=https:\/\/zikrmediaofficial\.dpdns\.org\/auth\/callback/);
+const authVerifier = readFileSync("scripts/verify-auth-config.mjs", "utf8");
+assert.match(authVerifier, /const production = "https:\/\/zikrmediaofficial\.dpdns\.org"/);
+const canonicalVerifier = readFileSync("scripts/verify-canonical-config.mjs", "utf8");
+assert.match(canonicalVerifier, /const production = "https:\/\/zikrmediaofficial\.dpdns\.org"/);
+assert.ok(canonicalOrigin.includes("dpdns.org"));
+
 console.log("manual production controls: " + cases.length + " production workflow gates; Android release paths gated; promo manifest changes use PRs; arbitrary SQL input removed; asset secret scan wired");
