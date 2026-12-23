@@ -6,7 +6,7 @@
 -- stood between a writer and a row that cannot say what its audio is.
 --
 -- THE DEFINITION IS NOT RESTATED HERE. public.video_request_states_its_recitation, added in
--- 20261222150000, is the database's copy of statesItsRecitation in
+-- 20261222170000, is the database's copy of statesItsRecitation in
 -- src/features/videos/services/recitation-approval.ts, and scripts/tests/recitation-guard-drift.integration.sh
 -- holds the two together row by row. This migration only decides WHEN the question is asked.
 --
