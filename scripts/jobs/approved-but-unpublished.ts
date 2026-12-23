@@ -13,7 +13,7 @@
  *
  * Usage: tsx scripts/jobs/approved-but-unpublished.ts
  */
-import { supabaseServerAdminRequest } from "@/lib/supabase/server";
+import { supabaseServerAdminRequest } from "@/lib/supabase/admin-rest";
 import {
   auditApprovedPublication,
   formatApprovalPublicationAudit,
