@@ -8,14 +8,14 @@ max_rows = 1000
 
 [auth]
 enabled = true
-site_url = "https://zikrmediaofficial.vercel.app"
+site_url = "https://zikrmediaofficial.dpdns.org"
 # The public production origin is fixed. Keep app redirect URLs explicit for Supabase Auth.
 additional_redirect_urls = [
   "com.zikr.app://auth/callback",
   "http://localhost:3000/**",
   "http://127.0.0.1:3000/**",
   "http://[::1]:3000/**",
-  "https://zikrmediaofficial.vercel.app/auth/callback",
+  "https://zikrmediaofficial.dpdns.org/auth/callback",
 ]
 jwt_expiry = 3600
 enable_refresh_token_rotation = true
