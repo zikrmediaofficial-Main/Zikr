@@ -70,11 +70,22 @@ jobs:
   # a healthy push trains people to ignore red, and nothing is cancelled halfway through a paired
   # upload.
   freshness:
-    # main only. A workflow_dispatch from a feature branch used to walk freshness -> gate ->
-    # deploy and upload a branch build to production. There is no branch-dispatch path now: the
-    # guard-proof job that once made one meaningful is gone, and nothing in this workflow is meant
-    # to run against a branch.
-    if: github.ref == 'refs/heads/main'
+    # main, and a deploy-candidate tag. A workflow_dispatch from a feature branch used to walk
+    # freshness -> gate -> deploy and upload a branch build to production. There is no
+    # branch-dispatch path now: the guard-proof job that once made one meaningful is gone, and
+    # nothing in this workflow is meant to run against a branch.
+    #
+    # A tag is different from a branch in the one way that matters here. A branch ref is a moving
+    # name anyone can push; a deploy-candidate tag is created by this pipeline, on a sha it chose
+    # because that sha's Quality Gate had already concluded green, and it is deleted once the run
+    # has checked out. It exists so a deploy can build exactly the tree that was proven, while main
+    # keeps moving underneath: on 2026-12-23 main took ~35 merges in the hour after one gate
+    # concluded, so a dispatch on `main` cannot name the sha it will build.
+    #
+    # The prefix is the whole of the permission: refs/tags/deploy-candidate-* and refs/heads/main,
+    # nothing else. Another tag, another branch, a pull-request ref all still skip, which is what
+    # deploy-ref-may-be-a-candidate-tag.test.mjs renders against this condition.
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/deploy-candidate-')
     runs-on: ubuntu-latest
     timeout-minutes: 3
     outputs:
