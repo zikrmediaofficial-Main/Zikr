@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { getKidsQuizQuestions, isKidsContentType, KIDS_CONTENT_TYPES, normalizeKidsVideoEmbedUrl, parseKidsQuizData } from "../../src/features/kids/services/kids-content-validation";
 import { requireSupabaseRows } from "../../src/lib/supabase/array-response";
-import { kidsContent } from "../../src/features/kids/data/content";
+import { kidsContent, KIDS_BUNDLED_STORY_APPROVAL } from "../../src/features/kids/data/content";
 import { readFileSync } from "node:fs";
 import { stripComments, stripSqlComments } from "../lib/source-code.mjs";
 import { classifyKidsVideoGenerationRequestId, getConfirmedPublicKidsVideoSocialPlatforms, isPublicKidsVideoSocialQueueRow, resolveKidsVideoSocialPublication } from "../../src/features/social/services/kids-video-social-visibility";
@@ -1231,10 +1231,10 @@ assert.equal(
   0,
   "a story added later with no approval must not enter the bundled fallback",
 );
-// And the approval is recorded where the next reader finds it, rather than being an unexplained
-// true in a data file.
-const kidsContentSource = readFileSync("src/features/kids/data/content.ts", "utf8");
-assert.match(kidsContentSource, /223348354/, "the content file must name the message the approval came from");
-assert.match(kidsContentSource, /2026-12-22/, "the content file must carry the date of the approval");
+// And the approval is recorded as data beside the stories it covers, rather than as a comment
+// about them: asserted on the record itself, so it cannot be satisfied by prose (the raw read this
+// replaced is exactly what source-text-guards-strip-comments ratchets against).
+assert.equal(KIDS_BUNDLED_STORY_APPROVAL.approvedOn, "2026-12-22", "the approval record must carry the date it was given");
+assert.match(KIDS_BUNDLED_STORY_APPROVAL.source, /223348354/, "the approval record must name the message the approval came from");
 
 console.log("Kids content visibility and fallback contracts passed.");

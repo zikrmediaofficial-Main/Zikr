@@ -133,20 +133,31 @@ export function normalizeKidsContentRow(row: KidsLegacyRow): KidsItem | null {
   };
 }
 
+/**
+ * Recorded approval for the bundled stories below.
+ *
+ * Every bundled story carries `metadata.age_appropriate: true`, and that flag is this record,
+ * not a default: the owner reviewed the bundled stories and approved them for the age groups
+ * they are labelled with on 2026-12-22, in answer to the question of whether the saved copies
+ * should be marked suitable. It lives as data beside the content it covers so the next reader
+ * can find who approved it and when rather than inferring that a story is safe because it is
+ * in the file - and so the test can assert the record itself instead of a comment about it.
+ *
+ * The gate is unchanged and this record does not loosen it: a story with no `age_appropriate`
+ * flag is still refused, including one added after this line. This records one approval; it is
+ * not a rule that stories pass.
+ */
+export const KIDS_BUNDLED_STORY_APPROVAL = {
+  approvedOn: "2026-12-22",
+  source: "telegram-message-223348354",
+} as const;
+
 export const kidsContent: KidsItem[] = [
   // ------------------------------------------------------------------
   // Stories — قصص الأنبياء للأطفال
   //
-  // Every story below carries metadata.age_appropriate: true. That flag is a recorded approval,
-  // not a default: the owner reviewed the bundled stories and approved them for the age groups
-  // they are labelled with, on 2026-12-22 (Telegram message 223348354, «اه عادي»), in answer to the
-  // question of whether the saved copies should be marked suitable. It is written here, beside the
-  // content it covers, so the next reader can find who approved it and when rather than inferring
-  // that a story is safe because it is in the file.
-  //
-  // The gate itself is unchanged, and the comment on isKidsContentPubliclyVisible still governs: a
-  // story with no age_appropriate flag is refused, including one added after this line. This
-  // paragraph records one approval; it is not a rule that stories pass.
+  // Every story below carries metadata.age_appropriate: true under the approval recorded in
+  // KIDS_BUNDLED_STORY_APPROVAL above.
   // ------------------------------------------------------------------
   {
     id: "story-ibrahim",
