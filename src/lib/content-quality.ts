@@ -27,20 +27,51 @@ const PLACEHOLDER_BODIES = [
 ] as const;
 
 /**
- * Does this article body exist?
+ * Where a body came from, which decides whether it has to clear the length floor.
+ *
+ * `committed` is a body that lives in this repository: a person wrote it, a review read it, and a
+ * merge put it on main. That is an approval, and a stronger one than a stored status column,
+ * because it is the thing a reviewer actually put their name on. A committed body is therefore
+ * publishable without the floor - but it still has to be a body, so an empty one and a known
+ * placeholder are still refused. "Approved by construction" must not decay into "always served".
+ *
+ * `row` is a body that arrived at runtime, from the database or from a generated catalogue.
+ * Nobody approved that one, so the floor is what stands in for a reviewer, exactly as before.
+ */
+export type EditorialBodyOrigin = "committed" | "row";
+
+/**
+ * Is this article body publishable, given where it came from?
  *
  * One predicate, used everywhere the question is asked: the article page (does the reader get a
- * body or the notice), the English index (is it listed), the sitemap (is it indexable), the
- * catalogue bake (is it declared pending) and the guard test (does the derivation match the body).
+ * body or the notice), the article service (does the slug resolve at all), the English index, the
+ * sitemap, the catalogue bake and the guard test. A second opinion on the same question is how
+ * this project has lost days, so there is one function and it takes the origin as an argument
+ * rather than each caller re-deciding what counts.
+ */
+export function isPublishableEditorialBody(
+  value: unknown,
+  origin: EditorialBodyOrigin = "row",
+): boolean {
+  const text = normalizedText(value);
+  // Refused whatever the origin: a page with no body is not an article, and a placeholder is a
+  // promise rather than prose.
+  if (!text) return false;
+  const lower = text.toLowerCase();
+  if (PLACEHOLDER_BODIES.some((placeholder) => lower.startsWith(placeholder))) return false;
+  if (origin === "committed") return true;
+  return text.length >= PUBLIC_CONTENT_THRESHOLDS.article;
+}
+
+/**
+ * Does this article body exist, for a body nobody has approved?
  *
- * A body exists when it is not a known placeholder and it is at least `article` characters of
- * normalised text. Nothing else is consulted, and no stored flag can contradict it.
+ * Kept as the name every existing caller already asks: the floor plus the placeholder refusal,
+ * which is the rule for database rows. A body that came from a committed file asks
+ * `isPublishableEditorialBody(body, "committed")` instead.
  */
 export function hasRealEditorialBody(value: unknown): boolean {
-  const text = normalizedText(value);
-  if (text.length < PUBLIC_CONTENT_THRESHOLDS.article) return false;
-  const lower = text.toLowerCase();
-  return !PLACEHOLDER_BODIES.some((placeholder) => lower.startsWith(placeholder));
+  return isPublishableEditorialBody(value, "row");
 }
 
 export function normalizedText(value: unknown): string {

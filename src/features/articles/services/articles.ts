@@ -5,7 +5,7 @@ import { supabaseServerAnonRequest } from "@/lib/supabase/server";
 import { getDatabasePublicationState, getDatabasePublicationStates } from "@/lib/data/publication-visibility";
 import { shouldSuppressOfflineFallback } from "@/lib/data/publication-visibility-contract";
 import { getPublicEnv } from "@/lib/env";
-import { hasRealEditorialBody, normalizedText } from "@/lib/content-quality";
+import { hasRealEditorialBody, isPublishableEditorialBody, normalizedText } from "@/lib/content-quality";
 import type { ArticleCategory, Article } from "@/features/articles/types/articles";
 import type { StaticArticle } from "@/features/articles/data/articles";
 import { readArticleFiles, findArticleFileBySlug } from "@/lib/content/articles-files";
@@ -92,6 +92,8 @@ function mapRow(row: Record<string, unknown>, locale: Locale): Article {
       ? row.metadata as Record<string, unknown>
       : undefined,
     contentLocale: locale,
+    // A database row carries no approval: the floor is what stands in for a reviewer.
+    bodyOrigin: "row",
     createdAt: typeof row.created_at === "string" ? row.created_at : new Date(0).toISOString(),
   };
 }
@@ -111,6 +113,11 @@ function mapStaticArticle(item: StaticArticle, locale: Locale): Article {
     tags: item.tags,
     metadata: item.metadata as Record<string, unknown> | undefined,
     contentLocale: locale,
+    // These bodies are written in src/features/articles/data and merged through review, so they
+    // are approved by construction: they publish without the 1,800-character floor that a
+    // database row has to clear. Fifteen of them sit between 1,313 and 1,621 characters and were
+    // dark on exactly that floor.
+    bodyOrigin: "committed",
     // Derived from the body, never read from a stored flag: a declaration that can contradict
     // the field beside it is how five finished articles kept showing "being prepared".
     translationPending: !hasRealEditorialBody(locale === "en" ? item.content_en : item.content_ar || item.content),
@@ -140,6 +147,11 @@ function fileArticleToArticle(row: Awaited<ReturnType<typeof readArticleFiles>>[
     tags: row.tags ?? undefined,
     metadata: row.metadata ?? undefined,
     contentLocale: locale,
+    // content/articles/*.json is a reviewed file in this repository, not a runtime row, so the
+    // same approval applies. No file body is under the floor today, so this changes nothing on
+    // its own - it keeps the rule "in the repository means approved" true rather than true by
+    // accident of which file a body happens to live in.
+    bodyOrigin: "committed",
     translationPending: !hasRealEditorialBody(locale === "en" ? row.content_en : row.content_ar),
     createdAt: row.created_at ?? new Date(0).toISOString(),
   };
@@ -182,7 +194,7 @@ async function getFileArticles(locale: Locale, categoryId?: string): Promise<Art
     .map((article) => applyCatalogueToArticle(article))
     .filter((article) =>
       article.published &&
-      hasRealEditorialBody(article.content) &&
+      isPublishableEditorialBody(article.content, article.bodyOrigin ?? "row") &&
       // An article whose English body does not exist yet is not offered on the English index.
       // Its URL stays live and says so; listing it would show a reader an Arabic body under an
       // English title, or a fragment of one.
@@ -224,7 +236,7 @@ async function withLongformArticles(articles: Article[], locale: Locale, categor
         article.slug &&
         article.title &&
         !known.has(article.slug) &&
-        hasRealEditorialBody(article.content) &&
+        isPublishableEditorialBody(article.content, article.bodyOrigin ?? "row") &&
         (!categoryId || categoryId === "all" || article.categoryId === categoryId),
     );
   return [...extras, ...articles];
@@ -254,7 +266,7 @@ async function loadOfflineArticles(locale: Locale): Promise<Article[]> {
         (article) =>
           article.slug &&
           article.title &&
-          hasRealEditorialBody(article.content),
+          isPublishableEditorialBody(article.content, article.bodyOrigin ?? "row"),
       );
     offlineArticlesCache.set(locale, articles);
     return articles;
@@ -273,7 +285,7 @@ async function getFallbackArticles(locale: Locale): Promise<Article[]> {
           (article) =>
             article.slug &&
             article.title &&
-            hasRealEditorialBody(article.content),
+            isPublishableEditorialBody(article.content, article.bodyOrigin ?? "row"),
         )
         .map((article) => [article.slug, article]),
     ).values(),
@@ -379,7 +391,7 @@ async function getArticlesFromSource(categoryId?: string, limit = 100, locale?: 
       ).filter(
         (article) =>
           article.title &&
-          hasRealEditorialBody(article.content) &&
+          isPublishableEditorialBody(article.content, article.bodyOrigin ?? "row") &&
           (!categoryId || categoryId === "all" || article.categoryId === categoryId),
       );
 
@@ -419,7 +431,7 @@ export async function searchArticles(query: string, locale: Locale = "ar"): Prom
       );
       const matches = rows
         .map((row) => mapRow(row, locale))
-        .filter((article) => article.title && hasRealEditorialBody(article.content));
+        .filter((article) => article.title && isPublishableEditorialBody(article.content, article.bodyOrigin ?? "row"));
       if (matches.length) {
         const matchedSlugs = new Set(matches.map((article) => article.slug));
         const candidates = (await withLongformArticles(matches, locale)).filter((article) =>
@@ -455,7 +467,7 @@ function isSubstantialPublicArticle(article: Article | null): article is Article
   return Boolean(
     article?.title?.trim() &&
     article.content?.trim() &&
-    hasRealEditorialBody(article.content),
+    isPublishableEditorialBody(article.content, article.bodyOrigin ?? "row"),
   );
 }
 
