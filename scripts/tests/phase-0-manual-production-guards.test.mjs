@@ -376,7 +376,7 @@ assert.match(androidRecovery, /androidBuild\.state !== ["\x27]success["\x27]/);
 assert.match(androidRecovery, /release\.draft !== true/);
 const androidPublisher = readFileSync(".github/workflows/publish-android-release-assets.yml", "utf8");
 assert.match(androidPublisher, /\.verification\.verified/);
-assert.match(androidPublisher, /signature_reason == "valid"/);
+assert.match(androidPublisher, /\$signature_reason" == "valid"/);
 
 
 const relatedContent = readFileSync(".github/workflows/link-related-content.yml", "utf8");
