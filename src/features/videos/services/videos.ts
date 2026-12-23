@@ -10,7 +10,12 @@ import { defaultOgImage } from "@/lib/site";
 import { supabaseServerAdminRequest } from "@/lib/supabase/admin-rest";
 import { resolveKidsVideoSocialPublicationForDetail } from "@/features/social/services/kids-video-social-detail";
 import { resolveVideoMediaUrl, resolveVideoThumbnail, resolveVideoYoutubeId } from "./video-media-contract";
-import { isGeneralAudienceVideoMetadata, isSiteHiddenVideoMetadata } from "./video-audience-visibility";
+import { isSiteHiddenVideoMetadata } from "./video-audience-visibility";
+import {
+  isPubliclyRenderableVideo,
+  isPubliclyServedVideo,
+  selectPubliclyServedVideoSlugs,
+} from "./video-public-visibility";
 import { isSiteProducedFilm, listingUnavailable, siteProducedWindow } from "./video-listing-availability";
 import { isKidsVideoGenerationRequestContent } from "@/features/kids/services/kids-video-request-visibility";
 import {
@@ -19,33 +24,6 @@ import {
   resolveKidsVideoQaStatusForApproval,
   type VideoPublishRequestSnapshot,
 } from "./video-publish-approval";
-
-function isPubliclyRenderableVideo(row: Record<string, unknown>): boolean {
-  return Boolean(resolveVideoMediaUrl(row));
-}
-
-/**
- * The one question both public reads ask: may this row be listed and rendered?
- *
- * The list and the detail read used to ask different questions of the same table. The list filtered
- * published and siteHidden; the detail also applied the audience check and the media check. A row that was
- * published without media therefore appeared in /videos and answered 404 at its own URL, and the two reads
- * could never be reconciled because neither was wrong on its own terms.
- *
- * Seven rows were in that state on 20 December: adhkar-after-prayer, adhkar-morning-evidence,
- * general-digital-worship, general-verify-before-sharing, quran-reflection-al-asr, story-musa-courage and
- * story-yusuf-patience - published, every media field null, no youtube_id. The list offered them and the
- * detail refused them. This predicate is the fix at the predicate: a slug that cannot render cannot be
- * listed, and the detail page reaches the same answer by calling the same function.
- *
- * Do not add a filter beside it. A second condition in either read is how the two drifted apart.
- */
-export function isPubliclyServedVideo(row: Record<string, unknown>): boolean {
-  if (row.published !== true) return false;
-  if (isSiteHiddenVideoMetadata(row.metadata)) return false;
-  if (!isGeneralAudienceVideoMetadata(row.metadata)) return false;
-  return isPubliclyRenderableVideo(row);
-}
 
 // Videos
 export async function getVideoCategories(): Promise<VideoCategory[]> {
@@ -247,14 +225,11 @@ export async function getPublishedVideoSlugs(): Promise<{ slug: string }[]> {
     console.error("[content] Failed to list published video slugs:", error);
     return [];
   });
-  return rows
-    .filter((row) => typeof row.slug === "string" && row.slug.trim())
-    // The list asks the same question the detail page asks, from the same predicate. It used to ask a
-    // narrower one - published and siteHidden only - so a row published without media was listed by /videos
-    // and refused by /videos/<slug>. Seven rows were in exactly that state on 20 December: listed, and a 404
-    // to every reader and crawler that followed the link.
-    .filter(isPubliclyServedVideo)
-    .map((row) => ({ slug: (row.slug as string).trim() }));
+  // The list asks the same question the detail page asks, through the same selection. It used to ask a
+  // narrower one - published and siteHidden only - so a row published without media was listed by /videos
+  // and refused by /videos/<slug>. Seven rows were in exactly that state on 20 December: listed, and a 404
+  // to every reader and crawler that followed the link.
+  return selectPubliclyServedVideoSlugs(rows);
 }
 
 

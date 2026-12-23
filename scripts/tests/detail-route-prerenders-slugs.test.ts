@@ -36,7 +36,6 @@ assert.ok(
   slugList.includes("selectPubliclyServedVideoSlugs"),
   "the slug list must select through selectPubliclyServedVideoSlugs, the same rule the detail read uses",
 );
-);
 assert.ok(slugList.includes("published=eq.true"), "the slug list must be published only");
 
 console.log("Detail-route params passed: both routes prerender their slugs and exclude hidden films.");
