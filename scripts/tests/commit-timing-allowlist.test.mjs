@@ -27,7 +27,7 @@ function world() {
   const bin = join(root, "bin");
   mkdirSync(bin, { recursive: true });
   const gh = join(bin, "gh");
-  writeFileSync(gh, "#!/usr/bin/env node\\nprocess.exit(0);\\n");
+  writeFileSync(gh, "#!/usr/bin/env node\nprocess.exit(0);\n");
   chmodSync(gh, 0o755);
   sh(root, "init", "-q", "--bare", "-b", "main", origin);
   const seed = join(root, "seed");
