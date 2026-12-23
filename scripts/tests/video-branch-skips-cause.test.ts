@@ -62,12 +62,16 @@ for (const start of callStarts) {
     if (i > start && seederLines[i] === `${indent}});`) break;
   }
   const text = block.join("\n");
-  const match = /cause: "([a-z-]+)"/u.exec(text);
-  assert.ok(match, `a skip recorded at line ${start + 1} does not declare a cause`);
-  assert.ok(
-    (SKIP_CAUSES as readonly string[]).includes(match![1] as SkipCause),
-    `a skip recorded at line ${start + 1} declares an unknown cause "${match![1]}"`,
-  );
+  const literal = /cause: "([a-z-]+)"/u.exec(text);
+  const conditional = /cause: [^\n]*\? "([a-z-]+)" : "([a-z-]+)"/u.exec(text);
+  assert.ok(literal || conditional, `a skip recorded at line ${start + 1} does not declare a cause`);
+  const declaredCauses = conditional ? [conditional[1], conditional[2]] : [literal![1]];
+  for (const cause of declaredCauses) {
+    assert.ok(
+      (SKIP_CAUSES as readonly string[]).includes(cause as SkipCause),
+      `a skip recorded at line ${start + 1} declares an unknown cause "${cause}"`,
+    );
+  }
   declared += 1;
 }
 assert.equal(declared, callStarts.length);

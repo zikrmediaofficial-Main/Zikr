@@ -39,8 +39,13 @@ assert.match(
 );
 assert.match(
   condition,
-  /steps\.deploy_admin\.outcome == 'success'/,
-  "the rollback must require the deploy to have succeeded, or it can roll back a build that was never deployed",
+  /steps\.deploy\.outcome == 'success'/,
+  "the rollback must require the public deploy to have succeeded, or it can roll back a build that was never deployed",
+);
+assert.match(
+  condition,
+  /steps\.deploy_admin\.outcome != 'success'/,
+  "an admin deploy that failed or never ran must roll back: the pair is apart, and the panel then serves client chunks the public Worker does not have",
 );
 assert.match(
   condition,
@@ -88,3 +93,74 @@ assert.match(sweepSource, /complete: false/, "a partial artifact must say it is 
 assert.match(sweepSource, /complete: true/, "a finished artifact must say so");
 
 console.log("deploy rollback condition: ok (never cancelled, never unmeasured, cap scales with scope, kill leaves a partial artifact)");
+
+// ---------------------------------------------------------------------------
+// The same condition, rendered. The shape assertions above hold it by its text,
+// which cannot say what it does with step outcomes; these render it against the
+// states that matter, because the shape that broke on 2026-12-23 was the shape
+// nobody had rendered.
+//
+// Two guards encoded opposite properties here and neither was wrong: the older
+// one says a run that shipped nothing must leave production alone, and this one
+// says a half-deploy is a deploy. The condition needs both clauses, not one of
+// them - the precondition is what keeps the second property from overriding the
+// first.
+// ---------------------------------------------------------------------------
+
+import { parse as parseYaml } from "yaml";
+
+const parsed = parseYaml(readFileSync(".github/workflows/deploy-cloudflare.yml", "utf8"));
+const parsedRollback = parsed.jobs.deploy.steps.find((step) => step.id === "rollback");
+assert.ok(parsedRollback, "the deploy job has no step with id rollback");
+
+/** Render a GitHub Actions `if:` against a set of step outcomes and outputs. */
+function render(condition, state) {
+  const body = String(condition)
+    .replace(/^\$\{\{\s*/, "")
+    .replace(/\s*\}\}$/, "")
+    .replace(/!cancelled\(\)/g, "true")
+    .replace(/steps\.([A-Za-z0-9_-]+)\.outputs\.([A-Za-z0-9_-]+)/g, (_match, id, key) =>
+      JSON.stringify(state[id]?.outputs?.[key] ?? ""),
+    )
+    .replace(/steps\.([A-Za-z0-9_-]+)\.outcome/g, (_match, id) =>
+      JSON.stringify(state[id]?.outcome ?? "skipped"),
+    );
+  return Boolean(new Function(`return (${body});`)());
+}
+
+const ok = (extra = {}) => ({
+  ordering: { outputs: { state: "admitted" } },
+  worker_answers: { outcome: "success" },
+  deploy: { outcome: "success" },
+  deploy_admin: { outcome: "success" },
+  guard: { outcome: "success" },
+  contrast: { outputs: { verdict: "pass" }, outcome: "success" },
+  admin_contrast: { outputs: { verdict: "pass" }, outcome: "success" },
+  ...extra,
+});
+
+function caseOf(name, expected, state) {
+  assert.equal(render(parsedRollback.if, state), expected, name);
+  console.log(`ok - ${name}`);
+}
+
+caseOf("a green, matched, verified pair does not roll back", false, ok());
+caseOf("the admin Worker failing to deploy rolls back, which is what 2026-12-23 needed", true, ok({ deploy_admin: { outcome: "failure" } }));
+caseOf("an admin Worker that never ran rolls back too, because the pair is still apart", true, ok({ deploy_admin: { outcome: "skipped" } }));
+caseOf("a public deploy that failed rolls nothing back: nothing shipped, so production is left alone", false, ok({ deploy: { outcome: "failure" } }));
+caseOf("a public deploy that never ran rolls nothing back", false, ok({ deploy: { outcome: "skipped" } }));
+caseOf("a Worker that does not answer rolls back", true, ok({ worker_answers: { outcome: "failure" } }));
+caseOf("a failed post-deploy guard rolls back", true, ok({ guard: { outcome: "failure" } }));
+caseOf("a measured public contrast regression rolls back", true, ok({ contrast: { outputs: { verdict: "fail" } } }));
+caseOf("a measured admin contrast regression rolls back", true, ok({ admin_contrast: { outputs: { verdict: "fail" } } }));
+
+// What it would wrongly reject: a deploy that deliberately does not redeploy the admin Worker.
+// The workflow deploys both on every run today, so a public-only deploy is not a correct change
+// yet. If that changes, this condition has to change with it, and this file is what will say so.
+//
+// What it would wrongly accept: a run where "Deploy the admin worker" reports success but the
+// admin Worker still serves the previous version (routes not attached, a deploy reported but not
+// promoted). A step outcome cannot see that; only the served version can. That half needs the
+// deploy step to publish the version id it uploaded and the record step to compare it with the
+// version the Worker serves, and it is deliberately not in this change.
+console.log("deploy rollback condition: ok (never cancelled, never unmeasured, never after a run that shipped nothing, and a half-deploy rolls back)");

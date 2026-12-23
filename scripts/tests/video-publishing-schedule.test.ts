@@ -60,8 +60,12 @@ assert.deepEqual(VIDEO_PUBLISH_SLOTS, [
   { hour: 18, minute: 0 },
   { hour: 20, minute: 0 },
 ]);
-// Manually scheduled video rows still consume the per-platform daily quota,
-// even when their timestamps do not match one of the preferred automation slots.
+// A manually scheduled row that sits on no slot minute does not spend one of the day's places:
+// capacity is the number of slots a day runs, and an off-grid row is not a slot. Counting it as
+// one made the allocator believe a day was full while its slots stood empty (20 December: four
+// films, one on-grid and three off-grid, and the 18:00/20:00 slots were never offered). The row
+// still publishes at its own moment, so a candidate within the match tolerance of it is blocked
+// rather than double-booked - that is a collision guard, not a quota charge.
 const offSlot = (scheduled_at: string) => ({
   ...occupied(scheduled_at),
   target_platforms: ["youtube", "facebook_reels"],
@@ -78,8 +82,8 @@ assert.equal(
     targetPlatforms: ["youtube", "facebook_reels"],
     slots: VIDEO_PUBLISH_SLOTS,
   }),
-  "2026-11-26T04:30:00.000Z",
-  "Four off-slot manual videos must still exhaust the per-platform daily quota.",
+  "2026-11-25T04:30:00.000Z",
+  "Off-grid rows must not exhaust the daily quota; the first free slot today is offered.",
 );
 assert.equal(canReserveVideoPublishAt({
   now,
@@ -90,7 +94,9 @@ assert.equal(canReserveVideoPublishAt({
 }), true, "a future campaign slot may be reserved when daily capacity remains");
 assert.equal(canReserveVideoPublishAt({
   now,
-  scheduledAt: "2026-11-25T15:00:00.000Z",
+  // 16:00 Cairo - inside the 90-minute match tolerance of the 14:00Z (16:00 Cairo) off-grid row,
+  // so reserving here would double-book that row's window even though the day has places left.
+  scheduledAt: "2026-11-25T14:00:00.000Z",
   rows: [
     offSlot("2026-11-25T08:00:00.000Z"),
     offSlot("2026-11-25T10:30:00.000Z"),
@@ -99,7 +105,7 @@ assert.equal(canReserveVideoPublishAt({
   ],
   targetPlatforms: ["youtube", "facebook_reels"],
   slots: VIDEO_PUBLISH_SLOTS,
-}), false, "a campaign slot must not bypass the daily platform quota");
+}), false, "a campaign slot inside an off-grid row's window must not double-book it");
 assert.equal(canReserveVideoPublishAt({
   now,
   scheduledAt: "2026-11-25T02:00:00.000Z",

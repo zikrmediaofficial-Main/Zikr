@@ -4,6 +4,12 @@ name: ZIKR Offline Content Snapshot
 # A snapshot may only be dispatched deliberately after lineage is confirmed.
 on:
   workflow_dispatch:
+    inputs:
+      release_baseline_sha:
+        description: "Full SHA of the commit production is serving. Scopes the migration-coverage check to the migrations this release adds since it; empty asks the whole-repository question."
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: write
@@ -81,6 +87,12 @@ jobs:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL || secrets.POSTGRES_URL_NON_POOLING }}
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          # The exporter runs with --required (see package.json), so it stamps the pack's
+          # migration watermark and runs verify-production-migration-coverage.py. With a baseline
+          # that check covers only the migrations this release adds since the commit production
+          # serves; without one it keeps the whole-repository question, which is stricter and can
+          # never silently shrink the gate. Empty input therefore means "ask everything".
+          RELEASE_BASELINE_SHA: ${{ inputs.release_baseline_sha }}
         run: pnpm offline:export
 
       # A prune only deletes. When one deleted a file the app reads - article-search-index.json on
@@ -216,3 +228,11 @@ jobs:
 
           # Explicitly run the complete Quality Gate against the exact snapshot branch.
           gh workflow run quality-gate.yml --ref "${OFFLINE_CONTENT_BRANCH}"
+
+          # 2026-12-21 - the pack's migration watermark is a sha256 over every migration file, not
+          # just the newest one, so any migration that lands after this export invalidates it and
+          # the Android release refuses the pack. Chaining the build to the commit this export
+          # wrote removes the window where main moves underneath it: the build builds the exact
+          # tree the guard hashed. It does not publish - publish_asset is empty - so this produces
+          # a signed, verified build rather than a release.
+          gh workflow run build-android-release.yml --ref "${OFFLINE_CONTENT_BRANCH}" -f publish_asset=""

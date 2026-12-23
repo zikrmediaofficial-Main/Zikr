@@ -21,12 +21,25 @@ process.env.GITHUB_REPOSITORY = "zikrmediaofficial-Main/Zikr";
 process.env.DISPATCH_VISIBILITY_DELAY_MS = "0";
 process.env.GH_TOKEN = "test-token";
 process.env.PUBLISH_LOG = logPath;
+process.env.PUBLISHER_WORKFLOW = "publish-social.yml";
+// The already-reported check compares the previous publisher run's head_sha against the current
+// run's GITHUB_SHA. Without this the test inherits whatever the runner exported, and the
+// comparison silently depends on the environment the gate happens to run in.
+process.env.GITHUB_SHA = "d".repeat(40);
 delete process.env.DRY_RUN;
 delete process.env.GITHUB_STEP_SUMMARY;
 
 const { main } = await import("../ci/rebuild-after-publish.mjs");
 
-function stubGithub({ deployRuns, startsRun = true, appearsOnRead = 1 }) {
+function stubGithub({
+  deployRuns,
+  startsRun = true,
+  appearsOnRead = 1,
+  servedSha = "a".repeat(40),
+  mainTip = servedSha,
+  publisherRuns = [],
+  historyStatus = 200,
+}) {
   // Counted after the dispatch only: the pre-dispatch read is the "newest before" baseline and
   // must not count towards the run becoming visible.
   let deployReadsAfterDispatch = 0;
@@ -43,6 +56,13 @@ function stubGithub({ deployRuns, startsRun = true, appearsOnRead = 1 }) {
       // which is the difference between "the request was accepted" and "a deploy is happening".
       dispatched = true;
       return new Response(null, { status: 204 });
+    }
+    if (href.includes("/api/health")) return json({ commit: servedSha });
+    if (href.includes("/git/ref/heads/main")) return json({ object: { sha: mainTip } });
+    if (href.includes("publish-social.yml/runs")) {
+      return historyStatus === 200
+        ? json({ workflow_runs: publisherRuns })
+        : new Response("permission denied", { status: historyStatus });
     }
     if (href.includes("deploy-cloudflare.yml/runs")) {
       if (dispatched) deployReadsAfterDispatch += 1;
@@ -170,13 +190,13 @@ calls = stubGithub({ deployRuns: clean, appearsOnRead: 2 });
 writeLog(2);
 calls = stubGithub({
   deployRuns: [{ id: 7, status: "completed", conclusion: "failure", html_url: "https://example/7" }, ...clean],
+  servedSha: "a".repeat(40),
+  mainTip: "b".repeat(40),
 });
 const previousExit = process.exitCode;
 process.exitCode = undefined;
-// The alarm path writes an `::error::Last deploy on main finished failure ...` line, which is
-// exactly what a real deploy failure writes. Printed from a test it lands in the job log in the
-// same shape as the real thing, and a lane reading that log cannot tell them apart — it cost one
-// lane a detour today. Capture it here and assert on it instead of printing it.
+// The alarm path names the production/main divergence in both the summary and annotation. Capture
+// it here instead of printing it from a test.
 const alarmErrors = [];
 const alarmLogs = [];
 const originalError = console.error;
@@ -193,13 +213,55 @@ console.log = originalLog;
 assert.equal(dispatches(calls).length, 0, "a failed deploy is never retried from a publisher tick");
 assert.equal(process.exitCode, 1, "a failed deploy is loud");
 assert.ok(
-  alarmErrors.some((line) => line.startsWith("::error::Last deploy on main finished failure")),
-  "the failed deploy must still produce the alarm annotation",
+  alarmErrors.some((line) => line.startsWith("::error::production serves aaaaaaaaaaaa but main is at bbbbbbbbbbbb")),
+  "the main/production mismatch must be visible in the alarm annotation",
 );
 assert.ok(
   alarmLogs.some((line) => line.includes("action=alarm")),
   "the decision must still be logged for the operator",
 );
 process.exitCode = previousExit;
+
+// 5. A green deploy history does not hide a production/main divergence.
+writeLog(0);
+calls = stubGithub({ deployRuns: clean, servedSha: "c".repeat(40), mainTip: "d".repeat(40) });
+{
+  const before = process.exitCode;
+  process.exitCode = undefined;
+  const { errors, logs } = await quietConsole(() => main());
+  assert.equal(dispatches(calls).length, 0, "a read-only divergence check does not dispatch a deploy");
+  assert.equal(process.exitCode, 1, "a current production/main difference fails the publisher step");
+  assert.ok(errors.some((line) => line.includes("production serves cccccccccccc but main is at dddddddddddd")));
+  assert.ok(logs.some((line) => line.includes("production serves cccccccccccc, main is at dddddddddddd")));
+  process.exitCode = before;
+}
+
+// 6. A previous publisher failure records that the same divergence was already reported.
+writeLog(0);
+calls = stubGithub({
+  deployRuns: clean,
+  servedSha: "c".repeat(40),
+  mainTip: "d".repeat(40),
+  publisherRuns: [{ id: 99, status: "completed", conclusion: "failure", head_sha: "d".repeat(40), created_at: "2026-12-21T11:00:00Z" }],
+});
+{
+  const before = process.exitCode;
+  process.exitCode = undefined;
+  const { errors, logs } = await quietConsole(() => main());
+  assert.equal(process.exitCode, undefined, "an unchanged divergence is not alarmed again after its publisher failure was recorded");
+  assert.ok(logs.some((line) => line.includes("already reported by publisher run 99")));
+  assert.equal(errors.length, 0);
+  process.exitCode = before;
+}
+
+// 7. A failed publisher-history read is not treated as an empty history.
+writeLog(0);
+calls = stubGithub({ deployRuns: clean, historyStatus: 403 });
+await assert.rejects(
+  quietConsole(() => main()),
+  /GET \/repos\/zikrmediaofficial-Main\/Zikr\/actions\/workflows\/publish-social\.yml\/runs\?per_page=10 -> 403/,
+  "a denied history read fails visibly instead of clearing previousRun",
+);
+assert.equal(dispatches(calls).length, 0, "no rebuild dispatch follows an unread publisher history");
 
 console.log("publish-rebuild-dispatch: both paths proven");

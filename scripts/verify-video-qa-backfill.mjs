@@ -142,7 +142,10 @@ if (!dynamicWorker.includes('isKidsVideo ? "kids-stories"') ||
   failures.push("New Kids videos must be catalogued, routed, and gated by a passed Kids-specific QA contract");
 }
 const publicVideoService = read("src/features/videos/services/videos.ts");
-if (!publicVideoService.includes("Boolean(video.youtubeId)")) failures.push("YouTube-recovered generated videos must remain visible in the public video library");
+const listingAvailability = read("src/features/videos/services/video-listing-availability.ts");
+if (!listingAvailability.includes("Boolean(video.youtubeId)") ||
+    !publicVideoService.includes("siteProducedWindow") ||
+    !publicVideoService.includes(".filter(isSiteProducedFilm)")) failures.push("YouTube-recovered generated videos must remain visible in the public video library");
 const runtimeSettings = read("src/app/(ar)/admin/automation/page.tsx");
 const adminSettingsRegistry = read("src/features/admin/config/settings-registry.ts");
 function getSettingRegistryBlock(key) {
