@@ -255,7 +255,12 @@ assert.match(autoAndroidPublish, /^    if: github\.ref == ['"]refs\/heads\/main[
 assert.match(autoAndroidPublish, /^    environment: production$/m);
 
 
+const androidAssetWorkflow = readFileSync(".github/workflows/publish-android-release-assets.yml", "utf8");
+assert.equal((androidAssetWorkflow.match(/^    environment: production$/gm) || []).length, 1, "Android asset publisher must have exactly one protected production environment");
 const recitationTimings = readFileSync(".github/workflows/recitation-timings-nightly.yml", "utf8");
+assert.match(recitationTimings, /^on:\n  workflow_dispatch:$/m);
+assert.doesNotMatch(recitationTimings, /^  schedule:/m, "the known-failing long timing run must remain manually triggered until one full successful dispatch");
+
 assert.match(recitationTimings, /^    if: github\.ref == ['"]refs\/heads\/main['"]$/m);
 assert.match(recitationTimings, /^  contents: write$/m);
 
