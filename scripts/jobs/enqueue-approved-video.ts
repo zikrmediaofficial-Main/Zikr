@@ -15,6 +15,7 @@
  * Without --apply it prints what it would do and writes nothing.
  */
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
+import { installQueueBackend } from "../lib/install-queue-backend";
 import { backfillRefusalReason, duplicateQueueRefusal, slotTypeMismatch } from "../../src/features/social/services/video-queue-backfill-policy";
 import { queueSocialItems, type GeneratedRequest } from "./template-video-automation";
 
@@ -58,6 +59,10 @@ async function existingQueueRows(contentId: string): Promise<Array<{ id: string;
 }
 
 async function main() {
+  // The queue is read and written through supabaseServerAdminRequest, which routes on QUEUE_BACKEND.
+  // While the gateway is restricted (402 exceed_egress_quota on every REST call) this script has to
+  // take the same path the publisher takes, or it can read no request and write no row.
+  await installQueueBackend("[enqueue-approved-video]");
   const { ids, scheduledAt, apply } = readArgs(process.argv.slice(2));
   let queued = 0;
   const refused: Array<{ id: string; reason: string }> = [];
