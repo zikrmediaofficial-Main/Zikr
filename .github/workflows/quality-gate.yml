@@ -256,6 +256,16 @@ jobs:
         run: pnpm exec tsx scripts/tests/video-worker-health.test.ts
         timeout-minutes: 3
 
+      - name: Phase 0 manual production workflow regression tests
+        run: node scripts/tests/phase-0-manual-production-guards.test.mjs
+        timeout-minutes: 3
+
+      - name: Public build assets must not contain the Supabase service-role secret
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: zikr-test-service-role-sentinel-never-used-in-production
+        run: node scripts/tests/verify-public-assets-no-secret.test.mjs
+        timeout-minutes: 3
+
       - name: Verify Kids result trigger against PostgreSQL 17
         shell: bash
         run: pnpm kids:db-trigger:check
