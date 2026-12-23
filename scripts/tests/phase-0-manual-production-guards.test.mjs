@@ -355,4 +355,11 @@ assert.match(resourceSnapshot, /git push origin "HEAD:refs\/heads\/\$branch"/);
 assert.match(resourceSnapshot, /gh pr create --repo/);
 assert.doesNotMatch(resourceSnapshot, /^          git push\s*$/m, "provider usage snapshots must not push directly to main");
 
+
+const androidRecovery = readFileSync(".github/workflows/dispatch-android-release-recovery.yml", "utf8");
+assert.match(androidRecovery, /^    if: github\.actor == ['"]zikrmediaofficial-Main['"]/m);
+assert.match(androidRecovery, /^    environment: production$/m);
+assert.match(androidRecovery, /tagTargetSha !== sourceSha/);
+assert.match(androidRecovery, /verification\.verified/);
+
 console.log("manual production controls: " + cases.length + " production workflow gates; Android release paths gated; promo manifest changes use PRs; arbitrary SQL input removed; asset secret scan wired");
