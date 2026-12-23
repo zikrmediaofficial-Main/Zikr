@@ -32,6 +32,16 @@
       "motionScore": 1
     },
     {
+      "id": "clay-bridge-morning-push",
+      "family": "clay",
+      "register": null,
+      "topic": "general",
+      "path": "media/background-store/plates/clay-bridge-morning.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate clay-bridge-morning.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
       "id": "clay-cave-dawn-push",
       "family": "clay",
       "register": null,
@@ -159,6 +169,16 @@
       "path": "media/background-store/plates/clay-field-night.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate clay-field-night.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
+      "id": "clay-forest-dawn-push",
+      "family": "clay",
+      "register": null,
+      "topic": "general",
+      "path": "media/background-store/plates/clay-forest-dawn.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate clay-forest-dawn.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
     },
     {
@@ -429,6 +449,16 @@
       "path": "media/background-store/plates/clay-street-morning.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate clay-street-morning.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
+      "id": "clay-threshold-night-push",
+      "family": "clay",
+      "register": null,
+      "topic": "general",
+      "path": "media/background-store/plates/clay-threshold-night.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate clay-threshold-night.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
     },
     {
@@ -772,6 +802,16 @@
       "motionScore": 1
     },
     {
+      "id": "kids-gate-morning-push",
+      "family": "kids",
+      "register": null,
+      "topic": "general",
+      "path": "media/background-store/plates/kids-gate-morning.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate kids-gate-morning.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
       "id": "kids-kitchen-day-push",
       "family": "kids",
       "register": null,
@@ -882,6 +922,16 @@
       "motionScore": 0.917
     },
     {
+      "id": "kids-rooftop-dusk-sway",
+      "family": "kids",
+      "register": null,
+      "topic": "general",
+      "path": "media/background-store/plates/kids-rooftop-dusk.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate kids-rooftop-dusk.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.833
+    },
+    {
       "id": "kids-rooftop-night-sway",
       "family": "kids",
       "register": null,
@@ -920,6 +970,16 @@
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate kids-space-moon.jpg with the move pan-lr (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
+    },
+    {
+      "id": "kids-stair-morning-push",
+      "family": "kids",
+      "register": null,
+      "topic": "general",
+      "path": "media/background-store/plates/kids-stair-morning.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate kids-stair-morning.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.958
     },
     {
       "id": "kids-treehouse-day-push",
@@ -1052,6 +1112,16 @@
       "motionScore": 1
     },
     {
+      "id": "painted-harbour-dawn-push",
+      "family": "painted",
+      "register": "poster",
+      "topic": "general",
+      "path": "media/background-store/plates/painted-harbour-dawn.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate painted-harbour-dawn.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
       "id": "painted-harbour-morning-push",
       "family": "painted",
       "register": "poster",
@@ -1100,6 +1170,16 @@
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate painted-interior-morning.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 0.917
+    },
+    {
+      "id": "painted-kitchen-night-push",
+      "family": "painted",
+      "register": "poster",
+      "topic": "general",
+      "path": "media/background-store/plates/painted-kitchen-night.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate painted-kitchen-night.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
     },
     {
       "id": "painted-mountain-dusk-sway",
@@ -1192,6 +1272,16 @@
       "motionScore": 0.958
     },
     {
+      "id": "painted-sky-day-sway",
+      "family": "painted",
+      "register": "poster",
+      "topic": "general",
+      "path": "media/background-store/plates/painted-sky-day.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate painted-sky-day.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.792
+    },
+    {
       "id": "painted-steps-night-push",
       "family": "painted",
       "register": "naturalistic",
@@ -1252,6 +1342,16 @@
       "motionScore": 0.833
     },
     {
+      "id": "paper-cut-alley-dusk-push",
+      "family": "paper",
+      "register": null,
+      "topic": "general",
+      "path": "media/background-store/plates/paper-cut-alley-dusk.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate paper-cut-alley-dusk.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
       "id": "paper-cut-cave-lantern-push",
       "family": "paper-cut",
       "register": null,
@@ -1259,6 +1359,16 @@
       "path": "media/background-store/plates/paper-cut-cave-lantern.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate paper-cut-cave-lantern.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
+      "id": "paper-cut-courtyard-morning-push",
+      "family": "paper",
+      "register": null,
+      "topic": "general",
+      "path": "media/background-store/plates/paper-cut-courtyard-morning.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate paper-cut-courtyard-morning.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
     },
     {
@@ -1400,6 +1510,16 @@
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate paper-cut-street-dawn.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
+    },
+    {
+      "id": "paper-cut-study-morning-sway",
+      "family": "paper",
+      "register": null,
+      "topic": "general",
+      "path": "media/background-store/plates/paper-cut-study-morning.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate paper-cut-study-morning.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.875
     },
     {
       "id": "paper-cut-tent-dusk-push",
@@ -1632,6 +1752,16 @@
       "motionScore": 0.875
     },
     {
+      "id": "shadow-corridor-dusk-sway",
+      "family": "shadow",
+      "register": null,
+      "topic": "general",
+      "path": "media/background-store/plates/shadow-corridor-dusk.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate shadow-corridor-dusk.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.833
+    },
+    {
       "id": "shadow-courtyard-dusk-push",
       "family": "shadow",
       "register": null,
@@ -1699,6 +1829,16 @@
       "path": "media/background-store/plates/shadow-lattice-lamp-night.jpg",
       "cloudinary": null,
       "licence": "Rendered by ZIKR from the clay plate shadow-lattice-lamp-night.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 1
+    },
+    {
+      "id": "shadow-market-dusk-push",
+      "family": "shadow",
+      "register": null,
+      "topic": "general",
+      "path": "media/background-store/plates/shadow-market-dusk.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate shadow-market-dusk.jpg with the move push (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
       "motionScore": 1
     },
     {
@@ -1822,6 +1962,16 @@
       "motionScore": 0.75
     },
     {
+      "id": "shadow-tower-dusk-sway",
+      "family": "shadow",
+      "register": null,
+      "topic": "general",
+      "path": "media/background-store/plates/shadow-tower-dusk.jpg",
+      "cloudinary": null,
+      "licence": "Rendered by ZIKR from the clay plate shadow-tower-dusk.jpg with the move sway-gentle (scripts/background-store/render-scene.mjs); owned outright, no third-party rights.",
+      "motionScore": 0.792
+    },
+    {
       "id": "shadow-water-lamp-sway",
       "family": "shadow",
       "register": null,
@@ -1935,36 +2085,41 @@
       "id": "fam-clay-general-1",
       "topic": "general",
       "plateIds": [
+        "clay-bridge-morning-push",
         "clay-cave-dawn-push",
         "clay-courtyard-dawn-rain-push",
-        "clay-courtyard-lamp-night-sway",
-        "clay-desert-dawn-push"
+        "clay-courtyard-lamp-night-sway"
       ]
     },
     {
       "id": "fam-clay-general-2",
       "topic": "general",
       "plateIds": [
+        "clay-desert-dawn-push",
         "clay-desert-overcast-push",
-        "clay-market-morning-push",
-        "clay-mosque-dawn-sway",
-        "clay-mosque-night-push"
+        "clay-forest-dawn-push",
+        "clay-market-morning-push"
       ]
     },
     {
       "id": "fam-clay-general-3",
       "topic": "general",
       "plateIds": [
+        "clay-mosque-dawn-sway",
+        "clay-mosque-night-push",
         "clay-niche-dawn-push",
-        "clay-orchard-dusk-push",
-        "clay-room-day-push",
-        "clay-street-morning-push"
+        "clay-orchard-dusk-push"
       ]
     },
     {
       "id": "fam-clay-general-4",
       "topic": "general",
-      "plateIds": ["clay-wall-dawn-push", "clay-window-lamp-night-sway"]
+      "plateIds": [
+        "clay-room-day-push",
+        "clay-street-morning-push",
+        "clay-threshold-night-push",
+        "clay-wall-dawn-push"
+      ]
     },
     {
       "id": "fam-clay-hadith-1",
@@ -2075,10 +2230,16 @@
       "id": "fam-kids-general-1",
       "topic": "general",
       "plateIds": [
+        "kids-gate-morning-push",
         "kids-market-day-push",
         "kids-playground-dusk-push",
-        "kids-treehouse-dusk-push"
+        "kids-rooftop-dusk-sway"
       ]
+    },
+    {
+      "id": "fam-kids-general-2",
+      "topic": "general",
+      "plateIds": ["kids-stair-morning-push", "kids-treehouse-dusk-push"]
     },
     {
       "id": "fam-kids-kids-1",
@@ -2160,26 +2321,28 @@
       "plateIds": [
         "painted-courtyard-v1-push",
         "painted-desert-campfire-night-pan",
-        "painted-harbour-morning-push",
-        "painted-harbour-night-pan"
+        "painted-harbour-dawn-push",
+        "painted-harbour-morning-push"
       ]
     },
     {
       "id": "fam-painted-general-4",
       "topic": "general",
       "plateIds": [
+        "painted-harbour-night-pan",
         "painted-interior-lamp-night-pan",
         "painted-interior-morning-sway",
-        "painted-mountain-window-night-pan",
-        "painted-ruins-lantern-night-pan"
+        "painted-kitchen-night-push"
       ]
     },
     {
       "id": "fam-painted-general-5",
       "topic": "general",
       "plateIds": [
-        "painted-street-lantern-night-pan",
-        "painted-well-morning-push"
+        "painted-mountain-window-night-pan",
+        "painted-ruins-lantern-night-pan",
+        "painted-sky-day-sway",
+        "painted-street-lantern-night-pan"
       ]
     },
     {
@@ -2277,6 +2440,15 @@
       "plateIds": ["paper-cut-desert-dusk-sway", "quran-gate-dusk-pull"]
     },
     {
+      "id": "fam-paper-general-1",
+      "topic": "general",
+      "plateIds": [
+        "paper-cut-alley-dusk-push",
+        "paper-cut-courtyard-morning-push",
+        "paper-cut-study-morning-sway"
+      ]
+    },
+    {
       "id": "fam-shadow-adhkar-1",
       "topic": "adhkar",
       "plateIds": ["shadow-gate-dawn-sway", "shadow-orchard-dawn-push"]
@@ -2303,43 +2475,48 @@
         "shadow-bridge-dawn-sway",
         "shadow-cave-rain-sway",
         "shadow-city-morning-sway",
-        "shadow-courtyard-dusk-push"
+        "shadow-corridor-dusk-sway"
       ]
     },
     {
       "id": "fam-shadow-general-2",
       "topic": "general",
       "plateIds": [
+        "shadow-courtyard-dusk-push",
         "shadow-field-haze-sway",
         "shadow-forest-dusk-push",
-        "shadow-interior-rain-push",
-        "shadow-market-lamp-sway"
+        "shadow-interior-rain-push"
       ]
     },
     {
       "id": "fam-shadow-general-3",
       "topic": "general",
       "plateIds": [
+        "shadow-market-dusk-push",
+        "shadow-market-lamp-sway",
         "shadow-mosque-rain-push",
-        "shadow-mountain-dawn-sway",
-        "shadow-room-rain-push",
-        "shadow-ruins-overcast-sway"
+        "shadow-mountain-dawn-sway"
       ]
     },
     {
       "id": "fam-shadow-general-4",
       "topic": "general",
       "plateIds": [
+        "shadow-room-rain-push",
+        "shadow-ruins-overcast-sway",
         "shadow-shore-rain-sway",
-        "shadow-sky-rain-sway",
-        "shadow-street-dusk-sway",
-        "shadow-tent-haze-sway"
+        "shadow-sky-rain-sway"
       ]
     },
     {
       "id": "fam-shadow-general-5",
       "topic": "general",
-      "plateIds": ["shadow-water-lamp-sway", "shadow-water-overcast-push"]
+      "plateIds": [
+        "shadow-street-dusk-sway",
+        "shadow-tent-haze-sway",
+        "shadow-tower-dusk-sway",
+        "shadow-water-lamp-sway"
+      ]
     },
     {
       "id": "general-desert-day",

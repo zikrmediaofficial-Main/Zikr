@@ -24,10 +24,47 @@ const arg = (name, fallback = "") => {
   return i >= 0 ? args[i + 1] : fallback;
 };
 const family = arg("--family");
-if (!family) {
-  console.error("usage: scenes-from-plates.mjs --family <family> [--limit N]");
+const remeta = args.includes("--remeta");
+if (!family && !remeta) {
+  console.error("usage: scenes-from-plates.mjs --family <family> [--limit N] | --remeta");
   process.exit(2);
 }
+// What the picture IS, read from its own name. Every row this script wrote used to claim subject "place" and
+// timeOfDay "night" because those were hardcoded defaults, so a morning gate and a night kitchen were
+// catalogued identically - the record disagreed with the plate. The plate files are named
+// <family>-<noun...>-<hour>, and the hour is a closed set, so the name is the cheapest honest source.
+// The subject is mapped onto the vocabulary the catalogue already uses rather than inventing a noun per
+// file: a fragmented vocabulary groups nothing.
+const HOURS = ["dawn", "morning", "day", "dusk", "night"];
+const SUBJECT_BY_NOUN = {
+  water: ["harbour", "sea", "river", "well", "stream", "boat", "shore", "pool", "fountain"],
+  interior: ["room", "kitchen", "corridor", "threshold", "study", "stair", "stairs", "courtyard", "rooftop", "terrace", "chamber", "hall", "veranda", "niche", "shelf", "workshop", "shop"],
+  forest: ["forest", "tree", "orchard", "garden", "grove"],
+  sky: ["sky", "cloud", "stars"],
+  mountain: ["mountain", "hill", "valley", "ridge", "cliff"],
+  desert: ["desert", "dune", "sand"],
+  ruins: ["ruin", "ruins", "arch"],
+  cave: ["cave", "grotto"],
+  field: ["field", "meadow", "farm"],
+  street: ["street", "alley", "market", "souk", "lane"],
+  mosque: ["mosque", "minaret", "mihrab", "prayer"],
+  city: ["city", "town", "rooftops"],
+  object: ["lamp", "jug", "basket", "table", "chair", "book", "lantern", "pot", "bowl"],
+  landscape: ["landscape", "plain", "horizon"],
+};
+export function plateMeta(stem) {
+  const tokens = String(stem).split("-");
+  let timeOfDay = null;
+  for (const token of tokens) if (HOURS.includes(token)) timeOfDay = token;
+  let subject = null;
+  for (const token of tokens) {
+    for (const [name, nouns] of Object.entries(SUBJECT_BY_NOUN)) {
+      if (nouns.includes(token)) { subject = subject ?? name; }
+    }
+  }
+  return { subject: subject ?? "place", timeOfDay: timeOfDay ?? "night" };
+}
+
 const limit = Number(arg("--limit", "0")) || Infinity;
 const MOVES = [
   { move: "push", breath: 0.016, mood: "calm" },
@@ -40,6 +77,25 @@ const have = new Map(table.scenes.map((scene) => [scene.id, scene]));
 const plates = readdirSync(path.join(ROOT, "media/background-store/plates"))
   .filter((file) => file.startsWith(`${family}-`) && file.endsWith(".jpg"))
   .sort();
+
+if (remeta) {
+  // Rewrite the metadata of rows that already exist, without re-rendering anything: the measurement belongs
+  // to the picture and does not change because the record was wrong about the hour.
+  let changed = 0;
+  for (const scene of table.scenes) {
+    const stem = path.basename(scene.recipe?.plate ?? "", ".jpg");
+    if (!stem) continue;
+    const meta = plateMeta(stem);
+    if (scene.subject !== meta.subject || scene.timeOfDay !== meta.timeOfDay) {
+      scene.subject = meta.subject;
+      scene.timeOfDay = meta.timeOfDay;
+      changed += 1;
+    }
+  }
+  writeFileSync(TABLE, `${JSON.stringify(table, null, 2)}\n`);
+  console.log(`scenes-from-plates: remeta - ${changed} of ${table.scenes.length} row(s) changed`);
+  process.exit(0);
+}
 
 let rendered = 0;
 let refused = 0;
@@ -62,13 +118,14 @@ for (const file of plates) {
     const info = JSON.parse(
       execFileSync("ffprobe", ["-v", "error", "-show_entries", "stream=width,height,duration", "-show_entries", "format=duration,size", "-of", "json", output], { encoding: "utf8" }),
     );
+    const meta = plateMeta(stem);
     const row = {
       id,
       topic: "general",
       family,
-      subject: "place",
+      subject: meta.subject,
       mood,
-      timeOfDay: "night",
+      timeOfDay: meta.timeOfDay,
       recipe,
       fileSeconds: Math.round(Number((info.format || {}).duration || 0) * 10) / 10,
       bytes: Number((info.format || {}).size) || statSync(output).size,

@@ -1089,3 +1089,81 @@ loads the catalogue or the picker store, and the only consumer, the render job, 
 null here is a delivery copy for a consumer that does not exist yet, not a broken image on a page anyone
 can open. The field gets filled when something reads it. It should be said out loud to the owner once, with
 the reason, rather than left for him to find an empty column and guess.
+
+## The top quarter is where the dark must not go
+
+Two drawings of the same plate on 22 December, both refused by `check-plate.mjs --family clay` on the same two
+checks, both for the same reason. `cornerVoid` reads the share of near-black (luminance below 12) in the top 18% by
+12% of each upper corner, and the limit is 0.08. The first drawing measured 0.175, the second 0.163, and both
+refused `holdsBehindCaption` and `readsAsPlace` with it.
+
+The prompts had put the dark mass where the light did not reach - in the top corners, where the canopy and the
+trunks fell off into shadow. That reads as a defect in measurement and it is a worse defect in use: **the top
+quarter is where the caption sits and where a character's head goes.** A near-black corner up there is a hole the
+film has to avoid, not a shadow the picture gains from.
+
+The fix is a prompt line, not a brighter picture. The dark clay sits low - in the lower third and along one edge -
+and the top of the frame is lit: pressed bark in warm mid-tone, a leaf lump lit on its face, thumbprints visible.
+Saying "nothing in the top quarter of the picture is near-black" is the sentence that worked; asking for the corners
+to be "filled with detail" was not enough, because detail in shadow still measures as void. The third drawing came
+back at cornerVoid 0.031 and p5 15 - the dark floor intact, the void gone.
+
+Both refusals are in the commit message of the plate they refused, because a refusal by a check is evidence and the
+next person to write a prompt should not have to rediscover it.
+
+## The six readings measure composition, not material
+
+On 22 December a courtyard drawn for the paper-cut family passed all six checks - p5 recorded only, flat 0.107,
+bandStd 44.3, cornerVoid 0, palette clean - and was **not paper**. It read as a flat vector or gouache illustration:
+soft shading on the wall, painted highlights, no cut edges. The eye refused it for the family it was drawn for, and
+the redraw (one solid colour per sheet, deckled edge, visible fibre, crisp sheet shadow, no gradient, no airbrush)
+came back as paper.
+
+That is the whole warning: **a plate can pass every check and still be the wrong material.** The readings ask
+whether a picture will hold a caption, hold a place, carry one light and a clean palette. None of them asks whether
+it is the thing it claims to be. The family check is the eye, and on this plate the eye was the only guard.
+
+A machine check for material was tried and **rejected as unreliable** rather than added. The candidate was the edge
+reading: a cut-paper plate is flat sheets with hard edges and almost no gradient, a painted plate is soft luminance
+ramps. Measured over the whole store with a FIND_EDGES histogram at 320px, share of near-zero-gradient pixels and
+share of strong edges:
+
+| family | n | flat (median, range) | strong edges (median, range) |
+| --- | --- | --- | --- |
+| shadow | 26 | 0.605 (0.560-0.679) | 0.215 (0.156-0.280) |
+| clay | 50 | 0.546 (0.512-0.637) | 0.286 (0.127-0.393) |
+| painted | 35 | 0.545 (0.503-0.601) | 0.315 (0.212-0.426) |
+| kids | 24 | 0.543 (0.494-0.634) | 0.299 (0.170-0.409) |
+| paper-cut | 25 | 0.541 (0.484-0.577) | 0.303 (0.192-0.450) |
+| ink-wash | 18 | 0.506 (0.483-0.574) | 0.409 (0.232-0.457) |
+
+Painted and paper-cut are the two the check had to separate, and they sit on top of each other: 0.545 against 0.541
+flat, 0.315 against 0.303 strong, ranges overlapping almost completely. The two courtyard drawings, the refused one
+and the accepted one, did differ - flat 0.567 vs 0.520, strong 0.288 vs 0.354 - but one pair that separates is not a
+family that separates, and a check built on it would refuse good plates in both families. A check that refuses good
+plates is worse than no check, so this one is recorded and not wired in.
+
+## The record said night, and the picture said morning
+
+On 22 December the store reached 200 plates, and then a question about which subject/hour pairs were still free
+turned up the answer: **every derived scene in the catalogue was catalogued as subject "place" and time of day
+"night".** Not most of them. All of them, because `scenes-from-plates.mjs` wrote those two values as hardcoded
+defaults on every row it created, and nothing ever overwrote them.
+
+The pictures were right and the record was wrong, which is the worse of the two failures to notice. The wrong record
+is what a picker filters on, what a "do not repeat a world" rule compares, and what a later reader trusts instead of
+opening the file. It also produced a false finding: a measurement of which subject/hour pairs the store had used came
+back "71 pairs, the space is nearly exhausted", and that number was largely the default counting itself.
+
+The fix reads the plate's own name. Plate files are named `<family>-<noun>-<hour>`, the hour is a closed set of five,
+and the subject is mapped onto the vocabulary the catalogue already uses rather than inventing a noun per file - a
+fragmented vocabulary groups nothing. `--remeta` rewrites existing rows without re-rendering anything, because the
+measurement belongs to the picture and does not change because the record was wrong about the hour.
+
+After the rewrite: 268 of 411 rows changed, hours went from 411 night to night 74 / dusk 42 / dawn 30 / morning 28 /
+day 26, subjects from 234 "place" to fifteen real nouns, and the pair count fell from a claimed 71 to a true 63.
+Sequences stayed clean: 67 sequences, 228 plate placements, zero back-to-back repeats, zero within-sequence
+duplicates. Every check passed before and after.
+
+The lesson is not "fix the metadata". It is that **a default written by a generator is a claim about the world that
+nobody re-reads.** The plate check measures the pixels; nothing measured the words beside them.
