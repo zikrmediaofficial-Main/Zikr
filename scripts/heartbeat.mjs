@@ -70,7 +70,7 @@ function token() {
  * Multiple scheduled writers may race on the first run. A losing POST (422/409) is accepted
  * only after a fresh GET proves the ref now exists.
  */
-export async function ensureHeartbeatBranch(): Promise<void> {
+export async function ensureHeartbeatBranch() {
   const headers = {
     authorization: `Bearer ${token()}`,
     accept: "application/vnd.github+json",
