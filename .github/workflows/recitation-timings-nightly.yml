@@ -24,6 +24,7 @@ name: ZIKR Recitation Timing Verifier
 
 permissions:
   contents: write
+  pull-requests: write
 
 concurrency:
   group: zikr-recitation-timings
@@ -53,7 +54,9 @@ jobs:
             --allowlist-out src/features/quran/data/recitation-timings-allowlist.json \
             --rate 1.5 --concurrency 2 --retries 4
 
-      - name: Commit the allowlist when it changed
+      - name: Propose the allowlist when it changed
+        env:
+          GH_TOKEN: ${{ github.token }}
         # The measurement above can take four hours. Two things can move in that time, and only
         # one of them is git's problem: main can move (a rebase fixes that), or the inputs the
         # measurement depends on can move (a rebase does not fix that - it would publish an
@@ -70,7 +73,8 @@ jobs:
             --input src/features/quran/services/recitation-timings.ts \
             --input src/features/quran/utils/quran-tokenise.mjs \
             --input scripts/quran/verify-recitation-timings.mjs \
-            --message "chore(quran): refresh the verified recitation timing allowlist"
+            --message "chore(quran): refresh the verified recitation timing allowlist" \
+            --branch main --push-branch "automation/quran-timing-allowlist-${GITHUB_RUN_ID}"
 
       - uses: actions/upload-artifact@v5
         if: always()
