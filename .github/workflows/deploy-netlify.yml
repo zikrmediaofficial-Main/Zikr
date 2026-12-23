@@ -64,7 +64,7 @@ jobs:
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
         run: |
           if [ -z "$NETLIFY_AUTH_TOKEN" ] || [ -z "$NETLIFY_SITE_ID" ]; then
-            echo "Netlify secrets are not set; the build above is the only gate."
-            exit 0
+            echo "::error::NETLIFY_AUTH_TOKEN and NETLIFY_SITE_ID are required for the explicitly approved fallback deploy."
+            exit 1
           fi
           npx --yes netlify-cli@latest deploy --build --prod
