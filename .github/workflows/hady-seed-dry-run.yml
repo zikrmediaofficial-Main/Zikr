@@ -12,6 +12,8 @@ permissions:
 
 jobs:
   dry-run:
+    if: github.ref == 'refs/heads/main'
+    environment: production
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
