@@ -11,6 +11,10 @@ name: Ops - purge cached paths
 on:
   workflow_dispatch:
     inputs:
+      confirmation:
+        description: "Type PURGE_PRODUCTION_CACHE_PATHS to purge the exact paths below."
+        required: true
+        type: string
       paths:
         description: "Comma-separated public paths to purge, e.g. /videos,/en/videos"
         required: true
@@ -21,8 +25,10 @@ permissions:
 
 jobs:
   purge:
+    if: github.ref == 'refs/heads/main' && inputs.confirmation == 'PURGE_PRODUCTION_CACHE_PATHS'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    environment: production
     steps:
       - name: Purge the named paths
         env:
