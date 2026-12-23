@@ -315,6 +315,8 @@ const startupLab = readFileSync(".github/workflows/startup-lab.yml", "utf8");
 assert.match(startupLab, /^  workflow_dispatch:/m);
 assert.doesNotMatch(startupLab, /^  push:/m, "Cloudflare startup version upload must never run on a side-branch push");
 assert.match(startupLab, /UPLOAD_INACTIVE_STARTUP_VERSIONS/);
+assert.match(startupLab, /CONFIRMATION: \$\{\{ inputs\.confirmation \}\}/);
+assert.match(startupLab, /Validate the explicit production upload confirmation/);
 assert.match(startupLab, /^    if: github\.ref == ['"]refs\/heads\/main['"] && inputs\.confirmation == ['"]UPLOAD_INACTIVE_STARTUP_VERSIONS['"]$/m);
 assert.match(startupLab, /^    environment: production$/m);
 
