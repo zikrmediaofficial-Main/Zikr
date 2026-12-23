@@ -72,7 +72,7 @@ import { getYouTubeUploadRefreshToken } from "../../src/features/social/services
 import { listVideoSources, resolveQuranChapterSource, resolveQuranPerAyahSource, resolveQuranSourceDetail, resolveVideoSource } from "../../src/features/videos/services/video-sources";
 import { ADHKAR_EDITORIAL_BRIEFS } from "../../src/features/videos/data/adhkar-editorial-briefs";
 import { EDITORIAL_FRIDAY_DUAS, adhkarSlotCandidates, listCuratedVideoSources, resolveAdhkarCorpusItem, resolveAdhkarEntry, resolveCuratedVideoSource, validateStoryEntryForUse } from "../../src/features/videos/data/curated-content";
-import { describeFilmSeedCollision, filmSeedCollision, filmSeedCollisionReason, isLiveFilmStatus, sameKeySkipReason, type SeedFilmRow } from "../../src/features/videos/services/film-seed-guard";
+import { describeFilmSeedCollision, filmSeedCollision, filmSeedCollisionReason, isLiveFilmStatus, quranFilmAutomationKey, quranFilmKeySkipReason, rowsHoldingFilm, sameKeySkipReason, type SeedFilmRow, type UnhashedFilmRow } from "../../src/features/videos/services/film-seed-guard";
 import { narrationMatchesSourceText, resolveComparableSourceText } from "../../src/features/videos/services/video-source-text-gate";
 import {
   buildMushafCorpus,
@@ -3079,13 +3079,26 @@ const FRIDAY_PROGRAM_PUBLISH_SLOTS = [[8, 0], [11, 30], [13, 30], [16, 0]] as co
  * the only place a request is created on this path. Bounded to five because the refusal names one
  * film and four others cannot change the answer.
  */
-async function requestsHoldingFilm(filmHash: string, signal?: AbortSignal): Promise<SeedFilmRow[]> {
+async function requestsHoldingFilm(filmHash: string, category: string, signal?: AbortSignal): Promise<SeedFilmRow[]> {
   throwIfVideoLeaseAborted(signal);
   const rows = await supabaseServerAdminRequest<SeedFilmRow[]>(
     `/rest/v1/video_generation_requests?film_hash=eq.${encodeURIComponent(filmHash)}&select=id,title,status,automation_key&limit=5`,
     signal ? { signal } : undefined,
   );
-  return Array.isArray(rows) ? rows : [];
+  const hashed = Array.isArray(rows) ? rows : [];
+  // The rows the hash cannot see: seeded before the factory wrote film_hash (#1446, 2026-12-20), or
+  // written by a path that never set it. The studio guard reads them and recomputes their identity
+  // (#1425); this one read the hash alone, so a film that predates the column was invisible to it and
+  // the second seed was allowed. Same reader, same answer, both paths.
+  const unhashed = category
+    ? await supabaseServerAdminRequest<UnhashedFilmRow[]>(
+        `/rest/v1/video_generation_requests?film_hash=is.null&category=eq.${encodeURIComponent(category)}&select=id,title,status,automation_key,category,content&order=created_at.desc&limit=200`,
+        signal ? { signal } : undefined,
+      )
+    : null;
+  const recomputed = rowsHoldingFilm(Array.isArray(unhashed) ? unhashed : [], filmHash);
+  const seen = new Set(hashed.map((row) => row.id));
+  return [...hashed, ...recomputed.filter((row) => !seen.has(row.id))];
 }
 
 /**
@@ -3613,6 +3626,40 @@ export async function seedAutomatedVideoRequests(
         status: "pending",
         automation_key: key,
       };
+      // The key comes from the film, not from the slot that asked for it.
+      //
+      // The day's two Quran slots take adjacent ordinals, and an ordinal is not a film: every span the
+      // window switch can plan today falls under the recitation floor and is filmed as the whole chapter,
+      // so two ordinals inside one short surah resolve to the same film. quran-khatmah:18:36 and
+      // quran-khatmah:18:37 are the two Al-Ikhlas films on the hub, seeded a minute apart in ordinal and
+      // identical in every other respect. The unique index on automation_key did exactly what it was told
+      // and the identity it was told about was the slot.
+      //
+      // The identity used here is the one the row will be judged by: the category, the source and the
+      // words, without the template, the format or the run. A failed film is not a film, so a retry keeps
+      // the day in its key and is allowed to write a new row; a live one refuses the slot instead.
+      const quranFilmKey = quranFilmAutomationKey(filmContentHash({
+        category: "quran",
+        sourceId: String((payload.content as Record<string, unknown>).sourceId ?? ""),
+        text: filmBody.textAr,
+        format: "",
+      }));
+      const quranHeldBy = await findByAutomationKey("video_generation_requests", quranFilmKey);
+      if (quranHeldBy && isLiveFilmStatus(quranHeldBy.status)) {
+        await recordSkip({
+          branch: "quran",
+          automationKey: quranFilmKey,
+          cause: "duplicate",
+          reasonAr: quranFilmKeySkipReason(quranHeldBy),
+          refusedIds: [],
+          publishSlotId: slotStamp.publish_slot_id ?? null,
+        });
+        console.log(`[video-worker] ${key}: the film is already request ${quranHeldBy.id} under ${quranFilmKey}; the slot is left for another surah rather than filming it twice.`);
+        continue;
+      }
+      key = quranHeldBy ? `${quranFilmKey}:retry:${cairoDateKeyFor(now)}` : quranFilmKey;
+      payload.automation_key = key;
+      (payload.content as Record<string, unknown>).automationKey = key;
     } else if (mode === 1) {
       key = fridayProgramEnabled ? `friday-hadith:${cairoDateKeyFor(now)}` : `hadith:${day}:${slot}`;
       if (await findByAutomationKey("video_generation_requests", key)) {
@@ -4320,7 +4367,7 @@ export async function seedAutomatedVideoRequests(
     // writer has refused a duplicate film since #1425; this insert is the factory's own and had no such
     // check, which is why the duplicates came from here.
     const seedFilmHash = filmHashFor(payload);
-    const filmCollision = filmSeedCollision(await requestsHoldingFilm(seedFilmHash, signal), { automationKey: key });
+    const filmCollision = filmSeedCollision(await requestsHoldingFilm(seedFilmHash, String(payload.category ?? ""), signal), { automationKey: key });
     if (filmCollision) {
       await recordSkip({
         branch: String(payload.category),

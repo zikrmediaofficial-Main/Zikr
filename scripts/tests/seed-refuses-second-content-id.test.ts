@@ -19,7 +19,7 @@ assert.match(
 // 2. THE READ COMES BEFORE THE INSERT, on the same hash the insert writes.
 const seedInsert = WORKER.indexOf('film_hash: seedFilmHash,');
 assert.ok(seedInsert > 0, "the daily seed insert must write the hash it checked, not recompute it");
-const collisionCheck = WORKER.indexOf("filmSeedCollision(await requestsHoldingFilm(seedFilmHash, signal)");
+const collisionCheck = WORKER.indexOf("filmSeedCollision(await requestsHoldingFilm(seedFilmHash, ");
 assert.ok(collisionCheck > 0, "the daily seed must ask which requests already hold this film");
 assert.ok(collisionCheck < seedInsert, "the question must be asked before the row is written");
 

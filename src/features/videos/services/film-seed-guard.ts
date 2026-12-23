@@ -1,4 +1,6 @@
+import { filmContentHash } from '../providers/film-content-hash';
 import { isRetryableStatus } from './film-duplicate-guard';
+import { resolveFilmIdentity } from './film-identity';
 
 /**
  * One film, one row, decided where the request is seeded.
@@ -94,4 +96,62 @@ export function describeFilmSeedCollision(collision: FilmSeedCollision, filmHash
   return collision.kind === 'same-key'
     ? `film ${filmHash.slice(0, 12)} is already seeded under this key as request ${collision.row.id}${key}`
     : `film ${filmHash.slice(0, 12)} already exists as request ${collision.row.id}${key}; refusing a second content id for it`;
+}
+
+/**
+ * The rows the hash cannot see.
+ *
+ * The factory began writing film_hash on 2026-12-20 (#1446) and only began refusing a duplicate film
+ * on 2026-12-22 (#1825). Every request seeded before either date carries no hash, so a guard that reads
+ * `film_hash=eq.<hash>` and nothing else cannot see the film it is about to make a second time. The
+ * studio guard has read those rows and recomputed their identity since #1425
+ * (src/features/videos/services/film-duplicate-guard.ts); the factory's did not, which is how the
+ * duplicate pairs already on the hub survived the guard landing.
+ *
+ * The recomputation uses the same reader the writer used, so a row that says its words in `script`
+ * rather than `textAr` is read the same way here as it was when it was written.
+ */
+export type UnhashedFilmRow = SeedFilmRow & {
+  content?: Record<string, unknown> | null;
+  category?: string | null;
+};
+
+export function rowsHoldingFilm(
+  rows: readonly UnhashedFilmRow[] | null | undefined,
+  filmHash: string,
+): SeedFilmRow[] {
+  const held: SeedFilmRow[] = [];
+  for (const row of rows ?? []) {
+    const identity = resolveFilmIdentity({
+      category: String(row.category ?? ''),
+      content: row.content ?? {},
+      description: null,
+    });
+    if (filmContentHash(identity) === filmHash) held.push(row);
+  }
+  return held;
+}
+
+/**
+ * The automation key of a Quran film, taken from the film.
+ *
+ * The day's two Quran slots take adjacent ordinals (`day*2 + slot`), which is what stopped one row in
+ * a Cairo day from giving both slots the same ordinal. But an ordinal is not a film. Every span the
+ * window switch can plan today falls under the recitation floor and is filmed as the whole chapter, so
+ * two ordinals inside one short surah resolve to the same film, and the keys that carried those
+ * ordinals were supposed to differ: quran-khatmah:18:36 and quran-khatmah:18:37 are the two Al-Ikhlas
+ * films on the hub. The unique index on automation_key was doing exactly what it was told; the identity
+ * it was told about was the slot, not the film.
+ *
+ * A key taken from the film cannot tell two requests for one film apart, so the second request finds
+ * the key already held and the slot is left for another surah.
+ */
+export function quranFilmAutomationKey(filmHash: string): string {
+  return `quran-khatmah:film:${filmHash.slice(0, 16)}`;
+}
+
+/** The reason recorded for a Quran slot whose film another request already holds. */
+export function quranFilmKeySkipReason(existing: SeedFilmRow): string {
+  const where = existing.automation_key ? ` بالمفتاح ${existing.automation_key}` : '';
+  return `الفيلم موجود بالفعل (الطلب ${existing.id}${where}) بنفس السورة والنص: المفتاح مأخوذ من الفيلم لا من الفتحة التي طلبته، فالفتحة التي تطلب فيلمًا موجودًا لا تُنشئ معرّف محتوى ثانيًا وتُترك لسورة أخرى بدل نشر الفيلم نفسه مرتين.`;
 }
