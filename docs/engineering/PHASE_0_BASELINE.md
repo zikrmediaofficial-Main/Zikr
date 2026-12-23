@@ -22,7 +22,7 @@
 
 - The initial inventory baseline commit remains `be3f9987e022fe5aaaa018adca075414f16d74fa`; it is a historical snapshot, not the current main head.
 - PR [#2023](https://github.com/zikrmediaofficial-Main/Zikr/pull/2023) merged successfully as `c63d167338c08d91c80b173e3dba16f7107f02a9`. It adds explicit reviewed-main job guards to six production migration workflows and automated assertions for the guard contract. The repository reports `main.protected=true`; exact branch-protection rules remain unreadable to this integration (403).
-- PR [#2003](https://github.com/zikrmediaofficial-Main/Zikr/pull/2003) remains open for this documentation set. PR [#2024](https://github.com/zikrmediaofficial-Main/Zikr/pull/2024) remains open for seven production queue/provider/YouTube job guards. Neither is represented as merged here.
+- PR [#2003](https://github.com/zikrmediaofficial-Main/Zikr/pull/2003) merged as `7147943022bc2e397267270486c24146264ee20e`; the roadmap, baseline, inventory, dependency map, and closure matrix are in `main`. PR [#2024](https://github.com/zikrmediaofficial-Main/Zikr/pull/2024) merged as `49c08b704f3d9f34868563ae1c39b46a30cf8042` with seven production video/YouTube job guards. PR #2025 remains open for manual-operation and monitoring hardening; do not describe it as merged until its required checks pass.
 
 ### Deployed Cloudflare state verified through the Cloudflare API
 
@@ -153,6 +153,15 @@ This inventory did not:
 - enable, disable, delete, or dispatch any scheduled workflow;
 - delete repository branches or files;
 - rotate credentials or modify OAuth provider settings.
+
+## Phase 0 closeout update — 2026-12-23  
+
+- PR #2003 documentation and PRs #2023/#2024 production guard changes are merged.  
+- PR #2025 is the remaining active guard bundle; its current Quality Gate must pass on its exact head before merge.  
+- The Supabase live database report remains red because Data API requests return HTTP 402 `exceed_egress_quota`; direct SQL evidence shows the English article bodies match, but this does not restore the Data API.  
+- Scheduler evidence: three `pg_cron` jobs were observed, two inactive and one active cleanup; CircleCI YAML has no schedule trigger and the English sync is manual. Project-level CircleCI schedules outside YAML still need owner-side inspection.  
+- Queue evidence: Postgres has live queue rows while D1 has writable queue tables and mirror watermarks; the source-of-truth and conflict-resolution contract remains unresolved.  
+- Security evidence: Supabase reports 7 critical `SECURITY DEFINER` views, 3 exposed `SECURITY DEFINER` functions, 11 mutable search paths, 2 exposed materialized views, and leaked-password protection disabled. These are Phase 3 remediation items, not changes performed during this inventory.  
 
 ## Phase 0 next actions
 
