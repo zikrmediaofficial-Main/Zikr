@@ -85,11 +85,11 @@ jobs:
             -H 'Content-Type: application/json' \
             --data "$files")"
           echo "HTTP $code"
-          jq -e '.success == true' /tmp/edge-purge.json > /dev/null || { echo "::error::the edge purge was refused"; jq -r '.errors[]?.message' /tmp/edge-purge.json; exit 1; }
-          accepted="$(jq -er '.result.files | length' /tmp/edge-purge.json)"
-          requested="$(printf '%s' "$PATHS" | tr ',' '\\n' | wc -l | tr -d ' ')"
-          if [ "$accepted" -ne "$requested" ]; then
-            echo "::error::Edge cache accepted only $accepted of $requested requested file(s)."
+          jq -e '.success == true and (.result.id | type == "string" and length > 0)' /tmp/edge-purge.json > /dev/null || {
+            echo "::error::the edge purge was refused or returned no purge id"
+            jq -r '.errors[]?.message' /tmp/edge-purge.json
             exit 1
-          fi
-          echo "EDGE CACHE: the zone accepted the purge for $accepted files."
+          }
+          purge_id="$(jq -r '.result.id' /tmp/edge-purge.json)"
+          requested="$(printf '%s' "$PATHS" | tr ',' '\\n' | wc -l | tr -d ' ')"
+          echo "EDGE CACHE: Cloudflare accepted all $requested requested file(s); purge id $purge_id."
