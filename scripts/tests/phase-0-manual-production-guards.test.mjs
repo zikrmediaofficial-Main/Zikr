@@ -81,4 +81,15 @@ assert.match(promoWorkflow, /gh pr create --repo/);
 assert.doesNotMatch(promoWorkflow, /git push origin ["']HEAD:\$\{\{ github\.ref_name \}\}/, "promo manifest workflow must never push directly to the dispatch branch or main");
 assert.match(promoWorkflow, /automation\/promo-library-upload-\$\{GITHUB_RUN_ID\}/);
 
+
+const deployCloudflare = readFileSync(".github/workflows/deploy-cloudflare.yml", "utf8");
+assert.match(deployCloudflare, /git fetch --unshallow --no-tags origin refs\/heads\/main:refs\/remotes\/origin\/main/);
+assert.match(deployCloudflare, /git merge-base --is-ancestor "\$\{GITHUB_SHA\}" refs\/remotes\/origin\/main/);
+const deployLines = deployCloudflare.split("\n");
+const deployStart = deployLines.findIndex((line) => line === "  deploy:");
+assert.notEqual(deployStart, -1);
+const deployEnd = deployLines.findIndex((line, index) => index > deployStart && /^  [A-Za-z0-9_-]+:\s*$/.test(line));
+const deployBlock = deployLines.slice(deployStart, deployEnd < 0 ? deployLines.length : deployEnd).join("\n");
+assert.match(deployBlock, /^    environment: production$/m);
+
 console.log("manual production controls: " + cases.length + " production workflow gates; Android release paths gated; promo manifest changes use PRs; arbitrary SQL input removed; asset secret scan wired");
