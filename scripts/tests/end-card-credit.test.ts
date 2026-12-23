@@ -11,10 +11,12 @@ import test from "node:test";
 
 import {
   END_CARD_MIN_INK_FRACTION,
+  END_CARD_SECONDS,
   assertCreditInkHeights,
   assertCreditInkHeightsAcrossFrames,
   creditFactsForQueue,
   endCardCreditAnchors,
+  lastVerseFrameSeconds,
   measureCreditInkHeights,
 } from "../../src/features/videos/services/end-card-credit";
 
@@ -226,3 +228,28 @@ assert.throws(
   "a 10 px credit is refused at the height it measured",
 );
 console.log("end-card-credit differential: 24 rows on a dark card, 24 on a cream card, 0 with no credit, 10 px refused");
+
+// The 2026-12-13 case is why the last page is held at all: the verse vanished at 24.5 s against a 25.71 s
+// runtime and the master finished on an empty panel. That rule was right, and it is narrowed here rather
+// than deleted - a film without a card still holds its verse to its last frame.
+//
+// What was wrong on 2026-12-21: the film's last page was held to `duration`, so the closing ayah of المسد
+// was still drawn at 44.2 s - two and a half seconds after the recitation's last word and on top of "Quran
+// data provided by Quran Foundation" - because the caption block and the credits share the safe band's
+// bottom. The verse belongs on the frame where the card begins, and the card begins three seconds early.
+test("the last verse holds to the end card, not to the end of the film", () => {
+  // The 2026-12-21 master: 44.37 s of film, a three-second card, so the verse's last frame is 41.37 s.
+  assert.equal(lastVerseFrameSeconds({ durationSeconds: 44.37, endCardPresent: true }), 41.37);
+  // The old rule would have said 44.37, and this is the assertion that fails on it.
+  assert.notEqual(lastVerseFrameSeconds({ durationSeconds: 44.37, endCardPresent: true }), 44.37);
+  assert.equal(END_CARD_SECONDS, 3);
+});
+
+test("a film without an end card still holds its verse to its last frame", () => {
+  // The 2026-12-13 master, whose rule this keeps.
+  assert.equal(lastVerseFrameSeconds({ durationSeconds: 25.71, endCardPresent: false }), 25.71);
+});
+
+test("a film shorter than its card cannot produce a zero-length final cue", () => {
+  assert.equal(lastVerseFrameSeconds({ durationSeconds: 2, endCardPresent: true }), 0.6);
+});
