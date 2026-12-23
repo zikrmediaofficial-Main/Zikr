@@ -167,9 +167,19 @@ assert.equal(
   false,
   "static fallback preparation must never manufacture age approval for unreviewed stories",
 );
-assert.ok(
-  kidsContent.some((item) => item.type === "story" && item.metadata?.age_appropriate !== true),
-  "the regression fixture must include legacy/unreviewed static stories so the bypass stays covered",
+// The live bundle no longer holds an unreviewed story: the owner approved every bundled story on
+// 2026-12-22 (recorded in src/features/kids/data/content.ts), so the legacy-unreviewed case can no
+// longer be read off the live data. Assert the rule on a synthetic fixture instead, so the bypass
+// stays covered even though the bundle itself is fully approved.
+const syntheticFallback = prepareKidsFallbackContent([
+  { slug: "legacy-story", type: "story", metadata: {} },
+  { slug: "rejected-story", type: "story", metadata: { age_appropriate: false } },
+  { slug: "approved-story", type: "story", metadata: { age_appropriate: true } },
+]);
+assert.deepEqual(
+  syntheticFallback.map((item) => item.slug),
+  ["approved-story"],
+  "an unreviewed or rejected story must never enter the fallback, approved or not in the live bundle",
 );
 assert.deepEqual(
   buildKidsStoryAgeReviewPatch({ reviewNote: "unsafe" }, true, false, "2026-11-14T13:00:00.000Z"),
