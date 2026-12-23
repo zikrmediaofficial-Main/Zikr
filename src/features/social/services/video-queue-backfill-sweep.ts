@@ -26,6 +26,25 @@
  * queue - and assert what the sweep did to it, rather than asserting that the sweep ran.
  */
 
+/**
+ * The marker a swept row carries, so a person can find the rows a sweep wrote.
+ *
+ * It goes in `metadata`, not in `automation_key`. `automation_key` is what the factory's own
+ * findSocialQueueByAutomationKey dedupes on, so renaming it on a swept row would make the factory's
+ * next run see no row and insert a second one - the exact failure this sweep exists to prevent.
+ * `metadata` is a named-key object the queue already uses (platformResults, authBlocked, attempts,
+ * reciter, render...), every reader picks its own keys out of it, and none of them compares the whole
+ * object, so an extra key is additive. Merged rather than replaced: a PATCH on a jsonb column writes
+ * the column, so dropping the existing keys would blind the publisher.
+ */
+export function mergeSweepMarker(
+  existing: Record<string, unknown> | null | undefined,
+  requestId: string,
+  at: string,
+): Record<string, unknown> {
+  return { ...(existing ?? {}), sweep: `queue-sweep:${requestId}`, sweptAt: at };
+}
+
 export type SweepCandidate = {
   id: string;
   category: string | null;

@@ -25,7 +25,7 @@
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
 import { installQueueBackend } from "../lib/install-queue-backend";
 import { backfillRefusalReason, duplicateQueueRefusal, slotTypeMismatch } from "../../src/features/social/services/video-queue-backfill-policy";
-import { sweepMissingQueueRows, type SweepCandidate } from "../../src/features/social/services/video-queue-backfill-sweep";
+import { mergeSweepMarker, sweepMissingQueueRows, type SweepCandidate } from "../../src/features/social/services/video-queue-backfill-sweep";
 import { queueSocialItems, type GeneratedRequest } from "./template-video-automation";
 
 type Row = GeneratedRequest & { id: string; video_url: string | null; status: string; content: Record<string, unknown> };
@@ -84,6 +84,28 @@ async function findCandidates(limit: number): Promise<SweepCandidate[]> {
   return Array.isArray(rows) ? rows.map((row) => ({ id: String(row.id), category: row.category ?? null })) : [];
 }
 
+/**
+ * Mark the row the sweep just wrote. A queue row nobody can tell apart from one the factory claimed
+ * is a row nobody can audit later, which is the same blindness that let the missing film go unseen.
+ *
+ * Read-merge-write because PostgREST replaces a jsonb column on PATCH: sending only the marker would
+ * drop platformResults, reciter and the rest. Failure here is reported and does not undo the row -
+ * the row is the thing that publishes, the marker is how a person finds it afterwards.
+ */
+async function stampSweepMarker(contentId: string): Promise<string> {
+  const rows = await supabaseServerAdminRequest<Array<{ id: string; metadata: Record<string, unknown> | null }>>(
+    `/rest/v1/social_publish_queue?content_id=eq.${encodeURIComponent(contentId)}&select=id,metadata&order=created_at.desc&limit=1`,
+  );
+  const row = Array.isArray(rows) ? rows[0] : undefined;
+  if (!row) return "no row to mark";
+  await supabaseServerAdminRequest(`/rest/v1/social_publish_queue?id=eq.${encodeURIComponent(row.id)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
+    body: JSON.stringify({ metadata: mergeSweepMarker(row.metadata, contentId, new Date().toISOString()) }),
+  });
+  return `marked row ${row.id}`;
+}
+
 async function main() {
   // The queue is read and written through supabaseServerAdminRequest, which routes on QUEUE_BACKEND.
   // While the gateway is restricted (402 exceed_egress_quota on every REST call) this script has to
@@ -105,7 +127,17 @@ async function main() {
           if (reason) return { status: "refused", reason };
           const mismatch = scheduledAt ? slotTypeMismatch(row.category, scheduledAt) : null;
           if (mismatch) return { status: "refused", reason: mismatch };
-          return queueSocialItems(row, row.video_url as string, undefined, scheduledAt ? { scheduledAt } : undefined);
+          const outcome = await queueSocialItems(row, row.video_url as string, undefined, scheduledAt ? { scheduledAt } : undefined);
+          // Only the rows this sweep wrote are marked. A row it found already there is reported and
+          // left exactly as its own writer left it.
+          if (outcome.status === "queued") {
+            try {
+              console.log(`${candidate.id}: ${await stampSweepMarker(candidate.id)}`);
+            } catch (error) {
+              console.log(`${candidate.id}: queued but not marked (${String(error instanceof Error ? error.message : error)})`);
+            }
+          }
+          return outcome;
         },
         apply,
       },

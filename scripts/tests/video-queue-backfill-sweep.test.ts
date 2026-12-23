@@ -11,7 +11,7 @@
  * duplicate factory, and this morning began with a duplicate-publish risk.
  */
 import assert from "node:assert/strict";
-import { sweepMissingQueueRows, type SweepCandidate, type SweepDeps } from "../../src/features/social/services/video-queue-backfill-sweep";
+import { mergeSweepMarker, sweepMissingQueueRows, type SweepCandidate, type SweepDeps } from "../../src/features/social/services/video-queue-backfill-sweep";
 
 type FakeRow = { id: string; content_id: string; status: string };
 
@@ -68,5 +68,13 @@ const dry = fakeQueue([{ id: "film-c", category: "adhkar" }]);
 const dryPass = await sweepMissingQueueRows({ ...dry.deps, apply: false }, 25);
 assert.deepEqual(dryPass.wouldQueue, ["film-c"], "a dry run must name what it would queue");
 assert.equal(dry.rows.length, 0, "a dry run must write nothing");
+
+// The marker is additive: a swept row stays publishable because nothing it already carried is lost.
+const existingMetadata = { platformResults: [{ platform: "youtube", remoteId: "abc" }], reciter: "alafasy", attempts: 0 };
+const marked = mergeSweepMarker(existingMetadata, "film-d", "2026-12-23T12:00:00Z");
+assert.deepEqual(marked.platformResults, existingMetadata.platformResults, "the marker must not drop platformResults");
+assert.equal(marked.reciter, "alafasy", "the marker must not drop the reciter");
+assert.equal(marked.sweep, "queue-sweep:film-d", "the marker must name the sweep and the film it swept");
+assert.equal(mergeSweepMarker(null, "film-e", "2026-12-23T12:00:00Z").sweep, "queue-sweep:film-e", "a row with no metadata still gets the marker");
 
 console.log("[video-queue-backfill-sweep] one row on the first pass, nothing on the second, refusals carry their reason");
