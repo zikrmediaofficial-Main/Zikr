@@ -135,8 +135,11 @@ assert.ok(
     "the gate must skip a stale run instead of building it",
   );
 }
-assert.ok(
-  /needs: \[freshness, gate\][\s\S]{0,80}needs\.freshness\.outputs\.stale != 'true'/.test(workflow),
+// Parsed for the same reason as the gate above: the deploy's if: is now an always() expression that
+// carries the stale clause inside it, and a regex pinned to the old line shape reds on that.
+assert.match(
+  String((parseYaml(workflow) as { jobs?: Record<string, { if?: string }> })?.jobs?.deploy?.if ?? ""),
+  /needs\.freshness\.outputs\.stale != 'true'/,
   "the deploy must skip a stale run instead of deploying it",
 );
 assert.ok(
