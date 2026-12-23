@@ -109,6 +109,13 @@ Additional high-risk manual operations identified during workflow review:
 
 No SQL, Auth provisioning, role assignment, or cache purge was executed during the review.
 
+## Additional video queue/provider dispatch guard findings
+
+- `enqueue-approved-video.yml` uses `environment: production`, a service-role key, and the Postgres queue backend. It defaults to dry-run but writes real queue rows when `apply=true`; it has no explicit `main` ref guard. See [#2021](https://github.com/zikrmediaofficial-Main/Zikr/issues/2021).
+- `hf-video-provider-smoke.yml` uses the production environment, Hugging Face token, and production Cloudinary credentials. It consumes ZeroGPU allowance, generates WAN/LTX MP4s, and uploads successful files to the Cloudinary account. It has a boolean quota confirmation but no explicit `main` ref guard. See [#2022](https://github.com/zikrmediaofficial-Main/Zikr/issues/2022).
+
+Neither workflow was dispatched during the audit; no queue row or media object was created.
+
 ## Publish stall guard classification finding
 
 A production `publish-stall-guard.yml` run (#51413361375) at 2026-12-23 19:01:21Z failed because a queued row appeared overdue. The row itself carried an explicit `youtube-quota-cap` deferral reason stating that two uploads had already been consumed for the quota day and the item was intentionally deferred to the next day. The same report showed:
