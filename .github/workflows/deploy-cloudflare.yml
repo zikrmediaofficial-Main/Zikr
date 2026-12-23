@@ -360,78 +360,49 @@ jobs:
         run: pnpm verify
         timeout-minutes: 40
 
-  deploy:
-    needs: [freshness, gate]
-    # `always()` because the gate may be skipped on purpose when the Quality Gate already proved
-    # this sha; without it a skipped gate would skip the deploy with it. The rest are the
-    # conditions the old `if:` carried, plus an explicit refusal to deploy when the gate ran and
-    # did not succeed. A skipped gate has result "skipped", which passes that refusal.
+  # THE BUILD RUNS BESIDE THE GATE, NOT BEHIND IT.
+  #
+  # Measured on run 51266084466 (2026-12-23, sha bb77d1e5): the gate took 14.3 min and the deploy
+  # job 18.1, and only 7.2 of those 18.1 minutes are the build. The other 10.0 are the uploads, the
+  # post-deploy assertions, the load check and the smoke, every one of which has to follow the
+  # gate's verdict. Run one after the other that is 14.3 + 18.1 = 32.4 minutes; run the build
+  # beside the gate and it is max(14.3, 9.3) + 10.9 = about 26 for the same work, with the gate
+  # untouched and no proof lookup involved.
+  #
+  # WHY THIS DOES NOT WEAKEN THE GATE. The build writes artifacts and artifacts do not ship. The
+  # deploy job still runs only after the gate has succeeded, still refuses when the gate failed or
+  # was cancelled, and still holds the production mutation lock. What changes is when the compiling
+  # happens, not what decides whether it ships.
+  #
+  # WHAT THIS JOB MUST NEVER GET: a Cloudflare credential. That is the property that makes a build
+  # unable to reach production even if a later change adds a step to this job by mistake, and it is
+  # why the credential pre-flight lives in the ship job instead. The job does hold the Supabase
+  # service-role key, exactly as the build did inside the deploy job, because the prerender reads
+  # the database; that is a read of content, not a way to publish a Worker.
+  # scripts/tests/deploy-build-beside-the-gate.test.mjs fails if a Cloudflare credential appears
+  # in this job, at job level or in any step of it.
+  build:
+    needs: freshness
+    # The same three conditions the gate carries. A superseded or blocked run must not spend a
+    # build on a tree that will not deploy.
     if: |
-      always() &&
       needs.freshness.result == 'success' &&
       needs.freshness.outputs.stale != 'true' &&
-      needs.freshness.outputs.blocked != 'true' &&
-      needs.gate.result != 'failure' &&
-      needs.gate.result != 'cancelled'
-    # The production mutation lock. postdeploy-load-check.yml's rollback job takes the same group,
-    # so the two can never write to production at once. A sweep is a read and does not take it.
-    concurrency:
-      group: zikr-production-mutation
-      cancel-in-progress: false
-    # WHAT SHIPPED, for the run's conclusion to read. A job's conclusion cannot tell "the public
-    # Worker deployed and the admin Worker did not" from "nothing deployed", and on 2026-12-22 that
-    # produced a run that printed "NO DEPLOY ... this run deployed nothing" while production was
-    # serving 3a90279d. The colour job reads these, not the job's colour.
-    outputs:
-      public_worker: ${{ steps.deploy.outcome }}
-      admin_worker: ${{ steps.deploy_admin.outcome }}
-      cron_worker: ${{ steps.cron-trigger.outcome }}
-      cache_secret: ${{ steps.purge_secret.outcome }}
+      needs.freshness.outputs.blocked != 'true'
     runs-on: ubuntu-latest
-    # Thirty-five minutes, because twenty was shorter than the work inside it. Measured on
-    # 2026-12-18 (run 50335750019): build 4m45s, the three uploads 2m17s, post-deploy assertions
-    # 51s, the contrast sweeps 9m53s, then the load check's ~10m burst and the smoke. That is about
-    # thirty minutes of ordinary work, so a twenty-minute ceiling fired on healthy runs: three
-    # consecutive deploys (50320473025, 50327269578, 50335750019) each ran 20.2 to 20.3 minutes,
-    # deployed both workers, and were cancelled in the reporting half - the smoke never ran once.
-    # The ceiling exists to stop a step that waits from reading as progress, so it has to sit above
-    # the real job or it cancels the job instead of the hang. Thirty-five is a stopgap, not the
-    # shape: the sweeps and the load check belong in their own job, where a ten-minute measurement
-    # cannot starve the deploy of its own reporting.
-    timeout-minutes: 35
-    # The rollback reads the last-good-deployment artifact, which needs actions: read, and the
-    # record step below uploads one. Everything else in this job talks to Cloudflare with its
-    # own token, so nothing here needs write access to the repository.
+    # Measured: 7.2 min of build in run 51266084466, and 12.4 min at the top of the last twelve
+    # deploys' build range, plus the two artifact uploads. Twenty-five is a hang detector, not a
+    # budget: a build that reaches it is waiting, not working.
+    timeout-minutes: 25
     permissions:
       contents: read
-      actions: read
-    # No job-level env: a secret at this level reaches every step in the job, including the
-    # ones that never make a request. ZIKR_CI_SMOKE_TOKEN is set on the steps that do.
     steps:
-      # The moment this job started, so the record step can refuse a deployment that predates it.
-      - name: Run started
-        id: runstart
-        run: echo "at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
-
       - uses: actions/checkout@v7
-        with:
-          # The contrast net below needs the previous commit to know which pages this
-          # deploy touched.
-          fetch-depth: 2
-
-      - name: Require Cloudflare credentials before building or deploying
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: bash scripts/require-cloudflare-deploy-env.sh
-
       - uses: pnpm/action-setup@v6
-
       - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
-
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
@@ -811,6 +782,139 @@ jobs:
               echo "prerender-cache: .open-next/assets/cdn-cgi/_next_cache absent at build time"
             fi
           } | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
+
+
+      # Both trees have to reach the ship job. The public build keeps the record artifact it already
+      # was, seven days, so a person can read what shipped; the admin build is copied to the
+      # runner's temp directory during the build because the public build overwrites the workspace,
+      # so it is uploaded from there and kept one day, since only the ship job in this run needs it.
+      - name: Upload the public build for the deploy job
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: open-next-build
+          path: .open-next
+          retention-days: 7
+          include-hidden-files: true
+
+      - name: Upload the admin build for the deploy job
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: open-next-admin
+          path: ${{ runner.temp }}/admin-open-next
+          retention-days: 1
+
+  # THE SHIP JOB. It compiles nothing: the build job above has already produced both trees, beside
+  # the gate rather than behind it. What is left here is everything that must happen after the gate
+  # has spoken - the uploads, the post-deploy assertions, the contrast net, the load check and the
+  # smoke - and the production mutation lock that keeps a rollback from interleaving with a deploy.
+  deploy:
+    needs: [freshness, gate, build]
+    # `always()` because the gate may be skipped on purpose when the Quality Gate already proved
+    # this sha; without it a skipped gate would skip the deploy with it. The rest are the
+    # conditions the old `if:` carried, plus an explicit refusal to deploy when the gate ran and
+    # did not succeed. A skipped gate has result "skipped", which passes that refusal.
+    #
+    # The build is named here for the same reason and with the opposite sign: a build that failed,
+    # was cancelled, or was skipped because the run was superseded must stop this job before it
+    # starts. Without this line the job would run, take the artifact download, and fail there,
+    # which reads as a broken download rather than as a build that did not succeed.
+    if: |
+      always() &&
+      needs.freshness.result == 'success' &&
+      needs.freshness.outputs.stale != 'true' &&
+      needs.freshness.outputs.blocked != 'true' &&
+      needs.build.result == 'success' &&
+      needs.gate.result != 'failure' &&
+      needs.gate.result != 'cancelled'
+    # The production mutation lock. postdeploy-load-check.yml's rollback job takes the same group,
+    # so the two can never write to production at once. A sweep is a read and does not take it.
+    concurrency:
+      group: zikr-production-mutation
+      cancel-in-progress: false
+    # WHAT SHIPPED, for the run's conclusion to read. A job's conclusion cannot tell "the public
+    # Worker deployed and the admin Worker did not" from "nothing deployed", and on 2026-12-22 that
+    # produced a run that printed "NO DEPLOY ... this run deployed nothing" while production was
+    # serving 3a90279d. The colour job reads these, not the job's colour.
+    outputs:
+      public_worker: ${{ steps.deploy.outcome }}
+      admin_worker: ${{ steps.deploy_admin.outcome }}
+      cron_worker: ${{ steps.cron-trigger.outcome }}
+      cache_secret: ${{ steps.purge_secret.outcome }}
+      # Which contrast path this deploy took, read by the budget job to pick its ceiling. "true"
+      # means the diff named a page and the sweep ran here; "false" means it did not and the
+      # scheduled sweep owns that measurement. Empty when this job never ran.
+      contrast_scope: ${{ steps.contrast_scope.outputs.sweep }}
+    runs-on: ubuntu-latest
+    # Thirty-five minutes, because twenty was shorter than the work inside it. Measured on
+    # 2026-12-18 (run 50335750019): build 4m45s, the three uploads 2m17s, post-deploy assertions
+    # 51s, the contrast sweeps 9m53s, then the load check's ~10m burst and the smoke. That is about
+    # thirty minutes of ordinary work, so a twenty-minute ceiling fired on healthy runs: three
+    # consecutive deploys (50320473025, 50327269578, 50335750019) each ran 20.2 to 20.3 minutes,
+    # deployed both workers, and were cancelled in the reporting half - the smoke never ran once.
+    # The ceiling exists to stop a step that waits from reading as progress, so it has to sit above
+    # the real job or it cancels the job instead of the hang. Thirty-five is a stopgap, not the
+    # shape: the sweeps and the load check belong in their own job, where a ten-minute measurement
+    # cannot starve the deploy of its own reporting.
+    timeout-minutes: 35
+    # The rollback reads the last-good-deployment artifact, which needs actions: read, and the
+    # record step below uploads one. Everything else in this job talks to Cloudflare with its
+    # own token, so nothing here needs write access to the repository.
+    permissions:
+      contents: read
+      actions: read
+    # No job-level env: a secret at this level reaches every step in the job, including the
+    # ones that never make a request. ZIKR_CI_SMOKE_TOKEN is set on the steps that do.
+    steps:
+      # The moment this job started, so the record step can refuse a deployment that predates it.
+      - name: Run started
+        id: runstart
+        run: echo "at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v7
+        with:
+          # The contrast net below needs the previous commit to know which pages this
+          # deploy touched.
+          fetch-depth: 2
+
+      # This is the deploy's pre-flight, not the build's. The build job deliberately holds no
+      # Cloudflare credential, so a missing token is discovered here, after the build rather than
+      # before it: one wasted build on a misconfigured repository, in exchange for a token that
+      # never sits in the job which runs the build scripts.
+      - name: Require Cloudflare credentials before deploying
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: bash scripts/require-cloudflare-deploy-env.sh
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+
+      # The build ran beside the gate. Both trees it produced arrive here and nothing in this job
+      # compiles: the public Worker's deploy reads .open-next, the admin Worker's deploy reads the
+      # preserved admin build, and worker.ts and the wrangler configs come from the checkout above.
+      # A missing artifact means the build did not succeed, and the job condition below has already
+      # refused to start in that case; this download is where that would become visible if it did.
+      - name: Take the public build the gate was measured against
+        uses: actions/download-artifact@v7
+        with:
+          name: open-next-build
+          path: .open-next
+
+      - name: Take the admin build
+        uses: actions/download-artifact@v7
+        with:
+          name: open-next-admin
+          path: ${{ runner.temp }}/admin-open-next
 
       # Let wrangler delegate to `opennextjs-cloudflare deploy`: its populate step
       # is what installs the prerendered pages into the cache the Worker reads.
@@ -3223,16 +3327,6 @@ jobs:
           path: /tmp/last-good-deployment.json
           retention-days: 90
 
-      - name: Upload build output
-        if: success()
-        uses: actions/upload-artifact@v7
-        with:
-          name: open-next-build
-          path: .open-next
-          retention-days: 7
-          include-hidden-files: true
-
-
       # A green deploy must not imply a complete measurement. Each step that had to degrade what it
       # measured writes one line to /tmp/measurement-coverage.txt; this prints them together, in the
       # place a person reads after a deploy, and says plainly when there was nothing to report.
@@ -3367,7 +3461,24 @@ jobs:
       - name: What this run cost
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          CEILING_MINUTES: ${{ vars.DEPLOY_BUDGET_MINUTES || '20' }}
+          # Two ceilings, because one number cannot serve both paths. A deploy whose diff names a
+          # page sweeps contrast here and is minutes longer than one that does not; across the
+          # twenty-two successful deploys before 2026-12-23 the sweep alone ranged 6.2 to 13.5
+          # minutes. One ceiling would either fire on every page-named deploy or leave eight
+          # minutes of blind spot on the other path.
+          #
+          # Both come from measured runs. 36 is 2.6 min above the 33.4 timed on run 51266084466 and
+          # above the 34.5 that the twenty-two-deploy wall p90 decomposes to once the sweep is taken
+          # out of it. 47 is that p90, 45.5, plus 2. Both are re-derived after five runs of the
+          # parallel shape rather than carried forward: the build alone has ranged 4.5 to 12.4
+          # minutes, so the shape these ceilings describe is about to change.
+          CEILING_MINUTES: ${{ vars.DEPLOY_BUDGET_MINUTES || '36' }}
+          CEILING_SWEPT_MINUTES: ${{ vars.DEPLOY_BUDGET_SWEPT_MINUTES || '47' }}
+          # Which ceiling applies, from the deploy job's own scope decision. Empty when the deploy
+          # never ran; then the sweep ceiling applies and the line says the scope was unknown,
+          # because a budget that guesses the tighter ceiling on a run it could not classify is a
+          # budget that fires on nothing.
+          SWEPT: ${{ needs.deploy.outputs.contrast_scope }}
           SWEEP_MAX_AGE_HOURS: "8"
           SHA: ${{ github.sha }}
         run: |
@@ -3377,7 +3488,9 @@ jobs:
           # `set -u` plus an unset variable would be exactly that failure, so every variable this
           # step reads has a default here rather than relying on the job's env block staying intact.
           SHA="${SHA:-${GITHUB_SHA:-unknown}}"
-          CEILING_MINUTES="${CEILING_MINUTES:-20}"
+          CEILING_MINUTES="${CEILING_MINUTES:-36}"
+          CEILING_SWEPT_MINUTES="${CEILING_SWEPT_MINUTES:-47}"
+          SWEPT="${SWEPT:-}"
           SWEEP_MAX_AGE_HOURS="${SWEEP_MAX_AGE_HOURS:-8}"
           GITHUB_REPOSITORY="${GITHUB_REPOSITORY:-}"
           GITHUB_RUN_ID="${GITHUB_RUN_ID:-}"
@@ -3418,21 +3531,36 @@ jobs:
               .sort((a, b) => b.seconds - a.seconds)
               .slice(0, 3);
             const elapsed = Number(process.argv[1]);
-            const ceiling = Number(process.argv[2]);
-            const worked = Math.round(jobs.reduce((total, job) => total + job.minutes, 0) * 10) / 10;
-            const queueing = Math.round((elapsed - worked) * 10) / 10;
+            const baseCeiling = Number(process.argv[2]);
+            const sweptCeiling = Number(process.argv[3]);
+            const swept = String(process.argv[4] ?? "");
+            // "false" is the only value that selects the tighter ceiling. A run that did not report
+            // a scope could have swept, so it is judged against the longer path and says so.
+            const ceiling = swept === "false" ? baseCeiling : sweptCeiling;
+            const scope = swept === "true"
+              ? "the diff named a page, so this deploy swept contrast"
+              : swept === "false"
+                ? "the diff named no page, so this deploy did not sweep"
+                : "the deploy did not report a contrast scope";
+            const compute = Math.round(jobs.reduce((total, job) => total + job.minutes, 0) * 10) / 10;
+            // Jobs that run beside each other make the sum exceed the wall clock. That is overlap,
+            // not a negative queue: since the build and the gate are siblings, the old line here -
+            // elapsed minus the sum of the jobs, printed as "queueing" - reports a negative number.
+            // Neither quantity is printed below zero, and the two shapes are named in their own
+            // words so a reader can tell a run that overlapped from one that waited.
+            const overlap = Math.round(Math.max(compute - elapsed, 0) * 10) / 10;
+            const gap = Math.round(Math.max(elapsed - compute, 0) * 10) / 10;
             const overWall = Math.round((elapsed - ceiling) * 10) / 10;
-            const overWorked = Math.round((worked - ceiling) * 10) / 10;
             const lines = [
               "### Deploy budget",
               "",
-              `- ${elapsed.toFixed(1)} min start to finish on \`${process.argv[3].slice(0, 8)}\`, against a ${ceiling.toFixed(1)} min ceiling`,
-              `- ${worked.toFixed(1)} min inside the jobs themselves, and ${queueing.toFixed(1)} min queueing between them`,
-              overWorked > 0
-                ? `- **the jobs are over by ${overWorked.toFixed(1)} min**`
-                : overWall > 0
-                  ? `- over the ceiling by ${overWall.toFixed(1)} min, all of it queueing: the work is inside`
-                  : `- ${Math.abs(overWall).toFixed(1)} min inside the ceiling`,
+              `- ${elapsed.toFixed(1)} min start to finish on \`${process.argv[5].slice(0, 8)}\`, against the ${ceiling.toFixed(1)} min ceiling for this path (${scope})`,
+              overlap >= 0.5
+                ? `- ${compute.toFixed(1)} min of job time across ${jobs.length} jobs, ${overlap.toFixed(1)} min of it concurrent: the jobs overlap, so the wall clock is shorter than their sum`
+                : `- ${compute.toFixed(1)} min of job time across ${jobs.length} jobs, and ${gap.toFixed(1)} min waiting between them: the jobs ran one after another`,
+              overWall > 0
+                ? `- **over the ceiling by ${overWall.toFixed(1)} min**`
+                : `- ${Math.abs(overWall).toFixed(1)} min inside the ceiling`,
               "",
               "| job | minutes |",
               "| --- | --- |",
@@ -3447,22 +3575,22 @@ jobs:
             process.stdout.write(lines.join("\n"));
             for (const [key, value] of Object.entries({
               ELAPSED: elapsed.toFixed(1),
-              WORKED: worked.toFixed(1),
-              QUEUEING: queueing.toFixed(1),
+              CEILING: ceiling.toFixed(1),
+              COMPUTE: compute.toFixed(1),
+              OVERLAP: overlap.toFixed(1),
+              GAP: gap.toFixed(1),
+              SCOPE: scope,
               OVERWALL: overWall > 0 ? "1" : "0",
-              OVERWORKED: overWorked > 0 ? "1" : "0",
               OVERWALLBY: Math.max(overWall, 0).toFixed(1),
-              OVERWORKEDBY: Math.max(overWorked, 0).toFixed(1),
+              UNDERBY: Math.max(-overWall, 0).toFixed(1),
             })) process.stdout.write(`MARK:${key}=${value}\n`);
-          ' "$elapsed" "$CEILING_MINUTES" "$SHA" > /tmp/budget-report.txt 2>/dev/null || true
+          ' "$elapsed" "$CEILING_MINUTES" "$CEILING_SWEPT_MINUTES" "$SWEPT" "$SHA" > /tmp/budget-report.txt 2>/dev/null || true
 
           mark() { sed -n "s/^MARK:${1}=//p" /tmp/budget-report.txt | head -1; }
-          if [ "$(mark OVERWORKED)" = "1" ]; then
-            echo "::warning::DEPLOY BUDGET: ${elapsed} min on ${SHA:0:8}, and the jobs themselves are $(mark WORKED) min, over the ${CEILING_MINUTES} min ceiling by $(mark OVERWORKEDBY) min. The run summary names the job and the steps that grew."
-          elif [ "$(mark OVERWALL)" = "1" ]; then
-            echo "::warning::DEPLOY BUDGET: ${elapsed} min on ${SHA:0:8}, over the ${CEILING_MINUTES} min ceiling by $(mark OVERWALLBY) min, and none of it is this workflow: the jobs took $(mark WORKED) min and $(mark QUEUEING) min was spent queueing between them."
+          if [ "$(mark OVERWALL)" = "1" ]; then
+            echo "::warning::DEPLOY BUDGET: ${elapsed} min on ${SHA:0:8} against the $(mark CEILING) min ceiling for this path, over by $(mark OVERWALLBY) min ($(mark SCOPE)). The run summary names every job and the three slowest steps."
           else
-            echo "::notice::Deploy budget: ${elapsed} min on ${SHA:0:8} (jobs $(mark WORKED) min), inside the ${CEILING_MINUTES} min ceiling."
+            echo "::notice::Deploy budget: ${elapsed} min on ${SHA:0:8}, $(mark UNDERBY) min inside the $(mark CEILING) min ceiling for this path ($(mark SCOPE))."
           fi
 
           # The scheduled sweep is the deploy's public contrast net now. A schedule that stopped
