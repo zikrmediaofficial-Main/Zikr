@@ -35,7 +35,9 @@ export function listingUnavailable(
  * ones the hub will render, then apply the limit. `limit` is the hub's own number, and a shorter
  * result now means there are genuinely fewer films, not that a slot was spent.
  */
-export function siteProducedWindow<T extends { metadata?: Record<string, unknown>; youtubeId?: string }>(
+export function siteProducedWindow<
+  T extends { id?: string; metadata?: Record<string, unknown>; youtubeId?: string },
+>(
   videos: readonly T[],
   limit: number,
 ): T[] {
@@ -59,6 +61,7 @@ export function siteProducedWindow<T extends { metadata?: Record<string, unknown
  * the republished embeds this predicate exists to keep out of the library.
  */
 export function isSiteProducedFilm(video: {
+  id?: string;
   metadata?: Record<string, unknown>;
   youtubeId?: string;
 }): boolean {

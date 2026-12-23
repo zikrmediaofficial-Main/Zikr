@@ -5,7 +5,13 @@ import {
   siteProducedWindow,
 } from "../../src/features/videos/services/video-listing-availability";
 
-const factoryFilm = (id, extra = {}) => ({
+type TestFilm = {
+  id: string;
+  youtubeId?: string;
+  metadata: Record<string, unknown>;
+};
+
+const factoryFilm = (id: string, extra: Partial<TestFilm> = {}): TestFilm => ({
   id,
   youtubeId: `yt-${id}`,
   metadata: { generator: "zikr_internal_video_factory", generatedVideoUrl: `https://example.test/${id}.mp4` },
@@ -13,14 +19,14 @@ const factoryFilm = (id, extra = {}) => ({
 });
 
 // The clay series: our own production, marked as ours, carrying its own media.
-const clayRow = (id) => ({
+const clayRow = (id: string): TestFilm => ({
   id,
   youtubeId: `yt-${id}`,
   metadata: { generator: "zikr_clay_lane", zikrOwnedMedia: true, generatedVideoUrl: `https://example.test/${id}.mp4` },
 });
 
 // A republished embed: no generator, no marker, only somebody else's youtube id.
-const republishedRow = (id) => ({
+const republishedRow = (id: string): TestFilm => ({
   id,
   youtubeId: `yt-${id}`,
   metadata: {},
