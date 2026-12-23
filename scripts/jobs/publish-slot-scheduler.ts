@@ -28,6 +28,7 @@ import {
   typedMinutesForWeekday,
 } from "../../src/features/videos/services/studio-slot-schedule";
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
+import { queueStoreMode } from "../../src/lib/queue-d1/client";
 import { installQueueBackend } from "../lib/install-queue-backend";
 
 const SUPABASE_URL = (process.env.SUPABASE_URL ?? "").replace(/\/$/, "");
@@ -41,8 +42,15 @@ const DRY_RUN = process.env.DRY_RUN === "true" || process.argv.includes("--dry-r
 // anything it does can cost a video or a piece of a six-text pool.
 const SHADOW = process.env.SCHEDULER_MODE !== "live" && !process.argv.includes("--live");
 
-if (!SUPABASE_URL || !SERVICE_KEY) {
-  console.error("[publish-slot-scheduler] SUPABASE_URL and a service key are required.");
+// The REST fallback needs both of these; the database path needs neither. This guard used to demand
+// them unconditionally, and the workflow passed SUPABASE_URL from a repository secret that does not
+// exist, so every tick died here - one line before its first query - with "SUPABASE_URL and a service
+// key are required." That is what the red run actually said from 2026-12-22 onwards, and it is why no
+// amount of fixing the 402 on the REST path would have brought this tick back.
+if (queueStoreMode() !== "postgres" && (!SUPABASE_URL || !SERVICE_KEY)) {
+  console.error(
+    "[publish-slot-scheduler] SUPABASE_URL and a service key are required unless QUEUE_BACKEND=postgres, which reaches the queue over SUPABASE_DB_URL instead.",
+  );
   process.exit(1);
 }
 

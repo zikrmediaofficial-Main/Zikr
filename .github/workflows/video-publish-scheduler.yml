@@ -152,7 +152,12 @@ jobs:
 
       - name: Decide and dispatch
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          # The literal URL, not secrets.SUPABASE_URL: that secret does not exist in this repository,
+          # so the variable arrived empty and the script exited on its own guard before its first
+          # query - every tick from 2026-12-22. The publisher and the social publisher carry the same
+          # literal for the same reason. The queue itself no longer uses it: it goes over
+          # SUPABASE_DB_URL, and this is only the fallback path's address.
+          SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
           GH_DISPATCH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}

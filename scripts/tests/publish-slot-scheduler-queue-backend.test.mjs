@@ -94,6 +94,23 @@ assert.ok(
 );
 assert.ok(preflight.includes("exit 1"), "the preflight must fail the run when the database does not answer, rather than letting the scheduler fall back");
 
+// The start-up guard has to be satisfied by the path the run actually uses. It used to demand
+// SUPABASE_URL and a service key unconditionally while the workflow passed SUPABASE_URL from a
+// secret that does not exist in this repository, so every tick exited here - one line before its
+// first query - and the run said "SUPABASE_URL and a service key are required", not 402. A guard
+// that refuses the database path for want of a REST credential keeps the tick red however healthy
+// the database is.
+assert.ok(
+  /queueStoreMode\(\) !== "postgres" && \(!SUPABASE_URL \|\| !SERVICE_KEY\)/.test(scheduler),
+  "the scheduler's start-up guard must be satisfied by QUEUE_BACKEND=postgres: demanding SUPABASE_URL and a service key unconditionally is what made every tick exit before its first query",
+);
+
+// And the workflow must not hand it an empty URL through a secret that may not exist.
+assert.ok(
+  /SUPABASE_URL:\s*https:\/\/zqtssvlvmkzeeyqghqfk\.supabase\.co/.test(stepEnv),
+  "the decide step must set SUPABASE_URL to the project's literal URL, as the publisher does; secrets.SUPABASE_URL is not set in this repository and arrives empty",
+);
+
 // The driver is a real dependency now, so the job has to install it. npx tsx would resolve the
 // scheduler's imports but not `pg`, which is the one import the database path cannot do without.
 assert.ok(
