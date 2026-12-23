@@ -60,20 +60,6 @@ export function relativeSpecifiers(source) {
 const CANDIDATE_SUFFIXES = ["", ".js", ".mjs", ".cjs", ".json"];
 const INDEX_SUFFIXES = [".js", ".mjs", ".cjs"];
 
-/**
- * A specifier ending in `.external` is a marker, not a file.
- *
- * The bundler emits `./lib/native-route.external` in the handler when it leaves a module external -
- * there is nothing to arrive at that path, in any tree, complete or not. A resolver that looks for
- * the specifier, .js, .mjs, .cjs, .json and an index sibling reports that marker missing every time.
- * On 2026-12-23 it did, at step 29 of deploy run 51300230091, and the tree it was checking was
- * never incomplete. So the marker is skipped, and the message below says what was looked for so a
- * reader can tell "a marker" from "a file that did not arrive".
- */
-function isBundlerExternal(specifier) {
-  return specifier.endsWith(".external");
-}
-
 function resolveInside(base, specifier) {
   const target = resolve(base, specifier);
   for (const suffix of CANDIDATE_SUFFIXES) {
@@ -116,7 +102,6 @@ export function missingImports(directory, entry = "worker.js") {
       continue;
     }
     for (const specifier of relativeSpecifiers(source)) {
-      if (isBundlerExternal(specifier)) continue;
       const resolved = resolveInside(dirname(file), specifier);
       if (!resolved) {
         missing.push({ from: file.slice(root.length + 1) || file, specifier });
@@ -154,8 +139,7 @@ function main(argv) {
     if (missing.length > 20) console.error(`  ... and ${missing.length - 20} more`);
     console.error("");
     console.error(`  Each specifier was looked for as itself, plus ${CANDIDATE_SUFFIXES.filter(Boolean).join(", ")},`);
-    console.error(`  and as a directory with ${INDEX_SUFFIXES.map((s) => "index" + s).join(", ")}. Specifiers ending`);
-    console.error("  .external are the bundler's marker for a module it left external and are not checked.");
+    console.error(`  and as a directory with ${INDEX_SUFFIXES.map((s) => "index" + s).join(", ")}.`);
     console.error("");
     console.error("  This says the tree does not contain those modules. It does not say why: a tree can be");
     console.error("  incomplete because it was truncated in transit, because the build never produced the");
