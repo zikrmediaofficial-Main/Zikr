@@ -22,9 +22,11 @@ const healthPage = read("src/app/(ar)/admin/health/page.tsx");
 // The workflow is YAML, and stripComments is a JavaScript scanner: an apostrophe in a YAML comment
 // ("next build's workers") opens a single-quoted string that never closes, so everything after it
 // is blanked and this suite fails on a deploy file that plainly contains the token provisioning.
-// YAML comments start with #, and every pattern below matches shell/YAML structure rather than
-// prose, so the workflow is read raw. The three TypeScript sources above keep the stripping.
-const workflow = readFileSync(".github/workflows/deploy-cloudflare.yml", "utf8");
+// YAML `#` lines go first and by hand - the same pattern deploy-bump-fails-the-step.test.mjs uses -
+// so only code reaches the stripper, and neither step changes the line count.
+const workflow = stripComments(
+  readFileSync(".github/workflows/deploy-cloudflare.yml", "utf8").replace(/^[ \t]*#.*$/gm, ""),
+);
 
 // 1. The probe reads a real row through the shared helper, and fails closed on an empty read.
 assert.match(probe, /supabaseServerAdminRequest/, "the probe must use the same service-role helper every admin page uses");
