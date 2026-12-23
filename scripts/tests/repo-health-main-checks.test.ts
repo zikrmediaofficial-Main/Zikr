@@ -5,6 +5,7 @@ import {
   classifyMainChecks,
   checkProducer,
   describeMainRedReasons,
+  parseActionsRunsResponse,
 } from "../jobs/repo-health-report";
 
 /**
@@ -112,5 +113,31 @@ assert.equal(checkProducer({ name: "Mystery", status: "completed", conclusion: "
 for (const [name, reason] of Object.entries(NON_TREE_CHECK_REASONS)) {
   assert.ok(reason.trim().length > 40, name + " must say why it is excluded, not only that it is");
 }
+
+
+const actionsEnvelope = {
+  total_count: 2,
+  workflow_runs: [
+    { id: 123, name: "ZIKR Quality Gate" },
+    { id: 124, name: "Cloudflare Pages" },
+  ],
+};
+assert.deepEqual(parseActionsRunsResponse(actionsEnvelope), [
+  { id: 123, name: "ZIKR Quality Gate" },
+  { id: 124, name: "Cloudflare Pages" },
+]);
+assert.deepEqual(parseActionsRunsResponse({ total_count: 0, workflow_runs: [] }), []);
+assert.throws(
+  () => parseActionsRunsResponse([{ id: 123, name: "legacy raw array" }]),
+  /must be an object containing workflow_runs/,
+);
+assert.throws(
+  () => parseActionsRunsResponse({ total_count: 1, runs: [{ id: 123, name: "wrong key" }] }),
+  /missing the workflow_runs array/,
+);
+assert.throws(
+  () => parseActionsRunsResponse({ total_count: 1, workflow_runs: [{ id: "bad", name: "missing numeric id" }] }),
+  /without a valid id and name/,
+);
 
 console.log("repo health: the gate is the red, the monitors are named, and neither hides the other");
