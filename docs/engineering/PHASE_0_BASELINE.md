@@ -47,9 +47,9 @@ The README describes the current runtime as Next.js 16/React 19, Supabase, Cloud
 
 ## Automation inventory
 
-The `.github/workflows/` directory returned 124 YAML workflow files. The names include CI/release, production automation, monitoring, maintenance, preview, migration, and throwaway/experimental-looking files (for example names containing `throwaway`). The existence of a workflow file does not establish that it is enabled, scheduled, referenced, safe, or currently production-owned. Inventory each workflow's state, trigger, permissions, environment, secrets, concurrency, downstream dispatches, and last meaningful run before classifying or removing it.
+The `.github/workflows/` directory returned 124 YAML workflow files. Each of the 124 workflow state endpoints was queried individually on 2026-12-23: 123 returned `active` and one (`postdeploy-load-check.yml`) returned `disabled_manually`. The complete file/state census and first-pass category map are in `docs/engineering/WORKFLOW_INVENTORY_2026-12-23.md`. The state census is complete; a line-by-line review of every trigger, permission, environment, secret, concurrency rule, downstream reference, and last meaningful run remains to be completed before any workflow is disabled, deleted, or promoted to canonical ownership.
 
-`workers/cron-trigger/index.mjs` defines external dispatch targets including scheduler watchdog, social publishing, site-content publishing, stall guard, video generation, video-publish scheduler, and site health. It uses the GitHub Actions workflow dispatch API against `main`. GitHub workflow schedules and the Cloudflare trigger/fallback relationship must be reconciled end-to-end; do not infer duplicate execution solely from seeing both a cron declaration and a dispatch target. Verify the effective schedule, guard, idempotency key, and provider-side effect.
+`workers/cron-trigger/index.mjs` dispatches scheduler watchdog, social publishing, site-content publishing, stall guard, video generation, video-publish scheduler, and site health against `main`. Several of those workflows also declare native GitHub schedules; this may be an intentional fallback design, not proof of duplicate work. The workflow/cron relationship and per-slot idempotency are tracked in [issue #2006](https://github.com/zikrmediaofficial-Main/Zikr/issues/2006). The only manually disabled workflow, `postdeploy-load-check.yml`, and its relationship with the in-job deploy load-check/rollback path are tracked in [issue #2005](https://github.com/zikrmediaofficial-Main/Zikr/issues/2005). No workflow state, schedule, or Cron Worker configuration was changed.
 
 The repository operating rules say:
 - `main` changes through an open PR.
@@ -79,7 +79,16 @@ The repository operating rules say:
 | P0-06 | Public Worker uses a static asset incremental cache with no-op writes/deletes | Verify publish invalidation, version bump, cache purge, and freshness behavior after publish without requiring an unrelated deploy | 4, 11 |
 | P0-07 | Queue comments in Worker describe queue gateway/D1 ownership, while Supabase still stores related business and audit records | Define source of truth, writer, consumer, reconciliation, and operational recovery for each queue/entity | 2–4, 6–7 |
 | P0-08 | Existing documentation includes old project/repository identifiers, deployment hosts, migration counts, and historical decisions | Classify current vs historical and avoid applying stale values | 0 |
-| P0-09 | Branch protection/rulesets could not be read through the inspection endpoint | Verify GitHub Settings directly or re-run through an integration with branch-protection administration/read scope | 0 |
+| P0-09 | Branch protection/rulesets could not be read through the inspection endpoint, although the branch endpoint confirms `main.protected=true` | Verify exact required check names and enforcement settings through GitHub Settings or an integration with branch-protection administration/read scope | 0 |
+| P0-10 | `postdeploy-load-check.yml` is `disabled_manually`, while `deploy-cloudflare.yml` still contains an in-job load check and rollback | Establish the disable reason and intended single/multi-check operating mode; test pinned dual-Worker rollback in non-production before changing state | 0–1 |
+| P0-11 | Cloudflare Cron Worker dispatches several workflows that also declare native GitHub schedules | Correlate event-based runs, dedupe keys, concurrency, last-run and provider-side effects; determine primary/fallback ownership without assuming duplicates | 0, 3 |
+| P0-12 | Dated `PAUSED_SCHEDULED_WORKFLOWS_2026-12-18.md` says all workflows were active, but current API state shows one manually disabled workflow | Keep dated record as historical and use the current workflow-state inventory for operating decisions | 0 |
+
+## Additional operational checks and open issues
+
+- GitHub's individual workflow API returned `active` for 123 workflows and `disabled_manually` for `postdeploy-load-check.yml`; no state-changing action was taken.
+- The main scheduler ownership questions are recorded in issues [#2005](https://github.com/zikrmediaofficial-Main/Zikr/issues/2005) and [#2006](https://github.com/zikrmediaofficial-Main/Zikr/issues/2006).
+- During PR #2003, the report-only Live Database check failed because Supabase REST returned HTTP 402. Supabase edge logs captured the exact `content_library` request returning 402. An independent read-only SQL comparison verified that all 15 mirrored English article bodies were published, approved, and character-for-character equal to the source seeds. The Data API availability problem is tracked in [issue #2004](https://github.com/zikrmediaofficial-Main/Zikr/issues/2004); this is an external runtime defect, not an article-body mismatch.
 
 ## Explicit non-actions during Phase 0
 
@@ -92,9 +101,10 @@ This inventory did not:
 
 ## Phase 0 next actions
 
-1. Finalize the workflow ownership/state inventory and identify experimental files safely.
-2. Reconcile canonical project/host/provider identity documentation.
-3. Verify branch protection and required check names.
-4. Complete the dependency map including database tables, Workers, queues, providers, and user/admin/mobile consumers.
-5. Open and merge the Phase 0 documentation PR after checks and review; record the final merge SHA.
-6. Mark Phase 0 closed only after the PR is merged and the docs are consistent with verified runtime state.
+1. Complete the line-by-line trigger, permission, environment, reference, and run-history review for all 124 workflows. The complete state census is now recorded in `docs/engineering/WORKFLOW_INVENTORY_2026-12-23.md`.
+2. Resolve issues #2005 and #2006 with evidence before changing any scheduler/Workflow state.
+3. Reconcile canonical project/host/provider identity documentation against live provider settings.
+4. Verify exact branch-protection required checks; `main` is confirmed protected, but the protection detail endpoint returned 403 to this integration.
+5. Complete the dependency map including database tables, Workers, queues, providers, and user/admin/mobile consumers.
+6. Complete the Phase 0 documentation PR, run its required checks, merge to `main`, and record the resulting SHA.
+7. Mark Phase 0 closed only after merge and consistency verification; then begin Phase 1.
