@@ -1,12 +1,12 @@
 name: ZIKR Cloudinary Private Upload Smoke Test
 
 on:
-  push:
-    branches:
-      - fix/video-wan-adapter-20261128
-    paths:
-      - .github/workflows/cloudinary-private-upload-smoke.yml
-      - scripts/tests/cloudinary-private-video-smoke-upload.mjs
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: "Type UPLOAD_AUTHENTICATED_CLOUDINARY_SMOKE to create a private smoke-test asset. The script does not delete the uploaded asset."
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -17,6 +17,7 @@ concurrency:
 
 jobs:
   cloudinary-private-upload:
+    if: github.ref == 'refs/heads/main' && inputs.confirmation == 'UPLOAD_AUTHENTICATED_CLOUDINARY_SMOKE'
     name: Verify authenticated Cloudinary video upload
     runs-on: ubuntu-latest
     environment: production
