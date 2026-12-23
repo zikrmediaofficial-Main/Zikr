@@ -384,4 +384,13 @@ assert.match(slotScheduler, /default: true/);
 assert.match(slotScheduler, /RUN_VIDEO_PUBLISH_SCHEDULER/);
 assert.match(slotScheduler, /github\.event_name != ['"]workflow_dispatch['"] \|\| inputs\.dry_run == true \|\| inputs\.confirmation == ['"]RUN_VIDEO_PUBLISH_SCHEDULER['"]/);
 
+
+const netlifyDeploy = readFileSync(".github/workflows/deploy-netlify.yml", "utf8");
+assert.match(netlifyDeploy, /git fetch --no-tags origin refs\/heads\/main:refs\/remotes\/origin\/main/);
+assert.match(netlifyDeploy, /current_main !==? "\$GITHUB_SHA"/);
+assert.match(netlifyDeploy, /Refusing the Netlify fallback deploy/);
+const smokeProvision = readFileSync(".github/workflows/provision-smoke-account.yml", "utf8");
+assert.match(smokeProvision, /already has profiles\.role=admin/);
+assert.doesNotMatch(smokeProvision, /Make the smoke account exist, be confirmed, and be an admin/);
+
 console.log("manual production controls: " + cases.length + " production workflow gates; Android release paths gated; promo manifest changes use PRs; arbitrary SQL input removed; asset secret scan wired");
