@@ -44,7 +44,7 @@ jobs:
   refresh:
     # A dry run reads the platform and writes nothing, so it may run from any ref. Anything that
     # rewrites a published description runs from main only.
-    if: github.ref == 'refs/heads/main' || inputs.mode == 'dry_run'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 30
