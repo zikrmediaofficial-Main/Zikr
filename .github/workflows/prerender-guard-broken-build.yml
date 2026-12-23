@@ -45,6 +45,8 @@ env:
 
 jobs:
   broken:
+    if: github.ref == 'refs/heads/main'
+    environment: production
     name: broken data read - the guard refuses
     runs-on: ubuntu-latest
     timeout-minutes: 60
