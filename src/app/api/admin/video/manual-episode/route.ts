@@ -134,6 +134,11 @@ export async function POST(request: NextRequest) {
       audience: 'general',
       privacyStatus: body.privacyStatus === 'unlisted' || body.privacyStatus === 'private' ? body.privacyStatus : 'public',
       containsSyntheticMedia: body.containsSyntheticMedia === true,
+      // The format, not a typed target list, decides whether the film is a Reel. The placement
+      // falls back to this when the body names no targets, and to "vertical" when the body says
+      // nothing, because every film this route places is a clay-series episode and all of them
+      // are vertical.
+      videoFormat: body.videoFormat === "landscape" ? "landscape" : body.videoFormat === "vertical" ? "vertical" : undefined,
       targets: Array.isArray(body.targets) ? (body.targets as ManualEpisodePlacement['targets']) : undefined,
       scheduledAt: typeof body.scheduledAt === 'string' && body.scheduledAt.trim() ? body.scheduledAt.trim() : null,
       publicPath: typeof body.publicPath === 'string' && body.publicPath.trim() ? body.publicPath.trim() : null,
