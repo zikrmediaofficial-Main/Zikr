@@ -26,8 +26,15 @@ import {
  * every guard fixed tonight, a guard that passes on the wrong thing.
  *
  * The approval vocabulary here is the one `src/features/admin/video-detail/approval-state.ts` already
- * uses (reviewed, waiting, refused, not_recorded, unknown), read from the queue row's own metadata copy
- * because the drain has the row and not the generation request.
+ * uses (reviewed, waiting, refused, not_recorded, unknown).
+ *
+ * READ FROM THE REQUEST, NOT FROM THE ROW'S COPY. Until 2026-12-23 this classifier read the queue row's
+ * metadata, because the drain holds the row and not the generation request. That made two readers of one
+ * film: the publish gate read the request and found `approvalStatus: qa_failed`, while the row carried no
+ * approvalStatus at all, so this file said `not_recorded` and called the row blocked. Both were right
+ * about their own input and the row was stuck. The drain already knows the row's `content_id`, so it can
+ * read the same record the gate reads; when it cannot, the row's own copy is still used and the reason is
+ * recorded on the row rather than silently substituting one source for the other.
  */
 export type SocialClaimRejectionState = "held" | "blocked" | "clearable";
 
@@ -59,8 +66,16 @@ function asRecord(value: unknown): Record<string, unknown> | null {
  * flattened fields when it carries a copy. A row that does not carry a readable duration is not
  * re-judged, which leaves it blocked and loud - the honest failure, not a quiet one.
  */
-export function rejudgeStoredDurationVerdict(metadata: unknown): DurationRejudgement | null {
-  const meta = asRecord(metadata);
+/**
+ * The record the approval facts are read from: the generation request's content when the caller has it,
+ * which is the same record the publish gate reads, and the queue row's metadata only when it does not.
+ */
+export function approvalFacts(metadata: unknown, requestContent?: unknown): Record<string, unknown> | null {
+  return asRecord(requestContent) ?? asRecord(metadata);
+}
+
+export function rejudgeStoredDurationVerdict(metadata: unknown, requestContent?: unknown): DurationRejudgement | null {
+  const meta = approvalFacts(metadata, requestContent);
   if (!meta) return null;
   const automatedQa = asRecord(meta.automatedVideoQa) ?? meta;
   const render = asRecord(meta.render) ?? asRecord(meta.renderEnvelope) ?? {};
@@ -77,14 +92,14 @@ export function rejudgeStoredDurationVerdict(metadata: unknown): DurationRejudge
   });
 }
 
-export function classifyVideoApprovalOnRow(metadata: unknown): {
+export function classifyVideoApprovalOnRow(metadata: unknown, requestContent?: unknown): {
   state: RowApprovalState;
   defect: string | null;
   rejudgement: DurationRejudgement | null;
 } {
-  const meta = asRecord(metadata);
+  const meta = approvalFacts(metadata, requestContent);
   if (!meta) return { state: "unknown", defect: null, rejudgement: null };
-  const rejudgement = rejudgeStoredDurationVerdict(meta);
+  const rejudgement = rejudgeStoredDurationVerdict(metadata, requestContent);
   const approvalStatus = typeof meta.approvalStatus === "string" ? meta.approvalStatus.trim() : "";
   const defectParts: string[] = [];
   if (typeof meta.blockReason === "string" && meta.blockReason.trim()) defectParts.push(meta.blockReason.trim());
@@ -126,12 +141,13 @@ export function classifyVideoApprovalOnRow(metadata: unknown): {
 export function socialClaimRejectionState(
   reason: string,
   metadata?: unknown,
+  requestContent?: unknown,
 ): SocialClaimRejectionState | null {
   const normalized = (reason ?? "").trim();
   if (!normalized) return null;
   if (normalized === "source_media_missing") return "blocked";
   if (normalized !== "video_not_approved") return null;
-  const approval = classifyVideoApprovalOnRow(metadata);
+  const approval = classifyVideoApprovalOnRow(metadata, requestContent);
   if (approval.state === "waiting") return "held";
   // The verdict refused this film, but if the ceiling that refused it has moved and the film fits the
   // one in force now, the gate would approve it: clearable, not blocked.
@@ -140,11 +156,11 @@ export function socialClaimRejectionState(
 }
 
 /** The defect a blocked row names, so the pass can say what is wrong rather than that something is. */
-export function describeRowDefect(reason: string, metadata: unknown): string | null {
+export function describeRowDefect(reason: string, metadata: unknown, requestContent?: unknown): string | null {
   const normalized = (reason ?? "").trim();
   if (normalized === "source_media_missing") return "the source media this row names is gone";
   if (normalized !== "video_not_approved") return null;
-  const approval = classifyVideoApprovalOnRow(metadata);
+  const approval = classifyVideoApprovalOnRow(metadata, requestContent);
   if (approval.state === "waiting") return null;
   if (approval.rejudgement?.kind === "rejudged") return null;
   return approval.defect ?? ("its review is " + approval.state + ", not awaiting a decision");
@@ -152,18 +168,18 @@ export function describeRowDefect(reason: string, metadata: unknown): string | n
 
 /** The sentence a person reading the queue sees. It says what the row is waiting on, not which code
  * path dropped it. */
-export function describeSocialClaimRejection(reason: string, metadata?: unknown): string | null {
-  const state = socialClaimRejectionState(reason, metadata);
+export function describeSocialClaimRejection(reason: string, metadata?: unknown, requestContent?: unknown): string | null {
+  const state = socialClaimRejectionState(reason, metadata, requestContent);
   if (!state) return null;
   if (state === "held") {
     return "Video held: the file on this row has not been approved for publishing yet.";
   }
   if (state === "clearable") {
-    const approval = classifyVideoApprovalOnRow(metadata);
+    const approval = classifyVideoApprovalOnRow(metadata, requestContent);
     const why = approval.rejudgement?.kind === "rejudged" ? approval.rejudgement.reason : "the ceiling that refused it has moved";
     return "Row clearable, not blocked: " + why + ". The stored verdict is left as it was; the publish gate decides again.";
   }
-  const defect = describeRowDefect(reason, metadata) ?? "a defect on the row";
+  const defect = describeRowDefect(reason, metadata, requestContent) ?? "a defect on the row";
   return "Row blocked, not held: " + defect + ". This row cannot publish until that is fixed.";
 }
 
@@ -174,6 +190,8 @@ export type SocialClaimRejectionRecordInput = {
   status: string | null | undefined;
   updatedAt: string | null | undefined;
   metadata: unknown;
+  /** The generation request's content, when the caller could read it: the same record the publish gate reads. */
+  requestContent?: unknown;
   at: string;
 };
 
@@ -193,9 +211,9 @@ export type SocialClaimRejectionRecord = {
 export function buildSocialClaimRejectionRecord(
   input: SocialClaimRejectionRecordInput,
 ): SocialClaimRejectionRecord | null {
-  const state = socialClaimRejectionState(input.reason, input.metadata);
+  const state = socialClaimRejectionState(input.reason, input.metadata, input.requestContent);
   if (!state) return null;
-  const sentence = describeSocialClaimRejection(input.reason, input.metadata);
+  const sentence = describeSocialClaimRejection(input.reason, input.metadata, input.requestContent);
   if (!sentence) return null;
   const filter = buildVideoSocialQueueUpdateFilter(input.id, input.status ?? "", input.updatedAt);
   if (!filter) return null;
@@ -203,7 +221,7 @@ export function buildSocialClaimRejectionRecord(
   if (!Number.isFinite(Date.parse(at))) return null;
   const base = asRecord(input.metadata) ?? {};
   const detail = (input.detail ?? "").trim();
-  const defect = state === "blocked" ? describeRowDefect(input.reason, input.metadata) : null;
+  const defect = state === "blocked" ? describeRowDefect(input.reason, input.metadata, input.requestContent) : null;
   const stamped: Record<string, unknown> = {
     ...base,
     claimRejectedReason: input.reason.trim(),
@@ -211,6 +229,10 @@ export function buildSocialClaimRejectionRecord(
     claimRejectedAt: at,
     claimRejectedDetail: detail || null,
     claimRejectedDefect: defect,
+    // Which record this verdict was read from. "request" is the publish gate's own source; "row" means
+    // the request could not be read this tick and the row's copy answered instead. Recording it keeps a
+    // fallback from looking like the normal path.
+    claimRejectedFactsSource: asRecord(input.requestContent) ? "request" : "row",
   };
   const metadata = state === "held"
     ? buildVideoApprovalHoldMetadata({ metadata: stamped, reason: sentence, at })
