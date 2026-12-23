@@ -34,6 +34,8 @@ permissions:
 
 jobs:
   read:
+    if: github.ref == 'refs/heads/main'
+    environment: production
     runs-on: ubuntu-slim
     timeout-minutes: 10
     # Secrets are scoped to the steps that use them, never to the job: a job-level env is inherited
