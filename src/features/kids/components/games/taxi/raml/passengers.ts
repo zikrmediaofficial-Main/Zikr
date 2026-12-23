@@ -180,6 +180,16 @@ export type ShiftView = {
    */
   damage: number;
   familyAr: string;
+  /**
+   * The last fare that was lost, and how many have been lost.
+   *
+   * A fare nobody boarded used to spend its slot in silence: the shift went
+   * 1/8 to 3/8 with الحصيلة at 0 and nothing on screen saying why, which reads
+   * as the game skipping a fare rather than as the player missing one. The
+   * toast is 2.6 s of wall clock and is gone before a driver looks up from the
+   * road, so the fact lives on the panel until somebody gets in the cab.
+   */
+  notice: string;
   report: ShiftReport | null;
 };
 
@@ -308,6 +318,8 @@ export class RamlShift {
   private damageTaken = 0;
   private delivered = 0;
   private missed = 0;
+  /** The last lost fare, kept on the panel until the next passenger boards. */
+  private missedNote = "";
   private shiftSeconds = 0;
   private report: ShiftReport | null = null;
   private routeBearing?: (from: { x: number; z: number }, to: { x: number; z: number }, heading: number) => number | null;
@@ -489,12 +501,16 @@ export class RamlShift {
       delivered: this.delivered,
       missed: this.missed,
       familyAr: fare?.familyAr ?? "",
+      notice: this.missedNote,
       damage: Math.round((this.sample.damage ?? 0) * 10) / 10,
       report: this.report,
     };
   }
 
   private board(fare: Fare, sample: ShiftSample, events: ShiftEvent[]) {
+    // Somebody is in the cab: the notice has done its job and the panel goes
+    // back to the fare in hand.
+    this.missedNote = "";
     this.phase = "onboard";
     this.fareSeconds = 0;
     this.metres = 0;
@@ -532,6 +548,7 @@ export class RamlShift {
     this.economy = { ...this.economy, cash: this.economy.cash + half, taken: this.economy.taken + half };
     this.taken += half;
     this.missed += 1;
+    this.missedNote = `اتأخرت كتير. الراكب دفع ${half} ج.م ونزل · ضايع ${this.missed}`;
     events.push({ kind: "late", textAr: `اتأخرت كتير. الراكب دفع ${half} ج.م ونزل`, amount: half });
     this.phase = "settling";
     this.settleLeft = SETTLE_SECONDS;
@@ -540,6 +557,7 @@ export class RamlShift {
   /** A fare that pays nothing: patience, a drive-away, an idle, or a wall. */
   private miss(events: ShiftEvent[], kind: ShiftEventKind, textAr: string) {
     this.missed += 1;
+    this.missedNote = this.missed > 1 ? `${textAr} · ضايع ${this.missed}` : textAr;
     events.push({ kind, textAr });
     this.phase = "settling";
     this.settleLeft = SETTLE_SECONDS;

@@ -85,7 +85,41 @@ function random(seed: number) {
 }
 
 /**
- * One texture for every mark: dark scuffs on a transparent field.
+ * What a mark is made of.
+ *
+ * The mark used to be one tone - 0x101012 - on a taxi whose tub is TAXI_BLACK
+ * (0x1b1c1e). That is a contrast ratio of 1.11:1: at damage 16 the car was
+ * clean at four times magnification, and no threshold would have fixed it,
+ * because the defect was the ink and not the number that reveals it.
+ *
+ * So a mark carries both tones a chipped panel has. Primer where the paint has
+ * gone, which is what reads on the black tub (11.2:1), and a dark core under
+ * the chipped edge, which is what reads on the yellow and the orange (9.0:1 and
+ * 7.7:1). Either tone alone disappears on one of the two paints the car is made
+ * of; together the mark reads as a break in the paint on both.
+ *
+ * The material stays unlit on purpose. The frame that hid the marks had the car
+ * in shadow, and a lit mark on an unlit panel in shadow is a darker shadow. An
+ * unlit mark shows the same at noon and under a building.
+ */
+export const DAMAGE_MARK_INK = {
+  /** The material's tint: white, so the texture's own tones are what is drawn. */
+  base: 0xffffff,
+  /** Bare primer where the paint has gone. */
+  primer: 0xd8d0c2,
+  /** The lit edge of a chip: the brightest thing on the panel. */
+  chip: 0xfffaf0,
+  /** The shadow under the chipped edge, so the mark has depth rather than being a smear. */
+  core: 0x2a2622,
+};
+
+/** A hex tone at an alpha, for a 2D context that wants a colour string. */
+function ink(tone: number, alpha: number): string {
+  return `rgba(${(tone >> 16) & 255},${(tone >> 8) & 255},${tone & 255},${Math.round(alpha * 100) / 100})`;
+}
+
+/**
+ * One texture for every mark: chipped paint on a transparent field.
  *
  * Drawn rather than loaded, because a downloaded scuff map is another request
  * and another thing to keep in sync with the build, and at the size this is seen
@@ -100,40 +134,59 @@ function scuffTexture(): THREE.CanvasTexture {
   if (!ctx) return new THREE.CanvasTexture(canvas);
   ctx.clearRect(0, 0, size, size);
   const next = random(0x5eed1);
+  // Every scratch is drawn twice: a dark core, then the primer it exposes one
+  // pixel above it. The pair is what makes one mark read on a black panel and on
+  // a yellow one - the core carries it on the paint, the primer carries it on the
+  // tub, and the offset makes the edge look chipped rather than sprayed.
+  const scratch = (x: number, y: number, dx: number, dy: number, width: number, alpha: number) => {
+    ctx.lineCap = "round";
+    ctx.strokeStyle = ink(DAMAGE_MARK_INK.core, alpha * 0.75);
+    ctx.lineWidth = width + 1.4;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + dx, y + dy);
+    ctx.stroke();
+    ctx.strokeStyle = ink(DAMAGE_MARK_INK.primer, alpha);
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.moveTo(x, y - 1);
+    ctx.lineTo(x + dx, y + dy - 1);
+    ctx.stroke();
+    // The lit lip along the top edge, at a fraction of the stroke, so the chip
+    // catches light the way a broken edge does.
+    ctx.strokeStyle = ink(DAMAGE_MARK_INK.chip, alpha * 0.85);
+    ctx.lineWidth = Math.max(0.6, width * 0.4);
+    ctx.beginPath();
+    ctx.moveTo(x, y - 1.6);
+    ctx.lineTo(x + dx, y + dy - 1.6);
+    ctx.stroke();
+  };
   // Long shallow scratches, then a few short deep ones across them.
   for (let i = 0; i < 34; i += 1) {
-    const y = next() * size;
-    const x = next() * size;
-    const length = 24 + next() * 120;
-    const rise = (next() - 0.5) * 18;
-    ctx.strokeStyle = `rgba(20,20,22,${0.35 + next() * 0.5})`;
-    ctx.lineWidth = 0.7 + next() * 2.1;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(x + length, y + rise);
-    ctx.stroke();
+    scratch(next() * size, next() * size, 24 + next() * 120, (next() - 0.5) * 18, 0.7 + next() * 2.1, 0.35 + next() * 0.5);
   }
   for (let i = 0; i < 10; i += 1) {
-    const x = next() * size;
-    const y = next() * size;
-    ctx.strokeStyle = `rgba(12,12,14,${0.4 + next() * 0.45})`;
-    ctx.lineWidth = 1 + next() * 1.6;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(x + (next() - 0.5) * 40, y + (next() - 0.5) * 40);
-    ctx.stroke();
+    scratch(next() * size, next() * size, (next() - 0.5) * 40, (next() - 0.5) * 40, 1 + next() * 1.6, 0.4 + next() * 0.45);
   }
-  // Two soft smudges, so the panel reads as dented rather than drawn on.
+  // Two soft smudges, so the panel reads as dented rather than drawn on - the
+  // primer showing through a scuff, with the shadow it sits in.
   for (let i = 0; i < 2; i += 1) {
     const x = next() * size;
     const y = next() * size;
     const r = 18 + next() * 26;
-    const gradient = ctx.createRadialGradient(x, y, 0, x, y, r);
-    gradient.addColorStop(0, "rgba(16,16,18,0.55)");
-    gradient.addColorStop(1, "rgba(16,16,18,0)");
-    ctx.fillStyle = gradient;
+    const rim = ctx.createRadialGradient(x, y, r * 0.55, x, y, r);
+    rim.addColorStop(0, ink(DAMAGE_MARK_INK.core, 0.5));
+    rim.addColorStop(1, ink(DAMAGE_MARK_INK.core, 0));
+    ctx.fillStyle = rim;
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+    const scuff = ctx.createRadialGradient(x, y, 0, x, y, r * 0.6);
+    scuff.addColorStop(0, ink(DAMAGE_MARK_INK.primer, 0.42));
+    scuff.addColorStop(1, ink(DAMAGE_MARK_INK.primer, 0));
+    ctx.fillStyle = scuff;
+    ctx.beginPath();
+    ctx.arc(x, y, r * 0.6, 0, Math.PI * 2);
     ctx.fill();
   }
   const texture = new THREE.CanvasTexture(canvas);
@@ -157,7 +210,7 @@ export function createDamageMarks(): DamageMarks {
   for (const mark of DAMAGE_MARKS) {
     const material = new THREE.MeshBasicMaterial({
       map: texture,
-      color: 0x101012,
+      color: DAMAGE_MARK_INK.base,
       transparent: true,
       opacity: 0,
       depthWrite: false,
