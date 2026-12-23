@@ -32,8 +32,11 @@ for (const { workflow, job, reason } of cases) {
 
 
 const enqueue = readFileSync(".github/workflows/enqueue-approved-video.yml", "utf8");
-assert.match(enqueue, /inputs\.apply != true \|\| inputs\.confirmation == ['"]ENQUEUE_APPROVED_VIDEO['"]/);
+assert.match(enqueue, /inputs\.apply != true \|\| inputs\.confirmation != ['"]['"]/);
 assert.match(enqueue, /ENQUEUE_APPROVED_VIDEO/);
+assert.match(enqueue, /ENQUEUE_APPROVED_VIDEO " \+ ids\.length \+ " " \+ process\.env\.PROJECT_REF/);
+assert.match(enqueue, /Duplicate request ids are not allowed/);
+assert.match(enqueue, /Every request id must be a UUID/);
 
 const repair = readFileSync(".github/workflows/repair-recitation-declarations.yml", "utf8");
 assert.match(repair, /inputs\.apply != true \|\| inputs\.confirmation == ['"]REPAIR_RECITATION_DECLARATIONS['"]/);
