@@ -2097,7 +2097,12 @@ export class RamlScene {
         return { ahead: dx * Math.cos(me.heading) + dz * Math.sin(me.heading), side: Math.abs(-dx * Math.sin(me.heading) + dz * Math.cos(me.heading)) };
       };
       const taxi = forwardTo(this.state.x, this.state.z);
-      if (taxi.ahead > 0 && taxi.ahead < 9 && taxi.side < 2.4) return true;
+      // 2.4 m was half a 6-6.5 m carriageway, so a taxi keeping to its own side still
+      // froze the oncoming lane, and the 7 m car rule stacked a queue behind every
+      // car it froze: measured on 49679f94, 13 cars within 60 m of the taxi at
+      // byte-identical positions across 12 s. 1.6 m is a lane's width, not the
+      // street's, so a taxi that keeps right leaves the oncoming car running.
+      if (taxi.ahead > 0 && taxi.ahead < 9 && taxi.side < 1.6) return true;
       for (let other = 0; other < here.length; other += 1) {
         if (other === index) continue;
         const seen = forwardTo(here[other].x, here[other].z);
