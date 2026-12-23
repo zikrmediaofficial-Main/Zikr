@@ -17,6 +17,9 @@ assert.deepEqual(
   }),
   {
     hasRecitation: false,
+    // The declaration names what the audio is instead, so the false is a statement about something
+    // rather than a blank. Added on 2026-12-23 with the hadith exception; see the module header.
+    audioKind: "arabic_tts_narration",
     recitationDeclarationAt: "2026-12-20T08:34:19.830Z",
     recitationDeclarationNote: TTS_NO_RECITATION_NOTE,
   },
@@ -59,7 +62,9 @@ assert.equal(
   "an existing declaration, true or false, is left alone",
 );
 
-// A Quran or hadith film is never given a no-recitation declaration by this path.
+// A Quran film is never given a no-recitation declaration by this path: judgeRecitationSource
+// accepts a complete declaration as the answer, so a Quran row declaring none would publish with its
+// audio tied to no source and no chapter. That is the row the register exists to stop.
 assert.equal(
   ttsRecitationDeclaration({
     audioKind: "arabic_tts_narration",
@@ -70,15 +75,25 @@ assert.equal(
   null,
   "a Quran film is not declared to carry no recitation",
 );
-assert.equal(
+
+// A hadith film IS declared, since 2026-12-23, and the declaration names what its audio is instead.
+// Arabic TTS narration of a hadith text is not a recording of a reciter, so hasRecitation false is
+// the true statement about the row, and refusing it on the strength of the category was a guard
+// rejecting a correct declaration on the basis of a label rather than a property.
+assert.deepEqual(
   ttsRecitationDeclaration({
     audioKind: "arabic_tts_narration",
     type: "hadith",
     verseCheckState: "match",
     now,
   }),
-  null,
-  "a hadith film is not declared to carry no recitation",
+  {
+    hasRecitation: false,
+    audioKind: "arabic_tts_narration",
+    recitationDeclarationAt: "2026-12-20T08:34:19.830Z",
+    recitationDeclarationNote: TTS_NO_RECITATION_NOTE,
+  },
+  "a hadith film narrated by TTS declares no recitation, with the audio kind stated",
 );
 
 // Audio that is a file rather than TTS has a URL, so the register can derive a source from it; the

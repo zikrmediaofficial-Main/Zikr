@@ -466,6 +466,18 @@ export function recitationDeclarationForWrite(
         "name the approved source and the chapters it recites, or remove the audio",
     };
   }
+  // A Quran request with no audio chosen yet is not a request that has no recitation; it is a
+  // request that has not finished being specified. Writing hasRecitation: false there would be the
+  // one shape the register exists to close - a Quran film publishing with its audio tied to no
+  // source - so the write is refused instead, and the request can be finished and resubmitted.
+  const type = typeof value.type === "string" ? value.type.trim() : "";
+  if (type === "quran") {
+    return {
+      refused:
+        "a Quran request that carries no audio has not stated its recitation: name the approved " +
+        "source and the chapters it recites, or attach the audio the register can tie to a source",
+    };
+  }
   return { content: { ...value, hasRecitation: false } };
 }
 
