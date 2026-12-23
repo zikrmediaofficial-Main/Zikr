@@ -86,7 +86,7 @@ const allowlistOnMain = (w) => sh(w.root, "--git-dir", w.origin, "show", "main:"
   writeFileSync(join(w.a, ALLOWLIST), '["one","two"]\n');
   const result = run(w);
   assert.equal(result.code, 0, result.out);
-  assert.match(result.out, /pushed on attempt 1/);
+  assert.match(result.out, /opened\/updated a PR against main on attempt 1/);
   assert.equal(allowlistOnMain(w), '["one","two"]');
   assert.equal(sh(w.root, "--git-dir", w.origin, "show", "main:unrelated.txt"), "b");
 }
