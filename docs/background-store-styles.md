@@ -1167,3 +1167,59 @@ duplicates. Every check passed before and after.
 
 The lesson is not "fix the metadata". It is that **a default written by a generator is a claim about the world that
 nobody re-reads.** The plate check measures the pixels; nothing measured the words beside them.
+
+## The commands that prove this lane
+
+One line each, so the next person runs them rather than reconstructing them. All from the repo root.
+
+**The picker, on the real manifests** - the acceptance test for "the films draw from the whole store":
+
+```
+python3 scripts/clay-series/store_spread_report.py
+```
+
+It prints the per-film table, the distinct store plates named across all manifests, the distinct images across
+films, and the motion-floor exclusion list. On the merged picker (squash `7e466ce4`) that is 81 shots, 76 distinct
+per film before and after, 13 shots re-served, **23** distinct store plates named (from 10), 68 of 81 distinct
+across films (to 74 of 81), and an empty exclusion list.
+
+**The picker, over a simulated run** - the distribution, not a claim:
+
+```
+python3 scripts/clay-series/store_pick_report.py --films 14 --shots 6 --topic general
+```
+
+On the merged head: 84 shots placed, 84 distinct plates, 84 never used before, 0 films sharing a world with the one
+before, coverage 94 of 185 plates (51%).
+
+**The store's own guards** - every one of these must pass before a plate batch lands:
+
+```
+node scripts/background-store/check-plate-shas.mjs
+node scripts/background-store/check-dark-floor.mjs
+node --import tsx --test scripts/tests/background-store.test.ts
+python3 scripts/clay-series/test_store_plates.py
+```
+
+**The scrim, on a shipped frame** - measured, not eyeballed. Open `/kids/letter-lab`, start the game, screenshot,
+then sample two bands by 10th and 95th percentile luminance and one vertical strip with **neither text glyphs nor HUD
+cards in it** (a profile through text crosses the glyphs and reads the letters, not the scrim). After the feather
+squash `32aa6a55` on the shipped frame: heading 15.1:1, subtitle 16.0:1, and the scrim's bottom edge a ~15px ramp
+from luminance 24 to 87 where it had been a step from 26 straight to 102.
+
+## The paper-cut redraw debt is conditional, not forgotten
+
+Paper-cut and ink-wash are `DARK_FLOOR_RECORDED`, not enforced: cut paper and an ink wash are flat media whose fifth
+percentile is set by the paper, so the p5 floor cannot be met without turning them into a woodblock. The property it
+stands in for is "will a caption read over this plate", and for those two media it is **unmeasured** rather than
+passed.
+
+So the redraws are not late and not abandoned - they are **paused on a test that does not exist yet**: a caption
+legibility detector that measures the composite (plate + scrim + type) rather than the scrim's own ramp. When that
+detector exists it becomes the acceptance test for every family, the p5 reading retires to a diagnostic, and the
+paper-cut and ink-wash redraws are judged by it. Until then, no paper-cut plate is redrawn for the dark floor, and no
+p5 floor is re-derived for those families - that experiment has been run twice and the answer is the medium.
+
+Today no paper-cut plate fails the checks that ARE enforced for its family (measured on main after the 200-plate
+batch: zero failures across all `paper-cut-*` plates). The debt is the unmeasured caption legibility, not a failing
+check, and writing it as a condition is what stops it being redrawn twice or forgotten once.
