@@ -20,7 +20,7 @@ for (const { workflow, job, reason } of cases) {
   assert.match(source, jobHeader, `${workflow}: expected the protected job to exist`);
   assert.match(
     source,
-    /^    if: github\\.ref == ['"]refs\\/heads\\/main['"]$/m,
+    /^    if: github\.ref == ['"]refs\/heads\/main['"]$/m,
     `${workflow}: ${reason}; it must skip before production environment secrets are exposed unless the ref is main`,
   );
 }
