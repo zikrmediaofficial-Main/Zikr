@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 
 const cases = [
   { workflow: ".github/workflows/deploy-netlify.yml", job: "deploy", confirmation: "DEPLOY_NETLIFY_PRODUCTION" },
@@ -20,7 +21,7 @@ const cases = [
 ];
 
 for (const item of cases) {
-  const source = readFileSync(item.workflow, "utf8");
+  const source = stripComments(readFileSync(item.workflow, "utf8"));
   const lines = source.split("\n");
   const start = lines.findIndex((line) => line === "  " + item.job + ":");
   assert.notEqual(start, -1, item.workflow + ": expected job " + item.job);
