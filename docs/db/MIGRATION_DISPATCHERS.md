@@ -38,6 +38,12 @@ found it already there. On 2026-12-19 this is what turned `20261219023000_offlin
 from a file whose object the route could not prove into an apply that printed the replaced body and the
 new one.
 
+## Execution authorization
+
+Every migration dispatcher must run from `refs/heads/main` and inside the protected GitHub `production` environment. A manual dispatch from a feature branch is skipped at the job level, before production environment credentials are made available. This is enforced by `scripts/tests/migration-dispatch-guard.test.mjs`; adding a new dispatcher without both controls fails the test.
+
+This ref/environment guard is separate from the per-file allowlist, typed inputs, dry-run, and post-apply effect verification below. All of those controls remain required.
+
 ## Rules that follow from the table
 
 - A workflow with an `only` input applies nothing unless the caller names files. Applying a list requires
