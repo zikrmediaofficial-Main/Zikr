@@ -11,8 +11,8 @@ name: ZIKR Rewrite Published Descriptions
 # each row's own YouTube remote id, so nothing is pasted into a run and a re-run picks up anything
 # published since.
 #
-# Dry run by default, and it prints every before and after. A live rewrite needs mode=apply and a
-# typed confirmation, because it rewrites descriptions people have already published. Each write
+# Dry run by default, and it prints every before and after. Both modes carry production credentials
+# and run from reviewed main. A live rewrite additionally needs mode=apply and typed confirmation, Each write
 # reads the live snippet first and sends back title, categoryId and tags unchanged; only the
 # description differs. Every write records the previous description on the row, so a revert is a
 # data change rather than a guess. The job is idempotent and fails on the first write error.
