@@ -36,6 +36,8 @@ concurrency:
 
 jobs:
   budget:
+    if: github.ref == 'refs/heads/main'
+    environment: production
     name: Previous UTC day against the free-plan caps
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -92,7 +94,7 @@ jobs:
   # answers is "did this run", not "did it pass".
   beat:
     needs: budget
-    if: always()
+    if: always() && github.ref == 'refs/heads/main'
     runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions:
