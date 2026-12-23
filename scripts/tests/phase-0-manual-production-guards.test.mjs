@@ -235,4 +235,13 @@ assert.match(socialPublisher, /github\.ref == ['"]refs\/heads\/main['"] && needs
 const stallGuard = readFileSync(".github/workflows/publish-stall-guard.yml", "utf8");
 assert.match(stallGuard, /^    if: github\.ref == ['"]refs\/heads\/main['"]$/m);
 
+
+const emptyVideoUnpublish = readFileSync(".github/workflows/unpublish-empty-videos-throwaway.yml", "utf8");
+assert.match(emptyVideoUnpublish, /github\.ref == ['"]refs\/heads\/main['"] && \(inputs\.apply != true \|\| inputs\.confirmation == ['"]UNPUBLISH_EMPTY_VIDEOS['"]\)/);
+assert.match(emptyVideoUnpublish, /^    environment: production$/m);
+
+const videoScheduler = readFileSync(".github/workflows/video-publish-scheduler.yml", "utf8");
+assert.match(videoScheduler, /^  schedule:\n    if: github\.ref == ['"]refs\/heads\/main['"]$/m);
+assert.match(videoScheduler, /^    environment: production$/m);
+
 console.log("manual production controls: " + cases.length + " production workflow gates; Android release paths gated; promo manifest changes use PRs; arbitrary SQL input removed; asset secret scan wired");
