@@ -368,4 +368,15 @@ assert.match(androidRecovery, /^    environment: production$/m);
 assert.match(androidRecovery, /tagTargetSha !== sourceSha/);
 assert.match(androidRecovery, /verification\.verified/);
 
+
+const relatedContent = readFileSync(".github/workflows/link-related-content.yml", "utf8");
+assert.match(relatedContent, /default: "true"/);
+assert.match(relatedContent, /WRITE_RELATED_CONTENT_LINKS/);
+assert.match(relatedContent, /github\.event_name != ['"]workflow_dispatch['"] \|\| inputs\.dry_run == ['"]true['"] \|\| inputs\.confirmation == ['"]WRITE_RELATED_CONTENT_LINKS['"]/);
+
+const slotScheduler = readFileSync(".github/workflows/video-publish-scheduler.yml", "utf8");
+assert.match(slotScheduler, /default: true/);
+assert.match(slotScheduler, /RUN_VIDEO_PUBLISH_SCHEDULER/);
+assert.match(slotScheduler, /github\.event_name != ['"]workflow_dispatch['"] \|\| inputs\.dry_run == true \|\| inputs\.confirmation == ['"]RUN_VIDEO_PUBLISH_SCHEDULER['"]/);
+
 console.log("manual production controls: " + cases.length + " production workflow gates; Android release paths gated; promo manifest changes use PRs; arbitrary SQL input removed; asset secret scan wired");
