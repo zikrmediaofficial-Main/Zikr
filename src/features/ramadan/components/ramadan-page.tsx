@@ -60,12 +60,15 @@ export interface RamadanSeasonRow {
   titleEn: string;
   date: string;
   daysAway: number;
+  confidence: string;
   links: Array<{ label: string; href: string }>;
 }
 
 interface RamadanPageProps {
   /** 1 Ramadan as the occasions catalogue has it, when the catalogue answered. */
   ramadanStartDate: string | null;
+  /** How sure 1 Ramadan is: a calculated Hijri date can move by a day. */
+  ramadanStartConfidence: string | null;
   seasonRows: RamadanSeasonRow[];
   seasonError: boolean;
 }
@@ -94,7 +97,7 @@ function dateLabel(isoDate: string, isEnglish: boolean): string {
   });
 }
 
-function RamadanInner({ ramadanStartDate, seasonRows, seasonError }: RamadanPageProps) {
+function RamadanInner({ ramadanStartDate, ramadanStartConfidence, seasonRows, seasonError }: RamadanPageProps) {
   const { isEnglish } = useLanguage();
   const t = (ar: string, en: string) => (isEnglish ? en : ar);
   const { play, current, playing } = useRamadanAudio();
@@ -317,6 +320,7 @@ function RamadanInner({ ramadanStartDate, seasonRows, seasonError }: RamadanPage
           dayIndex={summary?.dayIndex ?? null}
           totalDays={season.days}
           daysToStart={daysToStart}
+          startConfidence={ramadanStartConfidence}
           today={timingsToday}
           tomorrow={timingsTomorrow}
           loading={timingsLoading}
@@ -477,6 +481,7 @@ function RamadanInner({ ramadanStartDate, seasonRows, seasonError }: RamadanPage
                         : isEnglish
                           ? `In ${row.daysAway} days`
                           : `بعد ${toArabicDigits(row.daysAway)} يوم`}
+                    {row.confidence === "calculated" ? t(" · تقديري", " · provisional") : null}
                   </p>
                 </div>
                 {row.links.length > 0 ? (

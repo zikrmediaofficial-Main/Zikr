@@ -39,6 +39,24 @@ function dateLabel(isoDate: string, isEnglish: boolean): string {
   });
 }
 
+/**
+ * What to say about how sure the date is. A Hijri date is a calculation until a body announces it,
+ * and the calculation can be a day out: for Ramadan 1448 it says 8 February while Dar al-Ifta
+ * announces on the evening of 7 February and may say 9. Printing the calculation without saying so
+ * is the page making a claim the world has not made, and a countdown to it is a stronger claim still.
+ */
+function confidenceNote(confidence: string, isEnglish: boolean): string | null {
+  if (confidence === "calculated") {
+    return isEnglish
+      ? "Calculated date, may move by a day. The countdown is provisional."
+      : "تاريخ محسوب فلكيًا، ممكن يتغيّر يوم. العدّ تقديري.";
+  }
+  if (confidence === "announced") {
+    return isEnglish ? "Announced date" : "تاريخ مُعلن";
+  }
+  return null;
+}
+
 function awayLabel(days: number, isEnglish: boolean): string {
   if (days === 0) return isEnglish ? "Today" : "اليوم";
   if (days === 1) return isEnglish ? "Tomorrow" : "غدًا";
@@ -90,6 +108,11 @@ export default async function OccasionsPage() {
                 </h2>
                 <p className="text-xs text-brand-cream/50">
                   {dateLabel(occasion.date, isEnglish)} · {awayLabel(occasion.daysAway, isEnglish)}
+                  {confidenceNote(occasion.confidence, isEnglish) ? (
+                    <span className="mt-1 block text-[11px] text-brand-cream/35">
+                      {confidenceNote(occasion.confidence, isEnglish)}
+                    </span>
+                  ) : null}
                 </p>
               </div>
 

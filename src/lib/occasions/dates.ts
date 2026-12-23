@@ -19,13 +19,26 @@ export type OccasionDate =
   | { kind: "gregorian_annual"; month: number; day: number }
   | { kind: "weekly"; weekday: number }
   | { kind: "hijri"; hijriMonth: number; hijriDay: number | null }
-  | { kind: "hijri_range"; dayStart: number; dayEnd: number };
+  | { kind: "hijri_range"; dayStart: number; dayEnd: number }
+  | { kind: "coptic_easter"; offsetDays: number };
+
+export type DateConfidence = "fixed" | "calculated" | "announced";
+
+/** A date a body announced, and the Hijri year it belongs to so last year's answer cannot answer this year. */
+export type OccasionAnnouncement = {
+  date: string;
+  hijriYear: number | null;
+};
 
 export type ResolvedOccasionDate = {
   /** ISO calendar date (YYYY-MM-DD) of the next occurrence, or null when it cannot be resolved. */
   date: string | null;
   /** Whole days from `from` to that date. 0 means today. */
   daysAway: number | null;
+  /** How sure the date is. A caller must not print a `calculated` date as if it were settled. */
+  confidence: DateConfidence;
+  /** When an announcement replaced a calculation, the date the calendar would otherwise have given. */
+  calculatedDate?: string | null;
 };
 
 function toIsoDate(date: Date): string {
@@ -99,43 +112,125 @@ function nextHijriDayRange(dayStart: number, dayEnd: number, from: Date): string
   return null;
 }
 
-export function resolveOccasionDate(occasion: OccasionDate, from: Date = new Date()): ResolvedOccasionDate {
-  const today = startOfUtcDay(from);
+/**
+ * Coptic (Orthodox) Easter in the Gregorian calendar, by the Meeus Julian algorithm plus the
+ * 13-day Julian-to-Gregorian offset that holds for 1900 to 2099.
+ *
+ * Coptic Easter and Sham el-Nessim were stored as one-off rows, so they vanished from the page the
+ * day after they happened. A rule cannot go stale; a date can.
+ */
+function copticEaster(year: number): string | null {
+  if (!Number.isInteger(year) || year < 1900 || year > 2099) return null;
+  const a = year % 4;
+  const b = year % 7;
+  const c = year % 19;
+  const d = (19 * c + 15) % 30;
+  const e = (2 * a + 4 * b - d + 34) % 7;
+  const month = Math.floor((d + e + 114) / 31);
+  const day = ((d + e + 114) % 31) + 1;
+  return toIsoDate(new Date(Date.UTC(year, month - 1, day) + 13 * 86_400_000));
+}
 
+function nextCopticEaster(offsetDays: number, from: Date): string | null {
+  const year = from.getUTCFullYear();
+  for (const candidateYear of [year, year + 1]) {
+    const easter = copticEaster(candidateYear);
+    if (!easter) return null;
+    const shifted = toIsoDate(new Date(new Date(`${easter}T00:00:00Z`).getTime() + offsetDays * 86_400_000));
+    if (new Date(`${shifted}T00:00:00Z`).getTime() >= startOfUtcDay(from).getTime()) return shifted;
+  }
+  return null;
+}
+
+function daysFrom(target: string, today: Date): number {
+  return Math.round((new Date(`${target}T00:00:00Z`).getTime() - today.getTime()) / 86_400_000);
+}
+
+function hijriYearOf(isoDate: string): number | null {
+  const parts = hijriParts(new Date(`${isoDate}T00:00:00Z`));
+  return parts ? parts.year : null;
+}
+
+/** The calculated answer, before any announcement is considered. */
+function resolveCalculated(occasion: OccasionDate, today: Date): ResolvedOccasionDate {
   if (occasion.kind === "gregorian") {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(occasion.date)) return { date: null, daysAway: null };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(occasion.date)) return { date: null, daysAway: null, confidence: "fixed" };
     const target = new Date(`${occasion.date}T00:00:00Z`);
-    if (Number.isNaN(target.getTime())) return { date: null, daysAway: null };
-    const daysAway = Math.round((startOfUtcDay(target).getTime() - today.getTime()) / 86_400_000);
-    // A one-off date in the past is not upcoming; report it with a negative distance so the
-    // caller can filter rather than showing a stale occasion as if it were ahead.
-    return { date: toIsoDate(target), daysAway };
+    if (Number.isNaN(target.getTime())) return { date: null, daysAway: null, confidence: "fixed" };
+    const iso = toIsoDate(target);
+    return { date: iso, daysAway: daysFrom(iso, today), confidence: "fixed" };
   }
 
   if (occasion.kind === "gregorian_annual") {
-    if (!Number.isInteger(occasion.month) || !Number.isInteger(occasion.day)) return { date: null, daysAway: null };
+    if (!Number.isInteger(occasion.month) || !Number.isInteger(occasion.day)) return { date: null, daysAway: null, confidence: "fixed" };
     const annual = nextGregorianAnnual(occasion.month, occasion.day, today);
-    if (!annual) return { date: null, daysAway: null };
-    return { date: annual, daysAway: Math.round((new Date(`${annual}T00:00:00Z`).getTime() - today.getTime()) / 86_400_000) };
+    if (!annual) return { date: null, daysAway: null, confidence: "fixed" };
+    return { date: annual, daysAway: daysFrom(annual, today), confidence: "fixed" };
   }
 
   if (occasion.kind === "weekly") {
     const weekly = nextWeekday(occasion.weekday, today);
-    if (!weekly) return { date: null, daysAway: null };
-    return { date: weekly, daysAway: Math.round((new Date(`${weekly}T00:00:00Z`).getTime() - today.getTime()) / 86_400_000) };
+    if (!weekly) return { date: null, daysAway: null, confidence: "fixed" };
+    return { date: weekly, daysAway: daysFrom(weekly, today), confidence: "fixed" };
+  }
+
+  if (occasion.kind === "coptic_easter") {
+    const offset = Number.isInteger(occasion.offsetDays) ? occasion.offsetDays : 0;
+    const date = nextCopticEaster(offset, today);
+    if (!date) return { date: null, daysAway: null, confidence: "calculated" };
+    return { date, daysAway: daysFrom(date, today), confidence: "calculated" };
   }
 
   if (occasion.kind === "hijri_range") {
-    if (!Number.isInteger(occasion.dayStart) || !Number.isInteger(occasion.dayEnd)) return { date: null, daysAway: null };
+    if (!Number.isInteger(occasion.dayStart) || !Number.isInteger(occasion.dayEnd)) return { date: null, daysAway: null, confidence: "calculated" };
     const ranged = nextHijriDayRange(occasion.dayStart, occasion.dayEnd, today);
-    if (!ranged) return { date: null, daysAway: null };
-    return { date: ranged, daysAway: Math.round((new Date(`${ranged}T00:00:00Z`).getTime() - today.getTime()) / 86_400_000) };
+    if (!ranged) return { date: null, daysAway: null, confidence: "calculated" };
+    return { date: ranged, daysAway: daysFrom(ranged, today), confidence: "calculated" };
   }
 
   const date = nextHijriOccurrence(occasion.hijriMonth, occasion.hijriDay, today);
-  if (!date) return { date: null, daysAway: null };
-  const daysAway = Math.round((new Date(`${date}T00:00:00Z`).getTime() - today.getTime()) / 86_400_000);
-  return { date, daysAway };
+  if (!date) return { date: null, daysAway: null, confidence: "calculated" };
+  return { date, daysAway: daysFrom(date, today), confidence: "calculated" };
+}
+
+/**
+ * The next occurrence, with an announcement applied when one is in hand.
+ *
+ * The announcement only answers for the occurrence it belongs to. A date in the past is ignored,
+ * because the next occurrence has not been announced yet; and when the row carries a Hijri year,
+ * that year has to match the occurrence being resolved, so last Ramadan's announcement cannot be
+ * printed against next Ramadan's date.
+ */
+export function resolveOccasionDate(
+  occasion: OccasionDate,
+  from: Date = new Date(),
+  announcement: OccasionAnnouncement | null = null,
+): ResolvedOccasionDate {
+  const today = startOfUtcDay(from);
+  const calculated = resolveCalculated(occasion, today);
+
+  if (!announcement || calculated.date === null) return calculated;
+  if (occasion.kind !== "hijri") return calculated;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(announcement.date)) return calculated;
+
+  const announced = new Date(`${announcement.date}T00:00:00Z`);
+  if (Number.isNaN(announced.getTime())) return calculated;
+  if (announced.getTime() < today.getTime()) return calculated;
+
+  if (announcement.hijriYear !== null) {
+    if (hijriYearOf(announcement.date) !== announcement.hijriYear) return calculated;
+    const calculatedYear = hijriYearOf(calculated.date);
+    if (calculatedYear !== null && calculatedYear !== announcement.hijriYear) return calculated;
+  } else if (Math.abs(daysFrom(announcement.date, new Date(`${calculated.date}T00:00:00Z`))) > 2) {
+    return calculated;
+  }
+
+  return {
+    date: announcement.date,
+    daysAway: daysFrom(announcement.date, today),
+    confidence: "announced",
+    calculatedDate: calculated.date,
+  };
 }
 
 export type OccasionRecurrenceRow = {
@@ -148,6 +243,7 @@ export type OccasionRecurrenceRow = {
   weekday?: number | null;
   hijri_day_start?: number | null;
   hijri_day_end?: number | null;
+  coptic_offset?: number | null;
 };
 
 /**
@@ -165,6 +261,9 @@ export function occasionDateFromRow(row: OccasionRecurrenceRow): OccasionDate {
   }
   if (recurrence === "monthly_hijri_range" && row.hijri_day_start && row.hijri_day_end) {
     return { kind: "hijri_range", dayStart: row.hijri_day_start, dayEnd: row.hijri_day_end };
+  }
+  if (recurrence === "coptic_easter") {
+    return { kind: "coptic_easter", offsetDays: row.coptic_offset ?? 0 };
   }
   if (recurrence === "one_off" && row.gregorian_date) {
     return { kind: "gregorian", date: row.gregorian_date };

@@ -130,3 +130,69 @@ export async function toggleOccasionPublishedAction(formData: FormData) {
 
   revalidatePath(OCCASIONS_PATH);
 }
+
+/**
+ * Record, change, or withdraw the announced date of an occasion.
+ *
+ * A Hijri row resolves through Umm al-Qura, which is a calculation. When a body announces the date,
+ * that announcement is the answer and the calculation is only the fallback, so this is the one place
+ * a person can say what was announced, on whose word, and when we recorded it. Sending an empty date
+ * withdraws the announcement and the row goes back to being calculated.
+ */
+export async function announceOccasionDateAction(formData: FormData) {
+  const admin = await requireAdminStepUp("content.publish", OCCASIONS_PATH);
+  await enforceAdminRateLimit(admin, "admin.occasions.announce", 20, 60);
+
+  const slug = text(formData, "slug");
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) fail("معرّف المناسبة غير صالح.");
+
+  const announcedRaw = text(formData, "announced_date");
+  const hijriYear = optionalNumber(formData, "announced_hijri_year", 1400, 1500);
+  const sourceAr = text(formData, "announced_source_ar");
+  if (announcedRaw && !/^\d{4}-\d{2}-\d{2}$/.test(announcedRaw)) fail("التاريخ المُعلن يجب أن يكون بصيغة YYYY-MM-DD.");
+  if (announcedRaw && hijriYear === null) fail("السنة الهجرية مطلوبة مع التاريخ المُعلن.");
+  if (announcedRaw && sourceAr.length < 3) fail("اكتب مين أعلن التاريخ وامتى.");
+
+  const patch = announcedRaw
+    ? {
+        date_confidence: "announced",
+        announced_date: announcedRaw,
+        announced_hijri_year: hijriYear,
+        announced_source_ar: sourceAr,
+        announced_by: admin.id,
+        announced_at: new Date().toISOString(),
+      }
+    : {
+        date_confidence: "calculated",
+        announced_date: null,
+        announced_hijri_year: null,
+        announced_source_ar: null,
+        announced_by: null,
+        announced_at: null,
+      };
+
+  const updated = await supabaseServerAdminRequest<Array<{ slug: string }>>(
+    `/rest/v1/occasions?slug=eq.${encodeURIComponent(slug)}`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+      body: JSON.stringify(patch),
+    },
+  );
+  if (!Array.isArray(updated) || updated.length === 0) fail("المناسبة غير موجودة.");
+
+  await runPostCommitAudit(
+    () =>
+      recordAdminAuditEvent({
+        action: "admin.occasions.announce",
+        permission: "content.publish",
+        resourceType: "occasions",
+        resourceId: slug,
+        metadata: { announcedDate: announcedRaw || null, hijriYear, source: sourceAr || null },
+      }),
+    (error) => console.error("[admin/occasions] audit event failed after committed mutation:", error),
+  );
+
+  revalidatePath(OCCASIONS_PATH);
+  revalidatePath("/occasions");
+}

@@ -18,6 +18,10 @@ type OccasionRow = {
   weekday: number | null;
   hijri_day_start: number | null;
   hijri_day_end: number | null;
+  coptic_offset: number | null;
+  date_confidence: string | null;
+  announced_date: string | null;
+  announced_hijri_year: number | null;
   description_ar: string | null;
   sort_order: number;
   occasion_reminders: Array<{
@@ -46,7 +50,7 @@ export async function GET(request: Request) {
     const { data, error } = await supabase
       .from("occasions")
       .select(
-        "id,slug,title_ar,title_en,hijri_month,hijri_day,gregorian_date,recurrence,gregorian_month,gregorian_day,weekday,hijri_day_start,hijri_day_end,description_ar,sort_order,occasion_reminders(id,days_before,title_ar,body_ar)",
+        "id,slug,title_ar,title_en,hijri_month,hijri_day,gregorian_date,recurrence,gregorian_month,gregorian_day,weekday,hijri_day_start,hijri_day_end,coptic_offset,date_confidence,announced_date,announced_hijri_year,description_ar,sort_order,occasion_reminders(id,days_before,title_ar,body_ar)",
       )
       .eq("is_published", true)
       .order("sort_order", { ascending: true });
@@ -56,7 +60,11 @@ export async function GET(request: Request) {
     const now = new Date();
     const occasions = ((data ?? []) as unknown as OccasionRow[])
       .map((row) => {
-        const resolved = resolveOccasionDate(occasionDateFromRow(row), now);
+        const announcement =
+          row.date_confidence === "announced" && row.announced_date
+            ? { date: row.announced_date, hijriYear: row.announced_hijri_year ?? null }
+            : null;
+        const resolved = resolveOccasionDate(occasionDateFromRow(row), now, announcement);
 
         return {
           id: row.id,
@@ -66,6 +74,8 @@ export async function GET(request: Request) {
           description_ar: row.description_ar,
           date: resolved.date,
           days_away: resolved.daysAway,
+          date_confidence: resolved.confidence,
+          calculated_date: resolved.calculatedDate ?? null,
           reminders: (row.occasion_reminders ?? [])
             .map((reminder) => ({
               id: reminder.id,

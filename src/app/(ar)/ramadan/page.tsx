@@ -63,6 +63,7 @@ export default async function RamadanRoute() {
     titleEn: occasion.titleEn ?? "",
     date: occasion.date,
     daysAway: occasion.daysAway,
+    confidence: occasion.confidence,
     links: occasion.related
       .map((relation) => {
         const href = relatedHref(relation.type, relation.slug);
@@ -76,6 +77,7 @@ export default async function RamadanRoute() {
   return (
     <RamadanPage
       ramadanStartDate={ramadan?.date ?? null}
+      ramadanStartConfidence={ramadan?.confidence ?? null}
       seasonRows={seasonRows}
       seasonError={!catalogue.ok}
     />

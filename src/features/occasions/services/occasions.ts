@@ -1,5 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/server";
-import { occasionDateFromRow, resolveOccasionDate } from "@/lib/occasions/dates";
+import { occasionDateFromRow, resolveOccasionDate, type DateConfidence } from "@/lib/occasions/dates";
 
 export type RelatedLink = {
   type: string;
@@ -16,6 +16,10 @@ export type UpcomingOccasion = {
   descriptionAr: string | null;
   date: string;
   daysAway: number;
+  /** How sure the date is. A calculated Hijri date must not be printed as if it were settled. */
+  confidence: DateConfidence;
+  /** When an announcement replaced a calculation, what the calendar would otherwise have said. */
+  calculatedDate: string | null;
   reminders: Array<{ daysBefore: number; titleAr: string; remindOn: string | null }>;
   related: RelatedLink[];
 };
@@ -35,9 +39,25 @@ type OccasionRow = {
   weekday: number | null;
   hijri_day_start: number | null;
   hijri_day_end: number | null;
+  date_confidence: string | null;
+  announced_date: string | null;
+  announced_hijri_year: number | null;
+  coptic_offset: number | null;
   sort_order: number;
   occasion_reminders: Array<{ days_before: number; title_ar: string; is_enabled: boolean }>;
 };
+
+/**
+ * The announcement a row carries, in the shape the resolver takes.
+ *
+ * Only a row that says it is announced can supply one: a row with a leftover announced_date from a
+ * previous year but a confidence of "calculated" is a row somebody has already withdrawn.
+ */
+function announcementFromRow(row: OccasionRow): { date: string; hijriYear: number | null } | null {
+  if (row.date_confidence !== "announced") return null;
+  if (!row.announced_date) return null;
+  return { date: row.announced_date, hijriYear: row.announced_hijri_year ?? null };
+}
 
 type RelationRow = {
   source_slug: string;
@@ -69,7 +89,7 @@ async function loadUpcomingOccasions(
     const { data, error } = await supabase
       .from("occasions")
       .select(
-        "id,slug,title_ar,title_en,description_ar,hijri_month,hijri_day,gregorian_date,recurrence,gregorian_month,gregorian_day,weekday,hijri_day_start,hijri_day_end,sort_order,occasion_reminders(days_before,title_ar,is_enabled)",
+        "id,slug,title_ar,title_en,description_ar,hijri_month,hijri_day,gregorian_date,recurrence,gregorian_month,gregorian_day,weekday,hijri_day_start,hijri_day_end,coptic_offset,date_confidence,announced_date,announced_hijri_year,sort_order,occasion_reminders(days_before,title_ar,is_enabled)",
       )
       .eq("is_published", true)
       .order("sort_order", { ascending: true });
@@ -81,7 +101,7 @@ async function loadUpcomingOccasions(
 
     const resolved = rows
       .map((row) => {
-        const date = resolveOccasionDate(occasionDateFromRow(row), now);
+        const date = resolveOccasionDate(occasionDateFromRow(row), now, announcementFromRow(row));
         return { row, date };
       })
       .filter(
@@ -136,7 +156,7 @@ export function buildUpcomingOccasions(
 ): UpcomingOccasion[] {
   const resolved = rows
     .map((row) => {
-      const date = resolveOccasionDate(occasionDateFromRow(row), now);
+      const date = resolveOccasionDate(occasionDateFromRow(row), now, announcementFromRow(row));
       return { row, date };
     })
     .filter(
@@ -171,6 +191,8 @@ export function buildUpcomingOccasions(
     descriptionAr: row.description_ar,
     date: date.date as string,
     daysAway: date.daysAway as number,
+    confidence: date.confidence,
+    calculatedDate: date.calculatedDate ?? null,
     reminders: (row.occasion_reminders ?? [])
       .filter((reminder) => reminder.is_enabled)
       .map((reminder) => ({
