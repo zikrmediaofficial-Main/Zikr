@@ -22,6 +22,7 @@ permissions:
 
 jobs:
   sync:
+    if: github.ref == 'refs/heads/main'
     name: Refresh the English Al-Mukhtasar copy
     runs-on: ubuntu-latest
     environment: production
