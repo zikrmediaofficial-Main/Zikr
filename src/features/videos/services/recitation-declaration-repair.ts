@@ -46,7 +46,17 @@ export type RecitationRepairUnresolvedCode =
   | "chapter-disagreement"
   | "no-chapter";
 
-/** Every audio URL a row records, from its request content and from the queue row's own metadata. */
+/**
+ * Every audio URL a row records, from its request content and from the queue row's own metadata.
+ *
+ * RECORDED DEFECT, 2026-12-23, not fixed: `video_generation_requests` has no `metadata` column at
+ * all. Every caller on that table passes undefined for the second argument, so this function's
+ * metadata half has never read anything in production and cannot. It does no harm today - the
+ * content half is where the audio lives on that table, and the census of 156 rows was classified
+ * exactly the way the content-only predicate classifies them - but the next person to add a
+ * metadata field will read this signature and assume the module was already reading one. Check
+ * the table before adding the field; the read is written, the column is not.
+ */
 export function audioUrlsOfRow(
   content: Record<string, unknown> | null | undefined,
   metadata: Record<string, unknown> | null | undefined,

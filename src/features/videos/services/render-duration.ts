@@ -50,6 +50,13 @@ export function narrationCharacterBudget(ceilingSeconds: number = autoFilmMaxSec
  * measurement, 25 seconds or less earned a median 28.5 views against 3.0 above it - so the defect
  * is that it is enforced in the wrong place.
  *
+ * That measurement set a 30-second window, and the ceiling this function enforces is NOT that 30.
+ * `autoFilmMaxSeconds()` returns AUTO_FILM_MAX_SECONDS_DEFAULT, which moved to 60 on 2026-12-20
+ * because five prophets episodes carrying 42 to 46 seconds of narration were refused three times
+ * each at 30 and landed as failures; duration-ceilings.ts records the move and the reason beside the
+ * number. So the sentence above is the history of why a ceiling exists at all, not a statement about
+ * which number is in force: read the constant, not this paragraph.
+ *
  * This calls resolveRenderDuration with the estimate, so the message a person reads in the form is
  * the message the render would have given, and the two cannot drift: there is one comparison.
  */
@@ -107,6 +114,87 @@ export function resolveRenderDuration(
   }
 
   return Math.min(maxAllowed, desired);
+}
+
+/**
+ * How much shorter than its own narration a finished film may be before it is a truncated render.
+ *
+ * Half a second, because the muxer's own rounding and the tail fade are inside it and a real
+ * truncation is measured in seconds: the film the renderer makes for an 11.496-second narration is
+ * 12.3 seconds (the narration plus the 0.8-second tail), and a film that loses its tail lands at
+ * 11.5. A film that lost a scene lands far below its audio, which is the case this catches.
+ */
+export const RENDER_NARRATION_TOLERANCE_SECONDS = 0.5;
+
+/**
+ * Refuse a film that is shorter than the narration it plays.
+ *
+ * This is the fault the media gate cannot see. The gate measures a film against a length envelope
+ * and refuses a 12.3-second film for being under the floor, which is correct and says nothing about
+ * WHY the film is 12.3 seconds. On 2026-12-23 two adhkar films were refused that way - 12.3s and
+ * 10.0s against a 25-second floor - and the difference between them is the whole point:
+ *
+ *   - adhkar-morning:19 played 11.496 seconds of narration and came out at 12.3, which is its
+ *     narration plus the tail. Nothing was cut. The dhikr was simply short.
+ *   - adhkar-evening:19 played 3.072 seconds and came out at 10.0, because the render's own floor
+ *     lifted a three-second dhikr to ten. Nothing was cut there either.
+ *
+ * Both were short scripts, and neither was a truncated render. But a truncated render would have
+ * been refused with the same sentence, so the two faults are indistinguishable in the gate's record
+ * and the batch went unnoticed for three days. This is the check that separates them, at the render,
+ * on the file the renderer just wrote: a film may not be shorter than the audio track it carries.
+ *
+ * It throws rather than warns, and it throws before the upload, so a truncated render never reaches
+ * a row that a publisher can pick up.
+ */
+export function assertFilmCarriesItsNarration(
+  filmSeconds: number,
+  audioDurationSeconds: number,
+  label: string,
+  toleranceSeconds: number = RENDER_NARRATION_TOLERANCE_SECONDS,
+): void {
+  if (!Number.isFinite(filmSeconds) || filmSeconds <= 0) {
+    throw new Error(
+      "the render reported no usable duration for " + label + ": ffprobe returned " + String(filmSeconds) + ". " +
+        "A film whose length cannot be measured cannot be published.",
+    );
+  }
+  if (!Number.isFinite(audioDurationSeconds) || audioDurationSeconds <= 0) {
+    // No narration to compare against: the audio gate refuses a film with no audio of its own, so
+    // there is nothing this check can add and it must not invent a refusal of its own.
+    return;
+  }
+  if (filmSeconds + toleranceSeconds < audioDurationSeconds) {
+    throw new Error(
+      "the render is shorter than its own narration for " + label + ": the film is " +
+        filmSeconds.toFixed(2) + "s and its audio track is " + audioDurationSeconds.toFixed(2) + "s, a shortfall of " +
+        (audioDurationSeconds - filmSeconds).toFixed(2) + "s. " +
+        "That is a truncated render - the muxer, the scene assembly or the encode stopped early - and it is not a " +
+        "short script: a short script renders at its narration plus the 0.8s tail. The film is refused before upload.",
+    );
+  }
+}
+
+/**
+ * Whether a script is long enough to become a film the media gate will accept.
+ *
+ * The mirror of `assertNarrationFitsAutoCeiling`, and it exists for the same reason: the gate's
+ * floor is a fact about the film that can be known at the writer, so a script that cannot reach it
+ * should be refused where somebody is looking rather than rendered, encoded, uploaded and refused
+ * hours later as "12.3s long". The estimate is the same measured rate the ceiling uses, so the two
+ * halves of the envelope cannot drift apart.
+ *
+ * The estimate is CONSERVATIVE for this direction, deliberately. Eleven characters a second is the
+ * rate the ceiling's arithmetic is built on, and the narration this factory actually produces reads
+ * slower than that: the two adhkar films of 23 December measured 11.496s for 98 characters and 3.072s
+ * for 30, which is 8.5 and 9.8 characters a second at the voice policy's -10% rate. So a dhikr of
+ * about 248 to 275 characters can be skipped here although it would have measured over the floor.
+ * That is the trade the owner asked for: a skipped dhikr costs one slot and says why in Arabic, while
+ * a rendered dhikr that cannot pass costs an encode, three attempts and a refusal that reads like a
+ * render fault. Using the measured rate instead is a separate, smaller change.
+ */
+export function estimatedNarrationClearsFloor(text: string, floorSeconds: number): boolean {
+  return estimatedNarrationSeconds(text) >= Math.max(0, floorSeconds);
 }
 
 /**

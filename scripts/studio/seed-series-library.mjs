@@ -71,7 +71,43 @@ const DRAWN_SHEETS = {
   "ليل": "layl",
   "هدى": "huda",
   "فلفل": "filfil",
+  "الحاج سليمان": "soliman",
 };
+
+// A character with art is seeded because the art exists, not because somebody remembered to add a line.
+// The directory under public/video/shows/characters/ is the authority; the table above is only the
+// Arabic name for each directory, because a slug cannot be turned back into "الحاج سليمان" by a rule.
+// On 23 December هدى had six blocks of art, a directory, and no row in studio_characters at all: not
+// present, not missing, invisible - because she is نور's mother and no episode's `characters:` line
+// names her. Adding her to the table by hand would have fixed her and left the next character to be
+// found the same way. So the set is read from the tree, and a directory with no name in the table is
+// reported rather than skipped in silence.
+function drawnSheetDirs() {
+  const root = path.join(PUBLIC, "video", "shows", "characters");
+  const nameByDir = new Map(Object.entries(DRAWN_SHEETS).map(([nameAr, dirName]) => [dirName, nameAr]));
+  let dirs;
+  try {
+    dirs = fs
+      .readdirSync(root)
+      .filter((entry) => fs.statSync(path.join(root, entry)).isDirectory())
+      .sort();
+  } catch {
+    // The tree could not be read: fall back to the table, and say so, rather than seeding nothing.
+    return {
+      entries: Object.entries(DRAWN_SHEETS).map(([nameAr, dirName]) => ({ nameAr, dirName })),
+      unnamed: [],
+      fromTable: true,
+    };
+  }
+  const entries = [];
+  const unnamed = [];
+  for (const dirName of dirs) {
+    const nameAr = nameByDir.get(dirName);
+    if (!nameAr) unnamed.push(dirName);
+    else entries.push({ nameAr, dirName });
+  }
+  return { entries, unnamed, fromTable: false };
+}
 
 // kind in studio_character_assets -> every filename suffix that fills that block, tried in order.
 //
@@ -149,23 +185,61 @@ function resolveBlock(block, dirRel, dirName, files, suffixes) {
   return { state: "missing", assetUrl: null, note: "checked: the block is not drawn" };
 }
 
+// The cast of every series, read from the episode frontmatter rather than from a seventh copy of the
+// list. A character a series casts and nobody has drawn has no directory, and until this existed it
+// produced no rows at all: the readiness table could not tell "not drawn" from "not a character", so a
+// producer reading it saw nothing wrong while the cast check refused the series. Absent is not zero.
+function seriesCasts() {
+  const dir = path.join(process.cwd(), "content", "studio", "series");
+  const out = new Map();
+  if (!fs.existsSync(dir)) return out;
+  for (const file of fs.readdirSync(dir).filter((name) => name.endsWith(".md")).sort()) {
+    const text = fs.readFileSync(path.join(dir, file), "utf8");
+    const front = /^---\n([\s\S]*?)\n---/u.exec(text);
+    if (!front) continue;
+    const slug = /^series_slug:\s*(.+)$/mu.exec(front[1])?.[1]?.trim() ?? file.replace(/\.md$/u, "");
+    // [ \t]* rather than \s*: \s matches the newline, so an empty `characters:` line captured the
+    // next field and cast "premise: أول صيام" as a character with six missing blocks.
+    const line = /^characters:[ \t]*(.*)$/mu.exec(front[1])?.[1]?.trim() ?? "";
+    if (!line || line === "none") continue;
+    for (const raw of line.split(",")) {
+      const name = raw.trim();
+      if (!name) continue;
+      if (!out.has(name)) out.set(name, new Set());
+      out.get(name).add(slug);
+    }
+  }
+  return out;
+}
+
 function sheetAssetStatements() {
   const lines = [];
   let characters = 0;
   const manifest = readBlockManifest();
+  const drawn = drawnSheetDirs();
 
-  // A directory nobody mapped is a character that will never be recorded, and it would look exactly
-  // like a character that was never drawn. Say so in the output instead of skipping it in silence.
-  const root = path.join(PUBLIC, "video", "shows", "characters");
-  if (fs.existsSync(root)) {
-    const known = new Set(Object.values(DRAWN_SHEETS));
-    for (const dir of fs.readdirSync(root)) {
-      if (known.has(dir)) continue;
-      if (!fs.statSync(path.join(root, dir)).isDirectory()) continue;
-      lines.push(`-- NOTE: ${dir} has blocks on disk but no entry in DRAWN_SHEETS, so it is not recorded.`);
-    }
+  for (const dirName of drawn.unnamed) {
+    lines.push(
+      `-- ERROR: ${dirName} has a directory of art but no Arabic name in the table in this script, so it cannot be seeded. Add it there.`,
+    );
   }
-  for (const [nameAr, dirName] of Object.entries(DRAWN_SHEETS)) {
+  if (drawn.fromTable) {
+    lines.push("-- NOTE: public/video/shows/characters could not be read, so the character list came from the table in this script.");
+  }
+
+  // A character row for every drawn directory, before any asset row that points at it. This is what
+  // makes a new character visible: هدى was drawn, cast in no episode, and therefore never created.
+  for (const { nameAr, dirName } of drawn.entries) {
+    const slug = CHARACTER_SLUGS[nameAr] ?? dirName;
+    lines.push(
+      "INSERT INTO public.studio_characters (slug, name_ar)\n" +
+        `SELECT ${quote(slug)}, ${quote(nameAr)}\n` +
+        `WHERE NOT EXISTS (SELECT 1 FROM public.studio_characters WHERE name_ar = ${quote(nameAr)})\n` +
+        "ON CONFLICT (slug) DO NOTHING;",
+    );
+  }
+
+  for (const { nameAr, dirName } of drawn.entries) {
     const override = manifest.characters[dirName] ?? {};
     const dirRel = override.dir ?? `public/video/shows/characters/${dirName}`;
     // No directory at all means nobody has drawn this character yet: no rows, so the library reads
@@ -198,6 +272,29 @@ function sheetAssetStatements() {
       lines.push(`-- NOTE: ${dirName} is drawn ${recorded} of ${SHEET_KINDS.length} blocks, so it reads incomplete on purpose.`);
     }
   }
+
+  // Cast members with no directory at all. The list comes from the series frontmatter, so a series that
+  // gains a character gains its rows in the same edit; a hardcoded list would pass a fixture and still be
+  // wrong the first time a cast changed.
+  for (const [nameAr, seriesIds] of seriesCasts()) {
+    const dirName = DRAWN_SHEETS[nameAr] ?? nameAr;
+    const override = manifest.characters[dirName] ?? {};
+    const dirRel = override.dir ?? `public/video/shows/characters/${dirName}`;
+    if (fs.existsSync(path.join(process.cwd(), dirRel))) continue;
+    const note = `cast in ${[...seriesIds].sort().join(", ")} and no directory under public/video/shows/characters/, so nothing is drawn`;
+    for (const [kind] of SHEET_KINDS) {
+      lines.push(
+        "INSERT INTO public.studio_character_assets (character_id, kind, state, asset_url, note)\n" +
+          `SELECT c.id, ${quote(kind)}, ${quote("missing")}, NULL, ${quote(note)}\n` +
+          `FROM public.studio_characters c WHERE c.name_ar = ${quote(nameAr)}\n` +
+          "ON CONFLICT (character_id, kind) DO UPDATE\n" +
+          "  SET state = EXCLUDED.state, asset_url = EXCLUDED.asset_url, note = EXCLUDED.note, updated_at = now()\n" +
+          "  WHERE (public.studio_character_assets.state, public.studio_character_assets.asset_url, public.studio_character_assets.note)\n" +
+          "    IS DISTINCT FROM (EXCLUDED.state, EXCLUDED.asset_url, EXCLUDED.note);",
+      );
+    }
+    lines.push(`-- NOTE: ${nameAr} is cast and undrawn: six missing rows, not silence.`);
+  }
   return { lines, characters };
 }
 
@@ -207,7 +304,11 @@ function sheetAssetStatements() {
 function blockSweep() {
   const manifest = readBlockManifest();
   const out = [];
-  for (const [nameAr, dirName] of Object.entries(DRAWN_SHEETS)) {
+  const drawn = drawnSheetDirs();
+  for (const dirName of drawn.unnamed) {
+    out.push(`${dirName}: has a directory of art but no Arabic name in the table in this script, so it is not recorded`);
+  }
+  for (const { nameAr, dirName } of drawn.entries) {
     const override = manifest.characters[dirName] ?? {};
     const dirRel = override.dir ?? `public/video/shows/characters/${dirName}`;
     if (!fs.existsSync(path.join(process.cwd(), dirRel))) {
@@ -239,6 +340,13 @@ function blockSweep() {
         ? `  unclassified: ${unclassified.length} other files in the presenter asset folder (not a block directory)`
         : `  unclassified: ${unclassified.length ? unclassified.join(", ") : "none"}`,
     );
+  }
+  for (const [nameAr, seriesIds] of seriesCasts()) {
+    const dirName = DRAWN_SHEETS[nameAr] ?? nameAr;
+    const override = manifest.characters[dirName] ?? {};
+    const dirRel = override.dir ?? `public/video/shows/characters/${dirName}`;
+    if (fs.existsSync(path.join(process.cwd(), dirRel))) continue;
+    out.push(`${dirName} (${nameAr}): no directory - six missing rows (cast in ${[...seriesIds].sort().join(", ")})`);
   }
   return out.join("\n");
 }

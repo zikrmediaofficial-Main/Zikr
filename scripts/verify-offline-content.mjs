@@ -153,8 +153,13 @@ const exporter = read(exporterPath);
 const previousSnapshot = read(previousSnapshotPath);
 const offlineWorkflow = read(offlineWorkflowPath);
 // Vercel intentionally excludes .github from deployment uploads; validate this workflow in repository CI when present.
+// Manual means no automatic trigger. Optional dispatch inputs (the release-baseline SHA) do not
+// change that, so the check is dispatch-present plus no-automatic-trigger rather than an exact
+// string that breaks the moment an input is added.
+const offlineTriggers = offlineWorkflow.match(/^on:\n([\s\S]*?)(?=^\S)/m)?.[1]?.trim() ?? '';
+const offlineIsManualOnly = /^workflow_dispatch:/.test(offlineTriggers) && !/^\s*(schedule|push|pull_request|repository_dispatch|workflow_call):/m.test(offlineTriggers);
 if (existsSync(offlineWorkflowPath) &&
-    (offlineWorkflow.match(/^on:\n([\s\S]*?)(?=^\S)/m)?.[1]?.trim() !== 'workflow_dispatch:' ||
+    (!offlineIsManualOnly ||
       !offlineWorkflow.includes('run: pnpm offline:export') ||
       !exporter.includes("from './lib/offline-previous-snapshot.mjs'") ||
       !offlineWorkflow.includes('pull-requests: write') ||

@@ -72,7 +72,7 @@ import { getYouTubeUploadRefreshToken } from "../../src/features/social/services
 import { listVideoSources, resolveQuranChapterSource, resolveQuranPerAyahSource, resolveQuranSourceDetail, resolveVideoSource } from "../../src/features/videos/services/video-sources";
 import { ADHKAR_EDITORIAL_BRIEFS } from "../../src/features/videos/data/adhkar-editorial-briefs";
 import { EDITORIAL_FRIDAY_DUAS, adhkarSlotCandidates, listCuratedVideoSources, resolveAdhkarCorpusItem, resolveAdhkarEntry, resolveCuratedVideoSource, validateStoryEntryForUse } from "../../src/features/videos/data/curated-content";
-import { describeFilmSeedCollision, filmSeedCollision, filmSeedCollisionReason, isLiveFilmStatus, sameKeySkipReason, type SeedFilmRow } from "../../src/features/videos/services/film-seed-guard";
+import { describeFilmSeedCollision, filmSeedCollision, filmSeedCollisionReason, isLiveFilmStatus, quranFilmAutomationKey, quranFilmKeySkipReason, rowsHoldingFilm, sameKeySkipReason, type SeedFilmRow, type UnhashedFilmRow } from "../../src/features/videos/services/film-seed-guard";
 import { narrationMatchesSourceText, resolveComparableSourceText } from "../../src/features/videos/services/video-source-text-gate";
 import {
   buildMushafCorpus,
@@ -125,7 +125,7 @@ import { buildGeneratedSceneRecord, isSceneCaptureRecorded, sceneCaptureSkipReas
 import { captionBandFromContent, envelopeForRender } from "../../src/features/videos/services/legacy-render-envelope";
 import { resolveQuranFilmBody } from "../../src/features/videos/services/quran-film-body";
 import { QURAN_AUTO_MAX_SPAN_AYAHS, QURAN_MIN_NARRATION_SECONDS, QURAN_SPAN_JOIN_START_AYAHS, quranFilmFloorSeconds, quranSpanFitsFloor } from "../../src/features/videos/services/quran-verse-span";
-import { declaredLengthClass } from "../../src/features/videos/services/video-auto-approval";
+import { AUTO_FILM_MIN_SECONDS, declaredLengthClass } from "../../src/features/videos/services/video-auto-approval";
 import {
   TRUE_PEAK_CEILING_DBFS,
   TRUE_PEAK_MEASUREMENT_MARGIN_DB,
@@ -255,7 +255,7 @@ import { formatTechnicalQaRejection } from "../../src/features/videos/services/v
 import { isReadyAdminNarrationAsset, resolveVideoAudioSource } from "../../src/features/media/services/video-audio-source";
 import { GENERAL_VIDEO_SCENES, KIDS_VIDEO_SCENES, isVideoSceneAllowedForAudience, resolveVideoHookLine, resolveDeterministicVideoHook, resolveDeterministicVideoMotion, resolveDeterministicVideoScene, resolveDeterministicVideoVisualTheme, type VideoScene, type VideoHookStyle } from "../../src/features/videos/services/video-creative-variation";
 import { clampCaptionBand, paginateCaptionText, resolveCaptionBandRatio, resolveVideoComposition, type VideoCompositionProfile } from "../../src/features/videos/services/video-composition";
-import { MAX_AUTO_VIDEO_SECONDS, QURAN_MAX_VIDEO_SECONDS, autoFilmMaxSeconds, estimatedNarrationSeconds, resolveRenderDuration, resolveRenderVideoBitrateCap } from "../../src/features/videos/services/render-duration";
+import { MAX_AUTO_VIDEO_SECONDS, QURAN_MAX_VIDEO_SECONDS, assertFilmCarriesItsNarration, autoFilmMaxSeconds, estimatedNarrationClearsFloor, estimatedNarrationSeconds, resolveRenderDuration, resolveRenderVideoBitrateCap } from "../../src/features/videos/services/render-duration";
 import { HADY_MAX_VIDEO_SECONDS, renderEnvelopeSeconds, resolveVideoDurationClass, reviewedCeilingSeconds as reviewedCeilingFromTable } from "../../src/features/videos/services/duration-ceilings";
 import { durationCeilingVersion } from "../../src/features/videos/services/qa-duration-rejudgement";
 import { measuredRequestDurationSeconds, resolveVideoCatalogDuration, resolveVideoResolution } from "../../src/features/videos/services/video-render-contract";
@@ -3079,13 +3079,26 @@ const FRIDAY_PROGRAM_PUBLISH_SLOTS = [[8, 0], [11, 30], [13, 30], [16, 0]] as co
  * the only place a request is created on this path. Bounded to five because the refusal names one
  * film and four others cannot change the answer.
  */
-async function requestsHoldingFilm(filmHash: string, signal?: AbortSignal): Promise<SeedFilmRow[]> {
+async function requestsHoldingFilm(filmHash: string, category: string, signal?: AbortSignal): Promise<SeedFilmRow[]> {
   throwIfVideoLeaseAborted(signal);
   const rows = await supabaseServerAdminRequest<SeedFilmRow[]>(
     `/rest/v1/video_generation_requests?film_hash=eq.${encodeURIComponent(filmHash)}&select=id,title,status,automation_key&limit=5`,
     signal ? { signal } : undefined,
   );
-  return Array.isArray(rows) ? rows : [];
+  const hashed = Array.isArray(rows) ? rows : [];
+  // The rows the hash cannot see: seeded before the factory wrote film_hash (#1446, 2026-12-20), or
+  // written by a path that never set it. The studio guard reads them and recomputes their identity
+  // (#1425); this one read the hash alone, so a film that predates the column was invisible to it and
+  // the second seed was allowed. Same reader, same answer, both paths.
+  const unhashed = category
+    ? await supabaseServerAdminRequest<UnhashedFilmRow[]>(
+        `/rest/v1/video_generation_requests?film_hash=is.null&category=eq.${encodeURIComponent(category)}&select=id,title,status,automation_key,category,content&order=created_at.desc&limit=200`,
+        signal ? { signal } : undefined,
+      )
+    : null;
+  const recomputed = rowsHoldingFilm(Array.isArray(unhashed) ? unhashed : [], filmHash);
+  const seen = new Set(hashed.map((row) => row.id));
+  return [...hashed, ...recomputed.filter((row) => !seen.has(row.id))];
 }
 
 /**
@@ -3613,6 +3626,40 @@ export async function seedAutomatedVideoRequests(
         status: "pending",
         automation_key: key,
       };
+      // The key comes from the film, not from the slot that asked for it.
+      //
+      // The day's two Quran slots take adjacent ordinals, and an ordinal is not a film: every span the
+      // window switch can plan today falls under the recitation floor and is filmed as the whole chapter,
+      // so two ordinals inside one short surah resolve to the same film. quran-khatmah:18:36 and
+      // quran-khatmah:18:37 are the two Al-Ikhlas films on the hub, seeded a minute apart in ordinal and
+      // identical in every other respect. The unique index on automation_key did exactly what it was told
+      // and the identity it was told about was the slot.
+      //
+      // The identity used here is the one the row will be judged by: the category, the source and the
+      // words, without the template, the format or the run. A failed film is not a film, so a retry keeps
+      // the day in its key and is allowed to write a new row; a live one refuses the slot instead.
+      const quranFilmKey = quranFilmAutomationKey(filmContentHash({
+        category: "quran",
+        sourceId: String((payload.content as Record<string, unknown>).sourceId ?? ""),
+        text: filmBody.textAr,
+        format: "",
+      }));
+      const quranHeldBy = await findByAutomationKey("video_generation_requests", quranFilmKey);
+      if (quranHeldBy && isLiveFilmStatus(quranHeldBy.status)) {
+        await recordSkip({
+          branch: "quran",
+          automationKey: quranFilmKey,
+          cause: "duplicate",
+          reasonAr: quranFilmKeySkipReason(quranHeldBy),
+          refusedIds: [],
+          publishSlotId: slotStamp.publish_slot_id ?? null,
+        });
+        console.log(`[video-worker] ${key}: the film is already request ${quranHeldBy.id} under ${quranFilmKey}; the slot is left for another surah rather than filming it twice.`);
+        continue;
+      }
+      key = quranHeldBy ? `${quranFilmKey}:retry:${cairoDateKeyFor(now)}` : quranFilmKey;
+      payload.automation_key = key;
+      (payload.content as Record<string, unknown>).automationKey = key;
     } else if (mode === 1) {
       key = fridayProgramEnabled ? `friday-hadith:${cairoDateKeyFor(now)}` : `hadith:${day}:${slot}`;
       if (await findByAutomationKey("video_generation_requests", key)) {
@@ -3807,10 +3854,21 @@ export async function seedAutomatedVideoRequests(
       const adhkarCandidates = adhkarSlotCandidates(pool as never, day, publishSlot, adhkarType);
       let row: (typeof pool)[number] | undefined;
       let filmedAtHead = 0;
+      // A dhikr too short to clear the media gate's floor cannot become a film that passes, and the
+      // render used to spend a full encode plus three attempts discovering that. On 2026-12-23 both
+      // adhkar films came back refused at 12.3s and 10.0s against the 25s floor, and their narration
+      // was 11.496s and 3.072s: the film's length is the dhikr's length, so a short dhikr is a film
+      // that cannot pass by construction. The walk takes the first dhikr that is both unfilmed and
+      // long enough, and says plainly when there is none - which is a content answer, not a render one.
+      let tooShortForFloor = 0;
       for (const candidateIndex of adhkarCandidates) {
         const candidate = pool[candidateIndex];
         if (filmedAdhkar.has(adhkarCandidateFilmHash(candidate as { id?: unknown; text?: unknown }))) {
           filmedAtHead += 1;
+          continue;
+        }
+        if (!estimatedNarrationClearsFloor(String((candidate as { text?: unknown }).text ?? ""), AUTO_FILM_MIN_SECONDS)) {
+          tooShortForFloor += 1;
           continue;
         }
         row = candidate;
@@ -3820,12 +3878,18 @@ export async function seedAutomatedVideoRequests(
         await recordSkip({
           branch: "adhkar",
           automationKey: key,
-          cause: "duplicate",
-          reasonAr: `كل أذكار هذه الفتحة (${adhkarCandidates.length}) لها فيلم بالفعل؛ الفتحة تُترك بلا فيلم بدل نشر الذكر نفسه مرة ثانية بمعرّف محتوى جديد.`,
+          cause: tooShortForFloor > 0 ? "no-content" : "duplicate",
+          reasonAr: tooShortForFloor > 0
+            ? `لا يوجد ذكر في هذه الفتحة يبلغ ${AUTO_FILM_MIN_SECONDS} ثانية من التلاوة: ${tooShortForFloor} ذكر أقصر من حد الفيلم، فلا يُولَّد فيلم يرفضه البوّاب بعد التوليد.`
+            : `كل أذكار هذه الفتحة (${adhkarCandidates.length}) لها فيلم بالفعل؛ الفتحة تُترك بلا فيلم بدل نشر الذكر نفسه مرة ثانية بمعرّف محتوى جديد.`,
           refusedIds: [],
           publishSlotId: slotStamp.publish_slot_id ?? null,
         });
-        console.warn(`[video-worker] ${key}: all ${adhkarCandidates.length} eligible dhikr already have a film; the slot is left empty rather than filming one of them twice.`);
+        console.warn(
+          tooShortForFloor > 0
+            ? `[video-worker] ${key}: ${tooShortForFloor} eligible dhikr are shorter than the ${AUTO_FILM_MIN_SECONDS}s media-gate floor; the slot is left empty rather than rendered into a refusal.`
+            : `[video-worker] ${key}: all ${adhkarCandidates.length} eligible dhikr already have a film; the slot is left empty rather than filming one of them twice.`,
+        );
         continue;
       }
       if (filmedAtHead > 0) {
@@ -4303,7 +4367,7 @@ export async function seedAutomatedVideoRequests(
     // writer has refused a duplicate film since #1425; this insert is the factory's own and had no such
     // check, which is why the duplicates came from here.
     const seedFilmHash = filmHashFor(payload);
-    const filmCollision = filmSeedCollision(await requestsHoldingFilm(seedFilmHash, signal), { automationKey: key });
+    const filmCollision = filmSeedCollision(await requestsHoldingFilm(seedFilmHash, String(payload.category ?? ""), signal), { automationKey: key });
     if (filmCollision) {
       await recordSkip({
         branch: String(payload.category),
@@ -6492,6 +6556,17 @@ const assPath = temp + "/captions.ass";
         textScreen,
         captionBand: ownCaptionBand,
       },
+    );
+    // A film shorter than the narration it plays is a truncated render, and this is the only place
+    // that can say so: the media gate measures the film against a length envelope and its refusal
+    // reads the same for a cut film and a short script. On 2026-12-23 it refused two adhkar films at
+    // 12.3s and 10.0s and both were short scripts - the narration was 11.496s and 3.072s, and 12.3 is
+    // 11.496 plus the tail - but nothing in the record separated that from a muxer that stopped early.
+    // Checked here, before the upload, so a truncated render never becomes a row a publisher can pick up.
+    assertFilmCarriesItsNarration(
+      Number(videoTechnicalQa.media?.durationSeconds ?? 0),
+      audioDuration,
+      String(request.automation_key ?? request.id ?? "this film"),
     );
     request.content = {
       ...request.content,

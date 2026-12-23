@@ -142,13 +142,13 @@ export function AudioLibrary() {
         const Icon = group.icon;
         const items = grouped.get(group.kind) ?? [];
         return (
-          <section key={group.kind} className="rounded-3xl border border-brand-gold/15 bg-black/20 p-5">
+          <section key={group.kind} className="surface-light rounded-3xl border border-brand-gold/15 bg-paper-sunk p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <div className="flex items-center gap-2 text-brand-gold"><Icon className="h-5 w-5" /><span className="text-xs font-bold tracking-[0.18em]">{group.label}</span></div>
-                <p className="mt-2 text-sm leading-7 text-brand-cream/60">{group.description}</p>
+                <div className="flex items-center gap-2 text-[color:var(--gold-strong)]"><Icon className="h-5 w-5" /><span className="text-xs font-bold tracking-[0.18em]">{group.label}</span></div>
+                <p className="mt-2 text-sm leading-7 text-ink-soft">{group.description}</p>
               </div>
-              <span className="rounded-full border border-brand-gold/15 bg-brand-gold/5 px-3 py-1 text-[11px] text-brand-gold">{items.length} مقاطع</span>
+              <span className="rounded-full border border-brand-gold/15 bg-brand-gold/5 px-3 py-1 text-[11px] text-[color:var(--gold-strong)]">{items.length} مقاطع</span>
             </div>
 
             <div className="mt-5 grid gap-4 md:grid-cols-2">
@@ -157,18 +157,18 @@ export function AudioLibrary() {
                 const key = getSiteAudioChoiceKey(asset.id);
                 const activeChoice = selected[slot] === key;
                 return (
-                  <article key={asset.id} className={"rounded-2xl border p-4 transition " + (activeChoice ? "border-brand-gold/45 bg-brand-gold/5" : "border-brand-cream/10 bg-black/15")}>
+                  <article key={asset.id} className={"rounded-2xl border p-4 transition " + (activeChoice ? "border-brand-gold/45 bg-brand-gold/5" : "border-brand-emerald/15 bg-paper-raised")}>
                     <div className="flex items-start justify-between gap-3">
                       <div>
-                        <h3 className="font-semibold text-brand-cream">{asset.title ?? "مقطع صوتي"}</h3>
-                        <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-brand-cream/45">
+                        <h3 className="font-semibold text-ink">{asset.title ?? "مقطع صوتي"}</h3>
+                        <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-ink-faint">
                           {asset.isHuman && <span>صوت بشري</span>}
                           {asset.sourceName && <span>· {asset.sourceName}</span>}
                           {asset.attribution && <span>· {asset.attribution}</span>}
                           {asset.license && <span>· {asset.license}</span>}
                         </div>
                       </div>
-                      {asset.isPrimary && <span className="rounded-full bg-brand-gold/15 px-2 py-0.5 text-[10px] font-bold text-brand-gold">الافتراضي</span>}
+                      {asset.isPrimary && <span className="rounded-full bg-brand-gold/15 px-2 py-0.5 text-[10px] font-bold text-[color:var(--gold-strong)]">الافتراضي</span>}
                     </div>
 
                     <audio
@@ -186,7 +186,7 @@ export function AudioLibrary() {
                       })}
                     />
                     {failedAssets[asset.id] ? (
-                      <p role="alert" className="mt-2 text-xs leading-6 text-red-300">
+                      <p role="alert" className="mt-2 text-xs leading-6 text-red-800">
                         تعذر تحميل هذا التسجيل من مصدره الحالي. جرّب مصدرًا آخر أو أبلغ الإدارة عن الرابط.
                       </p>
                     ) : null}
@@ -196,12 +196,12 @@ export function AudioLibrary() {
                         type="button"
                         onClick={() => choose(asset)}
                         disabled={Boolean(failedAssets[asset.id])}
-                        className={"rounded-xl px-4 py-2 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-40 " + (activeChoice ? "bg-brand-gold text-brand-emeraldDeep" : "border border-brand-gold/30 text-brand-gold")}
+                        className={"rounded-xl px-4 py-2 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-40 " + (activeChoice ? "bg-brand-gold text-brand-emeraldDeep" : "border border-brand-gold/30 text-[color:var(--gold-strong)]")}
                       >
                         {activeChoice ? "مفعّل لهذا النوع" : "استخدام هذا الصوت"}
                       </button>
                       {asset.sourceUrl && (
-                        <a href={asset.sourceUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs text-brand-gold hover:text-brand-goldSoft">
+                        <a href={asset.sourceUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs text-[color:var(--gold-strong)] hover:text-brand-emerald">
                           المصدر <ExternalLink className="h-3.5 w-3.5" />
                         </a>
                       )}
@@ -209,12 +209,12 @@ export function AudioLibrary() {
                   </article>
                 );
               })}
-              {!items.length && <div className="rounded-2xl border border-dashed border-brand-cream/15 p-5 text-sm text-brand-cream/45 md:col-span-2">لم تُضف مقاطع لهذا النوع بعد.</div>}
+              {!items.length && <div className="rounded-2xl border border-dashed border-brand-emerald/20 p-5 text-sm text-ink-faint md:col-span-2">لم تُضف مقاطع لهذا النوع بعد.</div>}
             </div>
           </section>
         );
       })}
-      <p className="inline-flex items-center gap-2 rounded-2xl border border-brand-cream/10 bg-white/[0.02] px-4 py-3 text-xs leading-6 text-brand-cream/55">
+      <p className="inline-flex items-center gap-2 rounded-2xl border border-brand-emerald/15 bg-paper-raised px-4 py-3 text-xs leading-6 text-ink-soft">
         <Headphones className="h-4 w-4" />
         الاختيار يُحفظ على الجهاز ويُستخدم في التشغيل الأمامي. إشعارات Android تحتفظ بملف bundled احتياطي عندما لا يكون للصوت المختار نسخة محلية.
       </p>

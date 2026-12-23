@@ -93,6 +93,63 @@ export function khatmahExceptions(runs: readonly KhatmahSurahRun[]): KhatmahSura
   return runs.filter((run) => run.reason.kind !== "clears-floor");
 }
 
+/**
+ * Why this run may not become a film, or null when it may.
+ *
+ * The plan already knows which runs are exceptions - that is what `reason` is for - and until now nothing
+ * downstream read it. A run marked `no-bundled-recording` or `short-cannot-extend` was returned by the
+ * planner, and because a whole chapter has no floor at the render and the approval gate measures a quran
+ * chapter against the ceiling alone, such a run would ship at whatever length it happened to have. So the
+ * plan's own admission of failure was the one thing nobody acted on, and a 26-second run of short surahs
+ * would have published under a one-minute rule with every check green.
+ *
+ * This is the enforcement point that exists, so it lives here: a caller that turns runs into requests asks
+ * this first, and a refused run is recorded with the sentence below instead of becoming a film. It does not
+ * re-group anything - the grouping is the plan's decision, and a run that cannot reach the floor is refused
+ * as it stands rather than merged with a neighbour to make the number work.
+ *
+ * The length is re-checked here as well as read from `reason`, because a plan built with a different floor
+ * would otherwise carry a `clears-floor` label that the floor in force does not agree with.
+ */
+export function khatmahRunRefusal(
+  run: KhatmahSurahRun,
+  floorSeconds: number,
+  tailHoldSeconds = 0,
+): string | null {
+  const reach = Math.max(0, floorSeconds - Math.max(0, tailHoldSeconds));
+  if (run.reason.kind === "no-bundled-recording") {
+    return (
+      "this run has no bundled recording, so its recitation length cannot be measured and nothing can show " +
+      "that a film of it would reach the " + floorSeconds + "s floor. It is left unfilmed rather than filmed at a length nobody measured."
+    );
+  }
+  if (run.seconds + 1e-9 < reach) {
+    return (
+      "this run is " + run.seconds.toFixed(1) + "s of recitation against a " + floorSeconds + "s floor and cannot be " +
+      "extended - it reached the end of the mushaf without clearing it" +
+      (run.reason.kind === "short-cannot-extend" ? "" : " (the plan labelled it otherwise, so the floor in force is the one applied)") +
+      ". It is refused rather than published short."
+    );
+  }
+  return null;
+}
+
+/** The plan, split into the runs that may become films and the ones that may not, with the reason kept. */
+export function partitionKhatmahRuns(
+  runs: readonly KhatmahSurahRun[],
+  floorSeconds: number,
+  tailHoldSeconds = 0,
+): { filmable: KhatmahSurahRun[]; refused: { run: KhatmahSurahRun; why: string }[] } {
+  const filmable: KhatmahSurahRun[] = [];
+  const refused: { run: KhatmahSurahRun; why: string }[] = [];
+  for (const run of runs) {
+    const why = khatmahRunRefusal(run, floorSeconds, tailHoldSeconds);
+    if (why) refused.push({ run, why });
+    else filmable.push(run);
+  }
+  return { filmable, refused };
+}
+
 /** True when every run is contiguous and ascending by exactly one - the invariant the database CHECK enforces. */
 export function khatmahRunIsContiguous(run: KhatmahSurahRun): boolean {
   return run.surahs.every((surahId, index) => index === 0 || surahId === run.surahs[index - 1] + 1);

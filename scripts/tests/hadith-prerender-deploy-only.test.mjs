@@ -31,6 +31,19 @@ assert.deepEqual(setters, ["deploy-cloudflare.yml"], `only the deploy build may 
 
 // And it is on the public build, the one whose output is published as assets - not the admin build.
 const publicBuild = deploy.slice(deploy.indexOf("Build the public worker without the admin surface"));
-assert.match(publicBuild.slice(0, 1200), /HADITH_PRERENDER: "1"/, "the public build is the one that bakes the pages");
+// The flag must sit in the public build step's own env block, not merely somewhere after its
+// name: a fixed character window breaks when a comment above the flag grows past it (the REST
+// counter's env comment did exactly that on 2026-12-23). So read the block: from the step's
+// `env:` to the next step, and require the flag inside it. The admin build's env block is
+// checked too, because the flag there would bake the corpus into the wrong tree.
+const envBlockOf = (text, from) => {
+  const envAt = text.indexOf("\n        env:", from);
+  if (envAt < 0) return "";
+  const rest = text.slice(envAt);
+  const nextStep = rest.indexOf("\n      - name:");
+  return nextStep >= 0 ? rest.slice(0, nextStep) : rest;
+};
+assert.match(envBlockOf(deploy, deploy.indexOf("Build the public worker without the admin surface")), /HADITH_PRERENDER: "1"/, "the public build is the one that bakes the pages");
+assert.doesNotMatch(envBlockOf(deploy, deploy.indexOf("Build the admin worker")), /HADITH_PRERENDER: "1"/, "the admin build must not bake the corpus");
 
 console.log("hadith-prerender-deploy-only: ok (the corpus is baked by the deploy build and no other)");

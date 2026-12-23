@@ -23,7 +23,12 @@ const cronWorkflows = [
 const watched = new Set(WATCHDOG_TARGETS.map((target) => target.workflow));
 const offlineWorkflow = readFileSync(".github/workflows/refresh-offline-content.yml", "utf8");
 const offlineTriggers = offlineWorkflow.match(/^on:\n([\s\S]*?)(?=^\S)/m)?.[1]?.trim();
-assert.equal(offlineTriggers, "workflow_dispatch:", "the snapshot must remain manual until production migration lineage is verified");
+// Manual means no automatic trigger. Optional dispatch inputs (the release-baseline SHA that
+// scopes the migration-coverage check) do not change that: the workflow still runs only when a
+// person dispatches it, so assert the absence of every automatic trigger rather than an exact
+// string that breaks the moment an input is added.
+assert.match(offlineTriggers, /^workflow_dispatch:/, "the snapshot must remain manual until production migration lineage is verified");
+assert.ok(!/^\s*(schedule|push|pull_request|repository_dispatch|workflow_call):/m.test(offlineTriggers), "the snapshot must have no automatic trigger");
 assert.ok(!watched.has("refresh-offline-content.yml"), "the watchdog must not dispatch a deliberately manual offline snapshot");
 const publisherTarget = WATCHDOG_TARGETS.find((target) => target.workflow === "publish-social.yml");
 // The window was eight minutes while this watchdog also ran every five. Measured on 2026-12-13,
