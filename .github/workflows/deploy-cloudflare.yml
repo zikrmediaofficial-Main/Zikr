@@ -3318,3 +3318,161 @@ jobs:
             exit 1
           fi
           echo "The deploy job succeeded: this run shipped."
+
+  # WHAT THIS RUN COST, IN THE PLACE PEOPLE LOOK.
+  #
+  # A deploy that quietly grows from twenty minutes to forty is discovered by the person waiting for
+  # it, which is the wrong person to spend that attention on. This job reads its own run back from
+  # the API and writes one block into the run summary: the elapsed time, the ceiling, the overrun,
+  # every job's duration, the three slowest steps, and the sha the run was building, so a slow run
+  # can be tied to what it shipped without opening anything.
+  #
+  # IT SEPARATES THE WORKFLOW FROM THE RUNNER. Measured over the 22 successful deploys before
+  # 2026-12-23, the sum of the jobs equalled the run total to within 0.6 minutes at the median, but
+  # the worst runs spent 8.8 and 8.3 minutes waiting between jobs for a runner. A ceiling applied to
+  # the wall clock alone would fire on that queueing, which no change to this file can fix, so the
+  # verdict is reported twice: once for the wall clock and once for the jobs. A run that is over
+  # only because it queued says so in those words.
+  #
+  # It never fails the run. A slow deploy is not a broken one, and a red budget would teach people
+  # that red here does not mean something is wrong. If the API cannot be read it says so and stops.
+  #
+  # The ceiling is a repository variable so it can be tightened as the number falls, without a pull
+  # request: set DEPLOY_BUDGET_MINUTES, and the constant below is what applies while it is unset.
+  #
+  # It also reports whether the scheduled contrast sweep is still running, because since the sweep
+  # left this workflow that schedule is the only public contrast net a deploy has, and a monitor
+  # nobody checks on is the failure mode the whole change is meant to avoid.
+  budget:
+    name: Deploy budget
+    needs: [freshness, gate, deploy]
+    if: always() && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: What this run cost
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CEILING_MINUTES: ${{ vars.DEPLOY_BUDGET_MINUTES || '20' }}
+          SWEEP_MAX_AGE_HOURS: "8"
+          SHA: ${{ github.sha }}
+        run: |
+          set -uo pipefail
+          # Every path in this step ends with exit 0. A budget that can fail a deploy would be a
+          # second thing to debug on a bad night, and the point of it is to be read, not to gate.
+          # `set -u` plus an unset variable would be exactly that failure, so every variable this
+          # step reads has a default here rather than relying on the job's env block staying intact.
+          SHA="${SHA:-${GITHUB_SHA:-unknown}}"
+          CEILING_MINUTES="${CEILING_MINUTES:-20}"
+          SWEEP_MAX_AGE_HOURS="${SWEEP_MAX_AGE_HOURS:-8}"
+          GITHUB_REPOSITORY="${GITHUB_REPOSITORY:-}"
+          GITHUB_RUN_ID="${GITHUB_RUN_ID:-}"
+          report() { printf '%s\n' "$1"; }
+
+          started=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" --jq '.run_started_at' 2>/dev/null || true)
+          if [ -z "$started" ]; then
+            report "::notice::Deploy budget: this run's start time could not be read, so no budget was computed."
+            exit 0
+          fi
+
+          if ! gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/jobs?per_page=100" > /tmp/budget-jobs.json 2>/dev/null; then
+            echo '{"jobs":[]}' > /tmp/budget-jobs.json
+          fi
+
+          elapsed=$(node -e 'console.log(Math.round(((Date.now() - Date.parse(process.argv[1])) / 60000) * 10) / 10)' "$started")
+          case "$elapsed" in
+            ''|*[!0-9.]*)
+              report "::notice::Deploy budget: the start time read back as '${started}', which is not a time, so no budget was computed."
+              exit 0
+              ;;
+          esac
+
+          node -e '
+            const fs = require("node:fs");
+            const jobs = (JSON.parse(fs.readFileSync("/tmp/budget-jobs.json", "utf8")).jobs ?? [])
+              .filter((job) => job.started_at)
+              .map((job) => ({
+                name: job.name,
+                minutes: Math.round((((job.completed_at ? Date.parse(job.completed_at) : Date.now()) - Date.parse(job.started_at)) / 60000) * 10) / 10,
+                steps: (job.steps ?? []).filter((step) => step.started_at && step.completed_at).map((step) => ({
+                  name: step.name,
+                  seconds: Math.round((Date.parse(step.completed_at) - Date.parse(step.started_at)) / 1000),
+                })),
+              }))
+              .sort((a, b) => b.minutes - a.minutes);
+            const slowest = jobs.flatMap((job) => job.steps.map((step) => ({ job: job.name, ...step })))
+              .sort((a, b) => b.seconds - a.seconds)
+              .slice(0, 3);
+            const elapsed = Number(process.argv[1]);
+            const ceiling = Number(process.argv[2]);
+            const worked = Math.round(jobs.reduce((total, job) => total + job.minutes, 0) * 10) / 10;
+            const queueing = Math.round((elapsed - worked) * 10) / 10;
+            const overWall = Math.round((elapsed - ceiling) * 10) / 10;
+            const overWorked = Math.round((worked - ceiling) * 10) / 10;
+            const lines = [
+              "### Deploy budget",
+              "",
+              `- ${elapsed.toFixed(1)} min start to finish on \`${process.argv[3].slice(0, 8)}\`, against a ${ceiling.toFixed(1)} min ceiling`,
+              `- ${worked.toFixed(1)} min inside the jobs themselves, and ${queueing.toFixed(1)} min queueing between them`,
+              overWorked > 0
+                ? `- **the jobs are over by ${overWorked.toFixed(1)} min**`
+                : overWall > 0
+                  ? `- over the ceiling by ${overWall.toFixed(1)} min, all of it queueing: the work is inside`
+                  : `- ${Math.abs(overWall).toFixed(1)} min inside the ceiling`,
+              "",
+              "| job | minutes |",
+              "| --- | --- |",
+              ...jobs.map((job) => `| ${job.name} | ${job.minutes.toFixed(1)} |`),
+              "",
+              "Slowest steps:",
+              "",
+              ...slowest.map((step) => `- ${step.seconds} s ${step.name} (${step.job})`),
+              "",
+            ];
+            if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
+            process.stdout.write(lines.join("\n"));
+            for (const [key, value] of Object.entries({
+              ELAPSED: elapsed.toFixed(1),
+              WORKED: worked.toFixed(1),
+              QUEUEING: queueing.toFixed(1),
+              OVERWALL: overWall > 0 ? "1" : "0",
+              OVERWORKED: overWorked > 0 ? "1" : "0",
+              OVERWALLBY: Math.max(overWall, 0).toFixed(1),
+              OVERWORKEDBY: Math.max(overWorked, 0).toFixed(1),
+            })) process.stdout.write(`MARK:${key}=${value}\n`);
+          ' "$elapsed" "$CEILING_MINUTES" "$SHA" > /tmp/budget-report.txt 2>/dev/null || true
+
+          mark() { sed -n "s/^MARK:${1}=//p" /tmp/budget-report.txt | head -1; }
+          if [ "$(mark OVERWORKED)" = "1" ]; then
+            echo "::warning::DEPLOY BUDGET: ${elapsed} min on ${SHA:0:8}, and the jobs themselves are $(mark WORKED) min, over the ${CEILING_MINUTES} min ceiling by $(mark OVERWORKEDBY) min. The run summary names the job and the steps that grew."
+          elif [ "$(mark OVERWALL)" = "1" ]; then
+            echo "::warning::DEPLOY BUDGET: ${elapsed} min on ${SHA:0:8}, over the ${CEILING_MINUTES} min ceiling by $(mark OVERWALLBY) min, and none of it is this workflow: the jobs took $(mark WORKED) min and $(mark QUEUEING) min was spent queueing between them."
+          else
+            echo "::notice::Deploy budget: ${elapsed} min on ${SHA:0:8} (jobs $(mark WORKED) min), inside the ${CEILING_MINUTES} min ceiling."
+          fi
+
+          # The scheduled sweep is the deploy's public contrast net now. A schedule that stopped
+          # firing would leave the deploy looking gated when nothing is measuring, so the deploy
+          # says so in its own summary.
+          newest=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/deployed-contrast-schedule.yml/runs?per_page=1" \
+            --jq '.workflow_runs[0].created_at // empty' 2>/dev/null || true)
+          if [ -z "$newest" ]; then
+            echo "::warning::The scheduled contrast sweep has no runs at all, so no public page has been measured against the reference since the deploy stopped doing it. Check .github/workflows/deployed-contrast-schedule.yml."
+            exit 0
+          fi
+          age_hours=$(node -e 'console.log(Math.round(((Date.now() - Date.parse(process.argv[1])) / 3600000) * 10) / 10)' "$newest")
+          case "$age_hours" in
+            ''|*[!0-9.]*)
+              echo "::notice::The scheduled contrast sweep's newest run time could not be read, so its age was not checked."
+              exit 0
+              ;;
+          esac
+          if node -e 'process.exit(Number(process.argv[1]) > Number(process.argv[2]) ? 0 : 1)' "$age_hours" "$SWEEP_MAX_AGE_HOURS"; then
+            echo "::warning::The newest scheduled contrast sweep is ${age_hours}h old (limit ${SWEEP_MAX_AGE_HOURS}h), so public contrast has not been measured recently."
+          else
+            echo "The newest scheduled contrast sweep is ${age_hours}h old."
+          fi
+          exit 0
