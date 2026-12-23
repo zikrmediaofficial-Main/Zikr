@@ -43,6 +43,7 @@ assert.doesNotMatch(health, /- cron: "3,18,33,48/, "the quarter-hour cadence bel
 // Neither workflow may lose the manual door the dispatch uses, and the publisher stays inert.
 assert.match(publisher, /workflow_dispatch:/, "the publisher must stay dispatchable");
 assert.match(health, /workflow_dispatch:/, "the health check must stay dispatchable");
-assert.match(publisher, /vars\.VIDEO_PUBLISH_SCHEDULER_ENABLED == 'true'/, "the publishing switch stays the gate");
+assert.match(publisher, /VIDEO_PUBLISH_SCHEDULER_ENABLED: \$\{\{ vars\.VIDEO_PUBLISH_SCHEDULER_ENABLED \}\}/, "the publishing switch is read from the repository variables");
+assert.match(publisher, /if \[\[ "\$\{VIDEO_PUBLISH_SCHEDULER_ENABLED:-\}" != "true" \]\]/, "the publishing switch stays the gate");
 
 console.log("worker-cron-dispatch: ok (the trigger owns both cadences, GitHub keeps an hourly fallback)");
