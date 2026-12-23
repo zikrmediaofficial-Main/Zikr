@@ -357,6 +357,7 @@ const resourceSnapshot = readFileSync(".github/workflows/resource-usage-daily.ym
 assert.match(resourceSnapshot, /^  pull-requests: write$/m);
 assert.match(resourceSnapshot, /GH_TOKEN: \$\{\{ github\.token \}\}/);
 assert.match(resourceSnapshot, /git push origin "HEAD:refs\/heads\/\$branch"/);
+assert.match(resourceSnapshot, /- name: Propose the snapshot through a pull request\\n        if: success\\(\\)/);
 assert.match(resourceSnapshot, /gh pr create --repo/);
 assert.doesNotMatch(resourceSnapshot, /^          git push\s*$/m, "provider usage snapshots must not push directly to main");
 
