@@ -279,7 +279,7 @@ const androidAssetPublisher = readFileSync(".github/workflows/publish-android-re
 assert.match(androidAssetPublisher, /^    environment: production$/m);
 
 const releaseFinalization = readFileSync(".github/workflows/release-finalization.yml", "utf8");
-assert.match(releaseFinalization, /^    if: github\.ref == ['"]refs\/heads\/main['"]$/m);
+assert.match(releaseFinalization, /if: github\.ref == ['"]refs\/heads\/main['"] && github\.event_name == ['"]workflow_dispatch['"] && inputs\.confirmation == ['"]RELEASE['"]/);
 const verifyStart = releaseFinalization.split("\n").findIndex((line) => line === "  verify:");
 const verifyEnd = releaseFinalization.split("\n").findIndex((line, index) => index > verifyStart && /^  [A-Za-z0-9_-]+:\s*$/.test(line));
 const verifyBlock = releaseFinalization.split("\n").slice(verifyStart, verifyEnd < 0 ? undefined : verifyEnd).join("\n");
