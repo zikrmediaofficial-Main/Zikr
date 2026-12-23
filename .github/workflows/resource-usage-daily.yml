@@ -19,6 +19,8 @@ concurrency:
 
 jobs:
   measure:
+    if: github.ref == 'refs/heads/main'
+    environment: production
     name: "measure provider usage"
     runs-on: ubuntu-latest
     timeout-minutes: 15
