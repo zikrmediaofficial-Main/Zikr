@@ -5,7 +5,7 @@ import path from "node:path";
 import { stripComments } from "./lib/source-code.mjs";
 
 const root = process.cwd();
-const production = "https://zikrmediaofficial.vercel.app";
+const production = "https://zikrmediaofficial.dpdns.org";
 const nativeCallback = "com.zikr.app://auth/callback";
 const localWildcard = "http://localhost:3000/**";
 const loopbackIPv4 = "http://127.0.0.1:3000/**";
