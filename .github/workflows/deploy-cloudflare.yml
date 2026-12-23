@@ -2869,7 +2869,7 @@ jobs:
         # killed", and on 2026-12-19 the second one rolled back a build whose 21 measured pages
         # were all clean. Only a measured regression rolls back now; a killed or unmeasured sweep
         # fails the run under its own name and leaves production alone.
-        if: ${{ !cancelled() && (steps.worker_answers.outcome == 'failure' || (steps.deploy_admin.outcome == 'success' && (steps.guard.outcome == 'failure' || steps.contrast.outputs.verdict == 'fail' || steps.admin_contrast.outputs.verdict == 'fail'))) }}
+        if: ${{ !cancelled() && steps.deploy.outcome == 'success' && (steps.worker_answers.outcome == 'failure' || steps.deploy_admin.outcome != 'success' || steps.guard.outcome == 'failure' || steps.contrast.outputs.verdict == 'fail' || steps.admin_contrast.outputs.verdict == 'fail') }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
