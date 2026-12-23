@@ -29,7 +29,12 @@ permissions:
 
 concurrency:
   group: zikr-branch-push-lint-${{ github.ref }}
-  cancel-in-progress: false
+  # 2026-12-21 - a second push to the same branch queued a second full suite instead of replacing
+  # the first. On a plan with 20 concurrent jobs and 294 runs in an hour, superseded suites are the
+  # difference between a queue that drains and one that does not. Nothing downstream reads this
+  # run's result: the required checks are the Quality Gate and the config guard, and both are on
+  # the pull request. A branch push that has been superseded is a run nobody will look at.
+  cancel-in-progress: true
 
 jobs:
   verify-push:
