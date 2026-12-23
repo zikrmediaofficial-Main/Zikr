@@ -60,6 +60,21 @@ jobs:
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
+      # A manual dispatch carries no deploy-versions artifact, so `record` and `pin` are skipped,
+      # the burst never runs, and this job used to end green having loaded no route at all. A run
+      # that cannot measure must not look like a pass: it says UNMEASURED and it fails.
+      - name: A dispatch that cannot pin a deploy has measured nothing
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          set -euo pipefail
+          echo "::error::UNMEASURED - this run was dispatched by hand, so it carries no deploy-versions artifact to pin, and the burst step was skipped. No route was loaded and nothing about the site is known. Trigger this workflow from a completed deploy-cloudflare run instead."
+          {
+            echo "### Post-deploy load check: **unmeasured**"
+            echo ""
+            echo "Dispatched by hand: no deploy-versions artifact, so no route was loaded. This run is not a pass."
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 1
+
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
       - name: Install dependencies

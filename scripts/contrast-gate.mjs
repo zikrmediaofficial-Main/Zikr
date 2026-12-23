@@ -110,6 +110,9 @@ const ratiosByPath =
   );
 const sectionsByPath = prod.sections ?? {};
 const regressions = [];
+// Axe-only findings that got worse than the reference. Merged into regressions after the loop so
+// a page already failing on its measured count is not named twice.
+const axeOnlyCounted = [];
 const unmeasured = [];
 const countOnly = [];
 // A baseline that measured a page thinly, or measured a small fraction of what the preview
@@ -126,6 +129,30 @@ for (const page of preview.pages) {
   const beforeBelow = before ? before.below : 0;
   const beforeElements = before ? before.elements : 0;
   const beforeAxe = axeByPath[page.path];
+  // An axe-only finding is a measurement that happened. It may be counted or it may be
+  // explained, but it may not be dropped. On 2026-12-23 the deployed sweep recorded six nodes
+  // below the floor on /sections, the page's own line said "0 below by both methods", and this
+  // gate said nothing: the description text of the error card, cream on a white card at
+  // 1.06:1, was measured and then lost. Counting it when axe got worse than the reference, and
+  // naming it when it did not, is the smallest rule that cannot drop one.
+  if (typeof page.axeBelow === "number" && page.axeBelow > page.below) {
+    const axeWorseThanReference = typeof beforeAxe === "number" ? page.axeBelow > beforeAxe : null;
+    if (axeWorseThanReference === true) {
+      axeOnlyCounted.push({
+        ...page,
+        beforeBelow,
+        reason: `axe reports ${page.axeBelow} node(s) below the floor, up from ${beforeAxe} in the reference, while the two pixel methods agree on ${page.below}`,
+      });
+    } else {
+      console.log(
+        `  axe-only ${page.path}: axe reports ${page.axeBelow} node(s) below the floor and the two methods agree on ${page.below}; ` +
+          (axeWorseThanReference === null
+            ? "the reference carries no axe count for this page, so this cannot be counted as a regression"
+            : `the reference reported ${beforeAxe}, so this is not a new finding`) +
+          " - reported, not dropped",
+      );
+    }
+  }
   // Measured less of this page than the reference did. Checked before the below-floor rules
   // because it answers a different question: not "is this text legible" but "is this the page".
   if (!widthMismatch && beforeElements >= 5 && typeof page.elements === "number") {
@@ -305,6 +332,10 @@ for (const page of preview.pages) {
       `  review ${page.path}: pixels ${beforeBelow} -> ${page.below} but axe ${beforeAxe} -> ${page.axeBelow}; reported for a human look, not failed`,
     );
   }
+}
+
+for (const entry of axeOnlyCounted) {
+  if (!regressions.some((existing) => existing.path === entry.path)) regressions.push(entry);
 }
 
 const widened = rows.filter((row) => row.afterBelow > row.beforeBelow);
