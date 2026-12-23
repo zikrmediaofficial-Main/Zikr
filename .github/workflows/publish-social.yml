@@ -70,16 +70,30 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           UPSTREAM_NAME: ${{ github.event.workflow_run.name }}
+          UPSTREAM_PATH: ${{ github.event.workflow_run.path }}
+          UPSTREAM_SHA: ${{ github.event.workflow_run.head_sha }}
           UPSTREAM_REPOSITORY: ${{ github.event.workflow_run.head_repository.full_name }}
           UPSTREAM_RUN_ID: ${{ github.event.workflow_run.id }}
           UPSTREAM_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
         run: |
           set -euo pipefail
-          case "$GITHUB_EVENT_NAME:$UPSTREAM_NAME" in
-            'workflow_dispatch:'|'workflow_run:ZIKR Internal Site Content Generator'|'workflow_run:ZIKR Finalization Controlled Release')
+          # Identify the upstream workflow by its file, not by the run's name.
+          #
+          # `github.event.workflow_run.name` is the run's display name, not the workflow's. A run-name
+          # template was added to generate-ai-video.yml (#1960, merged 2026-12-23T07:41Z), so the payload
+          # now says "cron-worker - ZIKR Autonomous AI Video Worker" and this case stopped matching the
+          # handoff it exists to accept. Measured: video worker run 51296508690 completed
+          # 2026-12-23T09:22:45Z, publisher run 51296972818 was created 2026-12-23T09:22:47Z off it, and
+          # declined it as an unknown trigger. The paths below are the same three workflows the
+          # `workflows:` filter above names, so this identifies them correctly and admits nothing new.
+          case "$GITHUB_EVENT_NAME:$UPSTREAM_PATH" in
+            'workflow_dispatch:')
               echo 'allowed=true' >> "$GITHUB_OUTPUT"
               ;;
-            'workflow_run:ZIKR Autonomous AI Video Worker')
+            'workflow_run:.github/workflows/generate-written-content.yml'|'workflow_run:.github/workflows/release-finalization.yml')
+              echo 'allowed=true' >> "$GITHUB_OUTPUT"
+              ;;
+            'workflow_run:.github/workflows/generate-ai-video.yml')
               if [[ "$UPSTREAM_REPOSITORY" != "$GITHUB_REPOSITORY" || ! "$UPSTREAM_RUN_ID" =~ ^[1-9][0-9]*$ || ! "$UPSTREAM_RUN_ATTEMPT" =~ ^[1-9][0-9]*$ ]]; then
                 echo '::error::The video handoff has no exact run attempt in this repository.'
                 exit 1
@@ -88,8 +102,16 @@ jobs:
                 | node scripts/ci/check-video-generation-receipt.mjs >> "$GITHUB_OUTPUT"
               ;;
             *)
-              echo '::error::Unknown publishing trigger; the queue was not started.'
-              exit 1
+              # A trigger this workflow does not act on is a non-event, not a failure.
+              #
+              # It used to exit 1, which made a run that did nothing indistinguishable from a run that
+              # broke, and the same input produced two different results: #2743 was skipped at
+              # 2026-12-23T08:22:13Z and #2748 failed at 2026-12-23T09:22:47Z. The refusal itself is
+              # right; only the colour was wrong. It now says what woke it, so a green run shows what it
+              # ignored instead of leaving the next reader to assume nothing happened.
+              echo "::notice::Declined a publishing trigger that is not a video handoff: upstream ${UPSTREAM_NAME:-none} (${UPSTREAM_PATH:-unknown path}) at ${UPSTREAM_SHA:-unknown sha}, event ${GITHUB_EVENT_NAME}. The queue was not started."
+              echo 'allowed=false' >> "$GITHUB_OUTPUT"
+              exit 0
               ;;
           esac
 
