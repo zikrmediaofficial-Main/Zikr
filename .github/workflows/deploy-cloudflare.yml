@@ -711,15 +711,6 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Keep the REST report
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: build-rest-report
-          path: ${{ runner.temp }}/zikr-build-rest.jsonl
-          retention-days: 30
-          if-no-files-found: warn
-
       - name: Add the admin build's client assets to the public build
         run: |
           before=$(find .open-next/assets/_next -type f | wc -l)
