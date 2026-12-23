@@ -233,10 +233,25 @@ jobs:
           # The endpoint runs arbitrary SQL and does not touch the ledger, so the row is written
           # here. A statement that ran without a row is how 20261218160000 came to be applied twice
           # and recorded never.
+          # The insert is checked here rather than left to the read-back step below, which does assert
+          # the row and would fail the job. Two reasons. This step's own last word was a success line
+          # whatever happened, so a refused connection, a 4xx or an error body printed and the failure
+          # was attributed to a later step. And the read-back proves the row by grepping the version
+          # out of a body, which is weaker than the insert's own status. Success is a 2xx whose body
+          # is JSON: an array, or an object carrying no "message"/"error". An empty array is success,
+          # because `on conflict (version) do nothing returning ...` returns nothing for a version
+          # already recorded - emptiness cannot be the failure signal, and the conflict clause is why.
           ledger=$(jq -n --arg q "insert into supabase_migrations.schema_migrations (version, name) values ('$version', '$name') on conflict (version) do nothing returning version, name" '{query:$q}' \
-            | curl -s --max-time 60 -X POST -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H 'Content-Type: application/json' \
+            | curl -s --max-time 60 -w '\n%{http_code}' -X POST -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H 'Content-Type: application/json' \
               "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" --data-binary @-)
-          echo "ledger row for $version: $ledger"
+          ledger_status=$(printf '%s\n' "$ledger" | tail -n 1)
+          ledger_body=$(printf '%s\n' "$ledger" | sed '$d')
+          if ! printf '%s' "$ledger_status" | grep -qE '^2[0-9][0-9]$' \
+            || ! printf '%s' "$ledger_body" | jq -e 'if type == "array" then true elif type == "object" then ((has("message") or has("error")) | not) else false end' >/dev/null 2>&1; then
+            echo "FAILED: the ledger row for $version was not recorded (HTTP $ledger_status): $ledger_body"
+            exit 1
+          fi
+          echo "ledger row for $version: $ledger_body"
 
       - name: Read the objects back out of the catalog and print their definitions
         if: ${{ inputs.dry_run == false }}
