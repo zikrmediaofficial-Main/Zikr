@@ -39,12 +39,51 @@ assert.equal(recent.kind, "healthy");
 const quietButClean = evaluateStall({ ...base, queued: [plain("a", 2)], lastPublishedAt: now - 7 * hour });
 assert.equal(quietButClean.stalled, false);
 
-// A row past due is still the publisher's fault, and outranks the deferral reading.
+// A quota-deferred row can keep its original scheduled_at after the publisher has moved it.
+// If the channel published after that slot, this is not a stuck publisher and must not be alarmed.
+const quotaDeferredLate = evaluateStall({
+  ...base,
+  queued: [{
+    id: "youtube-quota",
+    scheduled_at: new Date(now - 3 * hour).toISOString(),
+    metadata: {
+      deferredAt: new Date(now - 2 * hour).toISOString(),
+      deferredReason: "deferred by youtube-quota-cap: 5 uploads per quota day; deferred to the next day deliberately",
+      deferredPlatforms: ["youtube"],
+    },
+  }],
+  lastPublishedAt: now - 59 * 60_000,
+  lastSlotAt: now - 61 * 60_000,
+});
+assert.equal(quotaDeferredLate.lateRows.length, 0);
+assert.equal(quotaDeferredLate.kind, "healthy", "a covered slot plus a recent publish must not read as publisher_stuck");
+
+// The same explicit deferral remains visible when an actual slot passes after the last publish.
+const deferredAcrossSlot = evaluateStall({
+  ...base,
+  queued: [{
+    id: "youtube-quota",
+    scheduled_at: new Date(now - 3 * hour).toISOString(),
+    metadata: {
+      deferredAt: new Date(now - 2 * hour).toISOString(),
+      deferredReason: "deferred by youtube-quota-cap",
+      deferredPlatforms: ["youtube"],
+    },
+  }],
+  lastPublishedAt: now - 2 * hour,
+  lastSlotAt: now - 61 * 60_000,
+});
+assert.equal(deferredAcrossSlot.lateRows.length, 0);
+assert.equal(deferredAcrossSlot.stalled, true);
+assert.equal(deferredAcrossSlot.kind, "publisher_declining", "a deferral that misses a real slot stays alarming");
+
+// A genuinely overdue, non-deferred row is still a publisher hang.
 const stuck = evaluateStall({
   ...base,
-  queued: [{ ...deferred("a", 2), scheduled_at: new Date(now - 2 * hour).toISOString() }],
+  queued: [plain("a", -2)],
   lastPublishedAt: now - 7 * hour,
 });
+assert.equal(stuck.lateRows.length, 1);
 assert.equal(stuck.kind, "publisher_stuck");
 
 // The window is the deferral slide's own length, not a number chosen for the guard.
