@@ -210,7 +210,15 @@ jobs:
             # the endpoint answered "42601: unterminated dollar-quoted string at or near
             # "$function$..."". The refusal that used to stand above this line only looked for
             # `$$`, so a tagged body walked straight past it into the splitter.
-            node scripts/split-sql-statements.mjs "$MIGRATION" /tmp/migration-statements
+            # The splitter exits non-zero on a file it will not split - an unterminated dollar
+            # quote, an unterminated string, an unterminated comment - and this step runs under
+            # `set -uo pipefail`, not -e. Without the guard below, a refused file is skipped by the
+            # loop (an empty directory leaves the glob literal, grep fails, the chunk is "comment
+            # only", continue) and the ledger row at the end of the step records the version as
+            # applied with nothing applied. The read-back would then go red, so the run is honest;
+            # the ledger is not.
+            node scripts/split-sql-statements.mjs "$MIGRATION" /tmp/migration-statements \
+              || { echo "FAILED: $MIGRATION could not be split into statements; nothing was applied and nothing will be recorded"; exit 1; }
             for stmt in /tmp/migration-statements/*.sql; do
               # A leading comment block ends up in the first chunk; a chunk with no statement in it
               # is not a statement and must not be sent.
