@@ -49,6 +49,7 @@ const socialOperationsDoc = read("docs/admin/SOCIAL_PUBLISHING_OPERATIONS.md");
 const writtenWorker = read("scripts/jobs/written-content-automation.ts");
 const writtenPostService = read("src/features/social/services/written-content.ts");
 const videoCatalog = read("src/features/videos/services/videos.ts");
+const listingAvailability = read("src/features/videos/services/video-listing-availability.ts");
 const facebookPublicPosts = read("src/features/social/services/facebook-public-posts.ts");
 const sitePublisher = read("scripts/jobs/content-publishing.ts");
 
@@ -608,7 +609,9 @@ if (!writtenWorker.includes('"articles"') ||
        writtenPostService.includes("WRITTEN_POST_TARGET_PLATFORM")))) {
   failures.push("written-content factory must preserve the internal article queue and idempotently enqueue a Facebook-only text post");
 }
-if (!videoCatalog.includes("metadata.generatedVideoUrl") ||
+if (!listingAvailability.includes("metadata.generatedVideoUrl") ||
+    !videoCatalog.includes("siteProducedWindow") ||
+    !videoCatalog.includes(".filter(isSiteProducedFilm)") ||
     !videoCatalog.includes("isPubliclyRenderableVideo") ||
     !sitePublisher.includes('"videos"')) {
   failures.push("generated media must remain visible in the internal video catalog and site publication queue");
