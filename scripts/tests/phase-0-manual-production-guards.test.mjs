@@ -301,4 +301,26 @@ assert.match(libraryClipUpload, /^    environment: production$/m);
 const verseReflections = readFileSync(".github/workflows/verse-reflections.yml", "utf8");
 assert.match(verseReflections, /inputs\.dry_run == ['"]true['"] \|\| inputs\.confirmation == ['"]WRITE_VERSE_REFLECTIONS['"]/);
 
+
+const startupLab = readFileSync(".github/workflows/startup-lab.yml", "utf8");
+assert.match(startupLab, /^  workflow_dispatch:/m);
+assert.doesNotMatch(startupLab, /^  push:/m, "Cloudflare startup version upload must never run on a side-branch push");
+assert.match(startupLab, /UPLOAD_INACTIVE_STARTUP_VERSIONS/);
+assert.match(startupLab, /^    if: github\.ref == ['"]refs\/heads\/main['"] && inputs\.confirmation == ['"]UPLOAD_INACTIVE_STARTUP_VERSIONS['"]$/m);
+assert.match(startupLab, /^    environment: production$/m);
+
+for (const [workflow, job] of [
+  [".github/workflows/static-freshness-nightly.yml", "freshness"],
+  [".github/workflows/videos-refusal-probe-throwaway.yml", "probe"],
+  [".github/workflows/deploy-serving-version.yml", "serving"],
+]) {
+  const source = readFileSync(workflow, "utf8");
+  const lines = source.split("\n");
+  const start = lines.findIndex((line) => line === "  " + job + ":");
+  const end = lines.findIndex((line, index) => index > start && /^  [A-Za-z0-9_-]+:\s*$/.test(line));
+  const jobBlock = lines.slice(start, end < 0 ? lines.length : end).join("\n");
+  assert.match(jobBlock, /^    if: github\.ref == ['"]refs\/heads\/main['"]$/m);
+  assert.match(jobBlock, /^    environment: production$/m);
+}
+
 console.log("manual production controls: " + cases.length + " production workflow gates; Android release paths gated; promo manifest changes use PRs; arbitrary SQL input removed; asset secret scan wired");
