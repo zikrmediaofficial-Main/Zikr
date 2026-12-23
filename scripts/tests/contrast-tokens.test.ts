@@ -87,12 +87,19 @@ assert.ok(
   "a dark panel inside the reading area must set --surface-ink back to cream, or its muted text turns into dark ink on a dark fill",
 );
 
-// The mechanism behind the invisible buttons: the cream-to-ink override reaching
-// text that sits on a dark fill.
+// The mechanism behind the invisible button, found on /en/hadith on 2026-12-20:
+// `bg-brand-emerald` generates no CSS rule at all, so a variant that relied on it painted
+// cream on the page's near-white paper (measured 1.06:1). The fill and the text are
+// written literally now, and `on-dark` is gone: it asks for cream text without owning a
+// surface, which is the second half of the same failure.
 assert.match(
   button,
-  /secondary:\s*\n?\s*"[^"]*on-dark[^"]*bg-brand-emerald[^"]*text-brand-cream/,
-  "the secondary button fills with deep green, so it must carry `on-dark`: without it the page-wide cream-to-ink override paints its label ink on deep green (1.68:1)",
+  /secondary:\s*\n?\s*"[^"]*bg-\[#0E4B45\][^"]*text-\[#F6F0E5\]/,
+  "the secondary button must declare its own deep-green fill and cream text literally: `bg-brand-emerald` generates no rule, so relying on it paints the label on whatever surface it sits on",
+);
+assert.ok(
+  !/secondary:\s*\n?\s*"[^"]*on-dark/.test(button),
+  "the secondary button must not carry `on-dark`: it asks for cream text without owning a surface, which is how the label ended up cream on paper",
 );
 assert.match(
   button,
@@ -132,5 +139,5 @@ for (const [surfaceName, surface] of Object.entries({ paper: surfaces.paper, sun
 }
 
 console.log(
-  `Contrast gate passed: ${bodyTextTokens.length} body tokens x ${Object.keys(surfaces).length} surfaces at or above 4.5:1, gold type at or above 4.5:1, surface-aware muted text, on-dark secondary button.`,
+  `Contrast gate passed: ${bodyTextTokens.length} body tokens x ${Object.keys(surfaces).length} surfaces at or above 4.5:1, gold type at or above 4.5:1, surface-aware muted text, a secondary button that declares its own fill.`,
 );
