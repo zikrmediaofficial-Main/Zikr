@@ -256,6 +256,10 @@ jobs:
         run: pnpm exec tsx scripts/tests/video-worker-health.test.ts
         timeout-minutes: 3
 
+      - name: Production workflow main-ref guard regression tests
+        run: node scripts/tests/production-main-ref-guards.test.mjs
+        timeout-minutes: 3
+
       - name: Verify Kids result trigger against PostgreSQL 17
         shell: bash
         run: pnpm kids:db-trigger:check

@@ -27,6 +27,11 @@ on:
         required: false
         default: false
         type: boolean
+      confirmation:
+        description: "When apply=true, enter exactly ENQUEUE_APPROVED_VIDEO <count> zqtssvlvmkzeeyqghqfk, e.g. ENQUEUE_APPROVED_VIDEO 3 zqtssvlvmkzeeyqghqfk."
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -37,6 +42,7 @@ concurrency:
 
 jobs:
   enqueue:
+    if: github.ref == 'refs/heads/main' && (inputs.apply != true || inputs.confirmation != '')
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 15
@@ -59,6 +65,28 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --prod=false
 
+      - name: Validate exact write authorization before production credentials
+        if: inputs.apply == true
+        shell: bash
+        env:
+          IDS: ${{ inputs.ids }}
+          CONFIRMATION: ${{ inputs.confirmation }}
+          PROJECT_REF: zqtssvlvmkzeeyqghqfk
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          const ids = String(process.env.IDS ?? "").split(",").map((value) => value.trim()).filter(Boolean);
+          if (ids.length === 0) throw new Error("At least one request id is required.");
+          if (ids.some((id) => !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id))) {
+            throw new Error("Every request id must be a UUID.");
+          }
+          if (new Set(ids).size !== ids.length) throw new Error("Duplicate request ids are not allowed.");
+          const expected = "ENQUEUE_APPROVED_VIDEO " + ids.length + " " + process.env.PROJECT_REF;
+          if (process.env.CONFIRMATION !== expected) {
+            throw new Error("Production queue write refused. Type exactly: " + expected);
+          }
+          console.log("Exact confirmation accepted for " + ids.length + " request id(s) in project " + process.env.PROJECT_REF + ".");
+          NODE
       # The enqueue runs the caption glyph gate, which reads a frame from the rendered file. Without
       # ffmpeg on PATH that gate cannot run, and it refuses rather than queueing unverified - which is
       # the right behaviour and is why this step is here.
