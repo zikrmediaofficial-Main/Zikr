@@ -17,6 +17,16 @@
 -- a prefix is a guess and a guessed id matches nothing while looking authoritative. The block at the
 -- end fails the migration if the count is not ten, so a prefix that stops matching is loud instead of
 -- silently marking nine rows and calling it done.
+--
+-- migration: requires-row
+--
+-- This file asserts on data: the DO block below refuses the whole migration unless all ten
+-- catalogue-backfilled episodes are present to mark. Those rows were seeded into the live
+-- database, not by a migration, so a replay against an empty database cannot pass it - and
+-- should not: the refusal is the point. scripts/validate-migrations.mjs reads this marker,
+-- skips the replay, and still checks the version, the filename and the rollback.
+--
+-- Rollback: supabase/rollbacks/20261222093000_studio_episode_origin.rollback.sql
 
 ALTER TABLE public.studio_episodes
   ADD COLUMN IF NOT EXISTS origin text NOT NULL DEFAULT 'studio';
