@@ -30,4 +30,15 @@ for (const { workflow, job, reason } of cases) {
   );
 }
 
+
+const repair = readFileSync(".github/workflows/repair-recitation-declarations.yml", "utf8");
+assert.match(repair, /inputs\.apply != true \|\| inputs\.confirmation == ['"]REPAIR_RECITATION_DECLARATIONS['"]/);
+
+const privacy = readFileSync(".github/workflows/youtube-video-privacy.yml", "utf8");
+assert.match(privacy, /SET_YOUTUBE_PRIVATE/);
+assert.match(privacy, /SET_YOUTUBE_UNLISTED/);
+assert.match(privacy, /Validate explicit privacy mutation confirmation/);
+assert.match(privacy, /inputs\.set_private == 'yes' && inputs\.confirmation == 'SET_YOUTUBE_PRIVATE'/);
+assert.match(privacy, /inputs\.set_unlisted == 'yes' && inputs\.confirmation == 'SET_YOUTUBE_UNLISTED'/);
+
 console.log(`production main-ref guards: ${cases.length} protected production jobs`);
