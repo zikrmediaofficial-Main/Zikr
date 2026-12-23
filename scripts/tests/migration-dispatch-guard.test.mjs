@@ -44,7 +44,7 @@ const listedFiles = (source) =>
 for (const workflow of dispatchers) {
   assert.match(
     workflow.source,
-    /^    if: github\\.ref == ['"]refs\\/heads\\/main['"]$/m,
+    /^    if: github\.ref == ['"]refs\/heads\/main['"]$/m,
     `${workflow.name}: the migration job must run only from refs/heads/main`,
   );
   assert.match(
