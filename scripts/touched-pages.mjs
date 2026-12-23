@@ -14,7 +14,10 @@
  *   shared code or styling    -> every page in the sweep set, in both languages
  *   nothing routable changed  -> no pages (the required check has nothing to assert)
  *
- * Usage: node scripts/touched-pages.mjs --base origin/main
+ * Usage: node scripts/touched-pages.mjs --base origin/main [--named-only]
+ *
+ * --named-only keeps only the routes the diff names, dropping the full set a shared change would
+ * otherwise add. The deploy uses it: the full set belongs to the scheduled sweep.
  */
 import { execFileSync } from "node:child_process";
 
@@ -42,6 +45,9 @@ const SHARED = [
 
 // Routes the sweep cannot measure without a signed-in user.
 const PRIVATE = ["admin", "api", "auth", "profile", "favorites", "settings", "account", "dashboard"];
+
+// Drop the full set a shared-code change would add, keeping only the routes the diff names.
+const NAMED_ONLY = process.argv.includes("--named-only");
 
 let files = [];
 try {
@@ -84,17 +90,31 @@ for (const file of files) {
 }
 
 if (fullSite) {
-  for (const page of FULL_SET) {
-    pages.add(page);
-    pages.add(mirror(page));
+  if (NAMED_ONLY) {
+    // The deploy sweeps only the routes its diff names, and a shared-code change names none. The
+    // full set is the scheduled sweep's job: deployed-contrast-schedule.yml measures production
+    // every six hours and republishes the reference only after a clean gate.
+    console.error(
+      "[touched-pages] shared code or styling changed; --named-only keeps only the routes the diff names, so the full set is not in scope here.",
+    );
+  } else {
+    for (const page of FULL_SET) {
+      pages.add(page);
+      pages.add(mirror(page));
+    }
   }
 }
 
 const list = [...pages].sort();
+const sharedNote = fullSite
+  ? NAMED_ONLY
+    ? "Shared code or styling changed. `--named-only` keeps only the routes the diff names, so the full set is the scheduled sweep's job.\n"
+    : "Shared code or styling changed, so the whole sweep set is in scope.\n"
+  : "";
 const summary = process.env.GITHUB_STEP_SUMMARY;
 if (summary) {
   const body = list.length
-    ? `### contrast scope: ${list.length} page(s) from the diff\n\n${list.map((p) => `- ${p}`).join("\n")}\n\n${fullSite ? "Shared code or styling changed, so the whole sweep set is in scope.\n" : ""}`
+    ? `### contrast scope: ${list.length} page(s) from the diff\n\n${list.map((p) => `- ${p}`).join("\n")}\n\n${sharedNote}`
     : "### contrast scope: no routable page changed in this diff\n";
   try {
     (await import("node:fs")).appendFileSync(summary, body);

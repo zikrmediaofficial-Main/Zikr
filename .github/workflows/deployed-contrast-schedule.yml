@@ -10,14 +10,33 @@ name: ZIKR Deployed Contrast Sweep
 # It never rolls anything back: it is a monitor, not a gate on a deploy. A regression here is a red
 # run and a step summary, not a rollback of a Worker that deployed cleanly hours ago.
 #
+# It also owns the contrast reference now. The deploy used to recapture it from the build that had
+# just shipped, whenever the newest one was more than twenty hours old, and it published whatever
+# it measured. With the deploy's own sweep gone, that would let a regression become the reference
+# the next measurement is judged against. So the capture moved here: it runs once a day, after a
+# green floor-set sweep, and it publishes only when its own full-set measurement gates clean
+# against the reference it replaces.
+#
 # Every six hours rather than nightly: the deploy gate this replaces ran many times a day, and the
 # baseline capture in contrast-nightly.yml refuses a cron precisely because a schedule that silently
 # misses a day looks like a backstop. Six hours means a missed fire is a shorter gap than the one
 # this replaces, and the run list still shows when it last actually ran.
 on:
   schedule:
+    # The floor set, every six hours. This is the deploy's public contrast net now: the deploy
+    # sweeps only the routes its own diff names, which on the twelve deploys before 2026-12-23 was
+    # none of them, every time.
     - cron: "17 */6 * * *"
+    # The reference capture, once a day. It measures the full route inventory and republishes the
+    # reference only when that measurement gates clean against the old one, so a regression can
+    # never become the thing the next measurement is judged against.
+    - cron: "43 2 * * *"
   workflow_dispatch:
+    inputs:
+      baseline:
+        description: "Also capture a new contrast reference from the full route inventory"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -25,7 +44,9 @@ permissions:
 
 concurrency:
   group: deployed-contrast-sweep
-  cancel-in-progress: true
+  # Not cancelled: a capture that is stopped halfway leaves no reference at all, and the six-hour
+  # cadence leaves room for the one long run a day.
+  cancel-in-progress: false
 
 jobs:
   sweep:
@@ -133,3 +154,141 @@ jobs:
           path: /tmp/scheduled-contrast.json
           if-no-files-found: ignore
           retention-days: 14
+
+  baseline:
+    name: Capture the contrast reference
+    needs: sweep
+    # Only after a green floor-set sweep, and only on the daily fire or when dispatched with
+    # `baseline` on. The reference is what every later measurement is judged against, so it may
+    # only move forward on a clean measurement: publishing it from a sweep that never gated is how
+    # a regression becomes the new normal, and that is the failure this job exists to prevent.
+    if: needs.sweep.result == 'success' && (github.event.schedule == '43 2 * * *' || inputs.baseline == true)
+    runs-on: ubuntu-latest
+    # One capture at a time. contrast-nightly.yml dispatches the same capture by hand and takes
+    # this same group, so two sweeps cannot race to write the newest artifact.
+    concurrency:
+      group: contrast-baseline
+      cancel-in-progress: false
+    # 131 pages at the sweep's measured 15 to 18 seconds a page is 33 to 39 minutes.
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Newest contrast baseline
+        id: baseline
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          row=$(gh api "/repos/$GITHUB_REPOSITORY/actions/artifacts?name=contrast-baseline&per_page=1" \
+            --jq '.artifacts[0] // empty | "\(.id) \(.created_at)"' 2>/dev/null || true)
+          id=${row%% *}
+          created=${row#* }
+          if [ -n "$id" ] && [ "$id" != "$row" ] \
+            && gh api "/repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > /tmp/baseline.zip 2>/dev/null \
+            && unzip -o -q /tmp/baseline.zip -d /tmp/baseline 2>/dev/null \
+            && [ -s /tmp/baseline/contrast-baseline.json ]; then
+            echo "path=/tmp/baseline/contrast-baseline.json" >> "$GITHUB_OUTPUT"
+            echo "Judging the capture against baseline artifact $id, written $created."
+          else
+            echo "path=scripts/contrast-baseline.json" >> "$GITHUB_OUTPUT"
+            echo "::warning::No readable contrast-baseline artifact, so the capture is judged against the committed reference."
+          fi
+
+      # The page list comes from the route inventory the build generates, not from the baseline
+      # this job is about to replace: reading it from the baseline meant the set could only hold
+      # the pages that existed when that file was written, so a route added afterwards was
+      # invisible to the capture and therefore to the net, permanently.
+      - name: Page list
+        run: |
+          set -euo pipefail
+          pages=$(node scripts/contrast-pages.mjs)
+          if [ -z "$pages" ]; then
+            echo "::error::The route inventory produced no pages, so no reference can be captured."
+            exit 1
+          fi
+          echo "Capturing $(printf '%s\n' "$pages" | tr ',' '\n' | sed '/^$/d' | wc -l) page(s) from the route inventory."
+          echo "SWEEP_PAGES=$pages" >> "$GITHUB_ENV"
+
+      - name: Install the sweep's browser and prove the instrument
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          if ! timeout 480 npx playwright install --with-deps chromium > /tmp/playwright-install.log 2>&1; then
+            echo "::error::Chromium could not be installed within eight minutes, so the capture cannot run."
+            tail -40 /tmp/playwright-install.log || true
+            exit 1
+          fi
+          node scripts/contrast-fixture-check.mjs
+
+      # The capture is measured and judged before it is allowed to become the reference. A
+      # measurement that finds a page worse than the current reference does not publish; it fails
+      # here and names the page, so the reference stays where it was until somebody fixes it.
+      - name: Sweep the full route inventory and gate it against the current reference
+        env:
+          ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
+          SWEEP_BASE_URL: https://zikrmediaofficial.dpdns.org
+          SWEEP_BASELINE: ${{ steps.baseline.outputs.path }}
+          SWEEP_JSON_OUT: /tmp/baseline-sweep.json
+          SWEEP_PREVIEW_JSON: /tmp/baseline-sweep.json
+          SWEEP_REPORT_UNMEASURED: "1"
+          SWEEP_UNMEASURED_OUT: /tmp/baseline-unmeasured.json
+        run: |
+          set -uo pipefail
+          pages=$(printf '%s\n' "${SWEEP_PAGES:-}" | tr ',' '\n' | sed '/^$/d' | wc -l)
+          cap=$((120 + 30 * pages))
+          [ "$cap" -lt 480 ] && cap=480
+          echo "Cap for ${pages} page(s): ${cap}s."
+          set +e
+          timeout "$cap" node scripts/contrast-sweep.mjs
+          sweep_rc=$?
+          set -e
+          if [ "$sweep_rc" -eq 124 ]; then
+            echo "::error::The capture was killed at its ${cap}s cap, so there is no reference to publish."
+            exit 1
+          fi
+          if [ ! -f /tmp/baseline-sweep.json ]; then
+            echo "::error::The capture produced no measurements, so there is no reference to publish."
+            exit 1
+          fi
+          node scripts/contrast-gate.mjs
+
+      # A reference written from a sweep that read nothing is worse than no reference: the deploy
+      # gate downloads it, finds every page's element count has moved, reports a baseline gap for
+      # the whole site and calls itself green. Refuse to publish one.
+      - name: Refuse to publish a reference that measured nothing
+        run: |
+          set -euo pipefail
+          node -e '
+            const report = require("/tmp/baseline-sweep.json");
+            const pages = (report.pages ?? []).length;
+            const judged = (report.pages ?? []).filter((page) => !page.unmeasured).length;
+            console.log(`capture: ${judged} of ${pages} page(s) measured`);
+            if (pages === 0 || judged === 0) {
+              console.error("::error::The capture measured no page, so there is no reference to publish.");
+              process.exit(1);
+            }
+          '
+
+      - name: Write the reference
+        run: node scripts/write-contrast-baseline.mjs --sweep /tmp/baseline-sweep.json --out /tmp/contrast-baseline.json
+
+      # Published as an artifact rather than committed: main is protected against direct pushes,
+      # and a bot that cannot push is a bot whose numbers never arrive.
+      - name: Publish the reference
+        uses: actions/upload-artifact@v7
+        with:
+          name: contrast-baseline
+          path: /tmp/contrast-baseline.json
+          retention-days: 30
+          if-no-files-found: error
