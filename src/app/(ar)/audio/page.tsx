@@ -34,7 +34,7 @@ export default function AudioPage() {
             className="absolute bottom-0 left-1/2 h-[118px] w-[118px] -translate-x-[47%] translate-y-[42%] rounded-full bg-[#FBF7EF] sm:h-[176px] sm:w-[176px]"
           />
           <Image
-            src="/video/shows/layl/listening-1024.png"
+            src="/video/shows/layl/layl-listening-bust-1024.png"
             alt="ليل يستمع إلى الذكر"
             width={1024}
             height={1024}

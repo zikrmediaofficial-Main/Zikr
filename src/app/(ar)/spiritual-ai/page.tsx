@@ -465,7 +465,7 @@ export default function SpiritualAIPage() {
               <div className="flex items-center gap-4 sm:block">
                 <div className="mx-auto h-[240px] w-[81px] shrink-0 overflow-hidden pb-3 sm:h-[260px] sm:w-[88px]">
                   <Image
-                    src="/video/shows/layl/layl-companion-full-1024.png"
+                    src="/video/shows/layl/layl-resting-full-1024.png"
                     alt={locale === 'en' ? 'Layl, the companion' : 'ليل، الرفيق الروحي'}
                     width={1024}
                     height={1024}

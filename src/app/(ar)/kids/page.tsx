@@ -250,7 +250,7 @@ export default function KidsPage() {
                 paints. Width only, never cropped. */}
             <div className="mx-auto mb-4 w-fit rounded-[1.5rem] border border-brand-cream/15 bg-white/[.06] p-3 sm:mb-5 sm:p-4">
               <Image
-                src="/video/shows/layl/kids-1024.png"
+                src="/video/shows/layl/layl-kids-bust-1024.png"
                 alt="ليل مع الأطفال"
                 width={1024}
                 height={1024}

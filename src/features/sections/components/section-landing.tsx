@@ -98,6 +98,18 @@ export async function SectionLanding({
               >
                 {name}
               </h1>
+              {/* The mark sits at the end of the identity row, centred on the title, in
+                  mono-light: zikr-dhal-mark.svg is currentColor and would inherit the
+                  band's brand-gold, which reads as a badge rather than as furniture. */}
+              <Image
+                src="/branding/zikr-dhal-mono-light.svg"
+                alt=""
+                aria-hidden="true"
+                width={20}
+                height={20}
+                unoptimized
+                className="shrink-0 opacity-90"
+              />
             </div>
             <p className="mt-3 max-w-2xl text-sm leading-7 text-[#f7f1e3]/75">{description}</p>
             <p className="mt-2 text-[11px] font-semibold tracking-[0.16em] text-brand-gold/70">
@@ -117,7 +129,7 @@ export async function SectionLanding({
                   className="absolute bottom-0 left-1/2 h-[74px] w-[110px] -translate-x-[47%] translate-y-[42%] rounded-[50%] bg-[#FBF7EF] sm:h-[212px] sm:w-[212px] sm:rounded-full"
                 />
                 <Image
-                  src={`/video/shows/layl/${SECTION_POSES[groupId]}-1024.png`}
+                  src={`/video/shows/layl/layl-${SECTION_POSES[groupId]}-bust-1024.png`}
                   alt={isEnglish ? `Layl in the ${name} section` : `ليل في قسم ${name}`}
                   width={1024}
                   height={1024}
@@ -132,6 +144,17 @@ export async function SectionLanding({
 
       <main className="py-8 sm:py-10">
         <Container>
+          {/* One mark per landing, at the head of the paths list, not one per card: a
+              mark on every card is a logo repeated, and the ask was an identity. */}
+          <Image
+            src="/branding/zikr-dhal-mono-dark.svg"
+            alt=""
+            aria-hidden="true"
+            width={20}
+            height={20}
+            unoptimized
+            className="mb-3"
+          />
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {items.map((item) => {
               return (
