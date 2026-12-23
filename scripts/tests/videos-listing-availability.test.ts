@@ -33,11 +33,12 @@ test("both listing functions derive the flag from the rows they return", () => {
     /unavailable: listingUnavailable\(read, read\.videos\)/,
     "getPublicVideoListing must not discard the rows a failed read filled from the mirror",
   );
-  // The hub filters those rows through isInternalGeneratedVideo. A body whose rows all fail that
-  // filter must not come back as "not unavailable" with an empty list.
+  // The hub filters those rows down to factory films and caps them at its own number. The flag is
+  // computed on the rows it will show, and the cap is applied after the filter so a row the hub
+  // never shows cannot leave a hole in the list.
   assert.match(
     source,
-    /filter\(isInternalGeneratedVideo\)[\s\S]{0,160}unavailable: listingUnavailable\(read, videos\)/,
-    "getInternalGeneratedVideosListing must compute the flag after the filter",
+    /const videos = internalGeneratedWindow\(read\.videos, limit\);\n  return \{ videos, unavailable: listingUnavailable\(read, videos\) \};/,
+    "getInternalGeneratedVideosListing must fill its window after the filter and flag the rows it returns",
   );
 });

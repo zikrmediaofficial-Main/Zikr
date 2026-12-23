@@ -11,7 +11,7 @@ import { supabaseServerAdminRequest } from "@/lib/supabase/admin-rest";
 import { resolveKidsVideoSocialPublicationForDetail } from "@/features/social/services/kids-video-social-detail";
 import { resolveVideoMediaUrl, resolveVideoThumbnail, resolveVideoYoutubeId } from "./video-media-contract";
 import { isGeneralAudienceVideoMetadata, isSiteHiddenVideoMetadata } from "./video-audience-visibility";
-import { listingUnavailable } from "./video-listing-availability";
+import { internalGeneratedWindow, isInternalGeneratedVideo, listingUnavailable } from "./video-listing-availability";
 import { isKidsVideoGenerationRequestContent } from "@/features/kids/services/kids-video-request-visibility";
 import {
   buildVideoApprovalSnapshotHashForRequest,
@@ -193,25 +193,19 @@ export async function getPublicVideoListing(
   return { videos: read.videos, unavailable: listingUnavailable(read, read.videos) };
 }
 
-/** A video the site's own factory produced, as opposed to an imported or fallback row. */
-function isInternalGeneratedVideo(video: Video): boolean {
-  const metadata = video.metadata ?? {};
-  return metadata.generator === "zikr_internal_video_factory" &&
-    (typeof metadata.generatedVideoUrl === "string" ||
-      typeof metadata.sourceVideoUrl === "string" ||
-      Boolean(video.youtubeId));
-}
-
 export async function getInternalGeneratedVideosListing(
   limit = 24,
   options?: { cacheable?: boolean },
 ): Promise<VideoListing> {
-  const read = await readPublicVideos(limit, options);
+  // The read is widened and the window applied after the filter, so a row the hub will never show
+  // cannot take a slot from a film that belongs in the list: on 23 December a single clay-lane row
+  // inside the 60-row window left the hub rendering 59 films while 104 were available.
+  const read = await readPublicVideos(Math.min(100, Math.max(limit, limit * 2)), options);
   // The flag is computed on the rows the hub will actually show, not on the rows the read
   // returned: a mirror body whose rows are all filtered out by isInternalGeneratedVideo would
   // otherwise answer "not unavailable" with an empty list, which is the empty-catalogue sentence
   // the card was supposed to replace.
-  const videos = read.videos.filter(isInternalGeneratedVideo);
+  const videos = internalGeneratedWindow(read.videos, limit);
   return { videos, unavailable: listingUnavailable(read, videos) };
 }
 
