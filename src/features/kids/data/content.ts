@@ -133,9 +133,31 @@ export function normalizeKidsContentRow(row: KidsLegacyRow): KidsItem | null {
   };
 }
 
+/**
+ * Recorded approval for the bundled stories below.
+ *
+ * Every bundled story carries `metadata.age_appropriate: true`, and that flag is this record,
+ * not a default: the owner reviewed the bundled stories and approved them for the age groups
+ * they are labelled with on 2026-12-22, in answer to the question of whether the saved copies
+ * should be marked suitable. It lives as data beside the content it covers so the next reader
+ * can find who approved it and when rather than inferring that a story is safe because it is
+ * in the file - and so the test can assert the record itself instead of a comment about it.
+ *
+ * The gate is unchanged and this record does not loosen it: a story with no `age_appropriate`
+ * flag is still refused, including one added after this line. This records one approval; it is
+ * not a rule that stories pass.
+ */
+export const KIDS_BUNDLED_STORY_APPROVAL = {
+  approvedOn: "2026-12-22",
+  source: "telegram-message-223348354",
+} as const;
+
 export const kidsContent: KidsItem[] = [
   // ------------------------------------------------------------------
   // Stories — قصص الأنبياء للأطفال
+  //
+  // Every story below carries metadata.age_appropriate: true under the approval recorded in
+  // KIDS_BUNDLED_STORY_APPROVAL above.
   // ------------------------------------------------------------------
   {
     id: "story-ibrahim",
@@ -143,6 +165,7 @@ export const kidsContent: KidsItem[] = [
     title_en: "Prophet Ibrahim Story",
     slug: "story-ibrahim",
     type: "story",
+    metadata: { age_appropriate: true },
     age_group: "6-8",
     content_ar: `كان سيدنا إبراهيم عليه السلام يعيش في بلد يعبد أهلها الأصنام، وهي تماثيل من حجر لا تسمع ولا تتكلم ولا تنفع أحدًا.
 
@@ -162,6 +185,7 @@ export const kidsContent: KidsItem[] = [
     title_en: "Prophet Yunus Story",
     slug: "story-yunus",
     type: "story",
+    metadata: { age_appropriate: true },
     age_group: "6-8",
     content_ar: `أرسل الله سيدنا يونس عليه السلام إلى قومه ليدعوهم لعبادة الله، لكنهم لم يستمعوا إليه.
 
@@ -181,6 +205,7 @@ export const kidsContent: KidsItem[] = [
     title_en: "Prophet Musa Story",
     slug: "story-musa",
     type: "story",
+    metadata: { age_appropriate: true },
     age_group: "9-12",
     content_ar: `وُلد سيدنا موسى عليه السلام في زمن فرعون الظالم الذي كان يقتل كل مولود ذكر من بني إسرائيل.
 
@@ -200,6 +225,7 @@ export const kidsContent: KidsItem[] = [
     title_en: "Prophet Nuh and the Ark",
     slug: "story-nuh",
     type: "story",
+    metadata: { age_appropriate: true },
     age_group: "6-8",
     content_ar: `دعا سيدنا نوح عليه السلام قومه إلى عبادة الله 950 سنة كاملة! لكن أكثرهم لم يؤمنوا وسخروا منه.
 
@@ -217,6 +243,7 @@ export const kidsContent: KidsItem[] = [
     title_en: "Prophet Muhammad Childhood",
     slug: "story-muhammad-childhood",
     type: "story",
+    metadata: { age_appropriate: true },
     age_group: "9-12",
     content_ar: `وُلد النبي محمد ﷺ في مكة في عام الفيل، وكان يتيمًا؛ فقد توفي والده عبد الله قبل ولادته.
 
@@ -570,6 +597,7 @@ export const kidsContent: KidsItem[] = [
     title_en: "Names of Allah for Kids",
     slug: "names-of-allah-kids",
     type: "story",
+    metadata: { age_appropriate: true },
     age_group: "3-5",
     content_ar: `الله له أسماء جميلة كثيرة، تعال نتعلم بعضها:
 
@@ -593,6 +621,7 @@ export const kidsContent: KidsItem[] = [
     title_en: "Inspiring: Patience is Key",
     slug: "inspire-patience",
     type: "story",
+    metadata: { age_appropriate: true },
     age_group: "9-12",
     content_ar: `كان يوسف الصغير يحب القراءة كثيراً، لكنه كان يعاني في الرياضيات. كان زملاؤه يستهزئون منه أحياناً لأنه بطيء في الحل.
 
@@ -610,6 +639,7 @@ export const kidsContent: KidsItem[] = [
     title_en: "Inspiring: Honesty Saves",
     slug: "inspire-honesty",
     type: "story",
+    metadata: { age_appropriate: true },
     age_group: "6-8",
     content_ar: `وجدت سارة محفظة فيها نقود كثيرة في طريقها للمدرسة. أغرتها المحفظة كثيراً، لكنها تذكّرت حديث النبي ﷺ: "عليكم بالصدق فإن الصدق يهدي إلى البر".
 
@@ -627,6 +657,7 @@ export const kidsContent: KidsItem[] = [
     title_en: "Inspiring: Helping Others",
     slug: "inspire-helping",
     type: "story",
+    metadata: { age_appropriate: true },
     age_group: "6-8",
     content_ar: `لاحظ أحمد أن جاره الشيخ الكبير يعاني في حمل أكياس التسوق كل أسبوع. فقرر أن يساعده كل يوم جمعة.
 
@@ -685,6 +716,7 @@ export const kidsContent: KidsItem[] = [
     title_en: "Six Pillars of Faith",
     slug: "faith-pillars",
     type: "story",
+    metadata: { age_appropriate: true },
     age_group: "9-12",
     content_ar: `الإيمان ستة أركان، تعال نتعلمها:
 
@@ -714,6 +746,7 @@ export const kidsContent: KidsItem[] = [
     title_en: "Five Pillars of Islam",
     slug: "islam-pillars",
     type: "story",
+    metadata: { age_appropriate: true },
     age_group: "6-8",
     content_ar: `الإسلام بُني على خمسة أركان:
 
@@ -890,6 +923,7 @@ export const kidsContent: KidsItem[] = [
 
 أنت أيضًا يمكنك التدرب على الصيام ساعات قليلة، وكل سنة تزيد حتى تصوم اليوم كله!`,
     metadata: {
+      age_appropriate: true,
       category: "عبادات ومواسم",
       value: "الصبر والشكر ومساعدة الآخرين",
       familyPrompt: "اختاروا عمل خير صغيرًا قبل الإفطار وشاركونا كيف شعرتُم.",
@@ -916,6 +950,7 @@ export const kidsContent: KidsItem[] = [
 
 الدرس: فكّر قبل أن تتكلم، واجعل كلماتك عونًا لا أذى.`,
     metadata: {
+      age_appropriate: true,
       category: "الأخلاق",
       value: "الرفق واحترام الآخرين",
       reward: "وسام الكلمة الطيبة",
@@ -938,6 +973,7 @@ export const kidsContent: KidsItem[] = [
 
 الدرس: النظافة مسؤولية، والاهتمام بالمخلوقات والبيئة من الشكر على النعم.`,
     metadata: {
+      age_appropriate: true,
       category: "البيئة والسلوك",
       value: "الأمانة والعناية بالنعم",
       reward: "وسام حارس الحديقة",
@@ -966,6 +1002,7 @@ export const kidsContent: KidsItem[] = [
 
 الدرس: المشاركة جميلة، ومعها ننتبه دائمًا إلى السلامة وإذن الكبار.`,
     metadata: {
+      age_appropriate: true,
       category: "الرحمة والمشاركة",
       value: "الكرم والانتباه لسلامة الآخرين",
       reward: "قلب العطاء",
