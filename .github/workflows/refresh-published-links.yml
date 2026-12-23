@@ -5,9 +5,9 @@ name: ZIKR Refresh Published Links
 # zikrmediaofficial.vercel.app, which now answers 404. 261 published rows are affected, 256 of
 # them on YouTube.
 #
-# Dry run by default. It reads the platform, compares each live description with the repair
-# rule, and reports; it writes nothing. A live repair needs mode=apply and the typed
-# confirmation, because it rewrites descriptions people have already published.
+# Dry run by default. Both dry-run and apply read production platform/database state with
+# production credentials, so the job runs from reviewed main. A live repair additionally needs
+# mode=apply and typed confirmation because it rewrites descriptions people have published.
 #
 # YouTube charges 50 quota units per videos.update, and the day's whole quota is 10,000, shared
 # with uploads at 1,600 each. quota_units is therefore a required input rather than a constant:
