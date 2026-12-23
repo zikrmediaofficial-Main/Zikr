@@ -54,7 +54,13 @@ jobs:
           cat /tmp/purge.json 2>/dev/null || true
           echo
           if [ "$code" != "200" ]; then echo "::error::the purge route answered HTTP $code"; exit 1; fi
-          echo "WORKER CACHE: deleted $(jq -r '.purged' /tmp/purge.json) of $(jq -r '.requested' /tmp/purge.json) paths at version $(jq -r '.version' /tmp/purge.json)."
+          requested="$(jq -er '.requested | numbers' /tmp/purge.json)"
+          purged="$(jq -er '.purged | numbers' /tmp/purge.json)"
+          if [ "$requested" -ne "$purged" ] || [ "$requested" -ne "$(printf '%s' "$PATHS" | tr ',' '\\n' | wc -l | tr -d ' ')" ]; then
+            echo "::error::Worker cache purge was partial: $purged of $requested requested paths were deleted. The edge purge will not run."
+            exit 1
+          fi
+          echo "WORKER CACHE: deleted $purged of $requested paths at version $(jq -r '.version' /tmp/purge.json)."
 
       # The Worker's caches.default is one store and Cloudflare's edge is another. A page served
       # from the edge never reaches the Worker at all, which is why its response carries no
@@ -80,4 +86,10 @@ jobs:
             --data "$files")"
           echo "HTTP $code"
           jq -e '.success == true' /tmp/edge-purge.json > /dev/null || { echo "::error::the edge purge was refused"; jq -r '.errors[]?.message' /tmp/edge-purge.json; exit 1; }
-          echo "EDGE CACHE: the zone accepted the purge for $(jq -r '.result.files | length' /tmp/edge-purge.json) files."
+          accepted="$(jq -er '.result.files | length' /tmp/edge-purge.json)"
+          requested="$(printf '%s' "$PATHS" | tr ',' '\\n' | wc -l | tr -d ' ')"
+          if [ "$accepted" -ne "$requested" ]; then
+            echo "::error::Edge cache accepted only $accepted of $requested requested file(s)."
+            exit 1
+          fi
+          echo "EDGE CACHE: the zone accepted the purge for $accepted files."
