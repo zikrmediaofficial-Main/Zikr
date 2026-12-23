@@ -8,15 +8,16 @@
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripComments } from "../lib/source-code.mjs";
 
-const workflow = readFileSync(".github/workflows/video-master-retention.yml", "utf8");
+const workflow = stripComments(readFileSync(".github/workflows/video-master-retention.yml", "utf8"));
 assert.match(workflow, /node scripts\/jobs\/assert-master-state-labels\.mjs/, "the retention workflow must run the label assertion");
 assert.ok(
   workflow.indexOf("purge-generated-video-masters.mjs") < workflow.indexOf("assert-master-state-labels.mjs"),
   "the assertion runs after the purge, so a master deleted tonight is labelled before morning",
 );
 
-const script = readFileSync("scripts/jobs/assert-master-state-labels.mjs", "utf8");
+const script = stripComments(readFileSync("scripts/jobs/assert-master-state-labels.mjs", "utf8"));
 // The exit-code path the script actually uses. main() returns its code and the CLI sets
 // process.exitCode from it, so a literal process.exit(1) is not the shape here - asserting one was
 // the test naming the right thing and checking a string that does not exist.
