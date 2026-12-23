@@ -1,4 +1,5 @@
 import type { Video } from "@/features/videos/types/videos";
+import { isZikrOwnedMedia } from "./video-media-contract";
 
 /**
  * Whether the public listing has to say "unavailable".
@@ -34,23 +35,38 @@ export function listingUnavailable(
  * ones the hub will render, then apply the limit. `limit` is the hub's own number, and a shorter
  * result now means there are genuinely fewer films, not that a slot was spent.
  */
-export function internalGeneratedWindow<T extends { metadata?: Record<string, unknown>; youtubeId?: string }>(
+export function siteProducedWindow<T extends { metadata?: Record<string, unknown>; youtubeId?: string }>(
   videos: readonly T[],
   limit: number,
 ): T[] {
-  return videos.filter((video) => isInternalGeneratedVideo(video)).slice(0, Math.max(0, Math.trunc(limit)));
+  return videos.filter((video) => isSiteProducedFilm(video)).slice(0, Math.max(0, Math.trunc(limit)));
 }
 
-/** A film the site's own factory produced, as opposed to an imported, clay-lane or fallback row. */
-export function isInternalGeneratedVideo(video: {
+/**
+ * A film this site produced, as opposed to one it republished from somebody else's channel.
+ *
+ * This used to name one generator, zikr_internal_video_factory, and that was wrong in a way that
+ * would have grown: the clay series is produced by our own lane and carries
+ * `metadata.generator = zikr_clay_lane` with `metadata.zikrOwnedMedia = true`, so the hub filtered
+ * every clay episode out of the video library - one row on 23 December, and the flagship series as
+ * it publishes two a week.
+ *
+ * The rule is now the one this repo already keeps for exactly this question, `isZikrOwnedMedia`
+ * (a factory row, or any row that marks itself as ours), plus the requirement that there is a film
+ * to show. Measured against the table on 23 December: 112 factory rows and 1 clay row qualify, and
+ * the 17 rows with no generator and no marker - tafsir-ya-sin-shaarawi, lecture-tawakkul,
+ * story-of-musa-full and the rest, each carrying only a youtube_id - stay out, because those are
+ * the republished embeds this predicate exists to keep out of the library.
+ */
+export function isSiteProducedFilm(video: {
   metadata?: Record<string, unknown>;
   youtubeId?: string;
 }): boolean {
   const metadata = video.metadata ?? {};
+  if (!isZikrOwnedMedia(metadata)) return false;
   return (
-    metadata.generator === "zikr_internal_video_factory" &&
-    (typeof metadata.generatedVideoUrl === "string" ||
-      typeof metadata.sourceVideoUrl === "string" ||
-      Boolean(video.youtubeId))
+    typeof metadata.generatedVideoUrl === "string" ||
+    typeof metadata.sourceVideoUrl === "string" ||
+    Boolean(video.youtubeId)
   );
 }

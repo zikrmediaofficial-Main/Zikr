@@ -38,7 +38,7 @@ test("both listing functions derive the flag from the rows they return", () => {
   // never shows cannot leave a hole in the list.
   assert.match(
     source,
-    /const videos = internalGeneratedWindow\(read\.videos, limit\);\n  return \{ videos, unavailable: listingUnavailable\(read, videos\) \};/,
+    /const videos = siteProducedWindow\(read\.videos, limit\);\n  return \{ videos, unavailable: listingUnavailable\(read, videos\) \};/,
     "getInternalGeneratedVideosListing must fill its window after the filter and flag the rows it returns",
   );
 });

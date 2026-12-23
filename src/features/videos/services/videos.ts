@@ -11,7 +11,7 @@ import { supabaseServerAdminRequest } from "@/lib/supabase/admin-rest";
 import { resolveKidsVideoSocialPublicationForDetail } from "@/features/social/services/kids-video-social-detail";
 import { resolveVideoMediaUrl, resolveVideoThumbnail, resolveVideoYoutubeId } from "./video-media-contract";
 import { isGeneralAudienceVideoMetadata, isSiteHiddenVideoMetadata } from "./video-audience-visibility";
-import { internalGeneratedWindow, isInternalGeneratedVideo, listingUnavailable } from "./video-listing-availability";
+import { isSiteProducedFilm, listingUnavailable, siteProducedWindow } from "./video-listing-availability";
 import { isKidsVideoGenerationRequestContent } from "@/features/kids/services/kids-video-request-visibility";
 import {
   buildVideoApprovalSnapshotHashForRequest,
@@ -202,10 +202,10 @@ export async function getInternalGeneratedVideosListing(
   // inside the 60-row window left the hub rendering 59 films while 104 were available.
   const read = await readPublicVideos(Math.min(100, Math.max(limit, limit * 2)), options);
   // The flag is computed on the rows the hub will actually show, not on the rows the read
-  // returned: a mirror body whose rows are all filtered out by isInternalGeneratedVideo would
+  // returned: a mirror body whose rows are all filtered out by isSiteProducedFilm would
   // otherwise answer "not unavailable" with an empty list, which is the empty-catalogue sentence
   // the card was supposed to replace.
-  const videos = internalGeneratedWindow(read.videos, limit);
+  const videos = siteProducedWindow(read.videos, limit);
   return { videos, unavailable: listingUnavailable(read, videos) };
 }
 
@@ -563,6 +563,6 @@ export async function getKidsGeneratedVideoBySlug(slug: string): Promise<Video |
 export async function getInternalGeneratedVideos(limit = 24, options?: { cacheable?: boolean }): Promise<Video[]> {
   const safeLimit = Math.max(1, Math.min(100, Math.trunc(limit)));
   const rows = await getVideos(undefined, Math.min(100, safeLimit * 2), options);
-  const films = rows.filter(isInternalGeneratedVideo);
+  const films = rows.filter(isSiteProducedFilm);
   return films.slice(0, safeLimit);
 }
