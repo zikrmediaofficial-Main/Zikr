@@ -394,6 +394,8 @@ assert.match(netlifyDeploy, /git fetch --no-tags origin refs\/heads\/main:refs\/
 assert.match(netlifyDeploy, /current_main="\$\(git rev-parse refs\/remotes\/origin\/main\)"/);
 assert.match(netlifyDeploy, /"\$current_main" != "\$GITHUB_SHA"/);
 assert.match(netlifyDeploy, /Refusing the Netlify fallback deploy/);
+assert.match(netlifyDeploy, /NETLIFY_AUTH_TOKEN and NETLIFY_SITE_ID are required/);
+assert.doesNotMatch(netlifyDeploy, /Netlify secrets are not set; the build above is the only gate/);
 const smokeProvision = readFileSync(".github/workflows/provision-smoke-account.yml", "utf8");
 assert.match(smokeProvision, /already has profiles\.role=admin/);
 assert.doesNotMatch(smokeProvision, /Make the smoke account exist, be confirmed, and be an admin/);
@@ -404,6 +406,8 @@ assert.match(purgeWorkflow, /PATHS: \$\{\{ inputs\.paths \}\}/);
 assert.match(purgeWorkflow, /PATHS: \$\{\{ steps\.paths\.outputs\.paths \}\}/);
 assert.match(purgeWorkflow, /Validate bounded public paths before any purge/);
 assert.match(purgeWorkflow, /purging the exact paths below/);
+assert.match(purgeWorkflow, /Worker cache purge was partial/);
+assert.match(purgeWorkflow, /Edge cache accepted only/);
 const purgeValidator = readFileSync("scripts/validate-cache-purge-paths.mjs", "utf8");
 assert.match(purgeValidator, /MAX_PATHS = 20/);
 assert.match(purgeValidator, /PUBLIC_SECTIONS/);
