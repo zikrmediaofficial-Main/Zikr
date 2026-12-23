@@ -35,6 +35,19 @@ Supabase pg_cron
         +--> prayer notifications / source-verification workloads as configured
 ```
 
+## Live Cloudflare deployment snapshot — 2026-12-23
+
+Provider inventory was queried directly from Cloudflare account `c5e28f5162f5ab81b66d765d0f19047d` at approximately 20:28–20:29 UTC. The account returned four deployed Workers: `zikr`, `zikr-admin`, `zikr-cron-trigger`, and `zikr-queue-gateway`. The deployed versions recorded by the architecture API each carried 100% of their Worker traffic at the time of observation.
+
+| Runtime surface | Provider-observed fact | Ownership note |
+|---|---|---|
+| Public Worker `zikr` | Deployment `edf0f072-cdb0-43bc-a5b4-bb251c5076ed`; canonical custom domain `zikrmediaofficial.dpdns.org`; assets plus D1 resource `zikr-queue` bindings `DB` and `CACHE_DB`. | Public delivery/runtime owner. The same D1 resource is also bound through the queue gateway; per-table queue/cache ownership remains an explicit open reconciliation item. |
+| Admin Worker `zikr-admin` | Deployment `0da15dac-611f-48ff-b0e8-5420e896e9f3`; canonical host routes `/admin*` and `/api/admin*`; assets binding. | Separate admin delivery boundary. Provider scan did not show the same direct D1 binding set as the public Worker. |
+| Cron dispatcher `zikr-cron-trigger` | Deployment `81803120-b96d-460a-b979-c8121a1aad40`; live Cron `*/5 * * * *`; Workers.dev enabled. | Dispatch mechanism, not assumed queue writer. It starts GitHub workflows; reconcile its target cadence with native schedule fallbacks and per-target idempotency under #2006. |
+| Queue gateway `zikr-queue-gateway` | Deployment `b842cf4b-6213-46ca-93a9-852a0e643c10`; D1 `DB` binding points to `zikr-queue`; Workers.dev enabled. | D1 gateway capability is live. This does not prove D1 is canonical for each queue/table or that Node runners stopped using Postgres. |
+
+The API snapshot is configuration evidence only. It does not prove successful requests, database consistency, queue delivery, or absence of runtime errors. Supabase direct SQL, REST Data API, Auth settings, and queue table ownership require separate evidence documented in the phase baseline and issue register.
+
 ## Queue backend ownership — observed configuration on 2026-12-23
 
 The queue client supports three explicit modes (`postgres`, `d1`, and legacy `supabase`) plus a default that selects D1 when a gateway URL is configured, otherwise legacy Supabase REST. Do not assume every call site uses the same backend.
