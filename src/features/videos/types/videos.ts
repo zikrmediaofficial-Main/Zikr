@@ -9,6 +9,8 @@ export interface VideoCategory {
 export interface Video {
   id: string;
   title: string;
+  /** The row's own English title, when someone wrote one. Absent means absent - see the backfill check. */
+  titleEn?: string;
   slug: string;
   description?: string;
   youtubeId?: string;
