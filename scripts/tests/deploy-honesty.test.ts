@@ -124,8 +124,10 @@ assert.ok(
   workflow.includes("stale=true") && workflow.includes("stale=false"),
   "freshness must report a stale flag either way",
 );
+// The clause, not the whole line: the gate's if: may carry a second condition (the deploy's
+// quality-gate skip), and what this guard is about is that a stale run is still skipped.
 assert.ok(
-  /needs: freshness\n    if: needs\.freshness\.outputs\.stale != 'true'/.test(workflow),
+  /needs: freshness\n    if: .*needs\.freshness\.outputs\.stale != 'true'/.test(workflow),
   "the gate must skip a stale run instead of building it",
 );
 assert.ok(
