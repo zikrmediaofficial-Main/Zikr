@@ -1,0 +1,100 @@
+# ZIKR — Phase 0 Repository Baseline
+
+**Observed on:** 2026-12-23 (UTC)  
+**Repository:** `zikrmediaofficial-Main/Zikr`  
+**Default branch:** `main`  
+**Baseline commit:** `be3f9987e022fe5aaaa018adca075414f16d74fa`  
+**This document is an initial repository baseline, not a live health guarantee. Recheck external systems before any production operation.**
+
+## Repository and Git state
+
+- Repository metadata resolved to `zikrmediaofficial-Main/Zikr`; default branch is `main`.
+- Repository size reported by GitHub metadata: 655,418 KB.
+- The top commit returned by recent-commit search was `be3f9987e022fe5aaaa018adca075414f16d74fa`, the merge of PR #2001 (`fix(deploy): verify admin assets from downloaded artifact`), created 2026-12-23 17:05:48Z.
+- Branch search showed `main`; a follow-up page returned no additional branches.
+- Open-PR search returned zero open PRs at the time of inspection.
+- The connected GitHub integration reports repository permissions: admin, maintain, push, pull, triage.
+- The branch-protection endpoint returned 403 to the inspection integration. Therefore exact branch-protection/ruleset enforcement is **not verified** by this baseline.
+
+## CI evidence on baseline commit
+
+The commit inspection returned these GitHub Actions push workflow runs as completed/successful:
+- ZIKR CI Mirror
+- ZIKR Quality Gate
+- Android tag signing preflight
+
+The combined commit statuses returned successful values for:
+- `ci/github: android-release-draft`
+- `ci/github: config-guard`
+- `ci/github: application-build-docs`
+- `ci/github: source-verify`
+
+This is recorded evidence for the baseline SHA only. It does not certify current production runtime, provider credentials, or any subsequent commit.
+
+## Toolchain and repository checks
+
+`package.json` declares:
+- Application version: `1.1.25`
+- Next.js: `16.5.0`
+- React: `^19.3.1`
+- Node engine: `22.x`
+- pnpm package manager: `pnpm@9.15.0`
+- 151 scripts at the time of inspection.
+
+The project already has extensive verification commands, including `verify:pr`, `verify`, test, lint, type-check, build, migration, security, admin, video, social, mobile, offline, SEO, performance, and cost checks. Phase work must reuse and validate existing checks before introducing equivalent new scripts.
+
+The README describes the current runtime as Next.js 16/React 19, Supabase, Cloudflare deployment and Capacitor. Older/dated documents still contain Vercel deployment references. Resolve these against the current controlled release workflow and actual account/provider state; do not copy old values into new runtime configuration.
+
+## Automation inventory
+
+The `.github/workflows/` directory returned 124 YAML workflow files. The names include CI/release, production automation, monitoring, maintenance, preview, migration, and throwaway/experimental-looking files (for example names containing `throwaway`). The existence of a workflow file does not establish that it is enabled, scheduled, referenced, safe, or currently production-owned. Inventory each workflow's state, trigger, permissions, environment, secrets, concurrency, downstream dispatches, and last meaningful run before classifying or removing it.
+
+`workers/cron-trigger/index.mjs` defines external dispatch targets including scheduler watchdog, social publishing, site-content publishing, stall guard, video generation, video-publish scheduler, and site health. It uses the GitHub Actions workflow dispatch API against `main`. GitHub workflow schedules and the Cloudflare trigger/fallback relationship must be reconciled end-to-end; do not infer duplicate execution solely from seeing both a cron declaration and a dispatch target. Verify the effective schedule, guard, idempotency key, and provider-side effect.
+
+The repository operating rules say:
+- `main` changes through an open PR.
+- completed branches are removed after merge/close.
+- merge and deployment are separate.
+- deploy is manually authorized.
+- production video/social queue ownership must not be duplicated.
+- resource changes require before/after measurement.
+
+## Deployment and runtime configuration observations
+
+- `wrangler.jsonc` defines the public `zikr` Worker, assets configuration, host allow-list, and runtime bindings including D1/cache-related bindings.
+- `wrangler.admin.jsonc` configures the admin Worker assets and public Supabase configuration; it does not show the same D1 bindings as the public Worker in the inspected file.
+- `deploy-cloudflare.yml` documents a paired public/admin deployment and serializes the production mutation path; its push-to-main deploy trigger is intentionally absent. Production deploy is controlled by `release-finalization.yml`.
+- `open-next.config.ts` uses a read-only static asset incremental cache. Publish freshness therefore depends on the documented version/cache invalidation paths, not on an assumed writable ISR cache.
+- `supabase/config.toml` contains a Vercel `site_url` and Vercel callback entry while current application code and Worker configuration identify `https://zikrmediaofficial.dpdns.org` as the canonical production origin. This is a configuration/documentation mismatch to verify against live Supabase Auth settings before changing; the local TOML alone does not prove the live setting is wrong.
+
+## Known discrepancies and questions carried forward
+
+| ID | Observation | Required verification | Owner phase |
+|---|---|---|---|
+| P0-01 | Older docs `PROJECT_CONTROL.md`, `SOURCE_OF_TRUTH.md`, `ARCHITECTURE.md`, and dated CI docs describe Vercel/repository identities that differ from current runtime source and Workers workflows | Confirm current repository, Cloudflare zone/Workers, live domain, Supabase project, OAuth callback configuration; update canonical docs and label historical docs | 0–1 |
+| P0-02 | Local Supabase Auth config includes Vercel URL while app's current production origin is Cloudflare/DNS hostname | Read live Supabase Auth URL configuration and provider OAuth callback lists; change only with a verified redirect test | 1–3 |
+| P0-03 | 124 workflow files include different automation classes and experimental/throwaway names | Retrieve workflow state, triggers, references, run history, secrets/environment requirements, external dispatchers; classify before disabling/deleting | 0, 3 |
+| P0-04 | Cloudflare Cron trigger dispatches workflows that also have their own workflow declarations/schedules in the repository | Trace actual effective scheduler, fallback policy, dispatch window, dedupe/idempotency, and recent runs | 3 |
+| P0-05 | Public and admin Worker bindings differ | Map route usage and exact required bindings/secrets; validate least privilege and admin dependencies | 1, 4, 8 |
+| P0-06 | Public Worker uses a static asset incremental cache with no-op writes/deletes | Verify publish invalidation, version bump, cache purge, and freshness behavior after publish without requiring an unrelated deploy | 4, 11 |
+| P0-07 | Queue comments in Worker describe queue gateway/D1 ownership, while Supabase still stores related business and audit records | Define source of truth, writer, consumer, reconciliation, and operational recovery for each queue/entity | 2–4, 6–7 |
+| P0-08 | Existing documentation includes old project/repository identifiers, deployment hosts, migration counts, and historical decisions | Classify current vs historical and avoid applying stale values | 0 |
+| P0-09 | Branch protection/rulesets could not be read through the inspection endpoint | Verify GitHub Settings directly or re-run through an integration with branch-protection administration/read scope | 0 |
+
+## Explicit non-actions during Phase 0
+
+This inventory did not:
+- modify Supabase schema, migration history, data, Auth settings, or schedules;
+- change Cloudflare Worker configuration, bindings, secrets, routes, or deployment;
+- enable, disable, delete, or dispatch any scheduled workflow;
+- delete repository branches or files;
+- rotate credentials or modify OAuth provider settings.
+
+## Phase 0 next actions
+
+1. Finalize the workflow ownership/state inventory and identify experimental files safely.
+2. Reconcile canonical project/host/provider identity documentation.
+3. Verify branch protection and required check names.
+4. Complete the dependency map including database tables, Workers, queues, providers, and user/admin/mobile consumers.
+5. Open and merge the Phase 0 documentation PR after checks and review; record the final merge SHA.
+6. Mark Phase 0 closed only after the PR is merged and the docs are consistent with verified runtime state.
