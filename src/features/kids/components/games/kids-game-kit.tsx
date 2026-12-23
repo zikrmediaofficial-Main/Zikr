@@ -165,10 +165,15 @@ export function KidsGameHeader({
           ? {
               // No fade to nothing inside the header: the subtitle sits at the bottom of this block, and a
               // gradient that reaches zero by the end of the block leaves the smaller line on the bare
-              // picture - which is exactly what the second measurement found. The soft edge is a separate
-              // short fade below the header instead.
+              // picture - which is exactly what the second measurement found. So the plateau runs to the very
+              // end of the block at .86, and the soft edge is a separate short fade BELOW the header: an
+              // absolutely positioned strip, so feathering it cannot move the layout.
+              //
+              // Measured on the shipped letter-lab frame before this change: heading rgb(246,240,229) on
+              // rgb(16,16,16) at 16.7:1, subtitle at 6.3:1, and the scrim's bottom edge a step from
+              // luminance 26 straight to 102 - a line across the picture rather than a fade.
               background:
-                "linear-gradient(180deg, rgba(4,8,16,.92) 0%, rgba(4,8,16,.88) 62%, rgba(4,8,16,.86) 90%, rgba(4,8,16,0) 100%)",
+                "linear-gradient(180deg, rgba(4,8,16,.92) 0%, rgba(4,8,16,.88) 62%, rgba(4,8,16,.86) 100%)",
             }
           : undefined
       }
@@ -190,6 +195,13 @@ export function KidsGameHeader({
         </p>
       </div>
       {right}
+      {scrim && (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 top-full h-8"
+          style={{ background: "linear-gradient(180deg, rgba(4,8,16,.86) 0%, rgba(4,8,16,0) 100%)" }}
+        />
+      )}
     </header>
   );
 }
