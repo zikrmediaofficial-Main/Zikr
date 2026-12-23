@@ -93,10 +93,14 @@ assert.equal(
 // missing - the count going up while describing art that is not there, which is the exact failure this
 // suite exists for. So the suffix is not in SHEET_KINDS at all, and these three are named in the
 // manifest with the picture checked.
+//
+// ستي زينب has since been completed (expressions, poses, mouths and the combined blink-turn sheet
+// drawn on 2026-12-23, PR #1932), so she moves out of the one-of-six group below: her head turn now
+// comes from her own blink-turn sheet like the eight older characters, and حمادة and هدى remain the
+// two whose -turn.png is a turnaround with the other five blocks still missing.
 
 for (const [name, dir] of [
   ["حمادة", "hamada"],
-  ["ستي زينب", "zeynab"],
   ["هدى", "huda"],
 ]) {
   assert.equal(stateOf(name, "turnaround"), "present", `${name} has a drawn four-view turnaround on disk`);
@@ -117,8 +121,8 @@ for (const [name, dir] of [
   );
 }
 
-// The eight that do have a head-turn row inside their combined sheet still read both rows present.
-for (const name of ["ياسين", "حسن", "سيف", "عم رجب", "نور", "أم خليل", "عم فتحي", "الرواد"]) {
+// The nine that do have a head-turn row inside their combined sheet still read both rows present.
+for (const name of ["ياسين", "حسن", "سيف", "عم رجب", "نور", "أم خليل", "عم فتحي", "الرواد", "ستي زينب"]) {
   assert.equal(stateOf(name, "head_turn"), "present", `${name}'s head turn comes from the combined sheet`);
   assert.match(of(name).get("head_turn").url, /-blink-turn\.png$/u, `${name}'s head turn is the combined sheet`);
 }
@@ -126,7 +130,7 @@ for (const name of ["ياسين", "حسن", "سيف", "عم رجب", "نور", "
 // ---------------------------------------------------------------------------------------------
 // 3. The six that were already complete still are, and the combined sheet still fills both rows.
 
-for (const name of ["ياسين", "حسن", "سيف", "عم رجب", "نور", "أم خليل"]) {
+for (const name of ["ياسين", "حسن", "سيف", "عم رجب", "نور", "أم خليل", "ستي زينب"]) {
   assert.deepEqual(counts(name), { present: 6, required: 6, complete: true }, `${name} must stay 6 of 6`);
 }
 
