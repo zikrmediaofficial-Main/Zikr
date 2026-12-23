@@ -249,4 +249,9 @@ const appVersionAgreement = readFileSync(".github/workflows/app-version-agreemen
 assert.match(appVersionAgreement, /^    if: github\.ref == ['"]refs\/heads\/main['"]$/m);
 assert.match(appVersionAgreement, /^    environment: production$/m);
 
+
+const autoAndroidPublish = readFileSync(".github/workflows/auto-publish-android-release.yml", "utf8");
+assert.match(autoAndroidPublish, /^    if: github\.ref == ['"]refs\/heads\/main['"]$/m);
+assert.match(autoAndroidPublish, /^    environment: production$/m);
+
 console.log("manual production controls: " + cases.length + " production workflow gates; Android release paths gated; promo manifest changes use PRs; arbitrary SQL input removed; asset secret scan wired");
