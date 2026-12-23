@@ -31,6 +31,7 @@ concurrency:
 jobs:
   auto-publish:
     if: github.ref == 'refs/heads/main'
+    environment: production
     name: Dispatch publisher for a build-ready draft release
     runs-on: ubuntu-24.04
     timeout-minutes: 5
