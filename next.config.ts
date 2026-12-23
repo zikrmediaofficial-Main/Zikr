@@ -151,7 +151,14 @@ const nextConfig: NextConfig = {
       source: '/en/quran/:path*',
       headers: [{ key: 'Cache-Control', value: 'public, s-maxage=86400, max-age=0' }],
     },
-    ...CONTENT_ROUTES.map((route) => ({
+    // Both languages, because a content route that is only listed in its Arabic form is a page the
+    // edge never stores. Measured on 2026-12-21: /library/<slug> answered
+    // "public, s-maxage=21600, max-age=60, stale-while-revalidate=86400" while /en/library/<slug>
+    // answered "private, no-cache, no-store" - not because the English page is personalised, but
+    // because no rule matched it and Next's default for a force-dynamic page is private. On a day
+    // when the origin is restricted that is the difference between an English reader getting the
+    // article and getting an error.
+    ...CONTENT_ROUTES.flatMap((route) => [route, `/en${route}`]).map((route) => ({
       source: `${route}/:path*`,
       headers: [
         {

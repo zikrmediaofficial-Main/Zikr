@@ -15,6 +15,16 @@ import { readFileSync } from "node:fs";
 // So the assertion pins the long TTL for the restriction and pins it back afterwards, and the date
 // in it is the point: this is the one place that says when the long value stops being correct.
 const config = readFileSync(new URL("../../next.config.ts", import.meta.url), "utf8");
+
+// Both languages get the rule. A content route listed only in its Arabic form is a page the edge
+// never stores, and on 2026-12-21 that was /en/library/<slug> answering private, no-store while
+// /library/<slug> answered public, s-maxage=21600. The rule is generated from CONTENT_ROUTES, so
+// the assertion is that the generator covers both prefixes rather than that a literal path exists.
+assert.match(
+  config,
+  /\.\.\.CONTENT_ROUTES\.flatMap\(\(route\) => \[route, `\/en\$\{route\}`\]\)/,
+  "the content-route header rule must cover the English counterpart of every route, not only the Arabic one",
+);
 const match = config.match(/value: 'public, s-maxage=(\d+), max-age=(\d+), stale-while-revalidate=(\d+)'/);
 assert.ok(match, "the content-route cache header must exist");
 const [, sMaxAge, maxAge, swr] = match.map(Number);
