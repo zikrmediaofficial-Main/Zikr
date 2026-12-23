@@ -1176,9 +1176,24 @@ export function ContentExpansion({ pathname, locale = 'ar' }: { pathname: string
               </p>
             </header>
 
+            {/* Every ink in this band is a dark-surface ink, because the band declares .on-dark and
+                paints bg-[#071a13]. The Card below used to keep its own default fill,
+                bg-paper-raised - an opaque white - which put gold #dec694 headings at 1.66:1 and
+                cream #f8f3ea body copy at 1.1:1 on /sections and its English twin. The ink
+                instrument passed the page because it resolved the background from the .on-dark
+                ancestor while the card painted something else: it was measuring a page that did not
+                exist. The card now paints the band's dark surface and declares .on-dark itself, so
+                the ink and the surface agree and the instrument measures what ships.
+                The fill is opaque on purpose. A translucent one (bg-black/15) composites to a dark
+                surface in the pixels but leaves axe reporting the page's white as the background,
+                because axe does not composite a semi-transparent fill over its band: the first
+                attempt at this fix passed the pixel method and still had axe naming the same six
+                elements at 1.66:1 on #ffffff. An opaque fill is a surface both instruments can read,
+                and a surface only one instrument can read is how this defect survived a passing
+                gate in the first place. */}
             <div className="grid gap-5 md:grid-cols-2">
               {sections.map((section) => (
-                <Card key={section.title} className="space-y-4 p-5 leading-8 sm:p-6">
+                <Card key={section.title} className="on-dark space-y-4 border-brand-gold/15 bg-[#0b1f18] p-5 leading-8 sm:p-6">
                   <h3 className="text-lg font-bold text-brand-gold sm:text-xl">
                     {section.title}
                   </h3>
