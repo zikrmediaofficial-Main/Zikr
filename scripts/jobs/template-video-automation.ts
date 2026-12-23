@@ -154,6 +154,7 @@ import {
   assertCreditInkHeightsAcrossFrames,
   measureCreditInkHeightsBetween,
   END_CARD_MIN_INK_FRACTION,
+  END_CARD_SECONDS,
   CREDIT_RULE_VERSION,
   creditFactsForQueue,
   endCardCreditAnchors,
