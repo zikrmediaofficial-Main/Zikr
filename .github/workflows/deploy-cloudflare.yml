@@ -228,8 +228,13 @@ jobs:
         run: |
           set -euo pipefail
           if ! command -v ffprobe >/dev/null 2>&1; then
-            sudo apt-get update -qq
-            sudo apt-get install -y -qq ffmpeg
+            # Bounded on purpose. On 2026-12-20 this step burned its whole five minutes in
+            # `apt-get update` and the deploy job was skipped, while the Quality Gate installed the
+            # same package from the same runner image in seconds - so the variable is apt's network
+            # behaviour, not the package and not the image. Fail in fifteen seconds and try once more
+            # rather than hanging until the step's timeout turns a mirror into a failed deploy.
+            sudo apt-get update -qq -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o Acquire::Retries=1
+            sudo apt-get install -y -qq -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o Acquire::Retries=1 ffmpeg
           fi
           ffprobe -version | head -n 1
         timeout-minutes: 5
@@ -239,7 +244,11 @@ jobs:
         # the tree would be slower and would quietly scan less. The runner image does not carry it, so
         # on 2026-12-17 the suite died with spawnSync rg ENOENT. The test now fails with an explicit
         # "ripgrep is required for this test" message; this step is what stops it getting that far.
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq ripgrep
+        # Same shape as the step above and the same failure mode: an apt call with no network
+        # bound turns a slow mirror into a failed deploy. Bounded here too.
+        run: |
+          sudo apt-get update -qq -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o Acquire::Retries=1
+          sudo apt-get install -y -qq -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o Acquire::Retries=1 ripgrep
         timeout-minutes: 3
 
       # A workflow that does not parse cannot run at all, and a broken workflow is invisible until
