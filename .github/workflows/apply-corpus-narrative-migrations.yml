@@ -34,7 +34,9 @@ concurrency:
 
 jobs:
   apply:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    environment: production
     env:
       PROJECT_REF: zqtssvlvmkzeeyqghqfk
       MIGRATIONS: |
