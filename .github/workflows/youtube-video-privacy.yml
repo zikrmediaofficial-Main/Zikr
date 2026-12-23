@@ -110,7 +110,7 @@ jobs:
   # credential obtain an access token and read the channel? It goes red on a refusal, which is
   # the point - the old gate read our own database row and could not fail.
   readiness:
-    if: ${{ github.event.inputs.readiness_only == 'yes' }}
+    if: ${{ github.ref == 'refs/heads/main' && github.event.inputs.readiness_only == 'yes' }}
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 5
