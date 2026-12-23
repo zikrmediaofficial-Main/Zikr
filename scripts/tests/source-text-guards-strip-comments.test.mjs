@@ -405,13 +405,34 @@ const summary = `source-text guards ratchet: ${offenders.length} recorded of ${o
 console.log(summary);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + "\n");
 
-assert.deepEqual(
-  added,
-  [],
-  `a guard that matches source text without stripping comments can be satisfied by writing about the thing instead of doing it:\n${added.map((o) => o.message).join("\n")}`,
+// Print the whole class before failing, as plain lines rather than an object diff.
+//
+// The assertion below already carried every added offender in its message, but Node renders a
+// deepEqual failure as a diff of two arrays of objects: one entry per line, wrapped in braces and
+// backticks, with the message field repeated underneath. The list is there and it is unreadable, so
+// the first reader greps it, sees one file, fixes that file, re-runs, and meets the next one - four
+// times, while the class was always bigger. A guard that says "this class is red" has to show the
+// class. The reason is not tidiness: a report that looks complete and is not is the defect this
+// suite exists to catch, one layer up.
+if (added.length > 0) {
+  const lines = added.map((o) => `  ${o.message}`);
+  console.error(`${added.length} new offender(s): a guard that matches source text without stripping comments can be satisfied by writing about the thing instead of doing it.`);
+  for (const line of lines) console.error(line);
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${added.length} new source-text offender(s):\n\n${lines.join("\n")}\n`);
+  }
+}
+if (fixed.length > 0) {
+  console.error(`${fixed.length} recorded offender(s) no longer offend. Remove them from ${BASELINE_PATH} in the change that fixed them, not on their own to make this pass:`);
+  for (const key of fixed) console.error(`  ${key}`);
+}
+assert.equal(
+  added.length,
+  0,
+  "a guard that matches source text without stripping comments can be satisfied by writing about the thing instead of doing it (listed above)",
 );
 assert.equal(
   fixed.length,
   0,
-  `${fixed.length} recorded offender(s) no longer offend. Remove them from ${BASELINE_PATH} in the change that fixed them, not on their own to make this pass:\n${fixed.join("\n")}`,
+  `${fixed.length} recorded offender(s) no longer offend (listed above). Remove them from ${BASELINE_PATH} in the change that fixed them, not on their own to make this pass.`,
 );
