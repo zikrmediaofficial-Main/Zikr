@@ -150,6 +150,8 @@ import {
 } from "../../src/features/videos/services/video-auto-approval-wiring";
 import {
   assertCreditInkHeightsAcrossFrames,
+  measureCreditInkHeightsBetween,
+  END_CARD_MIN_INK_FRACTION,
   CREDIT_RULE_VERSION,
   creditFactsForQueue,
   endCardCreditAnchors,
@@ -4934,6 +4936,13 @@ async function assertEndCardReadable(
   height: number,
   temp: string,
   signal?: AbortSignal,
+  /**
+   * The same chain without the credit lines, so the credit can be measured as what the render added rather
+   * than as what is bright. Required: a check that falls back to an absolute brightness threshold when this
+   * is missing is the instrument this replaces, and it would refuse good films again with a message that
+   * looks authoritative.
+   */
+  probe?: { backgroundPath: string; backgroundInputFlags: string[]; filter: string },
 ): Promise<{ inkHeights: number[]; floorPx: number } | null> {
   const ass = await readFile(assPath, "utf8");
   const start = endCardTime(ass);
@@ -4969,8 +4978,64 @@ async function assertEndCardReadable(
   // 10 px of ink on a 1920-tall frame, and every check that asked whether they were there said yes.
   const anchors = endCardCreditAnchors(ass);
   if (anchors.length === 0) return null;
-  const measured = assertCreditInkHeightsAcrossFrames({ frames, anchors });
-  return { inkHeights: measured.inkHeights, floorPx: measured.floorPx };
+  if (!probe) {
+    throw new Error(
+      "the end card could not be judged: the render did not pass the chain needed for the frame without the credits, so the credit's " +
+        "height cannot be measured against what it changed. The check refuses to judge rather than fall back to an absolute brightness " +
+        "threshold, which on 2026-12-21 read 89 px for one credit line and 31 px for another on the same card.",
+    );
+  }
+  // The credit is what the render added. Each moment is rendered twice - with the credit lines and without
+  // them - and the credit's height is the height of the block that changed. That question has an answer on a
+  // dark card and on a cream card, which the brightness threshold did not: it read the card on one and a
+  // sliver on the other.
+  const bareAssPath = path.join(temp, "end-card-without-credits.ass");
+  await writeFile(
+    bareAssPath,
+    ass.split("\n").filter((line) => !(line.startsWith("Dialogue:") && (line.slice("Dialogue:".length).split(",")[3] ?? "").trim() === "EndCard")).join("\n"),
+    "utf8",
+  );
+  const bareChain = probe.filter.replace(/ass=filename=[^,:]+/, "ass=filename=" + bareAssPath);
+  if (bareChain === probe.filter) {
+    throw new Error("the end card could not be judged: the filter chain has no ass link, so the frame without the credits cannot be produced.");
+  }
+  const inkHeights = anchors.map(() => 0);
+  for (const [index, at] of moments.entries()) {
+    const barePath = path.join(temp, "end-card-bare-" + index + ".gray");
+    try {
+      await execFileAsync(
+        "ffmpeg",
+        ["-v", "error", "-y", ...probe.backgroundInputFlags, "-ss", at.toFixed(2), "-frames:v", "1",
+         "-vf", bareChain, "-f", "rawvideo", "-pix_fmt", "gray", barePath],
+        { maxBuffer: 32 * 1024 * 1024, signal },
+      );
+    } catch (error) {
+      throw new Error(
+        "the end card could not be judged: the frame without the credits could not be rendered at " + at.toFixed(2) +
+          "s (" + String(error).slice(0, 200) + "). The check refuses to judge rather than fall back to an absolute brightness threshold.",
+      );
+    }
+    const bareBytes = new Uint8Array(await readFile(barePath));
+    await rm(barePath, { force: true });
+    if (bareBytes.length < expected) {
+      throw new Error("the end card could not be judged: the frame without the credits at " + at.toFixed(2) + "s came back short (" + bareBytes.length + " of " + expected + " bytes).");
+    }
+    const measured = measureCreditInkHeightsBetween({
+      withCredit: frames[index],
+      withoutCredit: { width, height, gray: bareBytes.subarray(0, expected) },
+      anchors,
+    });
+    measured.forEach((value, position) => { if (value > inkHeights[position]) inkHeights[position] = value; });
+  }
+  const floorPx = Math.round(height * END_CARD_MIN_INK_FRACTION);
+  const small = inkHeights.filter((ink) => ink < floorPx);
+  if (small.length > 0) {
+    throw new Error(
+      "end card carries a credit " + small.join("/") + " px tall on a " + width + "x" + height + " frame at " +
+        moments.map((at) => at.toFixed(2) + "s").join(", ") + "; the floor is " + floorPx + " px. A credit nobody can read is not a credit.",
+    );
+  }
+  return { inkHeights, floorPx };
 }
 
 async function assertAudibleAudio(pathname: string, signal?: AbortSignal) {
@@ -6139,7 +6204,13 @@ const assPath = temp + "/captions.ass";
       );
     }
     await assertAudibleAudio(outputPath, signal);
-    const endCardInk = await assertEndCardReadable(outputPath, assPath, renderedDurationSeconds, width, height, temp, signal);
+    const endCardInk = await assertEndCardReadable(outputPath, assPath, renderedDurationSeconds, width, height, temp, signal, {
+      backgroundPath,
+      backgroundInputFlags: aiVideoPath || animatedBackground
+        ? ["-stream_loop", "-1", "-i", backgroundPath]
+        : ["-loop", "1", "-framerate", "30", "-i", backgroundPath],
+      filter,
+    });
     // A clip is the form that publishes without a human reading it first, so its caption is checked on the
     // frame rather than assumed from the layout.
     if (look.clip) {
