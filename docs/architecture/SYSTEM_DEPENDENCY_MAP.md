@@ -35,6 +35,28 @@ Supabase pg_cron
         +--> prayer notifications / source-verification workloads as configured
 ```
 
+## Queue backend ownership — observed configuration on 2026-12-23
+
+The queue client supports three explicit modes (`postgres`, `d1`, and legacy `supabase`) plus a default that selects D1 when a gateway URL is configured, otherwise legacy Supabase REST. Do not assume every call site uses the same backend.
+
+Current production workflow source explicitly sets `QUEUE_BACKEND=postgres` and `SUPABASE_DB_URL` for the queue-related execution steps in:
+- `generate-ai-video.yml` — autonomous generation runner;
+- `publish-social.yml` — social queue/publisher work;
+- `publish-site-content.yml` — site content queue publisher;
+- `publish-stall-guard.yml` — queue inspection and stall detection.
+
+The Postgres adapter (`src/lib/queue-pg/client.ts`) is Node-only and must be registered by runner scripts before the first queue call. The client module deliberately avoids importing the driver into the Cloudflare Worker bundle.
+
+The D1 gateway remains in the code and in the public Worker:
+- `worker.ts` routes `/api/internal/queue` to the queue gateway handler;
+- `wrangler.jsonc` provides D1 bindings to the public Worker;
+- `wrangler.admin.jsonc` does not declare the same D1 bindings;
+- `src/lib/queue-d1/client.ts` supports the `d1` mode and selects it by default when a queue gateway URL exists.
+
+**Do not describe this as a single global backend switch.** The current source shows Postgres for the Node production runners and a D1 gateway capability for Worker/request paths. Whether D1 is an admin-facing fallback, an independently writable path, or a mirrored cache for each specific table must be proven table-by-table before changing it.
+
+The dated `docs/QUEUE_BACKEND_FLIP_2026-12-21.md` still says "Nothing here is flipped" and should be reconciled with current source, the D1 refresh workflow, and per-table write ownership. Track the reconciliation in [issue #2012](https://github.com/zikrmediaofficial-Main/Zikr/issues/2012). Until resolved, do not run a D1/Postgres direction change or restart a mirror without a zero-diff and version/ownership proof.
+
 ## Core components and contracts
 
 | Component | Main responsibility | Depends on | Must be proven |
