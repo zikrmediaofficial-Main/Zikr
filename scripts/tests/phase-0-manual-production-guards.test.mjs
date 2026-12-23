@@ -289,4 +289,16 @@ assert.match(verifyBlock, /^    environment: production$/m);
 const servedCommitCheck = readFileSync(".github/workflows/served-commit-check.yml", "utf8");
 assert.match(servedCommitCheck, /^    if: github\.ref == ['"]refs\/heads\/main['"]$/m);
 
+
+const kidsUnpublish = readFileSync(".github/workflows/kids-content-empty-unpublish.yml", "utf8");
+assert.match(kidsUnpublish, /inputs\.apply != ['"]true['"] \|\| inputs\.confirmation == ['"]UNPUBLISH_EMPTY_KIDS_CONTENT['"]/);
+
+const libraryClipUpload = readFileSync(".github/workflows/upload-library-clip.yml", "utf8");
+assert.match(libraryClipUpload, /UPLOAD_AND_AUTO_APPROVE_LIBRARY_CLIP/);
+assert.match(libraryClipUpload, /^    if: github\.ref == ['"]refs\/heads\/main['"] && inputs\.confirmation == ['"]UPLOAD_AND_AUTO_APPROVE_LIBRARY_CLIP['"]$/m);
+assert.match(libraryClipUpload, /^    environment: production$/m);
+
+const verseReflections = readFileSync(".github/workflows/verse-reflections.yml", "utf8");
+assert.match(verseReflections, /inputs\.dry_run == ['"]true['"] \|\| inputs\.confirmation == ['"]WRITE_VERSE_REFLECTIONS['"]/);
+
 console.log("manual production controls: " + cases.length + " production workflow gates; Android release paths gated; promo manifest changes use PRs; arbitrary SQL input removed; asset secret scan wired");
