@@ -10,7 +10,7 @@
 // repository with two writers, because a stub of git would only prove that the stub works.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, writeFileSync, mkdirSync, readFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, chmodSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -24,6 +24,11 @@ const sh = (cwd, ...argv) => execFileSync("git", argv, { cwd, encoding: "utf8", 
 function world() {
   const root = mkdtempSync(join(tmpdir(), "timing-allowlist-"));
   const origin = join(root, "origin.git");
+  const bin = join(root, "bin");
+  mkdirSync(bin, { recursive: true });
+  const gh = join(bin, "gh");
+  writeFileSync(gh, "#!/usr/bin/env node\\nprocess.exit(0);\\n");
+  chmodSync(gh, 0o755);
   sh(root, "init", "-q", "--bare", "-b", "main", origin);
   const seed = join(root, "seed");
   sh(root, "clone", "-q", origin, seed);
@@ -47,7 +52,7 @@ function world() {
     sh(dir, "config", "user.email", `${dir.slice(-1)}@example.test`);
     sh(dir, "config", "user.name", dir.slice(-1));
   }
-  return { root, origin, a, b };
+  return { root, origin, a, b, bin };
 }
 
 function run(w) {
@@ -56,6 +61,12 @@ function run(w) {
       cwd: w.a,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
+      env: {
+        ...process.env,
+        PATH: w.bin + (process.platform === "win32" ? ";" : ":") + process.env.PATH,
+        GITHUB_REPOSITORY: "example/zikr-test",
+        GH_TOKEN: "test-token",
+      },
     });
     return { code: 0, out };
   } catch (error) {
