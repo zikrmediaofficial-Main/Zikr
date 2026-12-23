@@ -13,6 +13,24 @@ name: apply-supabase-migration
 # supabase/migrations directory, applies it, records it in schema_migrations, and then reads the
 # objects the file creates back out of the catalog and prints their definitions. A green here means
 # the object exists with the definition the file asked for, not that a statement returned 200.
+#
+# A MIGRATION MAY NOT BE APPLIED OUTSIDE THIS WORKFLOW, even to save a round trip. An object in the
+# catalog with no ledger row is exactly how the ledger drifted in the first place: 20261218160000 was
+# applied twice and recorded never, and every reader after that believed the database was behind when
+# it was ahead. If this workflow refuses your file, the fix is in the file or in this workflow.
+#
+# A FILE THAT CREATES NO OBJECT DECLARES WHAT IT WRITES. The read-back proves an apply by opening an
+# object; an insert creates none, so on 2026-12-23 ten of the fifteen unapplied migrations - all
+# data-only - were refused before they ran. Such a file now carries one line:
+#
+#   -- proof: public.quran_khatmah_units >= 106
+#   -- proof: public.<table> >= <rows> where <clause>     (when the table has other writers)
+#
+# and this workflow reads that count before the apply and again after it, and refuses the run if the
+# table does not hold at least that many afterwards. A floor rather than an equality, because these
+# files are written to be re-runnable. A file that creates no object and declares no proof is still
+# refused: there is nothing to check, and a run whose only evidence is a 200 is the thing this
+# workflow exists to stop. scripts/migration-proof.mjs reads the declaration.
 on:
   workflow_dispatch:
     inputs:
@@ -101,17 +119,40 @@ jobs:
           # no name, definition or body to read back. It is provable, but only by reading that column,
           # so it gets its own list rather than being refused as "creates nothing".
           alters=$(grep -hoiE 'alter function +[a-z0-9_.]+' "$MIGRATION" | sed -E 's/^[Aa][Ll][Tt][Ee][Rr] [Ff][Uu][Nn][Cc][Tt][Ii][Oo][Nn] +//' | sed -E 's/^public\.//' | sort -u || true)
+          # A view is an object like the others, and until 2026-12-23 it was not in this list. So a
+          # migration that only creates one was refused as "creates nothing", and the one that got
+          # through this morning - 20261223100000, which creates video_branch_skips_signal - was
+          # proved by a lane reading pg_views by hand. That is a habit, not a proof. Materialized
+          # views are a different catalog, so they are collected separately rather than looked for
+          # in pg_views and silently not found.
+          views=$(grep -hoiE '^[[:space:]]*create (or replace )?view +[a-z0-9_.]+' "$MIGRATION" | sed -E 's/^[[:space:]]*[Cc][Rr][Ee][Aa][Tt][Ee] ([Oo][Rr] [Rr][Ee][Pp][Ll][Aa][Cc][Ee] )?[Vv][Ii][Ee][Ww] +//' | sed -E 's/^public\.//' | sort -u || true)
+          matviews=$(grep -hoiE '^[[:space:]]*create materialized view +[a-z0-9_.]+' "$MIGRATION" | sed -E 's/^[[:space:]]*[Cc][Rr][Ee][Aa][Tt][Ee] [Mm][Aa][Tt][Ee][Rr][Ii][Aa][Ll][Ii][Zz][Ee][Dd] [Vv][Ii][Ee][Ww] +//' | sed -E 's/^public\.//' | sort -u || true)
           echo "constraints named in the file: ${constraints:-<none>}"
           echo "indexes named in the file: ${indexes:-<none>}"
           echo "triggers named in the file: ${triggers:-<none>}"
           echo "functions named in the file: ${functions:-<none>}"
           echo "functions altered in the file: ${alters:-<none>}"
-          if [ -z "$constraints" ] && [ -z "$indexes" ] && [ -z "$triggers" ] && [ -z "$functions" ] && [ -z "$alters" ]; then
-            echo "REFUSED: this file creates no constraint, index, trigger or function, and alters no"
-            echo "function, so this workflow cannot prove it applied by reading the object back. Extend"
-            echo "the read-back step to cover whatever it does create, rather than accepting a run whose"
-            echo "only evidence is a 200."
-            exit 1
+          echo "views named in the file: ${views:-<none>}"
+          echo "materialized views named in the file: ${matviews:-<none>}"
+          # A data-only file declares the count it writes. `validate` refuses a malformed declaration
+          # outright, and answers "no proof declared" when there is none - the two answers the branch
+          # below needs, because "declares nothing" and "declares something unreadable" are different
+          # refusals and the reader has to be sent to the right one.
+          proof=$(node scripts/migration-proof.mjs validate "$MIGRATION") || exit 1
+          if [ -z "$constraints" ] && [ -z "$indexes" ] && [ -z "$triggers" ] && [ -z "$functions" ] && [ -z "$alters" ] && [ -z "$views" ] && [ -z "$matviews" ]; then
+            if [ "$proof" = "no proof declared" ]; then
+              echo "REFUSED: this file creates no constraint, index, trigger or function, alters no"
+              echo "function, and declares no proof of what it writes. A data-only migration carries one"
+              echo "line - -- proof: public.<table> >= <rows> [where <clause>] - and this workflow reads"
+              echo "that count before and after the apply. Extend the read-back to cover what the file"
+              echo "creates, or declare the count, rather than accepting a run whose only evidence is a 200."
+              exit 1
+            fi
+            echo "$proof"
+            echo "this file creates no object; the proof above is what this run verifies instead"
+          elif [ "$proof" != "no proof declared" ]; then
+            echo "$proof"
+            echo "this file creates objects and also declares a count; both are checked"
           fi
 
       - name: Report whether the management token is present
@@ -168,6 +209,42 @@ jobs:
               echo "before: $fn sha256 $(digest "$before_norm") chars ${#before_norm}"
             fi
           done
+
+      - name: Read the proof's count before applying
+        if: ${{ inputs.dry_run == false }}
+        shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -uo pipefail
+          ask() {
+            jq -n --arg q "$1" '{query:$q}' \
+              | curl -s --max-time 120 -X POST -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+                  -H 'Content-Type: application/json' \
+                  "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" --data-binary @-
+          }
+          sql=$(node scripts/migration-proof.mjs sql "$MIGRATION")
+          if [ -z "$sql" ]; then
+            echo "this file declares no proof of what it writes; nothing to read before applying"
+            exit 0
+          fi
+          echo "proof, before the apply: $sql"
+          out=$(ask "$sql")
+          # The management endpoint answers a failing query with a 200 and a {"message": ...} body,
+          # so a count that only looks for the number can print an error and still pass.
+          if printf '%s' "$out" | grep -q '"message"'; then
+            echo "ASSERT FAILED: the catalog answered with an error, not rows: $out"
+            exit 1
+          fi
+          before=$(printf '%s' "$out" | jq -r '.[0].n // empty')
+          case "$before" in
+            ''|*[!0-9]*)
+              echo "ASSERT FAILED: the before-count read back as '$before', which is not a whole number of rows"
+              exit 1
+              ;;
+          esac
+          printf '%s' "$before" > /tmp/proof-before.txt
+          echo "the table held $before row(s) before the apply"
 
       - name: Apply the migration and record it in schema_migrations
         if: ${{ inputs.dry_run == false }}
@@ -438,6 +515,37 @@ jobs:
             done
           fi
 
+          views=$(grep -hoiE '^[[:space:]]*create (or replace )?view +[a-z0-9_.]+' "$MIGRATION" | sed -E 's/^[[:space:]]*[Cc][Rr][Ee][Aa][Tt][Ee] ([Oo][Rr] [Rr][Ee][Pp][Ll][Aa][Cc][Ee] )?[Vv][Ii][Ee][Ww] +//' | sed -E 's/^public\.//' | sort -u || true)
+          if [ -n "$views" ]; then
+            in_list=$(printf "'%s'," $views | sed 's/,$//')
+            # The definition, not only the name. Postgres rewrites a view's text - it qualifies the
+            # relations and expands the column list - so comparing the file's SELECT body against
+            # this column would red healthy files. What the catalog holds is printed instead, and
+            # an empty definition is a failure: a view row with nothing behind it is a name check
+            # answering "present" to a question nobody asked.
+            out=$(ask_rows "select viewname, definition from pg_views where schemaname = 'public' and viewname in ($in_list) order by 1") || exit 1
+            echo "pg_views says: $out"
+            for v in $views; do
+              echo "$out" | grep -q "\"$v\"" || { echo "ASSERT FAILED: view $v does not exist"; exit 1; }
+            done
+            if echo "$out" | grep -q '"definition": ""'; then echo "ASSERT FAILED: a view this file creates is in the catalog with an empty definition"; exit 1; fi
+            echo "every view this file creates exists, and its definition is what the catalog holds above"
+          fi
+
+          matviews=$(grep -hoiE '^[[:space:]]*create materialized view +[a-z0-9_.]+' "$MIGRATION" | sed -E 's/^[[:space:]]*[Cc][Rr][Ee][Aa][Tt][Ee] [Mm][Aa][Tt][Ee][Rr][Ii][Aa][Ll][Ii][Zz][Ee][Dd] [Vv][Ii][Ee][Ww] +//' | sed -E 's/^public\.//' | sort -u || true)
+          if [ -n "$matviews" ]; then
+            in_list=$(printf "'%s'," $matviews | sed 's/,$//')
+            # pg_matviews, not pg_views: a materialized view has a row in its own catalog, and a
+            # check that looked for it in pg_views would report every materialized view missing.
+            out=$(ask_rows "select matviewname, ispopulated, definition from pg_matviews where schemaname = 'public' and matviewname in ($in_list) order by 1") || exit 1
+            echo "pg_matviews says: $out"
+            for v in $matviews; do
+              echo "$out" | grep -q "\"$v\"" || { echo "ASSERT FAILED: materialized view $v does not exist"; exit 1; }
+            done
+            if echo "$out" | grep -q '"ispopulated": false'; then echo "ASSERT FAILED: a materialized view this file creates is not populated"; exit 1; fi
+            echo "every materialized view this file creates exists and is populated"
+          fi
+
           alters=$(grep -hoiE 'alter function +[a-z0-9_.]+' "$MIGRATION" | sed -E 's/^[Aa][Ll][Tt][Ee][Rr] [Ff][Uu][Nn][Cc][Tt][Ii][Oo][Nn] +//' | sed -E 's/^public\.//' | sort -u || true)
           if [ -n "$alters" ]; then
             in_list=$(printf "'%s'," $alters | sed 's/,$//')
@@ -459,4 +567,19 @@ jobs:
               printf '%s' "$out" | grep -qF "\"$setting\"" || { echo "ASSERT FAILED: the catalog does not carry the setting $setting"; exit 1; }
               echo "$setting is in pg_proc.proconfig"
             done
+          fi
+
+          # A data-only file proves itself by the count it declared. Read after the apply and compared
+          # with the count read before it, so a run can say what it wrote rather than that it returned
+          # 200. The before-count is required: an apply whose before-count was never read cannot claim
+          # a delta, and an empty file must not read as zero.
+          sql=$(node scripts/migration-proof.mjs sql "$MIGRATION")
+          if [ -n "$sql" ]; then
+            [ -f /tmp/proof-before.txt ] || { echo "ASSERT FAILED: no before-count was read for this file, so this run cannot say what the apply wrote"; exit 1; }
+            before=$(cat /tmp/proof-before.txt)
+            echo "proof, after the apply: $sql"
+            out=$(ask_rows "$sql") || exit 1
+            echo "the catalog says: $out"
+            after=$(printf '%s' "$out" | jq -r '.[0].n // empty')
+            node scripts/migration-proof.mjs judge "$MIGRATION" "$before" "$after" || exit 1
           fi
