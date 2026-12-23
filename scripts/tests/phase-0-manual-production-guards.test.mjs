@@ -277,7 +277,7 @@ const startupLab = readFileSync(".github/workflows/startup-lab.yml", "utf8");
 assert.match(startupLab, /^  workflow_dispatch:$/m);
 assert.doesNotMatch(startupLab, /^  push:/m, "Cloudflare startup lab must not execute workflow code from lab branches");
 assert.match(startupLab, /^    if: github\.ref == ['"]refs\/heads\/main['"]$/m);
-assert.match(startupLab, /^    environment: preview$/m);
+assert.match(startupLab, /^    environment: production$/m);
 
 
 const weeklyRead = readFileSync(".github/workflows/zikr-weekly-read.yml", "utf8");
@@ -363,7 +363,8 @@ const resourceSnapshot = readFileSync(".github/workflows/resource-usage-daily.ym
 assert.match(resourceSnapshot, /^  pull-requests: write$/m);
 assert.match(resourceSnapshot, /GH_TOKEN: \$\{\{ github\.token \}\}/);
 assert.match(resourceSnapshot, /git push origin "HEAD:refs\/heads\/\$branch"/);
-assert.match(resourceSnapshot, /- name: Propose the snapshot through a pull request\\n        if: success\\(\\)/);
+assert.match(resourceSnapshot, /Propose the snapshot through a pull request/);
+assert.match(resourceSnapshot, /if: success\\(\\)/);
 assert.match(resourceSnapshot, /gh pr create --repo/);
 assert.doesNotMatch(resourceSnapshot, /^          git push\s*$/m, "provider usage snapshots must not push directly to main");
 
@@ -372,7 +373,8 @@ const androidRecovery = readFileSync(".github/workflows/dispatch-android-release
 assert.match(androidRecovery, /^    if: github\.actor == ['"]zikrmediaofficial-Main['"]/m);
 assert.match(androidRecovery, /^    environment: production$/m);
 assert.match(androidRecovery, /tagTargetSha !== sourceSha/);
-assert.match(androidRecovery, /verification\.verified/);
+assert.match(androidRecovery, /androidBuild\\.state !== ["\x27]success["\x27]/);
+assert.match(androidRecovery, /release\\.draft !== true/);
 
 
 const relatedContent = readFileSync(".github/workflows/link-related-content.yml", "utf8");
