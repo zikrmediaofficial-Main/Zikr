@@ -1,132 +1,130 @@
 {
   "/article-covers/set-01.webp": {
-    "height": 450,
-    "width": 800,
     "widths": [
       320,
       390,
       640,
       750
-    ]
+    ],
+    "width": 800,
+    "height": 450
   },
   "/article-covers/set-02.webp": {
-    "height": 450,
-    "width": 800,
     "widths": [
       320,
       390,
       640,
       750
-    ]
+    ],
+    "width": 800,
+    "height": 450
   },
   "/article-covers/set-03.webp": {
-    "height": 450,
-    "width": 800,
     "widths": [
       320,
       390,
       640,
       750
-    ]
+    ],
+    "width": 800,
+    "height": 450
   },
   "/article-covers/set-04.webp": {
-    "height": 450,
-    "width": 800,
     "widths": [
       320,
       390,
       640,
       750
-    ]
+    ],
+    "width": 800,
+    "height": 450
   },
   "/article-covers/set-05.webp": {
-    "height": 450,
-    "width": 800,
     "widths": [
       320,
       390,
       640,
       750
-    ]
+    ],
+    "width": 800,
+    "height": 450
   },
   "/article-covers/set-06.webp": {
-    "height": 450,
-    "width": 800,
     "widths": [
       320,
       390,
       640,
       750
-    ]
+    ],
+    "width": 800,
+    "height": 450
   },
   "/article-covers/set-07.webp": {
-    "height": 450,
-    "width": 800,
     "widths": [
       320,
       390,
       640,
       750
-    ]
+    ],
+    "width": 800,
+    "height": 450
   },
   "/article-covers/set-08.webp": {
-    "height": 450,
-    "width": 800,
     "widths": [
       320,
       390,
       640,
       750
-    ]
+    ],
+    "width": 800,
+    "height": 450
   },
   "/article-covers/set-09.webp": {
-    "height": 450,
-    "width": 800,
     "widths": [
       320,
       390,
       640,
       750
-    ]
+    ],
+    "width": 800,
+    "height": 450
   },
   "/article-covers/set-10.webp": {
-    "height": 450,
-    "width": 800,
     "widths": [
       320,
       390,
       640,
       750
-    ]
+    ],
+    "width": 800,
+    "height": 450
   },
   "/article-covers/set-11.webp": {
-    "height": 450,
-    "width": 800,
     "widths": [
       320,
       390,
       640,
       750
-    ]
+    ],
+    "width": 800,
+    "height": 450
   },
   "/branding/avatar-192.jpg": {
-    "height": 192,
+    "widths": [],
     "width": 192,
-    "widths": []
+    "height": 192
   },
   "/branding/avatar-48.jpg": {
-    "height": 48,
+    "widths": [],
     "width": 48,
-    "widths": []
+    "height": 48
   },
   "/branding/avatar-96.jpg": {
-    "height": 96,
+    "widths": [],
     "width": 96,
-    "widths": []
+    "height": 96
   },
   "/branding/brand-artwork.webp": {
-    "height": 1536,
-    "width": 1536,
     "widths": [
       320,
       390,
@@ -135,45 +133,45 @@
       828,
       1080,
       1280
-    ]
+    ],
+    "width": 1536,
+    "height": 1536
   },
   "/branding/founder-portrait-400.webp": {
-    "height": 400,
-    "width": 400,
     "widths": [
       320,
       390
-    ]
+    ],
+    "width": 400,
+    "height": 400
   },
   "/branding/founder-portrait.jpg": {
-    "height": 900,
-    "width": 600,
     "widths": [
       320,
       390
-    ]
+    ],
+    "width": 600,
+    "height": 900
   },
   "/branding/founder-portrait.webp": {
-    "height": 800,
-    "width": 800,
     "widths": [
       320,
       390,
       640,
       750
-    ]
+    ],
+    "width": 800,
+    "height": 800
   },
   "/branding/logo-gold.webp": {
-    "height": 512,
-    "width": 512,
     "widths": [
       320,
       390
-    ]
+    ],
+    "width": 512,
+    "height": 512
   },
   "/branding/og-image.jpg": {
-    "height": 630,
-    "width": 1200,
     "widths": [
       320,
       390,
@@ -181,60 +179,60 @@
       750,
       828,
       1080
-    ]
+    ],
+    "width": 1200,
+    "height": 630
   },
   "/branding/zikr-logo-lockup-reversed.png": {
-    "height": 170,
-    "width": 640,
     "widths": [
       320,
       390,
       640
-    ]
+    ],
+    "width": 640,
+    "height": 170
   },
   "/branding/zikr-logo-lockup.png": {
-    "height": 170,
-    "width": 640,
     "widths": [
       320,
       390,
       640
-    ]
+    ],
+    "width": 640,
+    "height": 170
   },
   "/icons/favicon-16.png": {
-    "height": 16,
+    "widths": [],
     "width": 16,
-    "widths": []
+    "height": 16
   },
   "/icons/favicon-32.png": {
-    "height": 32,
+    "widths": [],
     "width": 32,
-    "widths": []
+    "height": 32
   },
   "/icons/icon-192.png": {
-    "height": 192,
+    "widths": [],
     "width": 192,
-    "widths": []
+    "height": 192
   },
   "/icons/icon-512-maskable.png": {
-    "height": 512,
-    "width": 512,
     "widths": [
       320,
       390
-    ]
+    ],
+    "width": 512,
+    "height": 512
   },
   "/icons/icon-512.png": {
-    "height": 512,
-    "width": 512,
     "widths": [
       320,
       390
-    ]
+    ],
+    "width": 512,
+    "height": 512
   },
   "/kids/games/scene-letter-table.webp": {
-    "height": 1440,
-    "width": 2560,
     "widths": [
       320,
       390,
@@ -244,11 +242,11 @@
       1080,
       1280,
       1920
-    ]
+    ],
+    "width": 2560,
+    "height": 1440
   },
   "/kids/games/scene-memory-room.webp": {
-    "height": 1440,
-    "width": 2560,
     "widths": [
       320,
       390,
@@ -258,11 +256,11 @@
       1080,
       1280,
       1920
-    ]
+    ],
+    "width": 2560,
+    "height": 1440
   },
   "/kids/games/scene-moon-sky.webp": {
-    "height": 1440,
-    "width": 2560,
     "widths": [
       320,
       390,
@@ -272,11 +270,11 @@
       1080,
       1280,
       1920
-    ]
+    ],
+    "width": 2560,
+    "height": 1440
   },
   "/kids/games/scene-mosque-courtyard.webp": {
-    "height": 1440,
-    "width": 2560,
     "widths": [
       320,
       390,
@@ -286,11 +284,11 @@
       1080,
       1280,
       1920
-    ]
+    ],
+    "width": 2560,
+    "height": 1440
   },
   "/kids/games/scene-night-garden.webp": {
-    "height": 1440,
-    "width": 2560,
     "widths": [
       320,
       390,
@@ -300,11 +298,11 @@
       1080,
       1280,
       1920
-    ]
+    ],
+    "width": 2560,
+    "height": 1440
   },
   "/kids/games/scene-quiz-corner.webp": {
-    "height": 1440,
-    "width": 2560,
     "widths": [
       320,
       390,
@@ -314,11 +312,11 @@
       1080,
       1280,
       1920
-    ]
+    ],
+    "width": 2560,
+    "height": 1440
   },
   "/kids/games/scene-verse-niche.webp": {
-    "height": 1440,
-    "width": 2560,
     "widths": [
       320,
       390,
@@ -328,11 +326,11 @@
       1080,
       1280,
       1920
-    ]
+    ],
+    "width": 2560,
+    "height": 1440
   },
   "/kids/games/scene-wudu-court.webp": {
-    "height": 1440,
-    "width": 2560,
     "widths": [
       320,
       390,
@@ -342,11 +340,11 @@
       1080,
       1280,
       1920
-    ]
+    ],
+    "width": 2560,
+    "height": 1440
   },
   "/promos/covers/aya-baqarah-16x9.png": {
-    "height": 720,
-    "width": 1280,
     "widths": [
       320,
       390,
@@ -355,11 +353,11 @@
       828,
       1080,
       1280
-    ]
+    ],
+    "width": 1280,
+    "height": 720
   },
   "/promos/covers/aya-rum-16x9.png": {
-    "height": 720,
-    "width": 1280,
     "widths": [
       320,
       390,
@@ -368,11 +366,11 @@
       828,
       1080,
       1280
-    ]
+    ],
+    "width": 1280,
+    "height": 720
   },
   "/promos/covers/bismillah-16x9.png": {
-    "height": 720,
-    "width": 1280,
     "widths": [
       320,
       390,
@@ -381,11 +379,11 @@
       828,
       1080,
       1280
-    ]
+    ],
+    "width": 1280,
+    "height": 720
   },
   "/promos/covers/tasbih-16x9.png": {
-    "height": 720,
-    "width": 1280,
     "widths": [
       320,
       390,
@@ -394,187 +392,189 @@
       828,
       1080,
       1280
-    ]
+    ],
+    "width": 1280,
+    "height": 720
   },
   "/tiyar/scene/set-01-390.avif": {
-    "height": 693,
-    "width": 390,
     "widths": [
       320,
       390
-    ]
+    ],
+    "width": 390,
+    "height": 693
   },
   "/tiyar/scene/set-01-390.webp": {
-    "height": 693,
-    "width": 390,
     "widths": [
       320,
       390
-    ]
+    ],
+    "width": 390,
+    "height": 693
   },
   "/tiyar/scene/set-01-780.avif": {
-    "height": 1386,
-    "width": 780,
     "widths": [
       320,
       390,
       640,
       750
-    ]
+    ],
+    "width": 780,
+    "height": 1386
   },
   "/tiyar/scene/set-01-780.webp": {
-    "height": 1386,
-    "width": 780,
     "widths": [
       320,
       390,
       640,
       750
-    ]
+    ],
+    "width": 780,
+    "height": 1386
   },
   "/tiyar/scene/set-02-390.avif": {
-    "height": 693,
-    "width": 390,
     "widths": [
       320,
       390
-    ]
+    ],
+    "width": 390,
+    "height": 693
   },
   "/tiyar/scene/set-02-390.webp": {
-    "height": 693,
-    "width": 390,
     "widths": [
       320,
       390
-    ]
+    ],
+    "width": 390,
+    "height": 693
   },
   "/tiyar/scene/set-02-780.avif": {
-    "height": 1386,
-    "width": 780,
     "widths": [
       320,
       390,
       640,
       750
-    ]
+    ],
+    "width": 780,
+    "height": 1386
   },
   "/tiyar/scene/set-02-780.webp": {
-    "height": 1386,
-    "width": 780,
     "widths": [
       320,
       390,
       640,
       750
-    ]
+    ],
+    "width": 780,
+    "height": 1386
   },
   "/tiyar/scene/set-03-390.avif": {
-    "height": 693,
-    "width": 390,
     "widths": [
       320,
       390
-    ]
+    ],
+    "width": 390,
+    "height": 693
   },
   "/tiyar/scene/set-03-390.webp": {
-    "height": 693,
-    "width": 390,
     "widths": [
       320,
       390
-    ]
+    ],
+    "width": 390,
+    "height": 693
   },
   "/tiyar/scene/set-03-780.avif": {
-    "height": 1386,
-    "width": 780,
     "widths": [
       320,
       390,
       640,
       750
-    ]
+    ],
+    "width": 780,
+    "height": 1386
   },
   "/tiyar/scene/set-03-780.webp": {
-    "height": 1386,
-    "width": 780,
     "widths": [
       320,
       390,
       640,
       750
-    ]
+    ],
+    "width": 780,
+    "height": 1386
   },
   "/tiyar/scene/set-06-390.avif": {
-    "height": 693,
-    "width": 390,
     "widths": [
       320,
       390
-    ]
+    ],
+    "width": 390,
+    "height": 693
   },
   "/tiyar/scene/set-06-390.webp": {
-    "height": 693,
-    "width": 390,
     "widths": [
       320,
       390
-    ]
+    ],
+    "width": 390,
+    "height": 693
   },
   "/tiyar/scene/set-06-780.avif": {
-    "height": 1386,
-    "width": 780,
     "widths": [
       320,
       390,
       640,
       750
-    ]
+    ],
+    "width": 780,
+    "height": 1386
   },
   "/tiyar/scene/set-06-780.webp": {
-    "height": 1386,
-    "width": 780,
     "widths": [
       320,
       390,
       640,
       750
-    ]
+    ],
+    "width": 780,
+    "height": 1386
   },
   "/tiyar/scene/set-09-390.avif": {
-    "height": 693,
-    "width": 390,
     "widths": [
       320,
       390
-    ]
+    ],
+    "width": 390,
+    "height": 693
   },
   "/tiyar/scene/set-09-390.webp": {
-    "height": 693,
-    "width": 390,
     "widths": [
       320,
       390
-    ]
+    ],
+    "width": 390,
+    "height": 693
   },
   "/tiyar/scene/set-09-780.avif": {
-    "height": 1386,
-    "width": 780,
     "widths": [
       320,
       390,
       640,
       750
-    ]
+    ],
+    "width": 780,
+    "height": 1386
   },
   "/tiyar/scene/set-09-780.webp": {
-    "height": 1386,
-    "width": 780,
     "widths": [
       320,
       390,
       640,
       750
-    ]
+    ],
+    "width": 780,
+    "height": 1386
   },
   "/video/shows/characters/fathi/fathi-blink-closed.png": {
     "widths": [
@@ -1793,6 +1793,32 @@
     "width": 1536,
     "height": 1024
   },
+  "/video/shows/characters/salem/salem-blink-turn.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1916,
+    "height": 821
+  },
+  "/video/shows/characters/salem/salem-expressions.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1536,
+    "height": 1024
+  },
   "/video/shows/characters/salem/salem-mouths.png": {
     "widths": [
       320,
@@ -1805,6 +1831,32 @@
     ],
     "width": 1671,
     "height": 940
+  },
+  "/video/shows/characters/salem/salem-poses.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1672,
+    "height": 941
+  },
+  "/video/shows/characters/salem/salem-turnaround.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1672,
+    "height": 941
   },
   "/video/shows/characters/seif/seif-blink-closed.png": {
     "widths": [
@@ -3363,85 +3415,85 @@
     "height": 640
   },
   "/work/catalog-desktop.webp": {
-    "height": 550,
-    "width": 880,
     "widths": [
       320,
       390,
       640,
       750,
       828
-    ]
+    ],
+    "width": 880,
+    "height": 550
   },
   "/work/invoices.webp": {
-    "height": 495,
-    "width": 880,
     "widths": [
       320,
       390,
       640,
       750,
       828
-    ]
+    ],
+    "width": 880,
+    "height": 495
   },
   "/work/pos.webp": {
-    "height": 495,
-    "width": 880,
     "widths": [
       320,
       390,
       640,
       750,
       828
-    ]
+    ],
+    "width": 880,
+    "height": 495
   },
   "/work/product-phone.webp": {
-    "height": 780,
-    "width": 390,
     "widths": [
       320,
       390
-    ]
+    ],
+    "width": 390,
+    "height": 780
   },
   "/work/reports.webp": {
-    "height": 495,
-    "width": 880,
     "widths": [
       320,
       390,
       640,
       750,
       828
-    ]
+    ],
+    "width": 880,
+    "height": 495
   },
   "/work/shipping.webp": {
-    "height": 495,
-    "width": 880,
     "widths": [
       320,
       390,
       640,
       750,
       828
-    ]
+    ],
+    "width": 880,
+    "height": 495
   },
   "/work/storefront-desktop.webp": {
-    "height": 550,
-    "width": 880,
     "widths": [
       320,
       390,
       640,
       750,
       828
-    ]
+    ],
+    "width": 880,
+    "height": 550
   },
   "/work/storefront-phone.webp": {
-    "height": 780,
-    "width": 390,
     "widths": [
       320,
       390
-    ]
+    ],
+    "width": 390,
+    "height": 780
   }
 }
