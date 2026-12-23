@@ -24,6 +24,10 @@ name: ZIKR Upload Episode Film
 on:
   workflow_dispatch:
     inputs:
+      confirmation:
+        description: "Type UPLOAD_EPISODE_FILM_TO_MEDIA_RELEASE to authorize writing the public media release."
+        required: true
+        type: string
       release_tag:
         description: "Release tag that holds the film"
         required: true
@@ -49,6 +53,8 @@ permissions:
 
 jobs:
   upload:
+    if: github.ref == 'refs/heads/main' && inputs.confirmation == 'UPLOAD_EPISODE_FILM_TO_MEDIA_RELEASE'
+    environment: production
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
