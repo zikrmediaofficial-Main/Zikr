@@ -1,6 +1,9 @@
 #!/usr/bin/env node
 import { CHALLENGE_TITLES, PROBE_FAILURE_EXIT, classify, exitCodeFor, loadCheckVerdict, titleOf } from "./lib/edge-verdict.mjs";
 import "./ci-fetch-header.mjs"; // sends the CI header the canonical host skips on
+// Names a 5xx as the edge's resource limit or the application's own failure, in the log and in
+// the record: 1102 and an application 503 are different defects and the summary printed neither.
+import { describeWorkerFailure } from "./lib/worker-failure-detail.mjs";
 /**
  * Post-deploy load check: a real browser burst.
  *
@@ -603,6 +606,10 @@ try {
       p50Ms: ok > 0 ? percentile(timings, 50) : null,
       p95Ms: ok > 0 ? percentile(timings, 95) : null,
       slowestMs: ok > 0 ? Math.max(...timings) : null,
+      // What each 5xx actually was, so the record answers the question the status counts raise.
+      workerFailure: records
+        .filter((record) => classify(record) === "worker")
+        .map(describeWorkerFailure),
     });
 
     // A route is red only when every load failed or two or more did. One 5xx among the loads is
@@ -615,9 +622,16 @@ try {
       : workerFailures >= 2 || workerFailures === loadCount
         ? "fatal"
         : "reported";
+    // Which 5xx, not only how many: the count says the route failed, the body says whether the
+    // Worker ran out of CPU (Cloudflare 1102) or the application answered with its own failure.
+    const workerFailureDetail = records
+      .filter((record) => classify(record) === "worker")
+      .map(describeWorkerFailure);
     if (workerVerdict === "fatal") {
-      problems.push(`${route}: ${workerFailures} of ${loadCount} page load(s) answered 5xx from the Worker (${JSON.stringify(byStatus)}) — the app failed under burst`);
+      problems.push(`${route}: ${workerFailures} of ${loadCount} page load(s) answered 5xx from the Worker (${JSON.stringify(byStatus)}) — ${workerFailureDetail.join("; ")}`);
+      for (const failure of workerFailureDetail) console.error(`load check: ${route} - ${failure}`);
     } else if (workerVerdict === "reported") {
+      for (const failure of workerFailureDetail) console.error(`load check: ${route} - ${failure}`);
       console.log(`load check: ${route} — ${workerFailures} of ${loadCount} page load(s) answered 5xx (${JSON.stringify(byStatus)})${retriedAfterWorkerFailure ? " after one retry" : ""}. One failure in ${loadCount} loads is reported, not fatal.`);
     }
     if (byClass.challenge) {
