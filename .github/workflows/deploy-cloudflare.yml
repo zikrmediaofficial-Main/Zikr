@@ -707,12 +707,12 @@ jobs:
             echo "|---|---|---|"
             echo "| ${calls} | ${returned} | ${matched} |"
             echo ""
-            jq -r ".top[]? | \"\(.calls)\t\(.rowsReturned)\t\(.shape)\"" "$f" | sort -rn | head -20
+            jq -r '.top[]? | "\(.calls)\t\(.rowsReturned)\t\(.shape)"' "$f" | sort -rn | head -20
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Keep the REST report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: build-rest-report
           path: ${{ runner.temp }}/zikr-build-rest.jsonl
