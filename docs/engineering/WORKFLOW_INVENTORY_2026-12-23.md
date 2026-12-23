@@ -74,6 +74,16 @@ The live database confirms layered uniqueness:
 
 This is evidence of two nearby scheduler evaluations, not duplicate generation or publication. The native schedule appeared later than its nominal minute, while the Worker continued its normal ten-minute tick. Keep the fallback until additional run windows and stopped-Worker behavior have been measured; do not remove it based on this single example. The evidence and remaining work are tracked in [issue #2006](https://github.com/zikrmediaofficial-Main/Zikr/issues/2006).
 
+## Publish stall guard classification finding
+
+A production `publish-stall-guard.yml` run (#51413361375) at 2026-12-23 19:01:21Z failed because a queued row appeared overdue. The row itself carried an explicit `youtube-quota-cap` deferral reason stating that two uploads had already been consumed for the quota day and the item was intentionally deferred to the next day. The same report showed:
+- one deferred queued row;
+- last successful publish at 18:02:57Z (about one hour before the check);
+- last publish slot at 18:00Z, before that publish;
+- the overdue row still classified under `lateRows`.
+
+The source currently gives any `lateRows.length > 0` priority as `publisher_stuck`, even when the row has an explicit deferral reason. This can produce a false/misleading stuck-publisher alert for intentional quota deferrals. It is not safe to silence the guard: the intended fix must retain detection when a deferred row crosses an actually unserved slot or exceeds the quota-day boundary, while keeping the deferral reason visible. Tracked in [issue #2011](https://github.com/zikrmediaofficial-Main/Zikr/issues/2011).
+
 ## Monitoring failures separated by root cause
 
 Two failed scheduled monitors were inspected and are tracked independently:
