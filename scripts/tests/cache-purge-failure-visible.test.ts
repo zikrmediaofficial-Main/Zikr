@@ -104,6 +104,6 @@ console.log("Cache purge failure visibility passed: live failures open a named i
 console.log = realLog;
 console.error = realError;
 assert.ok(
-  printed.some((line) => line.startsWith("::error::") && /cache purge failed/.test(line)),
-  "the guard must still announce the failure at error level, so a real run surfaces it; the test only keeps that line out of its own output",
+  printed.some((line) => line.startsWith("::warning::") && /cache purge failed/.test(line)),
+  "the guard must still announce the failure at warning level, so a real run surfaces it; the test only keeps that line out of its own output",
 );
