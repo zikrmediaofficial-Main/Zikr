@@ -1,30 +1,43 @@
-// The deploy workflow runs from main, and from a deploy-candidate tag, and from nothing else.
+// The deploy workflow runs from main, and from a deploy-candidate tag, and from nothing else - in
+// all four places that decide it.
 //
-// Until 2026-12-23 the freshness job carried `if: github.ref == 'refs/heads/main'`, which was
-// right when the only alternative was a branch dispatch that uploaded a branch build to
-// production. It also meant a deploy could not name the tree it would build: the dispatch API
-// takes a ref, a bare sha is refused ("No ref found for: <sha>"), and on that day main took about
-// thirty-five merges in the hour after one gate concluded, so `main` at dispatch time was never the
-// sha whose gate anyone had read. A deploy dispatched on `main` builds whatever is on main when a
-// runner picks it up.
+// Until 2026-12-23 the freshness job carried `if: github.ref == 'refs/heads/main'`, which was right
+// when the only alternative was a branch dispatch that uploaded a branch build to production. It
+// also meant a deploy could not name the tree it would build: the dispatch API takes a ref, a bare
+// sha is refused ("No ref found for: <sha>"), and on that day main took about thirty-five merges in
+// the hour after one gate concluded, so `main` at dispatch time was never the sha whose gate anyone
+// had read.
 //
 // A tag closes that: create refs/tags/deploy-candidate-<sha> on a sha whose Quality Gate concluded
 // success, dispatch on the tag, delete the tag once the run has checked out. The deploy then builds
 // exactly the proven tree.
 //
-// The permission has to stay this narrow, so this renders the condition against refs rather than
-// matching its text: main runs, a deploy-candidate tag runs, every other ref skips. A guard that
-// only asserted the new shape would pass a condition that also let a branch through, which is the
-// hole the original line was written to close.
+// Relaxing the first guard alone was not enough, and that is what this file now holds: the tip step
+// marked any sha that was not main's tip stale, the gate proof refused every ref that was not
+// refs/heads/main, and the colour and budget jobs were gated on the branch. A tag deploy would have
+// skipped every job and gone green having shipped nothing - a setting that looks enabled and does
+// nothing. All four now read the same rule.
+//
+// The rule is asserted two ways, because two kinds of thing implement it: a GitHub `if:` expression
+// (rendered here against refs) and a shell function inside a step's run block (extracted and
+// executed here against refs). Both have to agree, and both have to refuse a branch.
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { parse as parseYaml } from "yaml";
 
-const workflow = parseYaml(readFileSync(".github/workflows/deploy-cloudflare.yml", "utf8"));
-const condition = String(workflow.jobs?.freshness?.if ?? "");
+const workflowText = readFileSync(".github/workflows/deploy-cloudflare.yml", "utf8");
+const workflow = parseYaml(workflowText);
 
-assert.ok(condition.length > 0, "the freshness job must state a condition: an unconditional deploy job runs from any ref");
+const DEPLOY_REFS = ["refs/heads/main", "refs/tags/deploy-candidate-2528ee7f"];
+const NON_DEPLOY_REFS = [
+  "refs/heads/fix/anything",
+  "refs/heads/deploy-candidate-2528ee7f",
+  "refs/pull/1947/merge",
+  "refs/tags/v1.2.3",
+  "refs/tags/deploy-candidate",
+];
 
 /**
  * Render a GitHub Actions `if:` against one ref and return its boolean.
@@ -45,15 +58,59 @@ function rendersFor(expression, ref) {
   return run((value, prefix) => String(value).startsWith(prefix));
 }
 
-// The two refs the pipeline is allowed to deploy from.
-assert.equal(rendersFor(condition, "refs/heads/main"), true, "a deploy from main must run");
-assert.equal(rendersFor(condition, "refs/tags/deploy-candidate-2528ee7f"), true, "a deploy-candidate tag must run: it is how a deploy builds the sha whose gate was read");
+/** The parsed `if:` of a job, with `always()` tolerated the way Actions tolerates it. */
+function jobAllowsRef(jobName, ref) {
+  const condition = String(workflow.jobs?.[jobName]?.if ?? "");
+  assert.ok(condition.length > 0, `the ${jobName} job must state a condition`);
+  const withoutAlways = condition.replace(/always\(\)\s*&&\s*/g, "");
+  return rendersFor(withoutAlways, ref);
+}
 
-// Everything else skips. A branch dispatch is the specific hole the condition was written for.
-assert.equal(rendersFor(condition, "refs/heads/fix/anything"), false, "a feature branch must never deploy");
-assert.equal(rendersFor(condition, "refs/pull/1947/merge"), false, "a pull-request ref must never deploy");
-assert.equal(rendersFor(condition, "refs/tags/v1.2.3"), false, "an ordinary release tag must not deploy: only the deploy-candidate prefix is a permission");
-assert.equal(rendersFor(condition, "refs/tags/deploy-candidate"), false, "the prefix needs a sha after it, or any tag beginning with the name would deploy");
-assert.equal(rendersFor(condition, "refs/heads/deploy-candidate-2528ee7f"), false, "the permission is on the tag namespace, not on the name: a branch with that name is still a branch");
+// 1. The four `if:` guards, parsed and rendered.
+for (const job of ["freshness", "conclusion", "budget"]) {
+  for (const ref of DEPLOY_REFS) {
+    assert.equal(jobAllowsRef(job, ref), true, `the ${job} job must run on ${ref}`);
+  }
+  for (const ref of NON_DEPLOY_REFS) {
+    assert.equal(jobAllowsRef(job, ref), false, `the ${job} job must not run on ${ref}`);
+  }
+}
 
-console.log("✅ The deploy runs from main and a deploy-candidate tag, and from no other ref");
+// 2. The shell rule inside the steps that implement it. Extracted from the run block by its own
+// marker and executed, rather than matched as text: what matters is what it answers, not how it is
+// spelled.
+function shellRuleFrom(jobName, stepId) {
+  const steps = workflow.jobs?.[jobName]?.steps ?? [];
+  const step = steps.find((candidate) => candidate.id === stepId) ?? steps.find((candidate) => String(candidate.name ?? "").startsWith("Quality Gate is already green"));
+  assert.ok(step, `the ${jobName} job must still carry the ${stepId} step`);
+  const line = String(step.run ?? "")
+    .split("\n")
+    .find((candidate) => candidate.includes("# deploy-ref-rule"));
+  assert.ok(line, `the ${stepId} step must carry the deploy-ref-rule function, or a tag deploy and a branch dispatch are decided in different places`);
+  return line.replace(/#\s*deploy-ref-rule\s*$/, "").trim();
+}
+
+const shellRules = [shellRuleFrom("freshness", "tip"), shellRuleFrom("freshness", "quality_gate")];
+assert.equal(shellRules[0], shellRules[1], "both steps must implement the same rule, or one of them will accept a ref the other refuses");
+
+function shellRuleAccepts(rule, ref) {
+  try {
+    // The rule defines is_deploy_ref; this runs it against one ref and lets the exit status answer.
+    // A refusal is a non-zero exit, so it arrives as a thrown error rather than a value.
+    execFileSync("sh", ["-c", `${rule}\nis_deploy_ref "$0"`, ref], { stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+for (const rule of shellRules) {
+  for (const ref of DEPLOY_REFS) {
+    assert.equal(shellRuleAccepts(rule, ref), true, `the shell rule must accept ${ref}`);
+  }
+  for (const ref of NON_DEPLOY_REFS) {
+    assert.equal(shellRuleAccepts(rule, ref), false, `the shell rule must refuse ${ref}`);
+  }
+}
+
+console.log("✅ Every deploy guard reads one rule: main and a deploy-candidate tag, and nothing else");
