@@ -174,7 +174,7 @@
   "scripts/verify-social-publishing.mjs  165 source assertion(s) read raw",
   "scripts/verify-video-media-audit.mjs  42 source assertion(s) read raw",
   "scripts/verify-video-qa-backfill.mjs  38 source assertion(s) read raw",
-  "scripts/verify-video-qa.mjs  38 source assertion(s) read raw",
+  "scripts/verify-video-qa.mjs  39 source assertion(s) read raw",
   "scripts/verify-voice-factory.mjs  23 source assertion(s) read raw",
   "scripts/video-engine-check.mjs  6 source assertion(s) read raw",
   "scripts/video-engine-check.mjs  migration read: supabase/migrations/20261002100000_multi_provider_free_video_engine.sql"
