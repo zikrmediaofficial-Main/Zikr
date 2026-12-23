@@ -20,6 +20,7 @@ name: ZIKR Recitation Timing Verifier
 # The way back is one line:
 #   schedule:
 #     - cron:
+on:
   workflow_dispatch:
 
 permissions:
