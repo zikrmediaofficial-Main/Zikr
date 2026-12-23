@@ -58,6 +58,16 @@ The only manually disabled workflow found by reading the state endpoint for ever
 
 This topology is not proof that duplicate work is occurring. The intended design may be a fallback for dropped GitHub schedule events. To close the issue, correlate recent runs by event, verify per-slot keys/concurrency, and inspect provider-side effects. Tracing must include Cloudflare Worker Cron configuration and its own last executions, GitHub run history, and the workload's idempotency implementation. See [issue #2006](https://github.com/zikrmediaofficial-Main/Zikr/issues/2006).
 
+## Queue backend ownership observed in current workflow files
+
+The current workflow definitions set `QUEUE_BACKEND=postgres` plus `SUPABASE_DB_URL` in the queue execution steps of:
+- `generate-ai-video.yml`
+- `publish-social.yml`
+- `publish-site-content.yml`
+- `publish-stall-guard.yml`
+
+This confirms the Node runners use the Postgres adapter for these queue operations. It does not mean the D1 queue gateway has been removed: `worker.ts` still routes the internal queue endpoint, and `wrangler.jsonc` still has D1 bindings. The admin Worker does not expose the same direct binding list. The ownership and mirror direction remain to be reconciled per table; see [issue #2012](https://github.com/zikrmediaofficial-Main/Zikr/issues/2012). No backend flags, D1 bindings, refresh schedules, or queue rows were changed.
+
 ## Scheduler fallback evidence from production runs
 
 The publish-slot scheduler is explicitly designed with two layers: Cloudflare Cron sends the frequent ten-minute primary dispatch, while the native GitHub `7 * * * *` schedule is documented as an hourly fallback if the Worker or its dispatch token is unavailable.
