@@ -7,6 +7,7 @@
 - [`docs/engineering/ZIKR_REMEDIATION_ROADMAP.md`](./docs/engineering/ZIKR_REMEDIATION_ROADMAP.md) — canonical phased repair and development roadmap.
 - [`docs/engineering/PHASE_CLOSURE_MATRIX.md`](./docs/engineering/PHASE_CLOSURE_MATRIX.md) — closure rules and acceptance evidence for every phase.
 - [`docs/engineering/PHASE_0_BASELINE.md`](./docs/engineering/PHASE_0_BASELINE.md) — initial GitHub/runtime baseline and outstanding discrepancies.
+- [`docs/engineering/WORKFLOW_INVENTORY_2026-12-23.md`](./docs/engineering/WORKFLOW_INVENTORY_2026-12-23.md) — complete GitHub Actions workflow-state census and first-pass scheduler inventory.
 - [`docs/architecture/SYSTEM_DEPENDENCY_MAP.md`](./docs/architecture/SYSTEM_DEPENDENCY_MAP.md) — system dependency, source-of-truth, and ownership map.
 
 ## Operations
