@@ -50,7 +50,7 @@ jobs:
         run: node scripts/extract-prerendered-html.mjs --root .open-next | tee /tmp/prerender.json
       - name: Verify the service-role key is absent from public assets
         env:
-          SUPABASE_SERVICE_ROLE_KEY: \${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: node scripts/verify-public-assets-no-secret.mjs .open-next/assets
       # A custom domain on a Pages project serves only the *production* deployment,
       # so the deploy must land on the project's production branch (main) even though
