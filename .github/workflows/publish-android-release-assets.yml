@@ -36,7 +36,6 @@ concurrency:
 jobs:
   publish:
     name: Verify and publish Android release
-    environment: production
     # Main recovery is reachable only from the owner-only dispatcher:
     # its GITHUB_TOKEN workflow_dispatch actor is github-actions[bot].
     if: >-
