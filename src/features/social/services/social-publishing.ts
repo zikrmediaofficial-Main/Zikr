@@ -87,7 +87,7 @@ import {
   KIDS_SOCIAL_CATALOG_RECONCILIATION_MAX_ROWS,
   KIDS_SOCIAL_CATALOG_RECONCILIATION_PAGE_SIZE,
 } from "@/features/social/services/kids-social-catalog-reconciliation";
-import { buildSocialPublishInFlightMetadata, buildStaleSocialPublishRecoveryFilter, buildStaleSocialPublishRecoveryMetadata, clearRevalidatedSocialApprovalDeferrals, clearSocialPublishInFlightMetadata, shouldScheduleSocialPublishRetry } from "@/features/social/services/social-publish-recovery-policy";
+import { buildSocialPublishClaimMetadata, buildSocialPublishInFlightMetadata, buildStaleSocialPublishRecoveryFilter, buildStaleSocialPublishRecoveryMetadata, clearRevalidatedSocialApprovalDeferrals, clearSocialPublishInFlightMetadata, shouldScheduleSocialPublishRetry } from "@/features/social/services/social-publish-recovery-policy";
 import { isEligibleKidsWrittenPostForPublishing, isKidsWrittenPostCandidate, isUnclassifiedKidsSocialQueueItem, isKidsWrittenSourceReservation, type CurrentKidsStory } from "@/features/social/services/written-content";
 import { canAttemptSocialPlatform, getEnabledSocialPlatforms, getManualReconciliationPlatforms, getUnavailableSocialPlatforms, isAmbiguousProviderOutcome, isAuthBlocked, isPermanentSocialFailure, mergeAuthBlockedPlatforms, normalizeSocialAttemptCount, normalizeSocialPlatformResults } from "@/features/social/services/platform-availability";
 
@@ -905,16 +905,18 @@ async function recoverStaleSocialPublishItems() {
       const recoveredAt = new Date().toISOString();
       const recovery = buildStaleSocialPublishRecoveryMetadata(metadata, item.target_platforms ?? [], recoveredAt);
       const manualReconciliationPlatforms = getManualReconciliationPlatforms(recovery.metadata);
-      const attempts = (normalizeSocialAttemptCount(metadata.attempts ?? 0) ?? 0) + 1;
+      const attempts = (normalizeSocialAttemptCount(metadata.attempts ?? 0) ?? 0) + (recovery.safeToRetryBeforeProvider ? 0 : 1);
       const maxAttempts = socialMaxAttempts(metadata);
       const manualReconciliationRequired = manualReconciliationPlatforms.length > 0;
-      const terminal = manualReconciliationRequired || attempts >= maxAttempts;
+      const terminal = manualReconciliationRequired || (!recovery.safeToRetryBeforeProvider && attempts >= maxAttempts);
       const nextStatus: SocialQueueStatus = manualReconciliationRequired
         ? recovery.hasPriorSuccess ? "partial" : "failed"
         : terminal ? "failed" : "partial";
       const errorMessage = manualReconciliationRequired
         ? "Manual reconciliation required for uncertain provider outcome(s): " + manualReconciliationPlatforms.join(", ")
-        : "تمت استعادة عملية نشر عالقة تلقائيًا وسيُعاد تشغيل المنصات غير المكتملة.";
+        : recovery.safeToRetryBeforeProvider
+          ? "Publisher stopped before any provider request; safely re-queued automatically."
+          : "تمت استعادة عملية نشر عالقة تلقائيًا وسيُعاد تشغيل المنصات غير المكتملة.";
       const updated = await supabaseServerAdminRequest<SocialPublishQueueItem[]>(
         `/rest/v1/social_publish_queue?${buildStaleSocialPublishRecoveryFilter(item.id, staleBefore, item.updated_at)}`,
         {
@@ -1178,6 +1180,7 @@ export async function claimPendingSocialPublishItems(
       // Atomic claim compares the exact updated_at value returned with this candidate.
       // This prevents a concurrent edit from publishing stale title/body/media metadata;
       // PostgREST receives the server-returned timestamp rather than a reconstructed value.
+      const claimMetadata = buildSocialPublishClaimMetadata(item.metadata ?? null, claimAt);
       const result = await supabaseServerAdminRequest<SocialPublishQueueItem[]>(
         `/rest/v1/social_publish_queue?${buildDueSocialQueueClaimFilter(item.id, claimStatus, claimAt, item.updated_at)}`,
         {
@@ -1189,6 +1192,7 @@ export async function claimPendingSocialPublishItems(
           body: JSON.stringify({
             status: "processing",
             error_message: null,
+            metadata: claimMetadata,
             updated_at: claimUpdatedAt,
           }),
         }
@@ -2330,12 +2334,13 @@ export async function processSocialPublishItem(
     const claimNow = new Date();
     const claimAt = claimNow.toISOString();
     claimUpdatedAt = buildNextRowVersionUpdatedAt(item.updated_at, claimNow);
+    const claimMetadata = buildSocialPublishClaimMetadata(item.metadata ?? null, claimAt);
     const claimed = await supabaseServerAdminRequest<SocialPublishQueueItem[]>(
       `/rest/v1/social_publish_queue?${buildDueSocialQueueClaimFilter(item.id, item.status, claimAt, item.updated_at)}`,
       {
         method: "PATCH",
         headers: { "Content-Type": "application/json", Prefer: "return=representation" },
-        body: JSON.stringify({ status: "processing", updated_at: claimUpdatedAt }),
+        body: JSON.stringify({ status: "processing", metadata: claimMetadata, updated_at: claimUpdatedAt }),
       },
     );
     if (!Array.isArray(claimed) || !claimed[0] || !Number.isFinite(Date.parse(claimed[0].updated_at))) {
