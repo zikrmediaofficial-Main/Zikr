@@ -71,3 +71,21 @@ Three failures in one night, all the same shape: cream shawl against cream backg
 ## The head block is head, neck and the top of the shoulders
 
 Not a bust. ليل's block ends at y=780 of 1024, so there is very little chest below the collar - which is why "cut below the collar" leaves nothing to work with, and why the join is solved by the renderer scanning the centre column for where skin gives way to green.
+
+
+## Background requirement for every state set (22 December, late)
+
+Every character state set is generated on a background that no character colour can use: saturated
+magenta (#FF00FF) or a saturated green. Not cream, not white, not paper.
+
+The reason is not tidiness. A state set drawn on cream cannot be matted, and that is not a matter of
+finding the right tolerance: on the فريق الصف team sheets the sneakers, socks and bag strap are filled
+with the exact page tone, so the background and the character are the same bytes and only their shape
+tells them apart. Two lanes lost a night to that, and four children that were otherwise finished are
+unusable as composite art.
+
+The check, so the next person measures rather than trusts: a state set is acceptable only if keying
+its background removes the background and nothing else. Practically, key the sheet's background tone
+to alpha, composite the result over black at 3x, and look at the gaps inside the silhouette and at
+the lightest garment. If the gaps keep the page colour, or the light garment disappears, the
+background was wrong.

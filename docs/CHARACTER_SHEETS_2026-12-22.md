@@ -206,3 +206,23 @@ id plus the character id. A rig is also not a state set - it declares a palette 
 body poses (`idle, curious, thinking, listening, helping, celebrating`), with one fixed face, no
 expressions, no speech shapes, no blink, no head turn, no turnaround. The kids pipeline renders a rig
 per pose and overlays it on a scene SVG; it does not animate a face.
+## فريق الصف - reference art, not a matte source (22 December, late)
+
+The four children مريم، يوسف، سلمى، كريم were drawn on two team sheets: `team-sheet-1-design.png`
+(2400x8282) and `team-sheet-2-motion.png` (2400x7332). Between them they carry the design, the
+silhouette, a turnaround, six expressions, five poses, eight speech shapes and five blink/turn heads
+per child.
+
+**They are reference art. They are not a matte source, and nothing in them may be composited.**
+
+The reason is measurable rather than aesthetic: the sheets draw cream garments on a cream page, and
+the cream of the sneakers, the socks and the bag strap is the same tone as the page - (246,222,194),
+flat, separated only by their dark outlines. Measured on سلمى's turnaround, 8,346 page-tone pixels are
+unreachable from the border in 473 components, the largest of which is 720 px (a leg gap); the
+sneakers are broken by laces and sole lines into pieces smaller than that gap. So there is no colour,
+tolerance, erosion or size rule that removes the background and keeps the character. Keying the page
+tone anywhere deletes the shoes; keeping enclosed page tone keeps the cream in the hair gaps.
+
+The blocks are kept because the designs were approved and are worth having as a record. If a film
+needs those four children, their state sets are drawn fresh on a magenta background, at the frame
+size in this document (1671x940, cells 557x470, head 262 px wide, top of head at y=70).
