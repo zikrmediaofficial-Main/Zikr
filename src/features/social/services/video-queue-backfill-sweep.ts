@@ -1,0 +1,81 @@
+/**
+ * Find finished films that nothing queued, and queue them.
+ *
+ * On 2026-12-23 a publisher run woke at 09:22:23Z, claimed nothing and returned. A film rendered
+ * immediately before it therefore had no social_publish_queue row and nothing that would ever look
+ * for one: the queue row is written by the run that claims the film, so a run that claims nothing
+ * leaves the film finished and unreachable. It took a person with SQL access reading a report to
+ * notice, and that is not a property a publishing pipeline can rest on.
+ *
+ * The enqueue half already exists - scripts/jobs/enqueue-approved-video.ts writes the row the worker
+ * would have written, through the worker's own function and its own refusals. What did not exist is
+ * discovery: every path into that tool needs somebody to already know the request id.
+ *
+ * So this is the discovery, and nothing else. It reads candidates, asks whether a queue row already
+ * points at the film, and hands the ones that do not to the same enqueue path. Two rules make it safe
+ * to run on every tick:
+ *
+ *   - A film that already has a row is REPORTED, never written. That is the second-pass property: the
+ *     second run of a sweep must find its own work and do nothing, or the sweep becomes a duplicate
+ *     factory the first time it runs twice.
+ *   - A refusal from the publisher's own policy is reported with its reason, not skipped. A silent
+ *     skip is how a film goes missing twice: once from the queue and once from the report.
+ *
+ * It is deliberately a function over injected dependencies rather than a script that talks to the
+ * database itself, so the test can build the situation from an artefact - one finished film, an empty
+ * queue - and assert what the sweep did to it, rather than asserting that the sweep ran.
+ */
+
+export type SweepCandidate = {
+  id: string;
+  category: string | null;
+};
+
+export type SweepDeps = {
+  /** Completed requests with a video file, newest first. The caller decides how many to read. */
+  findCandidates: (limit: number) => Promise<SweepCandidate[]>;
+  /** Every queue row that already points at this film, by content_id. */
+  existingRows: (contentId: string) => Promise<Array<{ id: string; status: string | null }>>;
+  /** The worker's own enqueue path. Returns the outcome it reported. */
+  enqueue: (candidate: SweepCandidate) => Promise<{ status: string; reason?: string }>;
+  apply: boolean;
+};
+
+export type SweepResult = {
+  considered: number;
+  queued: number;
+  wouldQueue: string[];
+  /** Films that already had a row: the second-pass report. */
+  found: Array<{ id: string; rowIds: string[] }>;
+  refused: Array<{ id: string; reason: string }>;
+};
+
+export async function sweepMissingQueueRows(
+  deps: SweepDeps,
+  limit: number,
+): Promise<SweepResult> {
+  const result: SweepResult = { considered: 0, queued: 0, wouldQueue: [], found: [], refused: [] };
+  const candidates = await deps.findCandidates(limit);
+  for (const candidate of candidates) {
+    result.considered += 1;
+    const rows = await deps.existingRows(candidate.id);
+    if (rows.length > 0) {
+      // Reported, not written. This is the assertion that keeps a second pass harmless.
+      result.found.push({ id: candidate.id, rowIds: rows.map((row) => row.id) });
+      continue;
+    }
+    if (!deps.apply) {
+      result.wouldQueue.push(candidate.id);
+      continue;
+    }
+    const outcome = await deps.enqueue(candidate);
+    if (outcome.status === "queued") {
+      result.queued += 1;
+      continue;
+    }
+    // not_required is the worker's own gate declining, and it carries a reason. Counting it as
+    // neither would report a clean sweep that wrote nothing.
+    result.refused.push({ id: candidate.id, reason: outcome.reason ?? outcome.status });
+  }
+  return result;
+}
