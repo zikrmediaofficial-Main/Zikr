@@ -32,6 +32,7 @@ concurrency:
 
 jobs:
   verify:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     # 110 recitations x 114 surahs = 12,540 fetches. At the paced rate that is about two and a
     # half hours; the ceiling is four, and a run that hits it writes nothing rather than a
