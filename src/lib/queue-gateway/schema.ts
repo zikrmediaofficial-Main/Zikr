@@ -156,6 +156,22 @@ export const QUEUE_TABLES: Record<string, QueueTable> = {
     primaryKey: 'id',
     columns: { published: 'bool', is_approved: 'bool', metadata: 'json' },
   },
+  // The slot scheduler's two type-scoped reads, added with it on 2026-12-23 for the same reason as
+  // the block above: the tick reads them, and a table outside this map leaves for /rest/v1 and dies
+  // at the gateway with 402. They are small single-table shapes - a select, an eq on a boolean, no
+  // embed - so the translator covers them as they stand.
+  //
+  // studio_publish_slots.time_local is a `time` and stays a string ('HH:MM:SS'), which is the shape
+  // minuteOfLocalTime() parses; studio_type_settings.type_slug is the primary key because it is one
+  // row per type.
+  studio_publish_slots: {
+    primaryKey: 'id',
+    columns: { platforms: 'array', active: 'bool' },
+  },
+  studio_type_settings: {
+    primaryKey: 'type_slug',
+    columns: { active: 'bool', platforms: 'array' },
+  },
 };
 
 export const READ_ONLY_TABLES: ReadonlySet<string> = new Set(Object.entries(QUEUE_TABLES).filter(([, t]) => t.readOnly).map(([name]) => name));

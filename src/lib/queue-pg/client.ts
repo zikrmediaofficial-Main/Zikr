@@ -69,6 +69,12 @@ export async function closeQueuePool(): Promise<void> {
 // 1184 timestamptz, 1114 timestamp, 1082 date.
 types.setTypeParser(1184, (value: string) => isoFromPostgresTimestamp(value));
 types.setTypeParser(1114, (value: string) => isoFromPostgresTimestamp(value));
+// A date column stays the date PostgREST returns - 'YYYY-MM-DD' - and is not turned into a Date.
+// Callers build keys out of these values (the slot scheduler's dispatch key is slot id plus slot
+// date), and a Date serialised to '2026-12-23T00:00:00.000Z' is a different string from the
+// '2026-12-23' the same row carries everywhere else: the key stops matching, and the scheduler
+// re-dispatches a slot it has already dispatched.
+types.setTypeParser(1082, (value: string) => value);
 
 /**
  * Every caller in this codebase compares timestamps as ISO strings (the row-version claim, the due
@@ -116,6 +122,8 @@ export async function pgRequest<T>(path: string, init?: QueueInit): Promise<T> {
   const preferHeader = init?.headers?.Prefer ?? init?.headers?.prefer ?? '';
   const wantsRepresentation = /return=representation/i.test(preferHeader);
   const upsert = /resolution=merge-duplicates/i.test(preferHeader) || query.onConflict.length > 0;
+  // merge wins when a caller sends both, because it is the one that writes something.
+  const ignoreDuplicates = !upsert && /resolution=ignore-duplicates/i.test(preferHeader);
 
   const client = getPool();
   let sql: string;
@@ -129,7 +137,7 @@ export async function pgRequest<T>(path: string, init?: QueueInit): Promise<T> {
     const body = typeof init?.body === 'string' && init.body.trim() ? JSON.parse(init.body) : null;
     const rows = (Array.isArray(body) ? body : [body]).filter(Boolean) as Record<string, unknown>[];
     if (rows.length === 0) throw new Error('Supabase REST 400: empty insert');
-    const built = buildInsert(query, rows.map((row) => toStorageRow(query.table, row)), QUEUE_TABLES[query.table].primaryKey, upsert);
+    const built = buildInsert(query, rows.map((row) => toStorageRow(query.table, row)), QUEUE_TABLES[query.table].primaryKey, upsert, ignoreDuplicates);
     sql = built.sql;
     params = built.params;
   } else if (method === 'PATCH') {

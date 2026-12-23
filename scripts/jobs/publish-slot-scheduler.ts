@@ -9,8 +9,16 @@
  * (slot time minus the derived lead) and dispatches the worker for those, carrying the slot id so the
  * queue row knows which publish time it is preparing.
  *
- * Runs through tsx, which the workflow pins to the version the repo already uses. The one import is the
- * shared decision function, so the scheduler and the screen cannot disagree about the arithmetic.
+ * Runs through tsx from the repository's own install, the same toolchain the publisher and the stall
+ * guard use. The decision functions are shared with the screen, so the two cannot disagree about the
+ * arithmetic.
+ *
+ * Every read and write below goes through the same admin client the publisher and the stall guard use,
+ * so QUEUE_BACKEND decides where it lands. Until 2026-12-23 this script called the REST gateway itself,
+ * and that gateway answers 402 exceed_egress_quota for as long as the project is over its egress quota:
+ * the tick failed at its first read (admin_settings) every ten minutes from 2026-12-22 and prepared
+ * nothing for any slot. The database path is the one that still answers, and it is the one the
+ * publisher has been draining the queue over since the restriction started.
  */
 import { deriveLeadFromSettingRows } from "../../src/features/videos/services/publish-lead";
 import { dueDispatches, reconcileDispatch, slotDispatchKey, type PublishSlotPlan } from "../../src/features/videos/services/publish-slot-schedule";
@@ -19,6 +27,8 @@ import {
   programmeModeType,
   typedMinutesForWeekday,
 } from "../../src/features/videos/services/studio-slot-schedule";
+import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
+import { installQueueBackend } from "../lib/install-queue-backend";
 
 const SUPABASE_URL = (process.env.SUPABASE_URL ?? "").replace(/\/$/, "");
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.SUPABASE_SERVICE_KEY ?? "";
@@ -36,15 +46,20 @@ if (!SUPABASE_URL || !SERVICE_KEY) {
   process.exit(1);
 }
 
-const headers = { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}` };
-
-async function rest<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
-    ...init,
-    headers: { ...headers, "Content-Type": "application/json", ...(init?.headers ?? {}) },
-  });
-  if (!response.ok) throw new Error(`${path} failed with HTTP ${response.status}: ${(await response.text()).slice(0, 300)}`);
-  return (await response.json()) as T;
+/**
+ * One queue call, in the PostgREST shape every caller here already speaks.
+ *
+ * This used to be a fetch straight at ${SUPABASE_URL}/rest/v1, which is the gateway that answers 402
+ * while the project is over its egress quota. supabaseServerAdminRequest routes the same path on
+ * QUEUE_BACKEND, so with QUEUE_BACKEND=postgres (which the workflow sets) the call lands on the
+ * database the publisher and the stall guard already use. Nothing about the queries below changes:
+ * the routing sits one layer under them, which is why they could keep their shape.
+ */
+async function rest<T>(
+  path: string,
+  init?: { method?: string; headers?: Record<string, string>; body?: string },
+): Promise<T> {
+  return supabaseServerAdminRequest<T>(`/rest/v1/${path}`, init);
 }
 
 function localNow(): { date: string; weekday: number; minuteOfDay: number } {
@@ -69,6 +84,11 @@ function localNow(): { date: string; weekday: number; minuteOfDay: number } {
 }
 
 async function main() {
+  // Before the first read, not after it: the Postgres branch of the queue client needs a driver
+  // registered by whoever runs it, and a script that registers nothing takes the Supabase path - the
+  // one that answers 402. The publisher and the stall guard call the same shared install.
+  await installQueueBackend("[publish-slot-scheduler]");
+
   const settings = await rest<Array<{ key: string; value: unknown }>>(
     "admin_settings?key=in.(video_automation_enabled,video_automation_render_p90_seconds,video_automation_repair_delay_minutes,video_automation_lead_margin_minutes,video_automation_batch_size)&select=key,value",
   );
