@@ -8,6 +8,7 @@ permissions:
 
 jobs:
   test-signing:
+    if: github.ref == 'refs/heads/main'
     name: Import GPG key and verify detached test signature
     runs-on: ubuntu-24.04
     environment:
