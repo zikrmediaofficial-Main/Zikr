@@ -1,6 +1,6 @@
 {
   "floor": 45,
-  "note": "Plates above the dark floor that are already on main. This list may only shrink: redraw a plate and remove it here in the same commit. painted-mountain-morning and painted-ruins-dusk were drawn before the rule landed and merged in #1714 before the ratchet existed, so they are recorded debt - and the next two painted redraws.",
+  "note": "Plates above the dark floor that are already on main. This list may only shrink: redraw a plate and remove it here in the same commit. painted-mountain-morning and painted-ruins-dusk were drawn before the rule landed and merged in #1714 before the ratchet existed. The paper-cut entries are the same: drawn before the trial proved the family could meet the floor, and now the redraw list.",
   "plates": [
     "clay-landscape-day.jpg",
     "clay-mosque-dawn.jpg",
@@ -17,6 +17,13 @@
     "painted-object-day.jpg",
     "painted-ruins-dusk.jpg",
     "painted-water-dawn.jpg",
-    "painted-well-morning.jpg"
+    "painted-well-morning.jpg",
+    "paper-cut-courtyard-morning.jpg",
+    "paper-cut-field-dawn.jpg",
+    "paper-cut-garden-wall-morning.jpg",
+    "paper-cut-mountain-haze.jpg",
+    "paper-cut-ruins-dusk.jpg",
+    "paper-cut-study-morning.jpg",
+    "paper-cut-water-rain.jpg"
   ]
 }

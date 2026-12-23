@@ -21,8 +21,8 @@
  * them caused. A ratchet that reads a committed snapshot can break a branch purely by batch order, so the
  * plates and the baseline have to land together.
  *
- * Scoped by family exactly as check-plate.mjs scopes it: clay and painted are governed; kids and shadow
- * are exempt; ink-wash, paper-cut and promo are recorded and not governed.
+ * Scoped by family exactly as check-plate.mjs scopes it: clay, painted and paper-cut are governed; kids and
+ * shadow are exempt; ink-wash and promo are recorded and not governed.
  *
  * Usage: node scripts/background-store/check-dark-floor.mjs [--json]
  */
@@ -31,7 +31,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 
 const DARK_FLOOR = 45;
-const GOVERNED = ["clay", "painted"];
+const GOVERNED = ["clay", "painted", "paper"];
 const PLATES = "media/background-store/plates";
 const BASELINE = "scripts/background-store/dark-floor-baseline.json";
 

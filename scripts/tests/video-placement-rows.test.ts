@@ -75,10 +75,18 @@ test("the claim filter refuses a placement row that is otherwise claimable", () 
 
 test("the queue read drops placement rows before the claim loop", () => {
   const job = read("scripts/jobs/template-video-automation.ts");
+  // The filter and the slice are separate statements now: the published-film guard (#1555) splits
+  // the pool between them, so the placement filter no longer carries the slice on the same line.
+  // Assert both halves of the rule instead of one exact line shape.
   assert.match(
     job,
-    /rows = rows\.filter\(\(request\) => !isPlacementOnlyRequest\(request\)\)\.slice\(0, candidateLimit\);/,
+    /rows = rows\.filter\(\(request\) => !isPlacementOnlyRequest\(request\)\);/,
     "the candidate list is filtered, not just the claim",
+  );
+  assert.match(
+    job,
+    /rows = poolSplit\.claimable\.slice\(0, candidateLimit\);/,
+    "and the surviving pool is sliced to the candidate limit after the published-film split",
   );
   assert.match(job, /const readLimit = candidateLimit \* 4;/, "the read is widened so placement rows cannot crowd real requests out");
   assert.match(job, /skipped \$\{placementRows\} placement row\(s\)/, "the skip is logged rather than silent");

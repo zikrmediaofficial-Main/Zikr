@@ -57,7 +57,7 @@ function tx(store, mode, run) {
 
 export async function storedSurahs() {
   const rows = await tx(FILE_STORE, "readonly", (store) => store.getAll());
-  return (rows || []).map(({ blob, ...meta }) => meta);
+  return (rows || []).map(({ blob: _blob, ...meta }) => meta);
 }
 
 export async function storedSize() {

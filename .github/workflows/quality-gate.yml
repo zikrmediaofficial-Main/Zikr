@@ -214,6 +214,14 @@ jobs:
       - name: "Workflow path guard-proof: a missing script path is refused"
         run: node scripts/verify-workflow-script-paths-proof.mjs
 
+      # A direct Supabase REST path in a workflow fails this check unless the exact occurrence has
+      # a reasoned exception. The companion proof adds one to a scratch workflow and verifies red.
+      - name: Workflow Supabase REST paths are reasoned
+        run: node scripts/verify-workflow-supabase-rest.mjs
+
+      - name: "Workflow Supabase REST guard-proof: an added path is refused"
+        run: node scripts/tests/workflow-supabase-rest-guard.test.mjs
+
       # setup-node v5 turns the package-manager cache on by default and then looks for pnpm
       # before anything has installed it, so the job dies in setup-node and every step after
       # it is skipped. Three scheduled workflows have been failing on every fire that way.
