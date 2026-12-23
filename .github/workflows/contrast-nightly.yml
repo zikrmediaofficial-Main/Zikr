@@ -25,6 +25,8 @@ concurrency:
 
 jobs:
   baseline:
+    if: github.ref == 'refs/heads/main'
+    environment: production
     name: Measure the live site
     runs-on: ubuntu-latest
     # Measured on 2026-12-11: the sweep costs about 33 seconds a page at 8000px, and the
