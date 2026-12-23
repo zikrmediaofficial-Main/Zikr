@@ -1,5 +1,5 @@
 /**
- * Make the post-deploy smoke's account exist, confirmed, and an admin - as a step, not a favour.
+ * Provision the configured smoke account if absent, then verify its sign-in, email, and existing admin role.
  *
  * The smoke and the admin contrast sweep both sign in as one account, and nothing in this
  * repository ever created it. On 2026-12-17 the account was confirmed by a direct
