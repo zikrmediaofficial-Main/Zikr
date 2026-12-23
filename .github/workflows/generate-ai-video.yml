@@ -82,7 +82,7 @@ jobs:
   # channel that has never carried a message is not a channel. It runs on any
   # branch, so the channel can be proven before the change is merged.
   alert-selftest:
-    if: github.event_name == 'workflow_dispatch' && github.event.inputs.alert_self_test == 'true'
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && github.event.inputs.alert_self_test == 'true'
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 10
