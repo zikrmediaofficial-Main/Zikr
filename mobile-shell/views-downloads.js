@@ -1,6 +1,6 @@
 // ZIKR app — the download manager the reader can see and control.
 
-import { state, store, t, isAr, num, load, surahName, el, escape, toast, chev, backIcon, sheet, closeSheet } from "./core.js";
+import { state, store, t, isAr, num, load, surahName, el, escape, toast, backIcon } from "./core.js";
 import {
   storedSurahs, storedSize, deleteStored, deleteAll, download, readQueue, writeQueue,
 } from "./audio-store.js";
@@ -111,7 +111,7 @@ export function stopQueue() {
 // ------------------------------------------------------------- the screen
 
 export async function downloadsScreen(nav) {
-  const [audio, reciters, sizes] = await Promise.all([
+  const [, reciters, sizes] = await Promise.all([
     load("audio.json"),
     load("reciters.json"),
     load("audio-sizes.json").catch(() => ({})),
@@ -219,7 +219,7 @@ export async function downloadsScreen(nav) {
           toast(check.reason);
           return;
         }
-        const queue = startQueue(reciter, pending);
+        startQueue(reciter, pending);
         toast(isAr() ? `بدأ تنزيل ${num(pending.length)} سورة` : `Downloading ${pending.length} surahs`);
         draw();
         void runQueue(nav);
