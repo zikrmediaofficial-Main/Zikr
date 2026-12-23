@@ -62,7 +62,7 @@ try {
   globalThis.fetch = async (input, init = {}) => {
     const url = String(input);
     calls.push({ url, method: init.method ?? "GET", body: init.body ? JSON.parse(String(init.body)) : null });
-    if (url.endsWith("/git/ref/heads/ops/heartbeat")) return new Response("missing", { status: 404 });
+    if (url.endsWith("/git/ref/heads/ops%2Fheartbeat")) return new Response("missing", { status: 404 });
     if (url.endsWith("/git/ref/heads/main")) return new Response(JSON.stringify({ object: { sha: "a".repeat(40) } }), { status: 200 });
     if (url.endsWith("/git/refs") && init.method === "POST") return new Response("created", { status: 201 });
     throw new Error("Unexpected heartbeat API request: " + url);
@@ -76,8 +76,8 @@ try {
   globalThis.fetch = async (input, init = {}) => {
     const url = String(input);
     raceCalls.push({ url, method: init.method ?? "GET" });
-    if (url.endsWith("/git/ref/heads/ops/heartbeat")) {
-      return raceCalls.filter((call) => call.url.endsWith("/git/ref/heads/ops/heartbeat")).length === 1
+    if (url.endsWith("/git/ref/heads/ops%2Fheartbeat")) {
+      return raceCalls.filter((call) => call.url.endsWith("/git/ref/heads/ops%2Fheartbeat")).length === 1
         ? new Response("missing", { status: 404 })
         : new Response(JSON.stringify({ ref: "refs/heads/ops/heartbeat" }), { status: 200 });
     }
