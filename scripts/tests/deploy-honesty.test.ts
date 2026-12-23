@@ -12,6 +12,7 @@
  * This test holds both fixes and the post-deploy assertion in place.
  */
 import assert from "node:assert/strict";
+import { parse as parseYaml } from "yaml";
 import { readFileSync } from "node:fs";
 
 const workflow = readFileSync(".github/workflows/deploy-cloudflare.yml", "utf8");
@@ -124,12 +125,21 @@ assert.ok(
   workflow.includes("stale=true") && workflow.includes("stale=false"),
   "freshness must report a stale flag either way",
 );
-assert.ok(
-  /needs: freshness\n    if: needs\.freshness\.outputs\.stale != 'true'/.test(workflow),
-  "the gate must skip a stale run instead of building it",
-);
-assert.ok(
-  /needs: \[freshness, gate\][\s\S]{0,80}needs\.freshness\.outputs\.stale != 'true'/.test(workflow),
+// Parsed, not grepped: the gate's if: may carry a second condition and a comment block above it,
+// and a regex over raw text reds on both. What this guard is about is that a stale run is skipped.
+{
+  const parsed = parseYaml(workflow) as { jobs?: Record<string, { if?: string }> };
+  assert.match(
+    String(parsed?.jobs?.gate?.if ?? ""),
+    /needs\.freshness\.outputs\.stale != 'true'/,
+    "the gate must skip a stale run instead of building it",
+  );
+}
+// Parsed for the same reason as the gate above: the deploy's if: is now an always() expression that
+// carries the stale clause inside it, and a regex pinned to the old line shape reds on that.
+assert.match(
+  String((parseYaml(workflow) as { jobs?: Record<string, { if?: string }> })?.jobs?.deploy?.if ?? ""),
+  /needs\.freshness\.outputs\.stale != 'true'/,
   "the deploy must skip a stale run instead of deploying it",
 );
 assert.ok(

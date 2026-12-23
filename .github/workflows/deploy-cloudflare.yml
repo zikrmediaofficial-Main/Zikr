@@ -80,6 +80,9 @@ jobs:
     outputs:
       stale: ${{ steps.tip.outputs.stale }}
       blocked: ${{ steps.known_bad.outputs.blocked }}
+      # Whether the Quality Gate already concluded success on the exact sha this run is deploying.
+      # Read by the gate job's `if:` below; anything other than the string "true" runs the gate.
+      quality_gate: ${{ steps.quality_gate.outputs.green }}
     steps:
       # The gate below runs a repository script, so this job needs the repository. It did not before
       # the script existed: everything here used to be `gh` and `git ls-remote`, which need no tree.
@@ -172,12 +175,70 @@ jobs:
           echo "This run is on main's tip ($GITHUB_SHA)."
           echo "stale=false" >> "$GITHUB_OUTPUT"
 
+      # The gate below re-runs the same suite the Quality Gate already ran on this sha. On
+      # 2026-12-23 that suite was 826 s of a 41-minute deploy (run 51208754705), and re-proving a
+      # tree the gate has already approved is the largest single thing in the run.
+      #
+      # What this step reads is the check run for the sha being deployed. `commits/<sha>/check-runs`
+      # is scoped to that sha by the API, and every row's own head_sha is compared to $GITHUB_SHA
+      # again before it counts, so the proof is the check run itself rather than a label on this run
+      # or a variable somebody set. A missing run, a pending run, a run on another sha, a rate
+      # limit, a network error or any conclusion other than success all leave green=false, and
+      # green=false is the path this deploy took before the skip existed. The gate is skipped only
+      # when the proof is in hand, never because a lookup failed.
+      - name: Quality Gate is already green on this exact sha
+        id: quality_gate
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          green=false
+          reason=""
+          if [ "${GITHUB_REF}" != "refs/heads/main" ]; then
+            # A branch dispatch is not a deploy path, and its check runs are not evidence for main.
+            reason="this run is on ${GITHUB_REF}, not main"
+          elif [ "${{ steps.tip.outputs.stale }}" = "true" ] || [ "${{ steps.known_bad.outputs.blocked }}" = "true" ]; then
+            reason="this run is not going to deploy"
+          elif ! check_runs=$(timeout 30 gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/check-runs?per_page=100&filter=all" 2>/tmp/quality-gate-check-runs.err); then
+            reason="the check-run lookup for ${GITHUB_SHA:0:8} failed ($(head -c 160 /tmp/quality-gate-check-runs.err 2>/dev/null | tr '\n' ' ')), so the gate runs as it always has"
+          else
+            verdict=$(printf '%s' "$check_runs" | jq -r --arg sha "$GITHUB_SHA" '
+              [ .check_runs[]? | select(.name == "ZIKR / Quality Gate") | select(.head_sha == $sha) ]
+              | if length == 0 then "missing"
+                elif any(.[]; .status == "completed" and .conclusion == "success") then "success"
+                elif any(.[]; .status != "completed") then "pending"
+                else "conclusion " + ([.[] | .conclusion] | unique | join(","))
+                end' 2>/dev/null) || verdict="unreadable"
+            case "$verdict" in
+              success) green=true; reason="ZIKR / Quality Gate concluded success on ${GITHUB_SHA:0:8}" ;;
+              missing) reason="no ZIKR / Quality Gate check run exists for ${GITHUB_SHA:0:8}" ;;
+              pending) reason="the ZIKR / Quality Gate run on ${GITHUB_SHA:0:8} has not finished" ;;
+              *) reason="the ZIKR / Quality Gate run on ${GITHUB_SHA:0:8} is not a success (${verdict})" ;;
+            esac
+          fi
+          echo "green=${green}" >> "$GITHUB_OUTPUT"
+          echo "reason=${reason}" >> "$GITHUB_OUTPUT"
+          if [ "$green" = "true" ]; then
+            echo "::notice::The deploy gate is skipped: ${reason}. The suite is not skipped - it already ran on this sha."
+            {
+              echo "### The deploy gate was skipped"
+              echo ""
+              echo "${reason}. \`pnpm verify\` already ran on this exact sha, so the deploy job does not run it again. Everything the deploy itself checks - build, uploads, post-deploy assertions, contrast, load check, smoke - is unchanged."
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::notice::The deploy gate runs: ${reason}."
+          fi
+
   # A deploy must not land on red. These are the checks that were failing
   # silently while deploys went out: route inventory, lint errors and types.
   # The full Quality Gate still runs as its own workflow.
   gate:
     needs: freshness
-    if: needs.freshness.outputs.stale != 'true' && needs.freshness.outputs.blocked != 'true'
+    # Skipped only when freshness proved the Quality Gate already concluded success on this exact
+    # sha. Every other outcome - no check run, a pending run, a run on another sha, an API error, a
+    # branch dispatch - leaves the proof false and this gate runs exactly as it does today. A
+    # skipped gate is never the result of an error.
+    if: needs.freshness.outputs.stale != 'true' && needs.freshness.outputs.blocked != 'true' && needs.freshness.outputs.quality_gate != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -290,7 +351,17 @@ jobs:
 
   deploy:
     needs: [freshness, gate]
-    if: needs.freshness.outputs.stale != 'true' && needs.freshness.outputs.blocked != 'true'
+    # `always()` because the gate may be skipped on purpose when the Quality Gate already proved
+    # this sha; without it a skipped gate would skip the deploy with it. The rest are the
+    # conditions the old `if:` carried, plus an explicit refusal to deploy when the gate ran and
+    # did not succeed. A skipped gate has result "skipped", which passes that refusal.
+    if: |
+      always() &&
+      needs.freshness.result == 'success' &&
+      needs.freshness.outputs.stale != 'true' &&
+      needs.freshness.outputs.blocked != 'true' &&
+      needs.gate.result != 'failure' &&
+      needs.gate.result != 'cancelled'
     # The production mutation lock. postdeploy-load-check.yml's rollback job takes the same group,
     # so the two can never write to production at once. A sweep is a read and does not take it.
     concurrency:
