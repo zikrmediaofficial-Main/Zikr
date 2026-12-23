@@ -46,7 +46,11 @@ assert.match(queryWorkflow, /SQL="select /, "only fixed SELECT statements are al
 const cloudinaryWorkflow = readFileSync(".github/workflows/cloudinary-private-upload-smoke.yml", "utf8");
 assert.match(cloudinaryWorkflow, /^  workflow_dispatch:/m);
 assert.doesNotMatch(cloudinaryWorkflow, /^  push:/m, "Cloudinary smoke must not upload on an implicit push");
-assert.match(cloudinaryWorkflow, /The script does not delete the uploaded asset/);
+assert.match(cloudinaryWorkflow, /upload, verify, and immediately delete one authenticated smoke-test asset/);
+const cloudinarySmoke = readFileSync("scripts/tests/cloudinary-private-video-smoke-upload.mjs", "utf8");
+assert.match(cloudinarySmoke, /\/video\/destroy/);
+assert.match(cloudinarySmoke, /cleanup_result: deletionPayload\.result/);
+assert.match(cloudinarySmoke, /Manual cleanup is required/);
 
 const previewWorkflow = readFileSync(".github/workflows/pages-preview.yml", "utf8");
 assert.match(previewWorkflow, /verify-public-assets-no-secret\.mjs/);
