@@ -5,8 +5,8 @@ name: ZIKR Repair Quran Credit Descriptions
 # "Quran data provided by Quran Foundation" at all, and 46 carried no reciter line in any form.
 # The caption builder is fixed for new rows; this repairs the ones already on the platform.
 #
-# Dry run by default. It reads the platform, compares each live description with the rule, and
-# reports what it would change. A live repair needs mode=apply and the typed confirmation,
+# Dry run by default. Both dry-run and apply read production platform/database state, so the job
+# runs from reviewed main. A live repair additionally needs mode=apply and typed confirmation,
 # because it rewrites descriptions people have already published, and every write records the
 # previous description on the row so a revert is a data change rather than a guess.
 #
