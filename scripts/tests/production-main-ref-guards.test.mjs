@@ -2,27 +2,27 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const cases = [
-  {
-    workflow: ".github/workflows/enqueue-approved-video.yml",
-    job: "enqueue",
-    reason: "this workflow can write approved video rows into the production social queue",
-  },
-  {
-    workflow: ".github/workflows/hf-video-provider-smoke.yml",
-    job: "provider-smoke",
-    reason: "this workflow consumes provider GPU quota and uploads media using production Cloudinary credentials",
-  },
+  { workflow: ".github/workflows/enqueue-approved-video.yml", job: "enqueue", reason: "writes production video queue rows when apply=true" },
+  { workflow: ".github/workflows/hf-video-provider-smoke.yml", job: "provider-smoke", reason: "consumes GPU quota and uploads media to production Cloudinary" },
+  { workflow: ".github/workflows/quran-tafsir-en-sync.yml", job: "sync", reason: "writes English tafsir content to production" },
+  { workflow: ".github/workflows/repair-recitation-declarations.yml", job: "repair", reason: "repairs production recitation declarations" },
+  { workflow: ".github/workflows/youtube-readiness.yml", job: "readiness", reason: "reads production YouTube and Supabase credentials" },
+  { workflow: ".github/workflows/youtube-video-privacy.yml", job: "privacy", reason: "changes production YouTube video privacy" },
+  { workflow: ".github/workflows/youtube-video-privacy.yml", job: "readiness", reason: "reads production YouTube and Supabase credentials" },
 ];
 
 for (const { workflow, job, reason } of cases) {
   const source = readFileSync(workflow, "utf8");
-  const jobHeader = new RegExp(`^  ${job}:\\s*$`, "m");
-  assert.match(source, jobHeader, `${workflow}: expected the protected job to exist`);
+  const lines = source.split("\n");
+  const jobStart = lines.findIndex((line) => line === `  ${job}:`);
+  assert.notEqual(jobStart, -1, `${workflow}: expected job ${job} to exist`);
+  const nextJob = lines.findIndex((line, index) => index > jobStart && /^  [A-Za-z0-9_-]+:\s*$/.test(line));
+  const jobBlock = lines.slice(jobStart, nextJob < 0 ? lines.length : nextJob).join("\n");
   assert.match(
-    source,
-    /^    if: github\.ref == ['"]refs\/heads\/main['"]$/m,
-    `${workflow}: ${reason}; it must skip before production environment secrets are exposed unless the ref is main`,
+    jobBlock,
+    /    if: .*github\.ref == ['"]refs\/heads\/main['"]/m,
+    `${workflow}#${job}: ${reason}; it must skip before production environment secrets are exposed unless the ref is main`,
   );
 }
 
-console.log(`production main-ref guards: ${cases.length} protected workflows`);
+console.log(`production main-ref guards: ${cases.length} protected production jobs`);
