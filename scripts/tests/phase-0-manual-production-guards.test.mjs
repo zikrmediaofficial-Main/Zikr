@@ -364,7 +364,7 @@ assert.match(resourceSnapshot, /^  pull-requests: write$/m);
 assert.match(resourceSnapshot, /GH_TOKEN: \$\{\{ github\.token \}\}/);
 assert.match(resourceSnapshot, /git push origin "HEAD:refs\/heads\/\$branch"/);
 assert.match(resourceSnapshot, /Propose the snapshot through a pull request/);
-assert.match(resourceSnapshot, /if: success\\(\\)/);
+assert.match(resourceSnapshot, /if: success\(\)/);
 assert.match(resourceSnapshot, /gh pr create --repo/);
 assert.doesNotMatch(resourceSnapshot, /^          git push\s*$/m, "provider usage snapshots must not push directly to main");
 
@@ -375,6 +375,9 @@ assert.match(androidRecovery, /^    environment: production$/m);
 assert.match(androidRecovery, /tagTargetSha !== sourceSha/);
 assert.match(androidRecovery, /androidBuild\\.state !== ["\x27]success["\x27]/);
 assert.match(androidRecovery, /release\\.draft !== true/);
+const androidPublisher = readFileSync(".github/workflows/publish-android-release-assets.yml", "utf8");
+assert.match(androidPublisher, /\.verification\.verified/);
+assert.match(androidPublisher, /signature_reason == "valid"/);
 
 
 const relatedContent = readFileSync(".github/workflows/link-related-content.yml", "utf8");
