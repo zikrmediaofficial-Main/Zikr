@@ -202,20 +202,15 @@ jobs:
           else mode=wrapped; fi
           echo "apply mode: $mode for $MIGRATION"
           if [ "$mode" = "concurrent" ]; then
-            if grep -q '\$\$' "$MIGRATION"; then
-              echo "REFUSED: a concurrent file with a dollar-quoted body cannot be split here; apply it deliberately"
-              exit 1
-            fi
             echo "file is marked concurrent; applying each statement with no transaction wrapper"
-            rm -rf /tmp/migration-statements && mkdir -p /tmp/migration-statements
-            awk '
-              { buf = buf $0 "\n" }
-              /;[[:space:]]*$/ {
-                if (buf ~ /[^[:space:]]/) { f = sprintf("/tmp/migration-statements/%03d.sql", ++n); printf "%s", buf > f; close(f) }
-                buf = ""
-              }
-              END { if (buf ~ /[^[:space:]]/) { f = sprintf("/tmp/migration-statements/%03d.sql", ++n); printf "%s", buf > f; close(f) } }
-            ' "$MIGRATION"
+            # The splitter tracks the four things SQL uses to hide a semicolon - dollar-quoted
+            # bodies, single-quoted strings, quoted identifiers, comments - and splits only outside
+            # them. The awk it replaces flushed a chunk at any line ending in `;`, which on
+            # 2026-12-23 cut 20261222150000's $function$ body at the first statement inside it and
+            # the endpoint answered "42601: unterminated dollar-quoted string at or near
+            # "$function$..."". The refusal that used to stand above this line only looked for
+            # `$$`, so a tagged body walked straight past it into the splitter.
+            node scripts/split-sql-statements.mjs "$MIGRATION" /tmp/migration-statements
             for stmt in /tmp/migration-statements/*.sql; do
               # A leading comment block ends up in the first chunk; a chunk with no statement in it
               # is not a statement and must not be sent.
