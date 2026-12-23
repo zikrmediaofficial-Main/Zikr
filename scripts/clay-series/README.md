@@ -167,3 +167,76 @@ a pipeline get the same answer. `--record` writes the current hashes into the ma
 
 It exists because آدم's narration set and seven stills could not be found on 18 December, four days
 after the script was approved, and nothing noticed until somebody sat down to assemble the film.
+
+## Where a finished film goes: the upload handoff
+
+A build box does not have a GitHub credential, and it should not be given one. Three films this week
+ended finished and blocked because the last step - putting the file into the release - needed a token
+that lived in another box: آدم, إسماعيل and يعقوب. This section is the convention that stops that
+being rediscovered every time.
+
+**The build's last step is not the upload. It is the handoff file.** A build that has a film it will
+not itself publish writes `<film>.upload.json` beside the film, with the facts the uploader needs and
+nothing it has to decide:
+
+```json
+{
+  "film": "/tmp/ep/yaqub-episode-v1-peak.mp4",
+  "bytes": 43439745,
+  "sha256": "e95c934473980ff04d56feeae8c381629aa1d76d06d7bc6e7123ad09ba3193f2",
+  "duration_seconds": 284.75,
+  "asset_name": "yaqub-ep4-e95c9344.mp4",
+  "release_tag": "media-archive-2026-12-20",
+  "series": "yaqub",
+  "episode": 4
+}
+```
+
+The asset name is `<series>-ep<N>-<first eight of the film sha256>.mp4`, and it is the name the
+publish row's `video_url` will point at, so a different name is a dead link that only fails at
+playback. Check it against the release before uploading rather than after: the archive already holds
+`adam-ep1-cards-8d4287fa.mp4`, `ismail-ep8-a4e7ee88.mp4`, `nuh-ep2-1333ecf7.mp4`,
+`ibrahim-ep6-6b823a9f.mp4` and `saleh-ep5-0b9514b0.mp4` in exactly that shape.
+
+**Whoever holds the token does three things and decides nothing:** join and hash the parts, upload the
+asset under the name in the handoff file, then download it again from the release URL and hash that.
+The hash is the proof; a 200 on the asset URL is not. يعقوب went up that way on 21 December: joined
+43,439,745 bytes with sha256 `e95c9344...`, uploaded, re-downloaded, `cmp` byte-identical, and
+`ffprobe` confirming h264 1080x1920, aac mono 48 kHz, 284.750s.
+
+A film is not placed until that hash matches. A film whose hash does not match is not the film that
+was verified at the frame, whatever its size says.
+
+**Why a file and not a token.** Handing the build box a credential buys one step and creates a
+permanent second writer to the repository, which is the thing that has already cost this project two
+credential rotations in a day. The handoff file costs one step and no new secret, and it leaves a
+record beside the film of exactly what was built, which the upload can be checked against later.
+
+## The same handoff for code: a lane that cannot push
+
+A lane that can build and test but cannot push ends the same way a film does: work finished, waiting on a credential in another box. Twice on 21 December - the clay lane's films and the taxi lane's patch - and both times the last step was a person relaying a file.
+
+So the same convention applies to a change: **the lane that cannot push writes `<branch>.handoff/` beside its work**, with four files and nothing to decide.
+
+```
+<branch>.handoff/
+  change.patch      the commit, `git format-patch` output, rebased onto the base it names
+  branch.txt        the branch name to push it as, one line
+  base.txt          the sha it was rebased onto, one line
+  body.md           the pull request body, written
+```
+
+Landing it is then one command each, and no judgement:
+
+```
+git checkout -b "$(cat branch.txt)" "$(cat base.txt)"
+git am change.patch
+git push origin "$(cat branch.txt)"
+# create-pull-request base=main head="$(cat branch.txt)" body=body.md
+```
+
+**The base is named, not assumed.** `base.txt` is the sha the patch was rebased onto and re-tested against, so the person landing it can see whether main has moved since and re-run the tests rather than discovering it after the merge.
+
+**The body is written by the lane, not by the relay.** A body written at the point of the work carries what the lane measured and what it could not: on 21 December the taxi patch's own body records that the 50 s hold drove 44.9 m, so its density answer holds and its "0 after twenty seconds" comparison does not. That distinction survives only if the person who measured it writes it down.
+
+A patch whose context belongs to a file that is not in the repository cannot be landed or reviewed - check the patch applies to the named base before writing the handoff, because a handoff that does not apply is a second round trip.
