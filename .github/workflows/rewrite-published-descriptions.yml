@@ -58,7 +58,7 @@ concurrency:
 
 jobs:
   rewrite:
-    if: github.ref == 'refs/heads/main' || inputs.mode == 'dry_run'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 30
