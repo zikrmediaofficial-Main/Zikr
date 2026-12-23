@@ -37,6 +37,23 @@ const listedFiles = (source) =>
     .filter(Boolean)
     .map((match) => ({ version: match[1], name: match[2] }));
 
+// 4. Every production migration dispatcher executes only from the reviewed main branch
+// and behind the protected production environment. The condition is job-level so a manual
+// dispatch from a feature ref is skipped before environment secrets or the Management API
+// token become available. Step-level input gates remain separate below.
+for (const workflow of dispatchers) {
+  assert.match(
+    workflow.source,
+    /^    if: github\\.ref == ['"]refs\\/heads\\/main['"]$/m,
+    `${workflow.name}: the migration job must run only from refs/heads/main`,
+  );
+  assert.match(
+    workflow.source,
+    /^    environment: production$/m,
+    `${workflow.name}: the migration job must use the protected production environment`,
+  );
+}
+
 for (const workflow of dispatchers) {
   for (const file of listedFiles(workflow.source)) {
     assert.notEqual(
