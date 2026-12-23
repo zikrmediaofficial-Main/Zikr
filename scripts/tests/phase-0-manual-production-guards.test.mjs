@@ -4,6 +4,8 @@ import { readFileSync } from "node:fs";
 const cases = [
   { workflow: ".github/workflows/deploy-netlify.yml", job: "deploy", confirmation: "DEPLOY_NETLIFY_PRODUCTION" },
   { workflow: ".github/workflows/db-query.yml", job: "query", confirmation: "RUN_READ_ONLY_PRODUCTION_QUERY" },
+  { workflow: ".github/workflows/db-explain-companion-search.yml", job: "explain", confirmation: "RUN_READ_ONLY_COMPANION_SEARCH_DIAGNOSTICS" },
+  { workflow: ".github/workflows/db-hadiths-index-choice.yml", job: "choose", confirmation: "CREATE_HADITHS_FULL_GIN_INDEX" },
   { workflow: ".github/workflows/db-reindex-hadiths-search.yml", job: "reindex", confirmation: "REINDEX_HADITHS_SEARCH_PRODUCTION" },
   { workflow: ".github/workflows/db-vacuum-hadiths.yml", job: "vacuum", confirmation: "VACUUM_HADITHS_PRODUCTION" },
   { workflow: ".github/workflows/provision-smoke-account.yml", job: "provision", confirmation: "PROVISION_SMOKE_ACCOUNT_PRODUCTION" },
@@ -103,5 +105,22 @@ const promoRender = readFileSync(".github/workflows/promo-render.yml", "utf8");
 assert.match(promoRender, /RENDER_AND_UPLOAD_PROMO/);
 assert.match(promoRender, /^    environment: production$/m);
 assert.match(promoRender, /gh pr create --base main --head/);
+
+
+const studioSeed = readFileSync(".github/workflows/studio-seed-series.yml", "utf8");
+assert.match(studioSeed, /inputs\.apply != true \|\| inputs\.confirmation == 'SEED_STUDIO_SERIES'/);
+assert.match(studioSeed, /^    environment: production$/m);
+
+const stagingTest = readFileSync(".github/workflows/staging-two-accounts.yml", "utf8");
+assert.match(stagingTest, /^    if: github\.ref == ['"]refs\/heads\/main['"] && inputs\.confirmation == ['"]RUN_STAGING_TWO_ACCOUNT_TEST['"]$/m);
+assert.match(stagingTest, /^    environment: staging$/m);
+
+const gpgTest = readFileSync(".github/workflows/gpg-signing-test.yml", "utf8");
+assert.match(gpgTest, /^    if: github\.ref == ['"]refs\/heads\/main['"]$/m);
+const gpgTagSigner = readFileSync(".github/workflows/sign-android-release-tag.yml", "utf8");
+assert.match(gpgTagSigner, /^  workflow_dispatch:$/m);
+assert.doesNotMatch(gpgTagSigner, /^  push:/m, "GPG signing must not execute workflow code from a side branch");
+assert.match(gpgTagSigner, /^    if: github\.event_name == ['"]workflow_dispatch['"] && github\.ref == ['"]refs\/heads\/main['"]$/m);
+assert.match(gpgTagSigner, /name: android-release-signing/);
 
 console.log("manual production controls: " + cases.length + " production workflow gates; Android release paths gated; promo manifest changes use PRs; arbitrary SQL input removed; asset secret scan wired");
