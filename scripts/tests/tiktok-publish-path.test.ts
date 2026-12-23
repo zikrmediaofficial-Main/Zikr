@@ -40,8 +40,13 @@ check(
 // 3. The publisher calls the adapter, refuses a login-only grant, and never
 //    reports a still-processing post as published.
 const publishing = readFileSync("src/features/social/services/social-publishing.ts", "utf8");
+// Every platform now dispatches through the publish-path verse gate, so the TikTok
+// adapter is invoked inside that gate's callback rather than awaited directly. The
+// rule is unchanged - the dispatch must route tiktok to the adapter - so pin the
+// call inside the gated dispatch.
+const gatedDispatch = publishing.slice(publishing.indexOf("publishRowThroughVerseGate(item,"));
 check(
-  publishing.includes("await publishTikTokItem(item)"),
+  gatedDispatch.includes("publishTikTokItem(item)"),
   "the publish dispatch must route tiktok to the adapter",
 );
 check(

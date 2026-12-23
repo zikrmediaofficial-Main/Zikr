@@ -442,11 +442,13 @@ assert.match(socialPublisher, /mergeUniqueSocialPublishCandidates/, "general and
 assert.match(socialPublisher, /Failed to fetch social publish queue candidates; refusing to report an empty successful batch/, "queue read failures must fail the job instead of appearing as an empty successful run");
 assert.equal(
   (socialPublisher.match(/resolveSocialPublishCutoff\(process\.env\.SOCIAL_PUBLISH_AFTER\)/g) ?? []).length,
-  6,
-  // Six queue reads now: the general candidates, stale recovery, the approval-hold pass, the retirement
+  7,
+  // Seven queue reads now: the general candidates, stale recovery, the approval-hold pass, the retirement
   // sweep, the finalization sweep, and the approval-hold release scan, which must honour the same cutoff so a
-  // row from before go-live is never retired, closed, or re-offered by this job.
-  "general queue reads, stale recovery, the approval-hold pass and the retirement sweep must use the shared validated publish cutoff",
+  // row from before go-live is never retired, closed, or re-offered by this job - and the verse-gate sweep,
+  // which reads clay rows to hold them with a reason before anything is claimed, and must select from the
+  // same window as the pass that publishes them.
+  "general queue reads, stale recovery, the approval-hold pass, the retirement sweep and the verse-gate sweep must use the shared validated publish cutoff",
 );
 assert.ok(
   socialPublisher.includes('resolveSocialPublishCutoff(process.env.SOCIAL_KIDS_CATALOG_RECONCILIATION_AFTER ?? "1970-01-01T00:00:00.000Z")'),

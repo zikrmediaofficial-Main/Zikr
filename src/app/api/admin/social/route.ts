@@ -437,6 +437,23 @@ export async function GET() {
       facebook_reels: facebookConnected,
     });
     const socialAnalytics = { platform:platformAnalytics, audience: { youtube:{status:youtubeHealth.status,channelName:youtubeHealth.channelName,subscribers:youtubeHealth.subscribers,totalViews:youtubeHealth.totalViews,videoCount:youtubeHealth.videoCount,subscribersGained:youtubeAnalytics.subscribersGained,subscribersLost:youtubeAnalytics.subscribersLost,views28d:youtubeAnalytics.views,likes28d:youtubeAnalytics.likes,comments28d:youtubeAnalytics.comments,shares28d:youtubeAnalytics.shares,watchMinutes28d:youtubeAnalytics.estimatedMinutesWatched}, facebook:{status:facebookAudience.status,pageName:facebookAudience.pageName,followers:facebookAudience.followers,pageLikes:facebookAudience.likes} }, posts:recentPosts,capturedAt:new Date().toISOString() };
+    // A film the verse gate could not check is held, not failed: it keeps its slot and waits for
+    // whatever was broken - python3 on the runner, a manifest missing from the checkout - to be
+    // fixed. Held rows are invisible in a count of "queued", so they are counted here by name and
+    // the reasons travel with the number. See verse-gate-publish.ts.
+    const verseGateHeldRows = queueRows.filter(item => {
+      const hold = (item.metadata as Record<string, unknown> | null | undefined)?.verseGateHold;
+      return Boolean(hold) && (item.status === "queued" || item.status === "partial");
+    });
+    const verseGateHeld = verseGateHeldRows.length;
+    const verseGateReasons = [...new Set(
+      verseGateHeldRows
+        .map(item => {
+          const hold = (item.metadata as Record<string, unknown> | null | undefined)?.verseGateHold;
+          return hold && typeof hold === "object" ? String((hold as { reason?: unknown }).reason ?? "") : "";
+        })
+        .filter(reason => reason.length > 0),
+    )].slice(0, 3);
     const oldestQueuedAt =
       rows
         .filter(
@@ -455,7 +472,7 @@ export async function GET() {
       {
         items: rows,
         counts,
-        readiness: { approvalPending, approvalPendingWithFile, approvalPendingNoFile, queuedEligible },
+        readiness: { approvalPending, approvalPendingWithFile, approvalPendingNoFile, queuedEligible, verseGateHeld, verseGateReasons },
         platformStats,
         socialAnalytics,
         analyticsUnavailable,
