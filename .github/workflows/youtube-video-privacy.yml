@@ -35,6 +35,11 @@ on:
         required: false
         default: "no"
         type: string
+      confirmation:
+        description: "Type SET_YOUTUBE_PRIVATE or SET_YOUTUBE_UNLISTED to authorize the corresponding visibility change."
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -45,7 +50,7 @@ concurrency:
 
 jobs:
   privacy:
-    if: ${{ github.event.inputs.readiness_only != 'yes' }}
+    if: ${{ github.ref == 'refs/heads/main' && github.event.inputs.readiness_only != 'yes' }}
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 10
@@ -70,6 +75,28 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile --prod=false
 
+      - name: Validate explicit privacy mutation confirmation
+        if: ${{ inputs.set_private == 'yes' || inputs.set_unlisted == 'yes' }}
+        shell: bash
+        env:
+          SET_PRIVATE: ${{ inputs.set_private }}
+          SET_UNLISTED: ${{ inputs.set_unlisted }}
+          CONFIRMATION: ${{ inputs.confirmation }}
+        run: |
+          set -euo pipefail
+          if [[ "$SET_PRIVATE" == "yes" && "$SET_UNLISTED" == "yes" ]]; then
+            echo "::error::Choose only one YouTube visibility change per run."
+            exit 1
+          fi
+          if [[ "$SET_PRIVATE" == "yes" && "$CONFIRMATION" != "SET_YOUTUBE_PRIVATE" ]]; then
+            echo "::error::Setting videos private requires confirmation=SET_YOUTUBE_PRIVATE."
+            exit 1
+          fi
+          if [[ "$SET_UNLISTED" == "yes" && "$CONFIRMATION" != "SET_YOUTUBE_UNLISTED" ]]; then
+            echo "::error::Setting videos unlisted requires confirmation=SET_YOUTUBE_UNLISTED."
+            exit 1
+          fi
+
       - name: Inspect
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
@@ -86,7 +113,7 @@ jobs:
           fi
 
       - name: Withdraw to private
-        if: ${{ inputs.set_private == 'yes' }}
+        if: ${{ inputs.set_private == 'yes' && inputs.confirmation == 'SET_YOUTUBE_PRIVATE' }}
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
@@ -98,7 +125,7 @@ jobs:
       # private breaks every link that pointed at it, which is a different decision from taking it
       # out of the channel's listings.
       - name: Set unlisted
-        if: ${{ inputs.set_unlisted == 'yes' }}
+        if: ${{ inputs.set_unlisted == 'yes' && inputs.confirmation == 'SET_YOUTUBE_UNLISTED' }}
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
@@ -110,7 +137,7 @@ jobs:
   # credential obtain an access token and read the channel? It goes red on a refusal, which is
   # the point - the old gate read our own database row and could not fail.
   readiness:
-    if: ${{ github.event.inputs.readiness_only == 'yes' }}
+    if: ${{ github.ref == 'refs/heads/main' && github.event.inputs.readiness_only == 'yes' }}
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 5
