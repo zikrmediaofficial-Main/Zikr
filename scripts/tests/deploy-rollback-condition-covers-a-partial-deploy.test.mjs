@@ -129,6 +129,7 @@ function render(condition, state) {
 }
 
 const ok = (extra = {}) => ({
+  ordering: { outputs: { state: "admitted" } },
   worker_answers: { outcome: "success" },
   deploy: { outcome: "success" },
   deploy_admin: { outcome: "success" },
