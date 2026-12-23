@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 const cases = [
   { workflow: ".github/workflows/deploy-netlify.yml", job: "deploy", confirmation: "DEPLOY_NETLIFY_PRODUCTION" },
   { workflow: ".github/workflows/db-query.yml", job: "query", confirmation: "RUN_READ_ONLY_PRODUCTION_QUERY" },
+  { workflow: ".github/workflows/d1-snapshot-throwaway.yml", job: "snapshot", confirmation: "SNAPSHOT_SUPABASE_TABLES_TO_D1" },
   { workflow: ".github/workflows/db-explain-companion-search.yml", job: "explain", confirmation: "RUN_READ_ONLY_COMPANION_SEARCH_DIAGNOSTICS" },
   { workflow: ".github/workflows/db-hadiths-index-choice.yml", job: "choose", confirmation: "CREATE_HADITHS_FULL_GIN_INDEX" },
   { workflow: ".github/workflows/db-reindex-hadiths-search.yml", job: "reindex", confirmation: "REINDEX_HADITHS_SEARCH_PRODUCTION" },
@@ -143,5 +144,34 @@ for (const [workflow, job] of [
   const jobBlock = lines.slice(start, blockEnd < 0 ? lines.length : blockEnd).join("\n");
   assert.match(jobBlock, /^    if: github\.ref == ['"]refs\/heads\/main['"]$/m, workflow + ": manual/scheduled job must only run from main");
 }
+
+
+for (const [workflow, job] of [
+  [".github/workflows/contrast-nightly.yml", "baseline"],
+  [".github/workflows/cron-worker-liveness.yml", "liveness"],
+  [".github/workflows/free-tier-budget-daily.yml", "budget"],
+  [".github/workflows/repo-health.yml", "health"],
+]) {
+  const source = readFileSync(workflow, "utf8");
+  const lines = source.split("\n");
+  const start = lines.findIndex((line) => line === "  " + job + ":");
+  const end = lines.findIndex((line, index) => index > start && /^  [A-Za-z0-9_-]+:\s*$/.test(line));
+  const jobBlock = lines.slice(start, end < 0 ? lines.length : end).join("\n");
+  assert.match(jobBlock, /^    if: github\.ref == ['"]refs\/heads\/main['"]$/m);
+}
+
+const deployedContrast = readFileSync(".github/workflows/deployed-contrast-schedule.yml", "utf8");
+assert.match(deployedContrast, /^    if: github\.ref == ['"]refs\/heads\/main['"]$/m);
+assert.match(deployedContrast, /github\.ref == ['"]refs\/heads\/main['"] && needs\.sweep\.result == 'success'/);
+assert.match(deployedContrast, /^    environment: production$/m);
+
+const freeTier = readFileSync(".github/workflows/free-tier-budget-daily.yml", "utf8");
+assert.match(freeTier, /^    environment: production$/m);
+assert.match(freeTier, /if: always\(\) && github\.ref == ['"]refs\/heads\/main['"]/);
+
+const d1Snapshot = readFileSync(".github/workflows/d1-snapshot-throwaway.yml", "utf8");
+assert.match(d1Snapshot, /SNAPSHOT_SUPABASE_TABLES_TO_D1/);
+assert.match(d1Snapshot, /^    if: github\.ref == ['"]refs\/heads\/main['"] && inputs\.confirmation == ['"]SNAPSHOT_SUPABASE_TABLES_TO_D1['"]$/m);
+assert.match(d1Snapshot, /^    environment: production$/m);
 
 console.log("manual production controls: " + cases.length + " production workflow gates; Android release paths gated; promo manifest changes use PRs; arbitrary SQL input removed; asset secret scan wired");
