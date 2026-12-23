@@ -21,6 +21,6 @@ test("getInternalGeneratedVideos widens the read before it filters and caps", ()
     /getVideos\(undefined, Math\.min\(100, safeLimit \* 2\), options\)/,
     "the read must ask for more rows than the caller wants, so the filter cannot shorten the result",
   );
-  assert.match(body, /\.filter\(isInternalGeneratedVideo\)/, "the film filter still decides what is returned");
+  assert.match(body, /\.filter\(isSiteProducedFilm\)/, "the film filter still decides what is returned");
   assert.match(body, /\.slice\(0, safeLimit\)/, "and the caller's number is applied after the filter");
 });
