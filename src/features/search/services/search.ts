@@ -9,6 +9,7 @@ import { getStories } from "@/features/stories/services/stories";
 import { hadithResultHref } from "@/features/search/services/hadith-result-link";
 import { hadithSearchTitle } from "@/features/search/public-search-results";
 import { searchLocalQuran } from "@/features/quran/services/quran-server";
+import { setResponseSource } from "@/lib/response-source";
 import { surahs as fallbackSurahs } from "@/features/quran/data/fallback";
 import { searchScholars } from "@/features/scholars/services/scholars";
 import { isSupabaseConfigured, supabaseServerContentRequest } from "@/lib/supabase/server";
@@ -432,10 +433,14 @@ export async function searchPage(
     // corpus is narrower than the index's.
     console.error("[search] The index did not answer; answering from the local corpus and labelling the result.");
     const local = await localOnlySearch(cleanQuery, locale);
+    // This is the one place that knows the reader is getting the build-time corpus rather than the
+    // index, so it is the one place that can say so on the response.
+    setResponseSource("local-index");
     return { results: local, capped: false, local: true };
   }
 
   if (indexed !== null) {
+    setResponseSource("database");
     const indexedResults = indexed.results;
     const verses = ayahResults(quran, locale).slice(0, MAX_VERSE_RESULTS[locale]);
     // The slugs the index already answered, read out of every href shape the corpus uses:
