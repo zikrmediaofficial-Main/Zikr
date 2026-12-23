@@ -347,4 +347,12 @@ assert.match(timingWorkflow, /^  pull-requests: write$/m);
 assert.match(timingWorkflow, /GH_TOKEN: \$\{\{ github\.token \}\}/);
 assert.match(timingWorkflow, /--push-branch "automation\/quran-timing-allowlist-\$\{GITHUB_RUN_ID\}"/);
 
+
+const resourceSnapshot = readFileSync(".github/workflows/resource-usage-daily.yml", "utf8");
+assert.match(resourceSnapshot, /^  pull-requests: write$/m);
+assert.match(resourceSnapshot, /GH_TOKEN: \$\{\{ github\.token \}\}/);
+assert.match(resourceSnapshot, /git push origin "HEAD:refs\/heads\/\$branch"/);
+assert.match(resourceSnapshot, /gh pr create --repo/);
+assert.doesNotMatch(resourceSnapshot, /^          git push\s*$/m, "provider usage snapshots must not push directly to main");
+
 console.log("manual production controls: " + cases.length + " production workflow gates; Android release paths gated; promo manifest changes use PRs; arbitrary SQL input removed; asset secret scan wired");
