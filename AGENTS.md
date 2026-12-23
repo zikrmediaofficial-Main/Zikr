@@ -326,4 +326,11 @@ Three checks in one day measured a reference that had moved rather than the thin
 - **The live origin is `https://zikrmediaofficial.dpdns.org`**, from `src/lib/site.ts` (`PRODUCTION_URL`, `CUSTOM_DOMAIN_URL`, `canonicalPublicOrigin()`). Read it from that file. A host typed into a script goes stale silently.
 - **`zikrmediaofficial.vercel.app` is not the site.** Every path answers 404 with `x-vercel-error: DEPLOYMENT_NOT_FOUND`. That answer means the check is pointed at the wrong host, not that the site is down.
 - **`/api/health` says which build is live.** It returns `commit`, `runtime` and `generatedAt`. Compare `commit` against `git log origin/main` before calling a change deployed.
+- **A gate you call red is red as of the fetch you just did.** Re-fetch at the moment you decide, not
+  when you started looking. On 2026-12-21 a lane fetched at 11:48, the fix merged at 11:57, and it
+  reported main red for eight minutes after it was green - right when it looked, wrong by the time
+  it concluded. The same window produced the other two entries in this section.
+- **A push that answers "Everything up-to-date" while the pull request page shows an old head is a
+  stale view, not a failed push.** Check `git ls-remote origin <branch>` before pushing again or
+  rebasing again; believing the page costs a second rebase over a conflict that does not exist.
 - **Assert a layout fix on page height, not on a screenshot of the top of the page.** A page 38,554px tall and a page 5,709px tall look identical in their first 900px. `/admin/social` measured 38,554 @1280 and 55,347 @390 with all 142 published-log entries rendered, and 5,709 @1280 and 8,729 @390 with the newest-eight preview. `document.documentElement.scrollHeight` is the assertion; the screenshot is the illustration.
