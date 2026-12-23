@@ -68,6 +68,11 @@ export function withEnglishCanonical(base: Metadata, fallbackPath: string): Meta
  */
 import { resolveRouteTemplate } from "./route-template";
 
+/** A route module may name its own English title, from the row it already read. */
+type RouteModuleWithEnglishTitle = RouteModule & {
+  englishTitle?: (props: RouteProps) => Promise<string | undefined> | string | undefined;
+};
+
 export function englishRouteMetadata(routeModule: RouteModule, fallbackPath: string) {
   return async function generateMetadata(props: RouteProps): Promise<Metadata> {
     setRequestLocale("en");
@@ -77,7 +82,12 @@ export function englishRouteMetadata(routeModule: RouteModule, fallbackPath: str
     const base = typeof generate === "function" ? await generate(props) : (routeModule.metadata ?? {});
     const resolvedPath = resolveRouteTemplate(fallbackPath, (await props.params) ?? {});
     const arabicPath = canonicalToPath(base.alternates?.canonical) ?? resolvedPath;
-    return withEnglishCanonical(englishTitleFor(arabicPath, base) as Metadata, resolvedPath);
+    // A page whose row carries its own English title says so, and that title wins. The
+    // slug-derived name below is only for the pages that have none: on /videos/<slug> the slug is
+    // opaque, so the derivation answered "Video" for every film until the row was asked.
+    const rowTitle = await (routeModule as RouteModuleWithEnglishTitle).englishTitle?.(props);
+    const titled = rowTitle && rowTitle.trim() ? { ...base, title: rowTitle.trim() } : base;
+    return withEnglishCanonical(englishTitleFor(arabicPath, titled) as Metadata, resolvedPath);
   };
 }
 

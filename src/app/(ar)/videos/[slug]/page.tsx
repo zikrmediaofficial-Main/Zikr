@@ -143,6 +143,26 @@ export async function generateMetadata({ params }: VideoDetailPageProps): Promis
   });
 }
 
+/**
+ * The English title, taken from the row rather than derived from the slug.
+ *
+ * The English route is a generated mirror: it inherits this page's metadata, which is Arabic, and
+ * then replaces the title with a name built from the slug. A film slug is opaque
+ * (zikr-036baaef-960d-4437-8b7d-ef418f4e91cc), so that derivation produced the single word
+ * "Video" for every film - measured on 5b890abe at /en/videos/<slug> in the tab and the share card.
+ * The wrapper now asks this page for the row's English title first.
+ *
+ * A row with no English title returns undefined on purpose: that is a real gap, it is named by
+ * scripts/checks/videos-without-english-title.mjs, and it is backfilled rather than filled with a
+ * section label.
+ */
+export async function englishTitle({ params }: VideoDetailPageProps): Promise<string | undefined> {
+  const { slug } = await params;
+  const read = await readVideo(slug);
+  if (read.kind !== "video" || !read.video) return undefined;
+  return read.video.titleEn;
+}
+
 function formatDuration(seconds: number) {
   const minutes = Math.floor(seconds / 60);
   const rest = (seconds % 60).toString().padStart(2, '0');

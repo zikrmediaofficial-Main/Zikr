@@ -235,10 +235,25 @@ export async function getPublishedVideoSlugs(): Promise<{ slug: string }[]> {
  */
 
 /** A videos row as the app knows a film. One shape, whether it came from the database or the mirror. */
+/**
+ * The film's own English title, when the row carries one.
+ *
+ * It lives in the row's metadata (`titleEn`), not in a column: public.videos holds one title and
+ * it is Arabic. Nothing is derived or translated here. A row without the key has no English
+ * title, and `scripts/checks/videos-without-english-title.mjs` names it so it can be backfilled
+ * instead of being papered over with a section label.
+ */
+function readVideoEnglishTitle(metadata: unknown): string | undefined {
+  const record = asRecord(metadata);
+  const value = record.titleEn;
+  return typeof value === "string" && value.trim() ? value.trim() : undefined;
+}
+
 function mapVideoRow(r: Record<string, unknown>): Video {
   return {
     id: r.id as string,
     title: r.title as string,
+    titleEn: readVideoEnglishTitle(r.metadata),
     slug: r.slug as string,
     description: r.description as string | undefined,
     youtubeId: resolveVideoYoutubeId(r) ?? undefined,
