@@ -31,7 +31,6 @@
   "scripts/tests/delete-cloudinary-assets-contract.test.mjs  assert.ok(js.includes(\"refused.length\") && js.includes(\"process.exit(1)\"), \"any ineligible id aborts before deleting\");",
   "scripts/tests/delete-cloudinary-assets-contract.test.mjs  assert.ok(js.includes('startsWith(\"samples/\")') && !js.includes('\"zikr/audio'), \"only demo samples are allowed outside candidates; audio is never listed\");",
   "scripts/tests/delete-cloudinary-assets-contract.test.mjs  assert.ok(wf.includes(\"if: github.ref == 'refs/heads/main'\") && wf.includes(\"environment: production\"));",
-  "scripts/tests/detail-route-prerenders-slugs.test.ts  assert.ok(slugList.includes(\"isSiteHiddenVideoMetadata\"), \"the slug list must exclude films hidden by siteHidden\");",
   "scripts/tests/detail-route-prerenders-slugs.test.ts  assert.ok(slugList.includes(\"published=eq.true\"), \"the slug list must be published only\");",
   "scripts/tests/detail-route-prerenders-slugs.test.ts  assert.ok(source.includes(fn), `${name} detail route must read the same slug list the page renders from`);",
   "scripts/tests/device-preferences.test.mjs  ]) assert.ok(radio.includes(key), \"radio preference must persist on device: \" + key);",
