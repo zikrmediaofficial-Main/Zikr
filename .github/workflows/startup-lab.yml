@@ -11,6 +11,10 @@ on:
   # upload, so a lab branch never supplies executable workflow code alongside Cloudflare credentials.
   workflow_dispatch:
     inputs:
+      confirmation:
+        description: "Type UPLOAD_INACTIVE_STARTUP_VERSIONS to upload unactivated versions to Cloudflare for startup measurements."
+        required: true
+        type: string
       variant:
         description: "baseline, no-admin, split-public (removes admin and the video factory with type checking on), or admin-prune (the zikr-admin shape the deploy builds)"
         default: baseline
