@@ -16,6 +16,36 @@
 - The connected GitHub integration reports repository permissions: admin, maintain, push, pull, triage.
 - The branch-protection endpoint returned 403 to the inspection integration. Therefore exact branch-protection/ruleset enforcement is **not verified** by this baseline.
 
+## Live control-plane snapshot — 2026-12-23
+
+### GitHub state after remediation PR #2023
+
+- The initial inventory baseline commit remains `be3f9987e022fe5aaaa018adca075414f16d74fa`; it is a historical snapshot, not the current main head.
+- PR [#2023](https://github.com/zikrmediaofficial-Main/Zikr/pull/2023) merged successfully as `c63d167338c08d91c80b173e3dba16f7107f02a9`. It adds explicit reviewed-main job guards to six production migration workflows and automated assertions for the guard contract. The repository reports `main.protected=true`; exact branch-protection rules remain unreadable to this integration (403).
+- PR [#2003](https://github.com/zikrmediaofficial-Main/Zikr/pull/2003) remains open for this documentation set. PR [#2024](https://github.com/zikrmediaofficial-Main/Zikr/pull/2024) remains open for seven production queue/provider/YouTube job guards. Neither is represented as merged here.
+
+### Deployed Cloudflare state verified through the Cloudflare API
+
+Observed at 2026-12-23 20:28–20:29 UTC in account `c5e28f5162f5ab81b66d765d0f19047d`:
+
+| Worker | Deployment ID | Created (UTC) | Observed live configuration |
+|---|---|---|---|
+| `zikr` | `edf0f072-cdb0-43bc-a5b4-bb251c5076ed` | 17:24:57 | Custom domain `zikrmediaofficial.dpdns.org`; deployed D1 `zikr-queue` bindings `DB` and `CACHE_DB`; assets binding. |
+| `zikr-admin` | `0da15dac-611f-48ff-b0e8-5420e896e9f3` | 17:26:26 | Routes `/admin*` and `/api/admin*` on the canonical domain; assets binding. |
+| `zikr-cron-trigger` | `81803120-b96d-460a-b979-c8121a1aad40` | 17:26:42 | Live Cron Trigger `*/5 * * * *`; Workers.dev enabled. |
+| `zikr-queue-gateway` | `b842cf4b-6213-46ca-93a9-852a0e643c10` | 17:26:45 | D1 binding `DB` points to `zikr-queue`; Workers.dev enabled. |
+
+All four Workers were returned by the account's live script inventory and their architecture records showed 100% traffic on the listed deployment version at observation time. This is a provider-side configuration snapshot, not an end-to-end request or queue correctness test. The deployed Cron Trigger confirms the dispatch Worker is scheduled every five minutes; workflow-level target cadences and fallback behavior remain separately documented under issue #2006.
+
+### Production workflow guard review — 44/44 files screened
+
+A source-level scan was completed for every one of the 44 workflows whose inventory row declares `environment: production`. It recorded top-level job names, main-ref guard presence, environment values, secret names referenced, and concurrency declaration. This scan is not a substitute for a complete review of every step's effective token permissions, path filters, external API effects, or provider-side success.
+
+- The five manual migration workflows lacking explicit main guards were remediated by merged PR #2023 (together with `apply-corpus-narrative-migrations.yml` in the related migration guard change).
+- Seven additional video/YouTube production jobs are covered by open PR #2024; keep them pending until merge and post-merge checks.
+- `pages-preview.yml` and `cloudinary-private-upload-smoke.yml` remain separate production-environment exceptions tracked by #2015 and #2020. Several high-risk manual operations outside the 44-file production-environment set are tracked in #2014 and #2016–#2018.
+- Do not dispatch production workflows while closing this audit. Guard presence is source evidence, not proof that every provider-side operation is safe.
+
 ## CI evidence on baseline commit
 
 The commit inspection returned these GitHub Actions push workflow runs as completed/successful:
