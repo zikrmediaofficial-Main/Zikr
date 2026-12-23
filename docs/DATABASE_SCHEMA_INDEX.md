@@ -92,3 +92,7 @@ For the current authentication URL contract, see:
 ## Production Quran tafsir recovery — 2026-11-07
 
 The 2026-11-07 audit found `public.quran_tafsir` empty on the current production project even though the repository contains nine original `ar.muyassar` migrations totaling 6,236 unique ayah explanations. Those migrations were conditional on the matching surah already existing when they were first applied. The next controlled release will replay the existing files atomically after schema migrations and verify all 6,236 source-attributed rows before declaring the Quran tafsir dataset complete. The Git-tracked offline Quran corpus remains the canonical reader source; this database restoration repairs the compatibility, tafsir lookup, and content-index paths.
+
+## `video_generation_requests.content`
+
+`content.textAr` is the **body** - the verse text that is read out or drawn - and never the card label. The label is derived at render from the surah and ayah range; it is not stored in this field. A body that equals the card title is refused by `resolveQuranFilmBody` and again by the render. Named in migration `20261221150100_textar_is_the_verse_body.sql`.

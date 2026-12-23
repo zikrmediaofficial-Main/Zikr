@@ -1,0 +1,21 @@
+-- textAr is the body. Say so on the column, because the ambiguity was never in the code.
+--
+-- `content.textAr` on video_generation_requests meant two different things depending on which door
+-- wrote the row: on the khatmah seed it was the card label ("سورة X، الآيات ١-N"), and on the
+-- film-plan path it was the verse text. Nothing in the schema said which, so a seed could write a
+-- label into a field every reader treats as the content, and seven rows published between 15 and 17
+-- December did exactly that.
+--
+-- The code has refused those shapes since: resolveQuranFilmBody refuses a body that equals the card
+-- title with diacritics, tatweel, punctuation and Arabic-Indic digits normalised away, and the render
+-- runs the same predicate, so a quran row from any door is stopped before the words become a film.
+-- What was missing was the field saying what it is for, which is this.
+--
+-- The label stays derived. A caller that needs it computes it from the surah and the ayah range at
+-- that moment; it does not read it back out of a field that might have been filled with it. No new
+-- column, because nothing stores a label on its own.
+--
+-- This changes no row and re-renders nothing. The five published label films are his «سيبه» of
+-- 18 December and stay exactly as they are on both channels.
+comment on column public.video_generation_requests.content is
+  'The film''s content document. textAr is the BODY - the verse text that is read out or drawn - and never the card label. The card label is derived at render from the surah and ayah range and is not stored here. A body that equals the card title is refused by resolveQuranFilmBody and again by the render.';

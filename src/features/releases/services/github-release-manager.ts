@@ -148,6 +148,36 @@ function assertAllVersionsMatch(
   }
 }
 
+/**
+ * The footer states the version a visitor can download. It may lag the source version - that is
+ * normal between a bump and a signed build - but it may never lead it, because a badge naming a
+ * version that does not exist yet is the defect this constant replaced. The failure names both
+ * numbers, so a red here says which of the two moved rather than "Footer mismatch".
+ */
+function assertPublishedFooterVersion(footerText: string, versionName: string) {
+  const match = footerText.match(/const PUBLISHED_APK_VERSION = "(\d+\.\d+\.\d+)";/);
+  if (!match) {
+    throw new Error(
+      "Footer: no `const PUBLISHED_APK_VERSION = \"x.y.z\";` found in the footer. " +
+      "The badge states the downloadable APK version and this release flow reads that constant.",
+    );
+  }
+  const published = match[1];
+  const rank = (v: string) => v.split(".").map(Number);
+  const [pMajor, pMinor, pPatch] = rank(published);
+  const [sMajor, sMinor, sPatch] = rank(versionName);
+  const ahead =
+    pMajor > sMajor ||
+    (pMajor === sMajor && pMinor > sMinor) ||
+    (pMajor === sMajor && pMinor === sMinor && pPatch > sPatch);
+  if (ahead) {
+    throw new Error(
+      "Footer: PUBLISHED_APK_VERSION=" + published + " is ahead of the source version " +
+      versionName + ". The footer may state an older downloadable version, never a newer one.",
+    );
+  }
+}
+
 function parseAndroidVersion(buildGradle: string) {
   const normalizedGradle = buildGradle.replace(/\r/g, "");
   const versionName = normalizedGradle.match(/\bversionName\s*(?:=\s*)?["']([^"']+)["']/)?.[1]?.trim();
@@ -643,13 +673,12 @@ export async function prepareAndroidRelease() {
     );
   }
 
-  assertAllVersionsMatch(
-    footerText,
-    /const APP_VERSION = "([^"]+)";/g,
-    current.versionName,
-    1,
-    "نسخة Footer",
-  );
+  // The footer carries the version a visitor can DOWNLOAD, not the version the source claims,
+  // since the badge started naming the published APK (21 December: package.json read 1.1.25 while
+  // the newest release was v1.1.24, so the footer advertised a build nobody could get). It is
+  // therefore expected to lag versionName between a bump and a signed build, and this assertion
+  // must not require equality with it - that check is what made the badge lie in the first place.
+  assertPublishedFooterVersion(footerText, current.versionName);
   assertAllVersionsMatch(
     iosProjectText,
     /MARKETING_VERSION = ([^;]+);/g,
@@ -747,13 +776,9 @@ export async function prepareAndroidRelease() {
     1,
     "package.json version",
   );
-  const nextFooter = replaceMatchesExactly(
-    footerText,
-    /const APP_VERSION = "[^"]+";/g,
-    'const APP_VERSION = "' + nextVersion + '";',
-    1,
-    "Footer APP_VERSION",
-  );
+  // The bump raises the source version. The footer's published version is raised when an APK of
+  // the new version is published, not here, so the footer is carried through untouched.
+  const nextFooter = footerText;
   const nextReleaseTag = tag + "\n";
   const nextIosProject = replaceMatchesExactly(
     replaceMatchesExactly(
