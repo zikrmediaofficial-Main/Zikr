@@ -158,6 +158,7 @@ import {
   CREDIT_RULE_VERSION,
   creditFactsForQueue,
   endCardCreditAnchors,
+  lastVerseFrameSeconds,
 } from "../../src/features/videos/services/end-card-credit";
 import {
   approvalAuthorship,
