@@ -270,4 +270,19 @@ assert.doesNotMatch(startupLab, /^  push:/m, "Cloudflare startup lab must not ex
 assert.match(startupLab, /^    if: github\.ref == ['"]refs\/heads\/main['"]$/m);
 assert.match(startupLab, /^    environment: preview$/m);
 
+
+const weeklyRead = readFileSync(".github/workflows/zikr-weekly-read.yml", "utf8");
+assert.match(weeklyRead, /^    if: github\.ref == ['"]refs\/heads\/main['"]$/m);
+assert.match(weeklyRead, /^    environment: production$/m);
+
+const androidAssetPublisher = readFileSync(".github/workflows/publish-android-release-assets.yml", "utf8");
+assert.match(androidAssetPublisher, /^    environment: production$/m);
+
+const releaseFinalization = readFileSync(".github/workflows/release-finalization.yml", "utf8");
+assert.match(releaseFinalization, /^    if: github\.ref == ['"]refs\/heads\/main['"]$/m);
+const verifyStart = releaseFinalization.split("\n").findIndex((line) => line === "  verify:");
+const verifyEnd = releaseFinalization.split("\n").findIndex((line, index) => index > verifyStart && /^  [A-Za-z0-9_-]+:\s*$/.test(line));
+const verifyBlock = releaseFinalization.split("\n").slice(verifyStart, verifyEnd < 0 ? undefined : verifyEnd).join("\n");
+assert.match(verifyBlock, /^    environment: production$/m);
+
 console.log("manual production controls: " + cases.length + " production workflow gates; Android release paths gated; promo manifest changes use PRs; arbitrary SQL input removed; asset secret scan wired");
