@@ -21,6 +21,13 @@
 --
 -- `to_ayah` is the last surah's ayah count, read from quran_surahs rather than typed, because the mushaf is
 -- that table. The CHECK on surah_count stops a run walking off the end of it.
+--
+-- WHAT THIS FILE WRITES, for the apply workflow: it creates no object, so the read-back has nothing
+-- to open. It writes one row into quran_khatmah_plans and one unit per row of the VALUES list below,
+-- which is 106. The workflow reads that count before and after the apply and refuses the run if the
+-- table does not hold at least that many afterwards. `>=` rather than `=`: both inserts end in ON
+-- CONFLICT DO NOTHING, so a second apply writes nothing and must still pass.
+-- proof: public.quran_khatmah_units >= 106
 
 INSERT INTO public.quran_khatmah_plans (slug, name_ar, unit_kind, status, started_on, note)
 VALUES (
