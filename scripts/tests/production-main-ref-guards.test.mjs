@@ -25,7 +25,9 @@ for (const { workflow, job, reason } of cases) {
   );
   assert.match(
     jobBlock,
-    /    environment: production\\s*(?:\\n|$)/m,
+    /    environment: production\s*(?:\n|$)/m,
     `${workflow}#${job}: the production environment must protect this job's credentials`,
   );
-}: ${cases.length} protected production jobs`);
+}
+
+console.log(`production main-ref guards: ${cases.length} protected production jobs`);
