@@ -7,10 +7,8 @@ name: startup-lab
 # several times and a variant (for example the Worker without the admin routes)
 # can be compared against the baseline. Nothing here is deployed.
 on:
-  # A push to lab/startup-baseline or lab/startup-no-admin runs that variant. These
-  # branches are measurement-only and never deploy.
-  push:
-    branches: ['lab/startup-*']
+  # Manual-only from the reviewed default branch. The variant input selects a disposable
+  # upload, so a lab branch never supplies executable workflow code alongside Cloudflare credentials.
   workflow_dispatch:
     inputs:
       variant:
@@ -25,6 +23,8 @@ permissions:
 
 jobs:
   lab:
+    if: github.ref == 'refs/heads/main'
+    environment: preview
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
