@@ -37,6 +37,7 @@ concurrency:
 
 jobs:
   enqueue:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 15
