@@ -8,6 +8,11 @@ name: db-explain-companion-search
 # is changed.
 on:
   workflow_dispatch:
+    inputs:
+      confirmation:
+        description: "Type RUN_READ_ONLY_COMPANION_SEARCH_DIAGNOSTICS to authorize the production query plan and EXPLAIN ANALYZE diagnostics."
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -18,6 +23,8 @@ concurrency:
 
 jobs:
   explain:
+    if: github.ref == 'refs/heads/main' && inputs.confirmation == 'RUN_READ_ONLY_COMPANION_SEARCH_DIAGNOSTICS'
+    environment: production
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
