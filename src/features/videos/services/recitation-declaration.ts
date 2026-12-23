@@ -62,6 +62,16 @@ export const TTS_NO_RECITATION_NOTE =
 
 export function ttsRecitationDeclaration(input: {
   audioKind?: unknown;
+  /**
+   * Every audio URL the row records. A row that carries recorded recitation is not a row that can
+   * say it has none, whatever its type or its audio kind says, so these are read rather than
+   * assumed absent. Without them this function would be asserting the audio kind instead of
+   * observing it: the caller passes audio.kind from the render, and a hadith row that also carries
+   * recitationAudioUrls would have declared "no recitation" over a real recording.
+   */
+  audioUrl?: unknown;
+  humanAudioUrl?: unknown;
+  recitationAudioUrls?: unknown;
   hasRecitation?: unknown;
   recitationSourceId?: unknown;
   recitationChapters?: unknown;
@@ -70,6 +80,12 @@ export function ttsRecitationDeclaration(input: {
   now?: Date;
 }): TtsRecitationDeclaration | null {
   if (input.audioKind !== "arabic_tts_narration") return null;
+  // Derived from the audio, not asserted: any recorded audio on the row means it cannot declare that
+  // it carries no recitation.
+  const carriesRecordedAudio =
+    [input.audioUrl, input.humanAudioUrl].some((url) => typeof url === "string" && url.trim() !== "") ||
+    (Array.isArray(input.recitationAudioUrls) && input.recitationAudioUrls.length > 0);
+  if (carriesRecordedAudio) return null;
   if (input.hasRecitation != null) return null;
   if (input.recitationSourceId != null) return null;
   if (input.recitationChapters != null) return null;

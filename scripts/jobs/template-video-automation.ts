@@ -8858,6 +8858,11 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
             ? (audioRecord as Record<string, unknown>).kind
             : null,
         hasRecitation: request.content.hasRecitation,
+        // Read, not assumed: a row that carries recorded recitation must not declare that it has
+        // none, and this is the only place the declaration can learn that.
+        audioUrl: request.content.audioUrl,
+        humanAudioUrl: request.content.humanAudioUrl,
+        recitationAudioUrls: request.content.recitationAudioUrls,
         recitationSourceId: request.content.recitationSourceId,
         recitationChapters: request.content.recitationChapters,
         type: request.content.type,

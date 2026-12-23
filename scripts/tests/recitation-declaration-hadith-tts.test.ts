@@ -56,6 +56,22 @@ const outcomes: Array<{
     expected: "refuses",
   },
   {
+    what: "a hadith film that carries recorded recitation in recitationAudioUrls",
+    input: {
+      audioKind: "arabic_tts_narration",
+      type: "hadith",
+      verseCheckState: "match",
+      recitationAudioUrls: ["https://cdn.example/reciter/001.mp3"],
+      now: NOW,
+    },
+    expected: "refuses",
+  },
+  {
+    what: "a hadith film that carries a recorded audioUrl",
+    input: { audioKind: "arabic_tts_narration", type: "hadith", verseCheckState: "match", audioUrl: "https://cdn.example/reciter/001.mp3", now: NOW },
+    expected: "refuses",
+  },
+  {
     what: "a hadith film that already declares",
     input: { audioKind: "arabic_tts_narration", type: "hadith", verseCheckState: "match", hasRecitation: false, now: NOW },
     expected: "refuses",
