@@ -162,6 +162,17 @@ jobs:
           # tag cannot be a deploy ref in one place and a branch dispatch in another. deploy-ref-rule
           is_deploy_ref() { case "$1" in refs/heads/main|refs/tags/deploy-candidate-*) return 0 ;; *) return 1 ;; esac; }  # deploy-ref-rule
           if [ "${GITHUB_REF}" != "refs/heads/main" ]; then
+            # Candidate tags may only name commits already reachable from protected main. A
+            # repository contributor can create a tag, so the prefix alone is not provenance.
+            if ! git fetch --unshallow --no-tags origin refs/heads/main:refs/remotes/origin/main; then
+              echo "::error::Could not fetch protected main history; refusing to deploy a candidate tag."
+              exit 1
+            fi
+            if ! git merge-base --is-ancestor "${GITHUB_SHA}" refs/remotes/origin/main; then
+              echo "::error::Candidate ${GITHUB_SHA} is not an ancestor of protected main; refusing an unmerged tag deploy."
+              echo "stale=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
             # A deploy-candidate tag names the sha it builds, so it is never "behind main": main is
             # allowed to have moved, and that is the whole reason the tag exists. What is checked
             # instead is that the tag still points at the commit this run checked out, so a tag
@@ -982,6 +993,7 @@ jobs:
     # shape: the sweeps and the load check belong in their own job, where a ten-minute measurement
     # cannot starve the deploy of its own reporting.
     timeout-minutes: 35
+    environment: production
     # The rollback reads the last-good-deployment artifact, which needs actions: read, and the
     # record step below uploads one. Everything else in this job talks to Cloudflare with its
     # own token, so nothing here needs write access to the repository.
