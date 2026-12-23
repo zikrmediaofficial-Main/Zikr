@@ -1,5 +1,12 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync } from "node:fs";
+import { stripComments } from "./lib/source-code.mjs";
+
+// Every file this reads is source, and every assertion is that a call, an import or a token is
+// present in it. A comment naming that token is not the token, so the reads strip comments before
+// anything is matched. stripComments keeps every offset and line number, so a failure still points
+// at the line a person will find.
+const readSource = (path) => stripComments(readFileSync(path, "utf8"));
 
 const failures = [];
 const read = (path) => {
@@ -7,7 +14,7 @@ const read = (path) => {
     failures.push(`missing required content-canonicalization file: ${path}`);
     return "";
   }
-  return readFileSync(path, "utf8");
+  return readSource(path);
 };
 
 const utility = read("src/lib/data/content-merge.ts");

@@ -1,8 +1,13 @@
 /**
  * Before and after a code-only article becomes a row: does the page still say the same thing?
  *
- *   node scripts/verify-article-migration.mjs --snapshot /tmp/before.json
- *   node scripts/verify-article-migration.mjs --compare /tmp/before.json /tmp/after.json
+ * RUN BY HAND, IN TWO STEPS. This is not a guard and it is not wired into `pnpm verify`: it takes a
+ * snapshot, the migration happens, and then it compares. There is no single run that can pass or
+ * fail on its own, which is why it never belonged in scripts/ among the checks - it sat there with a
+ * verify- prefix and was read as a guard that nothing ran.
+ *
+ *   node scripts/content/article-migration.mjs --snapshot /tmp/before.json
+ *   node scripts/content/article-migration.mjs --compare /tmp/before.json /tmp/after.json
  *
  * The migration moves 58 articles out of src/features/articles/data and into content_library.
  * Fifty-eight live URLs are at stake, so an HTTP 200 is not the check - a migration that returns
@@ -12,7 +17,7 @@
  * The URLs are read from a list written by the generator, so the check cannot drift from the seed:
  * both come from the same 58 slugs.
  */
-import "./ci-fetch-header.mjs"; // sends the CI header the canonical host skips on
+import "../ci-fetch-header.mjs"; // sends the CI header the canonical host skips on
 
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
