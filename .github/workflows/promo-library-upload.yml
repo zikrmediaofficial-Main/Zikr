@@ -288,6 +288,8 @@ jobs:
       - name: Commit the manifest the upload wrote
         if: inputs.dry_run != 'true'
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           if git diff --quiet -- src/features/promos/data/promo-library.json; then
@@ -301,7 +303,6 @@ jobs:
           git commit -m "chore(promos): the manifest Cloudinary's upload returned"
           branch="automation/promo-library-upload-${GITHUB_RUN_ID}"
           git push origin "HEAD:refs/heads/$branch"
-          GH_TOKEN="${GH_TOKEN:-${GITHUB_TOKEN:-}}"
           gh auth setup-git
           gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" \
             --title "chore(promos): update Cloudinary promo manifest" \
