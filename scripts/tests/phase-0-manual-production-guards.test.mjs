@@ -335,4 +335,16 @@ assert.match(timingVerifier, /^  workflow_dispatch:$/m);
 assert.doesNotMatch(timingVerifier, /^  schedule:/m, "the 4-hour known-failing timing sweep must remain manual until its repair is proven");
 assert.match(timingVerifier, /^    if: github\.ref == ['"]refs\/heads\/main['"]$/m);
 
+
+const timingCommit = readFileSync("scripts/quran/commit-timing-allowlist.mjs", "utf8");
+assert.match(timingCommit, /const pushBranch = arg\("push-branch"/);
+assert.match(timingCommit, /HEAD:refs\/heads\/\$\{pushBranch\}/);
+assert.match(timingCommit, /"gh",\s*\[/);
+assert.match(timingCommit, /"pr", "create"/);
+assert.doesNotMatch(timingCommit, /HEAD:\$\{branch\}/, "recitation allowlist updates must never push directly to main");
+const timingWorkflow = readFileSync(".github/workflows/recitation-timings-nightly.yml", "utf8");
+assert.match(timingWorkflow, /^  pull-requests: write$/m);
+assert.match(timingWorkflow, /GH_TOKEN: \$\{\{ github\.token \}\}/);
+assert.match(timingWorkflow, /--push-branch "automation\/quran-timing-allowlist-\$\{GITHUB_RUN_ID\}"/);
+
 console.log("manual production controls: " + cases.length + " production workflow gates; Android release paths gated; promo manifest changes use PRs; arbitrary SQL input removed; asset secret scan wired");
