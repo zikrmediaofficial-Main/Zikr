@@ -273,12 +273,35 @@ This is a static source inventory. Job-level `if` conditions, path filters, perm
 | `youtube-video-privacy.yml` | `active` | workflow_dispatch | — | production | privacy,readiness |
 | `zikr-weekly-read.yml` | `active` | schedule,workflow_dispatch | 0 8 * * 0 | — | read |
 
+## Production-environment guard review — 2026-12-23
+
+All 44 workflow files whose inventory row declares `environment: production` were scanned directly from `main` for top-level job names, job-level conditions, presence of an explicit `refs/heads/main` guard, production-environment declaration, referenced secret names, and concurrency declaration. This is a structured first-pass safety screen; it does not certify effective permissions, every step's external side effects, full event/path-filter semantics, or provider-side results for all 44 files.
+
+### Guard changes merged or pending
+
+| Scope | Result | Evidence |
+|---|---|---|
+| Six production migration workflows (including corpus narrative) | Merged | [PR #2023](https://github.com/zikrmediaofficial-Main/Zikr/pull/2023), main commit `c63d167338c08d91c80b173e3dba16f7107f02a9`; workflow-level regression test added. |
+| Seven video/YouTube jobs: enqueue, HF provider smoke, Quran Tafsir sync, recitation repair, YouTube readiness, and both YouTube privacy jobs | Pending review/merge | [PR #2024](https://github.com/zikrmediaofficial-Main/Zikr/pull/2024). Do not count as fixed until merged and main rechecked. |
+| `pages-preview.yml` | Open exception | [Issue #2015](https://github.com/zikrmediaofficial-Main/Zikr/issues/2015): production service-role key enters the preview build; missing explicit main guard; artifact exposure needs a dedicated check. |
+| `cloudinary-private-upload-smoke.yml` | Open exception | [Issue #2020](https://github.com/zikrmediaofficial-Main/Zikr/issues/2020): trigger points to a stale branch and workflow retains production upload credentials. |
+
+### Related high-risk manual operations outside the 44-file set
+
+- `deploy-netlify.yml` can perform a production Netlify deploy without a main-only gate or protected production environment — [#2014](https://github.com/zikrmediaofficial-Main/Zikr/issues/2014).
+- `db-query.yml` accepts arbitrary SQL against production Management API; the first-token check is not a true read-only boundary, and `allow_write` bypasses it. `db-reindex-hadiths-search.yml` and `db-vacuum-hadiths.yml` also mutate the production database — [#2016](https://github.com/zikrmediaofficial-Main/Zikr/issues/2016). Do not replace this with a regex allowlist; use fixed audited queries or a true read-only role/transaction.
+- `provision-smoke-account.yml` and `provision-panel-reader.yml` use service-role credentials without main/protected-environment gates — [#2017](https://github.com/zikrmediaofficial-Main/Zikr/issues/2017).
+- `ops-purge-paths.yml` can purge the live Worker and edge cache using production secrets without a main/protected-environment gate — [#2018](https://github.com/zikrmediaofficial-Main/Zikr/issues/2018).
+
+No production workflow was dispatched as part of this source review. The remaining exception set must be fixed or accepted by the accountable owner before Phase 0 can close.
+
 ## Remaining Phase 0 work
 
 - [x] Record all 124 files' event triggers, UTC cron declarations, production-environment presence, and top-level job names in the per-file matrix.
 - [x] Read the provider state for all 124 workflows: 123 active and one manually disabled.
-- [ ] Complete job-level conditions/path filters, permissions, secret access, concurrency, external dispatch references, recent run history, and provider-side effect review for production-sensitive workflows before any state change.
+- [x] Screen all 44 production-environment workflow files for top-level jobs, main-ref guards, environment, referenced secret names, and concurrency; see the detailed exceptions above.
+- [ ] Complete deeper step-level permission, event/path-filter, external dispatch, run-history, and provider-side-effect review for the remaining high-risk workflows; do not claim this is complete for all 124 workflows.
 - [ ] Resolve the intended state/ownership of `postdeploy-load-check.yml` without enabling it until the duplicate-probe/rollback question is proved.
-- [ ] Reconcile Cloudflare Cron dispatch targets with native GitHub schedules and verify idempotency and provider-side effects.
+- [ ] Reconcile Cloudflare Cron dispatch targets with native GitHub schedules and verify stopped-Worker behavior, idempotency, and provider-side effects. Live `zikr-cron-trigger` Cron is confirmed as `*/5 * * * *`; target/fallback semantics remain open in #2006.
 - [ ] Reconcile canonical host/provider identity in dated docs and Supabase Auth config against live provider settings.
 - [ ] Record the final PR merge SHA and recheck `main` before marking Phase 0 closed.
