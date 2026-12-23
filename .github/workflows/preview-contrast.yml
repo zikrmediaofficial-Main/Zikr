@@ -71,9 +71,6 @@ on:
 
 permissions:
   contents: read
-  pull-requests: write
-  # The empty-scope path publishes the check the sweep job would have published.
-  statuses: write
 
 concurrency:
   group: preview-contrast-${{ github.event.pull_request.number || github.ref }}
@@ -85,6 +82,9 @@ jobs:
   # nothing installed.
   scope:
     name: Contrast scope
+    permissions:
+      contents: read
+      statuses: write
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -93,6 +93,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          persist-credentials: false
           # The diff against the base branch decides which pages are in scope.
           fetch-depth: 0
 
@@ -150,10 +151,14 @@ jobs:
   # nothing, which is exactly how an instrument fault survives review.
   instrument:
     name: Contrast instrument
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       # Version comes from package.json's packageManager field; setting it here too makes
       # pnpm refuse to run (ERR_PNPM_BAD_PM_VERSION).
@@ -180,6 +185,8 @@ jobs:
     name: Preview contrast sweep
     needs: scope
     if: needs.scope.outputs.pages != ''
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     # Twenty-five minutes. The sweep normally finishes in about fifteen; on 2026-12-18 one run took
     # thirty and looked hung for most of it. Sixty minutes let a required check block every PR for an
@@ -188,6 +195,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          persist-credentials: false
           # The diff against the base branch decides which pages are in scope.
           fetch-depth: 0
 
