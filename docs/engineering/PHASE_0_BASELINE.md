@@ -87,7 +87,7 @@ The repository operating rules say:
 | P0-14 | Latest Supabase linter reports 7 SECURITY DEFINER views, 3 anon/authenticated-executable SECURITY DEFINER RPCs, 11 mutable search paths, 2 API-visible materialized views, and leaked-password protection disabled | Review each definition, grants, caller and data contract; fix via reviewed migrations and tests, not broad grant changes | 3 |
 | P0-15 | Supabase local Auth config and older project docs still carry Vercel identity/callback references while current Worker/runtime uses Cloudflare hostname | Verify live Site URL and OAuth redirect settings, then reconcile local config and canonical docs | 0–3 |
 | P0-16 | Scheduled `repo-health.yml` failed with `actionsRuns.map is not a function` | Correct the API response-shape handling and add malformed/empty/paginated response tests | 0, 3 |
-| P0-17 | Supabase Production Health heartbeat writer failed because GitHub returned 404 for branch `ops/heartbeat` | Confirm intended heartbeat storage ref and repair/replace it with a tested least-privilege mechanism | 0, 3 |
+| P0-17 | Supabase Production Health heartbeat writer failed because GitHub returned 404 for branch `ops/heartbeat` | Confirm intended heartbeat storage ref and repair/replace it with a tested least-privilege mechanism | 0, 3 |\n| P0-18 | Publish stall guard can classify an intentionally YouTube-quota-deferred row as `publisher_stuck` even when the latest publish was recent | Add a test and distinguish deliberate deferral from a publisher hang without suppressing missed-slot detection | 0, 3, 7 |
 
 ## Additional operational checks and open issues
 
