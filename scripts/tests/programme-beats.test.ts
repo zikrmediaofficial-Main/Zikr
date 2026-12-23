@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { LAYL_EPISODES } from "../../src/features/videos/data/layl-program";
+import { LAYL_EPISODES, LAYL_MAX_DURATION_SECONDS } from "../../src/features/videos/data/layl-program";
 import {
   HADY_BEATS,
   LAYL_BEATS,
@@ -16,12 +16,18 @@ assert.equal(wordsToSeconds(90), 60);
 // Hadi's budgets are the owner's numbers, not ours to drift.
 assert.deepEqual(HADY_BEATS.map((beat) => beat.words), [[24, 48], [55, 90], [105, 160], [34, 62], [18, 38]]);
 
-// Every Layl episode must produce a complete five-beat sheet that fits the two-minute ceiling.
+// Every Layl episode must produce a complete five-beat sheet that fits the programme ceiling.
+// The ceiling is read from the programme source, not restated here: layl-program.ts moved it
+// to three minutes on 2026-12-22, and a literal 120 in this test would fail every episode
+// the programme deliberately lengthened to reach two minutes of real narration.
 for (const episode of LAYL_EPISODES) {
   const sheet = buildLaylBeatSheet(episode.script);
   assert.equal(sheet.beats.length, LAYL_BEATS.length);
   assert.ok(sheet.paragraphCount >= 3, `episode ${episode.number} must report how its paragraphs map to beats`);
-  assert.ok(sheet.totalSeconds <= 120, `episode ${episode.number} beat sheet is ${sheet.totalSeconds}s, over the two-minute ceiling`);
+  assert.ok(
+    sheet.totalSeconds <= LAYL_MAX_DURATION_SECONDS,
+    `episode ${episode.number} beat sheet is ${sheet.totalSeconds}s, over the ${LAYL_MAX_DURATION_SECONDS}s programme ceiling`,
+  );
   // Every beat that has no text says why. Episodes written to the five-beat shape report
   // complete; the six that are still one block report where the missing part is.
   assert.ok(sheet.beats.every((beat) => beat.count > 0 || Boolean(beat.note)), `episode ${episode.number} has an unexplained empty beat`);

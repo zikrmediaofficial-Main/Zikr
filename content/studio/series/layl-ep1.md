@@ -21,11 +21,13 @@ premise: ما تقفلش باب الرجوع
 
 SOURCE NOTE. This episode is written and lives in src/features/videos/data/layl-program.ts, which is
 what the generator reads; this file is the library copy of episode one and is not a second source of
-truth. The verse is cited on screen by sura and aya. The illustrative story inside the script is
+truth. The 120-second `duration_target_seconds` in the front matter is this episode's target, not the
+programme ceiling stated below. The verse is cited on screen by sura and aya. The illustrative story inside the script itself is
 marked in the script itself as illustrative and is not attributed to anyone.
 
 PROGRAMME RULE. One everyday situation, one text with its source, one practical sentence at the end.
-He presents and quotes; he does not rule. Capped at 120 seconds and 165 words of narration.
+He presents and quotes; he does not rule. The programme ceiling is 180 seconds and 280 narration words, from
+`src/features/videos/data/layl-program.ts` (`LAYL_MAX_DURATION_SECONDS` and `LAYL_MAX_NARRATION_WORDS`).
 
 SCRIPT
 
