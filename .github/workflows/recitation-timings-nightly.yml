@@ -19,8 +19,9 @@ name: ZIKR Recitation Timing Verifier
 #
 # The way back is one line:
 #   schedule:
-#     - cron: "23 2 * * *"
-on:
+#     - cron:
+  schedule:
+    - cron: "23 2 * * *"
   workflow_dispatch:
 
 permissions:
