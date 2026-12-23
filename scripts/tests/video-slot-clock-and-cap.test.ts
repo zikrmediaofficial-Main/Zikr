@@ -105,7 +105,7 @@ assert.doesNotMatch(worker, /quranSlot = seriesProgram \? \(slot === 2/, "the Qu
 
 // A slot with nothing to film must be recorded against the slot, because that record is what the
 // control centre prints on the card. A log line is not visible to the owner.
-assert.match(worker, /branch: "quran",\s*\n\s*automationKey: key,\s*\n\s*reasonAr:/, "the empty Quran slot is recorded as a branch skip");
+assert.match(worker, /branch: "quran",\s*\n\s*automationKey: key,\s*\n\s*cause: "no-content",\s*\n\s*reasonAr:/, "the empty Quran slot is recorded as a branch skip");
 assert.match(worker, /publishSlotId: slotStamp\.publish_slot_id \?\? null/, "the skip carries the slot it was for");
 
 console.log("video-slot-clock-and-cap: ok");

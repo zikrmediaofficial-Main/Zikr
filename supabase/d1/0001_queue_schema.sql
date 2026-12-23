@@ -195,6 +195,7 @@ CREATE TABLE IF NOT EXISTS video_branch_skips (
   id TEXT PRIMARY KEY,
   branch TEXT NOT NULL,
   automation_key TEXT NOT NULL,
+  cause TEXT CHECK (cause IS NULL OR cause IN ('no-content','refused','duplicate','fault')),
   reason_ar TEXT NOT NULL,
   refused_ids TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(refused_ids)),
   publish_slot_id TEXT,

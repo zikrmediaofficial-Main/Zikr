@@ -281,7 +281,7 @@ export async function loadControlCentre(now = new Date()): Promise<ControlCentre
       .limit(50),
     supabase
       .from("video_publish_slots")
-      .select("id,minute_of_day,days_of_week,platforms,enabled,video_generation_requests(status,video_url),video_branch_skips(branch,reason_ar,created_at)")
+      .select("id,minute_of_day,days_of_week,platforms,enabled,video_generation_requests(status,video_url),video_branch_skips(branch,cause,reason_ar,created_at)")
       .order("minute_of_day", { ascending: true })
       // A schedule is a handful of times, not a table that grows: the bound is the shape of the thing.
       .limit(48),
@@ -407,14 +407,21 @@ export async function loadControlCentre(now = new Date()): Promise<ControlCentre
           platforms: string[];
           enabled: boolean;
           video_generation_requests?: Array<{ status: string | null; video_url: string | null }>;
-          video_branch_skips?: Array<{ branch: string; reason_ar: string; created_at: string }>;
+          video_branch_skips?: Array<{ branch: string; cause: string | null; reason_ar: string; created_at: string }>;
         }>).map((slot) => {
           const rows: SlotRow[] = (slot.video_generation_requests ?? []).map((row) => ({
             status: row.status,
             videoUrl: row.video_url ?? null,
           }));
           // A skip belongs to the slot it was recorded against, and the embed returns only that slot's.
-          const skipRow = [...(slot.video_branch_skips ?? [])].sort((a, b) => (a.created_at < b.created_at ? 1 : -1))[0];
+          //
+          // The newest row is not always the one to show: a re-run that finds the slot already filled
+          // records cause 'duplicate', which is the seeder working, not the slot being stopped. Showing
+          // it on the card replaced the real reason with "already requested today" and made the card
+          // read as if the slot had never been filled. The card shows the newest row that says why the
+          // slot produced nothing; a duplicate is kept in the table and not shown as a stop.
+          const signalRows = (slot.video_branch_skips ?? []).filter((row) => row.cause !== "duplicate");
+          const skipRow = [...signalRows].sort((a, b) => (a.created_at < b.created_at ? 1 : -1))[0];
           const skip: SlotSkip | null = skipRow
             ? { branch: skipRow.branch, reasonAr: skipRow.reason_ar, createdAt: skipRow.created_at }
             : null;

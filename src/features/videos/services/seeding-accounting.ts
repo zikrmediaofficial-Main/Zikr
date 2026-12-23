@@ -10,6 +10,30 @@
  * other than a request or a recorded reason is a hole, and the run should refuse to finish
  * quietly with a hole in it.
  */
+/**
+ * Why a slot produced no film, in one word, decided where the row is written.
+ *
+ * The table was created for one distinction - a slot empty because its pool had nothing usable,
+ * against a slot empty because the dispatch never fired - and by 2026-12-23 it held fourteen rows a
+ * day of which twelve were the seeder asking twice for a slot it had already filled. A reader could
+ * not answer "what stopped films today" without reading Arabic prose.
+ *
+ * The value is declared by the call site rather than derived from the sentence afterwards: the same
+ * sentence is written from several branches, and a classifier that matches text classifies whichever
+ * copy happened to be written.
+ *
+ *   no-content  the pool could not supply a subject (empty library, everything already filmed,
+ *               a missing recording, a span too thin to make an episode)
+ *   refused     content existed and a rule refused it (recitation, brief narration, a verse that
+ *               does not match the mushaf, a label where the verses belong, a length over the class
+ *               ceiling, a declared target already met)
+ *   duplicate   nothing is missing: a request or a film for this slot or this subject already exists
+ *   fault       the slot was not prepared at all (an error, or a slot still empty when the batch ended)
+ */
+export type SkipCause = "no-content" | "refused" | "duplicate" | "fault";
+
+export const SKIP_CAUSES: readonly SkipCause[] = ["no-content", "refused", "duplicate", "fault"];
+
 export type SeedingAccounting = {
   /** Slots the seeder decided to attempt this run. */
   attempted: number;
