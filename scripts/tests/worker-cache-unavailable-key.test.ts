@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 
 import {
-  UNAVAILABLE_KEY_PARAM,
+  RESERVED_CACHE_KEY_PARAMS,
   UNAVAILABLE_RENDER_MARKER,
   UNAVAILABLE_TTL_SECONDS,
+  publicPageCacheKey,
   readStoredPage,
   storePageUnlessUnavailable,
   unavailableKeyFor,
@@ -62,7 +63,8 @@ function fakeCache(now: () => number) {
   };
 }
 
-const key = new Request("https://zikrmediaofficial.dpdns.org/videos?__cv=1.test");
+const pageUrl = new URL("https://cache.example/videos");
+const key = publicPageCacheKey(pageUrl, "1.test");
 const prepare = (response: Response, ttlSeconds?: number) =>
   new Response(response.body, {
     status: 200,
@@ -80,15 +82,42 @@ const CARD = `<html><body><div ${UNAVAILABLE_RENDER_MARKER}>الفيديوهات
   const cardKey = unavailableKeyFor(key);
   assert.notEqual(cardKey.url, key.url, "the card is stored somewhere other than the page");
   assert.equal(
-    new URL(cardKey.url).searchParams.get(UNAVAILABLE_KEY_PARAM),
+    new URL(cardKey.url).searchParams.get(RESERVED_CACHE_KEY_PARAMS.unavailable),
     "1",
     "the card's key is the page's key plus the documented parameter",
   );
   assert.equal(
-    new URL(cardKey.url).searchParams.get("__cv"),
+    new URL(cardKey.url).searchParams.get(RESERVED_CACHE_KEY_PARAMS.version),
     "1.test",
     "and it keeps the version token, so a bump retires the card with everything else",
   );
+}
+
+// Reserved input cannot cross the healthy/card boundary; application queries still vary the key.
+{
+  const ordinary = new URL("?category=faith&tag=one&tag=two&blank=", pageUrl);
+  const withReserved = new URL(ordinary);
+  for (const name of Object.values(RESERVED_CACHE_KEY_PARAMS)) {
+    withReserved.searchParams.append(name, "1");
+    withReserved.searchParams.append(name, "1.test");
+  }
+  const healthy = publicPageCacheKey(ordinary, "1.test");
+  const healthyWithReserved = publicPageCacheKey(withReserved, "1.test");
+  const unavailable = unavailableKeyFor(healthy);
+  const unavailableWithReserved = unavailableKeyFor(healthyWithReserved);
+  assert.equal(healthyWithReserved.url, healthy.url);
+  assert.equal(unavailableWithReserved.url, unavailable.url);
+  assert.notEqual(healthyWithReserved.url, unavailable.url);
+  assert.equal(publicPageCacheKey(new URL(unavailable.url), "1.test").url, healthy.url);
+
+  const retained = new URL(healthyWithReserved.url).searchParams;
+  retained.delete(RESERVED_CACHE_KEY_PARAMS.version);
+  assert.deepEqual([...retained], [...ordinary.searchParams]);
+  const different = new URL(ordinary);
+  different.searchParams.set("category", "history");
+  const otherHealthy = publicPageCacheKey(different, "1.test");
+  assert.notEqual(otherHealthy.url, healthy.url);
+  assert.notEqual(unavailableKeyFor(otherHealthy).url, unavailable.url);
 }
 
 // 1. A FAILED READ CANNOT EVICT OR OVERWRITE AN EXISTING GOOD ENTRY.

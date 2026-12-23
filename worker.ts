@@ -19,7 +19,7 @@ import { cacheablePublicPath, cacheTtlSeconds, carriesReaderIdentity } from "./s
 import { handleQueueRequest } from "./src/lib/queue-gateway";
 import { readD1CacheVersion } from "./src/lib/cache-version-d1";
 import { cacheToken, usableCommit } from "./src/lib/worker-cache-token";
-import { readStoredPage, storePageUnlessUnavailable, unavailableKeyFor } from "./src/lib/worker-cache-store";
+import { publicPageCacheKey, readStoredPage, storePageUnlessUnavailable, unavailableKeyFor } from "./src/lib/worker-cache-store";
 import { hadithFallbackHealth } from "./src/features/hadith/services/hadith-fallback-health";
 import { BUILD_COMMIT } from "./src/lib/build-commit.generated";
 
@@ -208,11 +208,8 @@ async function cacheVersion(env: Record<string, unknown>): Promise<string> {
 }
 
 function cacheKeyFor(url: URL, version: string): Request {
-  // The version rides as a query parameter on the key only. The request handed to the app
-  // is untouched, so nothing about the render changes.
-  const keyed = new URL(url.toString());
-  keyed.searchParams.set("__cv", version);
-  return new Request(keyed.toString(), { method: "GET" });
+  // Only the key is canonicalized; the request handed to the app is untouched.
+  return publicPageCacheKey(url, version);
 }
 
 function withCacheHeader(response: Response, state: "hit" | "miss" | "store-failed"): Response {

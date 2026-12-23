@@ -38,25 +38,24 @@ export const UNAVAILABLE_RENDER_MARKER = "data-zikr-unavailable";
  */
 export const UNAVAILABLE_TTL_SECONDS = 60;
 
-/**
- * The query parameter that names the key a failure render is stored under.
- *
- * The card used to be written on the page's own key, which meant a failed origin read REPLACED a
- * good entry: a page stored for a day became a card for a minute, and the good copy was gone rather
- * than waiting behind it. Measured on 22 December - one 402 read of /videos overwrote an entry
- * carrying `public, max-age=86400`. A failure must never displace a good copy, so the card gets its
- * own key and the two never meet: the good entry keeps serving for its full TTL, and the card is
- * only ever read when there is no good entry to serve.
- *
- * `__zu` is short because it rides in the cache key on every stored card, and it is namespaced like
- * `__cv` (the version token) so it cannot collide with a query the site itself uses.
- */
-export const UNAVAILABLE_KEY_PARAM = "__zu";
+/** Reserved for internal cache keys only; never inherit these values from a request URL. */
+export const RESERVED_CACHE_KEY_PARAMS = {
+  version: "__cv",
+  unavailable: "__zu",
+} as const;
 
-/** The key a render that reports a failure is stored under, derived from the page's own key. */
+/** The canonical healthy key, used for both serving and purging. */
+export function publicPageCacheKey(url: URL, version: string): Request {
+  const keyed = new URL(url.toString());
+  for (const name of Object.values(RESERVED_CACHE_KEY_PARAMS)) keyed.searchParams.delete(name);
+  keyed.searchParams.set(RESERVED_CACHE_KEY_PARAMS.version, version);
+  return new Request(keyed.toString(), { method: "GET" });
+}
+
+/** Derive the failure key from a canonical healthy key, which can never contain this parameter. */
 export function unavailableKeyFor(key: Request): Request {
   const url = new URL(key.url);
-  url.searchParams.set(UNAVAILABLE_KEY_PARAM, "1");
+  url.searchParams.set(RESERVED_CACHE_KEY_PARAMS.unavailable, "1");
   return new Request(url.toString(), { method: key.method });
 }
 
