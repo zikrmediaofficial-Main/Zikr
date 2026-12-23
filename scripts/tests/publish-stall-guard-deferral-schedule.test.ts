@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { evaluateStall } from "../jobs/publish-stall-guard";
+import { SLOT_DECLINE_TOLERANCE_MINUTES, evaluateStall } from "../jobs/publish-stall-guard";
 
 // The deferral rule was a fixed six hours. On 2026-12-22 the publish schedule made that a lie: the
 // four Cairo slots are 04:30, 06:00, 16:00 and 18:00Z, so between the 08:02Z publish and the 16:00Z
@@ -44,11 +44,25 @@ assert.equal(beforeTheSlot.stalled, false, "a gap in the schedule is not a publi
 assert.equal(beforeTheSlot.kind, "healthy");
 assert.equal(beforeTheSlot.deferralRule, "schedule", "the schedule decided, not the clock");
 
-// The same queue one minute after the 16:00Z slot, if that slot produces nothing. Now a scheduled slot
-// has passed since the last publish, which is the fact the alarm exists to report.
-const afterTheSlot = evaluateStall({
+// One minute after the 16:00Z slot with nothing published is NOT yet a stall. This used to assert the
+// opposite, and on 2026-12-23 that cost a false alarm: the 06:00Z film published on the 06:15:59Z run, and
+// #1955 was already filed at 06:15:51Z for a slot that was about to be served. A slot is served by a run
+// that may start minutes late, so the rule waits SLOT_DECLINE_TOLERANCE_MINUTES - two publisher ticks -
+// before it calls the slot declined.
+const justAfterTheSlot = evaluateStall({
   ...base,
   now: Date.parse("2026-12-22T16:01:00Z"),
+  queued: [deferredRow(SLOT_16)],
+  lastPublishedAt: LAST_PUBLISH,
+  lastSlotAt: SLOT_16,
+});
+assert.equal(justAfterTheSlot.stalled, false, "a slot one minute old is not a slot nothing served");
+assert.equal(justAfterTheSlot.kind, "healthy");
+
+// Past the tolerance with still nothing published, it is the fact the alarm exists to report.
+const afterTheSlot = evaluateStall({
+  ...base,
+  now: Date.parse("2026-12-22T16:31:00Z"),
   queued: [deferredRow(SLOT_16)],
   lastPublishedAt: LAST_PUBLISH,
   lastSlotAt: SLOT_16,
@@ -56,6 +70,24 @@ const afterTheSlot = evaluateStall({
 assert.equal(afterTheSlot.stalled, true, "a slot that came and went with nothing published is a stall");
 assert.equal(afterTheSlot.kind, "publisher_declining");
 assert.equal(afterTheSlot.deferralRule, "schedule");
+
+// The boundary itself, both directions: exactly at the tolerance is declined, one minute short is not.
+const atTolerance = evaluateStall({
+  ...base,
+  now: SLOT_16 + SLOT_DECLINE_TOLERANCE_MINUTES * 60_000,
+  queued: [deferredRow(SLOT_16)],
+  lastPublishedAt: LAST_PUBLISH,
+  lastSlotAt: SLOT_16,
+});
+assert.equal(atTolerance.stalled, true, "the tolerance is inclusive");
+const underTolerance = evaluateStall({
+  ...base,
+  now: SLOT_16 + (SLOT_DECLINE_TOLERANCE_MINUTES - 1) * 60_000,
+  queued: [deferredRow(SLOT_16)],
+  lastPublishedAt: LAST_PUBLISH,
+  lastSlotAt: SLOT_16,
+});
+assert.equal(underTolerance.stalled, false, "one minute short of the tolerance is not a stall");
 
 // A publish after the slot clears it, even with deferred rows still queued: the slot was served.
 const slotServed = evaluateStall({

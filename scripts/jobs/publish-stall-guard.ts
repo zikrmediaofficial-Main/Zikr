@@ -592,6 +592,12 @@ export function clockLabel(minutesOfDay: number): string {
   return String(hour).padStart(2, "0") + ":" + String(minute).padStart(2, "0");
 }
 
+/**
+ * How long after a slot starts before a slot with nothing published counts as declined. Two publisher tick
+ * cycles: a run that starts at the slot, or the next one fifteen minutes later, still lands inside it.
+ */
+export const SLOT_DECLINE_TOLERANCE_MINUTES = 30;
+
 export function evaluateStall(input: StallInput) {
   const lateRows = input.queued.filter(
     (row) => Boolean(row.scheduled_at) && Date.parse(row.scheduled_at as string) < input.now - input.graceMinutes * 60_000,
@@ -619,7 +625,13 @@ export function evaluateStall(input: StallInput) {
   // "covered" and uncoveredSlots []. It measured the schedule, then decided on a number instead.
   // What the rule asks now: has a scheduled slot come and gone since the last publish?
   const scheduleKnown = typeof input.lastSlotAt === "number" && Number.isFinite(input.lastSlotAt);
+  // A slot is not declined the moment it starts. The publisher ticks every fifteen minutes, and a run that
+  // starts at the slot can publish minutes later: on 2026-12-23 the 06:00Z film went out on the 06:15:59Z
+  // run while the guard had already filed #1955 at 06:15:51Z for a slot that was about to be served. The
+  // tolerance is two tick cycles - the smallest number that covers a queued run, and short enough that a
+  // slot nothing serves is still reported inside the hour.
   const slotPassedSincePublish = scheduleKnown
+    && (input.lastSlotAt as number) <= input.now - SLOT_DECLINE_TOLERANCE_MINUTES * 60_000
     && (!input.lastPublishedAt || (input.lastSlotAt as number) > input.lastPublishedAt);
   const decliningQueue = deferredRows.length > 0
     && (scheduleKnown ? slotPassedSincePublish : silenceMs > DEFERRAL_SILENCE_HOURS * 3_600_000);
