@@ -23,6 +23,8 @@ concurrency:
 
 jobs:
   measure:
+    if: github.ref == 'refs/heads/main'
+    environment: production
     name: "exceededResources by UTC hour"
     runs-on: ubuntu-latest
     timeout-minutes: 15
