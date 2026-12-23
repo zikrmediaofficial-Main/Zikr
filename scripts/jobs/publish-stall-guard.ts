@@ -599,8 +599,16 @@ export function clockLabel(minutesOfDay: number): string {
 export const SLOT_DECLINE_TOLERANCE_MINUTES = 30;
 
 export function evaluateStall(input: StallInput) {
+  // A deliberate platform deferral can retain an old scheduled_at while its metadata records
+  // why the publisher moved it forward. That is not a worker hang: class it through the deferral
+  // rule below, which checks whether a real slot passed after the last successful publish. In the
+  // 2026-12-23 YouTube quota incident the row was overdue by three hours, but the channel had
+  // published an hour earlier and the 18:00 slot was already covered; calling that publisher_stuck
+  // was a false positive. Undeferred overdue rows remain publisher_stuck.
   const lateRows = input.queued.filter(
-    (row) => Boolean(row.scheduled_at) && Date.parse(row.scheduled_at as string) < input.now - input.graceMinutes * 60_000,
+    (row) => !carriesDeferral(row)
+      && Boolean(row.scheduled_at)
+      && Date.parse(row.scheduled_at as string) < input.now - input.graceMinutes * 60_000,
   );
   const silenceMs = input.lastPublishedAt ? input.now - input.lastPublishedAt : Number.POSITIVE_INFINITY;
   // The silence rule asks whether anything is waiting to go out now. A row scheduled for tomorrow is not
