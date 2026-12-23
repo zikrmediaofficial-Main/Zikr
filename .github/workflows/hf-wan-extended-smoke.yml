@@ -1,13 +1,6 @@
 name: ZIKR Wan 2.2 Extended Free Smoke Test
 
 on:
-  # A change to this isolated workflow is the one-shot trigger for the initial smoke test.
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/hf-wan-extended-smoke.yml"
-      - "scripts/jobs/hf-space-video.py"
-      - "scripts/tests/hf-space-video-adapter.test.py"
   workflow_dispatch:
     inputs:
       confirm_zero_gpu_usage:
@@ -25,6 +18,8 @@ concurrency:
 
 jobs:
   wan-extended-smoke:
+    if: github.ref == 'refs/heads/main' && inputs.confirm_zero_gpu_usage == true
+    environment: production
     name: Generate one isolated private-test MP4 (no Supabase or social publishing)
     runs-on: ubuntu-latest
     timeout-minutes: 30
