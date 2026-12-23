@@ -411,7 +411,7 @@ const purgeWorkflow = readFileSync(".github/workflows/ops-purge-paths.yml", "utf
 assert.match(purgeWorkflow, /PATHS: \$\{\{ inputs\.paths \}\}/);
 assert.match(purgeWorkflow, /PATHS: \$\{\{ steps\.paths\.outputs\.paths \}\}/);
 assert.match(purgeWorkflow, /Validate bounded public paths before any purge/);
-assert.match(purgeWorkflow, /purging the exact paths below/);
+assert.match(purgeWorkflow, /purge the exact paths below/);
 assert.match(purgeWorkflow, /Worker cache purge was partial/);
 assert.match(purgeWorkflow, /\.result\.id/);
 assert.match(purgeWorkflow, /Cloudflare accepted all/);
