@@ -12,11 +12,16 @@ on:
       dry_run:
         description: "Print the edges that would be written without writing them"
         required: true
-        default: "false"
+        default: "true"
         type: choice
         options:
-          - "false"
           - "true"
+          - "false"
+      confirmation:
+        description: "When dry_run=false, type WRITE_RELATED_CONTENT_LINKS to authorize production graph writes."
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -27,7 +32,7 @@ concurrency:
 
 jobs:
   link:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_dispatch' || inputs.dry_run == 'true' || inputs.confirmation == 'WRITE_RELATED_CONTENT_LINKS')
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 15

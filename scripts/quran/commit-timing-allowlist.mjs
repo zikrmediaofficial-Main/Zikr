@@ -19,9 +19,9 @@
  * conflict to resolve and not a retry to attempt: the run writes nothing and says which input
  * moved, because the answer is a new measurement.
  *
- * If main refuses the push (protected branch, workflow identity), the measured allowlist is kept
- * on a branch and offered as a pull request instead. Branch protection is not something a nightly
- * job gets to argue with.
+ * The measured allowlist is never pushed to main. It is rebased on the latest main, pushed to a
+ * unique automation branch, and opened as a pull request for review. Branch protection is not
+ * something a scheduled job gets to argue with.
  */
 import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
@@ -37,7 +37,7 @@ const allowlist = arg("allowlist");
 const message = arg("message") ?? "chore(quran): refresh the verified recitation timing allowlist";
 const remote = arg("remote", "origin");
 const branch = arg("branch", "main");
-const fallbackBranch = arg("fallback-branch", `quran/timing-allowlist-${Date.now()}`);
+const pushBranch = arg("push-branch", `automation/quran-timing-allowlist-${process.env.GITHUB_RUN_ID ?? Date.now()}`);
 
 function stop(code, text) {
   console.error(`commit-timing-allowlist: ${text}`);
@@ -109,25 +109,46 @@ for (let attempt = 1; attempt <= 3; attempt += 1) {
     );
   }
   try {
-    git("push", "--quiet", remote, `HEAD:${branch}`);
-    const summary = `commit-timing-allowlist: pushed on attempt ${attempt} (${inputs.length} pinned input(s) unchanged)`;
+    git("push", "--quiet", remote, `HEAD:refs/heads/${pushBranch}`);
+    const repository = process.env.GITHUB_REPOSITORY;
+    const token = process.env.GH_TOKEN ?? process.env.GITHUB_TOKEN;
+    if (!repository || !token) {
+      stop(1, "the automation branch was pushed, but GITHUB_REPOSITORY/GH_TOKEN is missing so a pull request cannot be opened");
+    }
+    const existing = execFileSync(
+      "gh",
+      ["pr", "list", "--repo", repository, "--base", branch, "--head", pushBranch, "--state", "open", "--json", "number", "--jq", ".[0].number // empty"],
+      { encoding: "utf8", env: { ...process.env, GH_TOKEN: token } },
+    ).trim();
+    if (!existing) {
+      execFileSync(
+        "gh",
+        [
+          "pr", "create", "--repo", repository, "--base", branch, "--head", pushBranch,
+          "--title", "chore(quran): refresh the verified recitation timing allowlist",
+          "--body",
+          [
+            "Automated timing allowlist generated from the current mushaf/audio inputs.",
+            "",
+            "The verifier pinned every measurement input by Git object digest and rechecked those digests after rebasing on the latest main.",
+            "The schedule remains disabled pending a successful full verification run. Review the verdict artifact and diff before merging.",
+            "",
+            "This workflow never pushes directly to main.",
+          ].join("\n"),
+        ],
+        { stdio: "inherit", env: { ...process.env, GH_TOKEN: token } },
+      );
+    } else {
+      console.log(`commit-timing-allowlist: updated automation branch for existing PR #${existing}`);
+    }
+    const summary = `commit-timing-allowlist: pushed ${pushBranch} and opened/updated a PR against ${branch} on attempt ${attempt} (${inputs.length} pinned input(s) unchanged)`;
     console.log(summary);
     if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + "\n");
     process.exit(0);
   } catch (error) {
     lastPushError = String(error.stderr ?? error);
-    // A refusal is not a race. Keeping the measurement on a branch and offering it as a pull
-    // request is the only honest move; weakening the protection is not.
     if (/protected branch|not authorized|permission|refusing to allow|403/i.test(lastPushError)) {
-      try {
-        git("push", "--quiet", remote, `HEAD:refs/heads/${fallbackBranch}`);
-      } catch (fallbackError) {
-        stop(1, `main refused the push and the fallback branch failed too: ${String(fallbackError.stderr ?? fallbackError).trim().split("\n")[0]}`);
-      }
-      const summary = `commit-timing-allowlist: ${branch} refused the push; the measured allowlist is on ${fallbackBranch} for a pull request`;
-      console.log(summary);
-      if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + "\n");
-      process.exit(0);
+      stop(1, `could not push the reviewed automation branch ${pushBranch}: ${lastPushError.trim().split("\n")[0]}`);
     }
   }
 }

@@ -45,6 +45,8 @@ concurrency:
 
 jobs:
   decide:
+    if: github.ref == 'refs/heads/main'
+    environment: production
     name: Record the deploy that is owed
     runs-on: ubuntu-latest
     timeout-minutes: 10

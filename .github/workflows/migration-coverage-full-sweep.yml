@@ -24,6 +24,8 @@ concurrency:
 
 jobs:
   sweep:
+    if: github.ref == 'refs/heads/main'
+    environment: production
     name: Every repository migration against production history
     runs-on: ubuntu-latest
     timeout-minutes: 15

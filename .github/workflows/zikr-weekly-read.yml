@@ -27,6 +27,8 @@ concurrency:
 
 jobs:
   read:
+    if: github.ref == 'refs/heads/main'
+    environment: production
     name: Weekly read
     runs-on: ubuntu-latest
     timeout-minutes: 20

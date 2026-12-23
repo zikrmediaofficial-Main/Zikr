@@ -7,6 +7,11 @@ name: ZIKR Verse Reflections
 on:
   workflow_dispatch:
     inputs:
+      confirmation:
+        description: "Type WRITE_VERSE_REFLECTIONS to write model output or approved text to production queue rows."
+        required: false
+        default: ""
+        type: string
       dry_run:
         description: "Print the reflections without writing them to the queue."
         required: false
@@ -48,7 +53,7 @@ concurrency:
 
 jobs:
   reflect:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (inputs.dry_run == 'true' || inputs.confirmation == 'WRITE_VERSE_REFLECTIONS')
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 15

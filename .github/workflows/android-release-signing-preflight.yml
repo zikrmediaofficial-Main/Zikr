@@ -20,6 +20,7 @@ concurrency:
 
 jobs:
   preflight:
+    if: github.ref == 'refs/heads/main'
     name: Verify protected Android Git-tag signing configuration
     runs-on: ubuntu-24.04
     environment:

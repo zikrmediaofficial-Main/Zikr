@@ -26,9 +26,6 @@ on:
         required: false
         type: string
         default: "50"
-  # workflow_dispatch resolves only on the default branch, so this branch proves itself by pushing.
-  push:
-    branches: ["ops/backfill-film-hash"]
 
 permissions:
   contents: read
@@ -39,9 +36,10 @@ concurrency:
 
 jobs:
   backfill:
-    if: github.ref == 'refs/heads/main' || github.event_name == 'push' || inputs.mode == 'dry_run'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    environment: production
     steps:
       - uses: actions/checkout@v7
 
@@ -66,7 +64,7 @@ jobs:
           SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
           NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
-          MODE: ${{ github.event_name == 'push' && 'dry_run' || inputs.mode }}
+          MODE: ${{ inputs.mode }}
           BATCH: ${{ inputs.batch }}
         run: |
           set -euo pipefail

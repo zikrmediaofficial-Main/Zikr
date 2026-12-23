@@ -23,7 +23,7 @@ const pwnedPassword = readSource("src/lib/security/pwned-password.ts");
 const button = readSource("src/features/auth/components/google-oauth-button.tsx");
 const native = readSource("src/components/layout/native-google-oauth-handler.tsx");
 
-const production = "https://zikrmediaofficial.vercel.app";
+const production = "https://zikrmediaofficial.dpdns.org";
 const supabaseProvider = "https://zqtssvlvmkzeeyqghqfk.supabase.co/auth/v1/callback";
 const nativeCallback = "com.zikr.app://auth/callback";
 

@@ -10,7 +10,7 @@
 // monitor that has found nothing wrong both produce no output, and the absence read as health.
 
 import assert from "node:assert/strict";
-import { parseHeartbeat, staleness } from "../heartbeat.mjs";
+import { ensureHeartbeatBranch, parseHeartbeat, staleness } from "../heartbeat.mjs";
 
 const now = Date.parse("2026-12-18T21:30:00Z");
 const record = (lastRunAt) => JSON.stringify({ name: "gate", lastRunAt, runId: "1" });
@@ -49,5 +49,50 @@ assert.equal(skewed.stale, false);
 const parsed = parseHeartbeat(record("2026-12-18T21:00:00Z"));
 assert.equal(parsed.ok, true);
 assert.equal(parsed.record.runId, "1");
+
+
+const originalFetch = globalThis.fetch;
+const originalRepo = process.env.GITHUB_REPOSITORY;
+const originalToken = process.env.GH_TOKEN;
+process.env.GITHUB_REPOSITORY = "zikrmediaofficial-Main/Zikr";
+process.env.GH_TOKEN = "test-token";
+
+try {
+  const calls = [];
+  globalThis.fetch = async (input, init = {}) => {
+    const url = String(input);
+    calls.push({ url, method: init.method ?? "GET", body: init.body ? JSON.parse(String(init.body)) : null });
+    if (url.endsWith("/git/ref/heads/ops%2Fheartbeat")) return new Response("missing", { status: 404 });
+    if (url.endsWith("/git/ref/heads/main")) return new Response(JSON.stringify({ object: { sha: "a".repeat(40) } }), { status: 200 });
+    if (url.endsWith("/git/refs") && init.method === "POST") return new Response("created", { status: 201 });
+    throw new Error("Unexpected heartbeat API request: " + url);
+  };
+  await ensureHeartbeatBranch();
+  assert.deepEqual(calls.map((call) => call.method), ["GET", "GET", "POST"]);
+  assert.equal(calls[2].body.ref, "refs/heads/ops/heartbeat");
+  assert.equal(calls[2].body.sha, "a".repeat(40));
+
+  const raceCalls = [];
+  globalThis.fetch = async (input, init = {}) => {
+    const url = String(input);
+    raceCalls.push({ url, method: init.method ?? "GET" });
+    if (url.endsWith("/git/ref/heads/ops%2Fheartbeat")) {
+      return raceCalls.filter((call) => call.url.endsWith("/git/ref/heads/ops%2Fheartbeat")).length === 1
+        ? new Response("missing", { status: 404 })
+        : new Response(JSON.stringify({ ref: "refs/heads/ops/heartbeat" }), { status: 200 });
+    }
+    if (url.endsWith("/git/ref/heads/main")) return new Response(JSON.stringify({ object: { sha: "b".repeat(40) } }), { status: 200 });
+    if (url.endsWith("/git/refs") && init.method === "POST") return new Response("already exists", { status: 422 });
+    throw new Error("Unexpected race API request: " + url);
+  };
+  await ensureHeartbeatBranch();
+  assert.deepEqual(raceCalls.map((call) => call.method), ["GET", "GET", "POST", "GET"]);
+} finally {
+  globalThis.fetch = originalFetch;
+  if (originalRepo === undefined) delete process.env.GITHUB_REPOSITORY;
+  else process.env.GITHUB_REPOSITORY = originalRepo;
+  if (originalToken === undefined) delete process.env.GH_TOKEN;
+  else process.env.GH_TOKEN = originalToken;
+}
 
 console.log("heartbeat: a missing or unreadable heartbeat is stale, and the allowance is a threshold rather than a guess");

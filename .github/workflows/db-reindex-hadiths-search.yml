@@ -12,6 +12,11 @@ name: db-reindex-hadiths-search
 # cause is proven or ruled out by the run rather than assumed.
 on:
   workflow_dispatch:
+    inputs:
+      confirmation:
+        description: "Type REINDEX_HADITHS_SEARCH_PRODUCTION to authorize this production operation."
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -22,8 +27,10 @@ concurrency:
 
 jobs:
   reindex:
+    if: github.ref == 'refs/heads/main' && inputs.confirmation == 'REINDEX_HADITHS_SEARCH_PRODUCTION'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    environment: production
     env:
       PROJECT_REF: zqtssvlvmkzeeyqghqfk
     steps:

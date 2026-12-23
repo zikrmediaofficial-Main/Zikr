@@ -13,14 +13,21 @@ name: provision-panel-reader
 # prints it either.
 on:
   workflow_dispatch:
+    inputs:
+      confirmation:
+        description: "Type PROVISION_PANEL_READER_PRODUCTION to authorize this production operation."
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 jobs:
   provision:
+    if: github.ref == 'refs/heads/main' && inputs.confirmation == 'PROVISION_PANEL_READER_PRODUCTION'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    environment: production
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

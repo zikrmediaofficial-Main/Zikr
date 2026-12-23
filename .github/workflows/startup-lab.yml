@@ -7,12 +7,14 @@ name: startup-lab
 # several times and a variant (for example the Worker without the admin routes)
 # can be compared against the baseline. Nothing here is deployed.
 on:
-  # A push to lab/startup-baseline or lab/startup-no-admin runs that variant. These
-  # branches are measurement-only and never deploy.
-  push:
-    branches: ['lab/startup-*']
+  # Manual-only from the reviewed default branch. The variant input selects a disposable
+  # upload, so a lab branch never supplies executable workflow code alongside Cloudflare credentials.
   workflow_dispatch:
     inputs:
+      confirmation:
+        description: "Type UPLOAD_INACTIVE_STARTUP_VERSIONS to upload unactivated versions to Cloudflare for startup measurements."
+        required: true
+        type: string
       variant:
         description: "baseline, no-admin, split-public (removes admin and the video factory with type checking on), or admin-prune (the zikr-admin shape the deploy builds)"
         default: baseline
@@ -25,9 +27,22 @@ permissions:
 
 jobs:
   lab:
+    if: github.ref == 'refs/heads/main'
+    environment: production
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
+      - name: Validate the explicit production upload confirmation
+        env:
+          CONFIRMATION: ${{ inputs.confirmation }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "$CONFIRMATION" != "UPLOAD_INACTIVE_STARTUP_VERSIONS" ]; then
+            echo "::error::Startup lab refused: type UPLOAD_INACTIVE_STARTUP_VERSIONS to upload inactive production test versions."
+            exit 1
+          fi
+
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7

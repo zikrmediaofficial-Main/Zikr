@@ -40,13 +40,17 @@ on:
       rights_evidence:
         required: true
         type: string
+      confirmation:
+        description: "Type UPLOAD_AND_AUTO_APPROVE_LIBRARY_CLIP to upload and allow automatic approval after all policy checks."
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 jobs:
   upload:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && inputs.confirmation == 'UPLOAD_AND_AUTO_APPROVE_LIBRARY_CLIP'
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 15

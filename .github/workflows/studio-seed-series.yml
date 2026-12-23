@@ -26,6 +26,11 @@ on:
         required: false
         type: boolean
         default: false
+      confirmation:
+        description: "When apply=true, type SEED_STUDIO_SERIES to authorize writes to the production studio library."
+        required: false
+        type: string
+        default: ""
       series:
         description: 'One series slug, e.g. nour-wa-filfil. Empty seeds every file in content/studio/series.'
         required: false
@@ -41,6 +46,8 @@ concurrency:
 
 jobs:
   seed:
+    if: github.ref == 'refs/heads/main' && (inputs.apply != true || inputs.confirmation == 'SEED_STUDIO_SERIES')
+    environment: production
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

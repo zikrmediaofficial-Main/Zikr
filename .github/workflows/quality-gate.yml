@@ -260,6 +260,40 @@ jobs:
         run: node scripts/tests/production-main-ref-guards.test.mjs
         timeout-minutes: 3
 
+      - name: Supabase Auth canonical host and redirect contract
+        run: node scripts/verify-auth-config.mjs
+        timeout-minutes: 3
+
+      - name: Canonical production host and project identity contract
+        run: node scripts/verify-canonical-config.mjs
+        timeout-minutes: 3
+
+      - name: Phase 0 manual production workflow regression tests
+        run: node scripts/tests/phase-0-manual-production-guards.test.mjs
+        timeout-minutes: 3
+
+      - name: Cache purge path allowlist negative and positive tests
+        run: node scripts/tests/cache-purge-paths.test.mjs
+        timeout-minutes: 3
+
+      - name: Repository health Actions API response tests
+        run: pnpm exec tsx scripts/tests/repo-health-main-checks.test.ts
+        timeout-minutes: 3
+
+      - name: Heartbeat missing-branch bootstrap and race tests
+        run: node scripts/tests/heartbeat.test.mjs
+        timeout-minutes: 3
+
+      - name: Publisher quota deferral classification tests
+        run: pnpm exec tsx scripts/tests/publish-stall-guard-deferral.test.ts
+        timeout-minutes: 3
+
+      - name: Public build assets must not contain the Supabase service-role secret
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: zikr-test-service-role-sentinel-never-used-in-production
+        run: node scripts/tests/verify-public-assets-no-secret.test.mjs
+        timeout-minutes: 3
+
       - name: Verify Kids result trigger against PostgreSQL 17
         shell: bash
         run: pnpm kids:db-trigger:check

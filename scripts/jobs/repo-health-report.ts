@@ -98,6 +98,49 @@ type Pull = {
 };
 type Branch = { name: string; protected: boolean };
 
+export type ActionsRun = { id: number; name: string };
+
+/**
+ * GitHub GET /actions/runs returns an envelope:
+ * { total_count, workflow_runs: [...] }. Treating it as a raw array caused
+ * repo-health to fail with "actionsRuns.map is not a function".
+ */
+export function parseActionsRunsResponse(value: unknown): ActionsRun[] {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error("GitHub Actions runs response must be an object containing workflow_runs.");
+  }
+  const rows = (value as { workflow_runs?: unknown }).workflow_runs;
+  if (!Array.isArray(rows)) {
+    throw new Error("GitHub Actions runs response is missing the workflow_runs array.");
+  }
+  return rows.map((row, index) => {
+    if (!row || typeof row !== "object" || Array.isArray(row)) {
+      throw new Error("GitHub Actions runs response contains an invalid workflow_runs[" + index + "] entry.");
+    }
+    const id = (row as { id?: unknown }).id;
+    const name = (row as { name?: unknown }).name;
+    if (!Number.isSafeInteger(id) || (id as number) <= 0 || typeof name !== "string" || !name.trim()) {
+      throw new Error("GitHub Actions runs response contains a workflow_runs[" + index + "] entry without a valid id and name.");
+    }
+    return { id: id as number, name: name.trim() };
+  });
+}
+
+/** Fetch every Actions run associated with this exact SHA, not only the first API page. */
+export async function actionsRunsForCommit(sha: string): Promise<ActionsRun[]> {
+  const all: ActionsRun[] = [];
+  const perPage = 100;
+  for (let page = 1; page <= 20; page += 1) {
+    const payload = await api<unknown>(
+      "/actions/runs?head_sha=" + encodeURIComponent(sha) + "&per_page=" + perPage + "&page=" + page,
+    );
+    const rows = parseActionsRunsResponse(payload);
+    all.push(...rows);
+    if (rows.length < perPage) return all;
+  }
+  throw new Error("GitHub Actions runs response exceeded 2,000 entries for commit " + sha + "; refusing to report an incomplete workflow map.");
+}
+
 /**
  * The check whose absence is worse than any red in a monitor: main's own gate.
  *
@@ -226,7 +269,7 @@ export function describeMainRedReasons(verdict: MainCheckVerdict): string[] {
 export async function mainHealth(): Promise<{ sha: string; runs: CheckRun[]; verdict: MainCheckVerdict }> {
   const tip = await api<{ sha: string }>("/commits/main");
   const runs = await api<{ check_runs: CheckRun[] }>("/commits/" + tip.sha + "/check-runs?per_page=100");
-  const actionsRuns = await api<Array<{ id: number; name: string }>>("/actions/runs?head_sha=" + tip.sha + "&per_page=100");
+  const actionsRuns = await actionsRunsForCommit(tip.sha);
   const workflowByRunId = new Map(actionsRuns.map((run) => [String(run.id), run.name]));
   const enriched = (runs.check_runs ?? []).map((run) => {
     const match = run.html_url?.match(/\/actions\/runs\/(\d+)/);

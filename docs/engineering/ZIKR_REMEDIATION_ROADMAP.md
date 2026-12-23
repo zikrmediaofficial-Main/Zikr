@@ -11,7 +11,7 @@ The checkmark is reserved for a phase whose work is complete, all applicable che
 
 | Phase | Status | Closure evidence |
 |---|---|---|
-| 0 — Governance, inventory, baseline | IN PROGRESS | Baseline and inventories are drafted; PR #2023 is merged; live Workers were rechecked. Production-workflow guard closure, remaining inventory exceptions, docs merge, and final `main` recheck are still pending. |
+| 0 — Governance, inventory, baseline | IN PROGRESS — CLOSEOUT BLOCKED | Plan, baseline, inventory, and dependency map merged via PR #2003; migration guards merged via #2023; video/YouTube guards merged via #2024. PR #2025 adds the remaining manual-operation/monitoring controls and is awaiting a successful Quality Gate. Do not check this phase yet: Supabase Data API remains HTTP 402 (#2004), live Auth redirect settings and exact GitHub protection rules are not readable, D1/Postgres queue ownership still needs a reconciled provider snapshot (#2012), and production-workflow per-job permissions/references/run-history review plus external scheduler settings are not fully closed (#2006).
 | 1 — Toolchain, build, deployment, release integrity | NOT STARTED | — |
 | 2 — Schema, migration history, data integrity, recovery | NOT STARTED | — |
 | 3 — Security, identity, authorization, schedulers | NOT STARTED | — |
@@ -25,9 +25,10 @@ The checkmark is reserved for a phase whose work is complete, all applicable che
 | 11 — Performance, SEO, analytics, monetization | NOT STARTED | — |
 | 12 — Integrated acceptance and controlled release | NOT STARTED | — |
 
-**Current verified main:** `c63d167338c08d91c80b173e3dba16f7107f02a9` (PR #2023).  
-**Open execution PRs:** [#2003](https://github.com/zikrmediaofficial-Main/Zikr/pull/2003) (roadmap/baseline) and [#2024](https://github.com/zikrmediaofficial-Main/Zikr/pull/2024) (video/YouTube production workflow guards).  
-**Do not close Phase 0 yet:** unresolved high-risk workflow exceptions and external access/evidence limitations remain in the baseline and issue register.
+**Current verified main at last read:** `49c08b704f3d9f34868563ae1c39b46a30cf8042` (PR #2024).  
+**Merged execution PRs:** [#2003](https://github.com/zikrmediaofficial-Main/Zikr/pull/2003), [#2023](https://github.com/zikrmediaofficial-Main/Zikr/pull/2023), and [#2024](https://github.com/zikrmediaofficial-Main/Zikr/pull/2024).  
+**Open execution PR:** [#2025](https://github.com/zikrmediaofficial-Main/Zikr/pull/2025) — manual production operations, monitoring and workflow hardening.  
+**Do not close Phase 0 yet:** provider/API access limits, unresolved scheduler/queue ownership evidence, and incomplete per-job workflow review remain explicitly recorded. The checkmark stays reserved for a later verified closeout commit.
 
 ## Purpose
 

@@ -16,6 +16,11 @@ on:
         description: "Attach the built APK and AAB to the GitHub release for this tag (empty = do not publish)"
         required: false
         default: ""
+      publish_confirmation:
+        description: "Type PUBLISH_ANDROID_RELEASE_ASSETS to attach APK/AAB files to a draft release."
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -26,9 +31,11 @@ concurrency:
 
 jobs:
   build:
+    if: github.ref == 'refs/heads/main'
     name: Build and verify the signed release
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    environment: production
     # The last step attaches the APK and AAB to a draft release, which is a write. It used to
     # carry that write on a personal token; `gh release upload` works on the workflow's own
     # token once the scope is named here, and naming it here is what lets the personal token
@@ -190,6 +197,18 @@ jobs:
             android/app/build/outputs/apk/release/*.apk
             android/app/build/outputs/bundle/release/*.aab
             android/expected-signer-sha256.txt
+
+      - name: Require typed confirmation before publishing release assets
+        if: inputs.publish_asset != ''
+        shell: bash
+        env:
+          CONFIRMATION: ${{ inputs.publish_confirmation }}
+        run: |
+          set -euo pipefail
+          if [ "$CONFIRMATION" != "PUBLISH_ANDROID_RELEASE_ASSETS" ]; then
+            echo "::error::Publishing release assets requires publish_confirmation=PUBLISH_ANDROID_RELEASE_ASSETS."
+            exit 1
+          fi
 
       - name: Attach the artifacts to a release
         if: inputs.publish_asset != ''

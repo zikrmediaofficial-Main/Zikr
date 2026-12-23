@@ -40,6 +40,7 @@ concurrency:
 
 jobs:
   health:
+    if: github.ref == 'refs/heads/main'
     name: Supabase production health
     runs-on: ubuntu-slim
     timeout-minutes: 5
@@ -107,7 +108,7 @@ jobs:
   # quiet, which is the exact failure this pair exists to catch.
   beat:
     needs: health
-    if: always()
+    if: always() && github.ref == 'refs/heads/main'
     runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions:
@@ -144,11 +145,13 @@ jobs:
   content:
     name: Published content checks
     if: |
+      github.ref == 'refs/heads/main' && (
       github.event_name == 'workflow_run' ||
       github.event_name == 'workflow_dispatch' ||
       github.event_name == 'push' ||
       github.event.schedule == '37 3 * * *' ||
       github.event.schedule == '52 4 * * 1'
+      )
     runs-on: ubuntu-slim
     timeout-minutes: 10
     env:

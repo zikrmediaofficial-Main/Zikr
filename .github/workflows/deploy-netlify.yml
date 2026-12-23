@@ -8,16 +8,35 @@ name: deploy-netlify
 # Required repository variables: NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY
 on:
   workflow_dispatch:
+    inputs:
+      confirmation:
+        description: "Type DEPLOY_NETLIFY_PRODUCTION to authorize this production operation."
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/main' && inputs.confirmation == 'DEPLOY_NETLIFY_PRODUCTION'
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    environment: production
     steps:
       - uses: actions/checkout@v7
+
+      - name: Refuse a stale or non-current main commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin refs/heads/main:refs/remotes/origin/main
+          current_main="$(git rev-parse refs/remotes/origin/main)"
+          if [ "$current_main" != "$GITHUB_SHA" ]; then
+            echo "::error::Refusing the Netlify fallback deploy: selected SHA $GITHUB_SHA is not current main $current_main."
+            exit 1
+          fi
+          echo "Approved exact main SHA: $current_main"
 
       - uses: pnpm/action-setup@v6
 
@@ -45,7 +64,7 @@ jobs:
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
         run: |
           if [ -z "$NETLIFY_AUTH_TOKEN" ] || [ -z "$NETLIFY_SITE_ID" ]; then
-            echo "Netlify secrets are not set; the build above is the only gate."
-            exit 0
+            echo "::error::NETLIFY_AUTH_TOKEN and NETLIFY_SITE_ID are required for the explicitly approved fallback deploy."
+            exit 1
           fi
           npx --yes netlify-cli@latest deploy --build --prod

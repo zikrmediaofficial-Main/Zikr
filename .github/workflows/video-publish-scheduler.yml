@@ -60,10 +60,15 @@ on:
         default: ""
         type: string
       dry_run:
-        description: "Decide and print, do not dispatch."
+        description: "Decide and print, do not dispatch. Manual runs default to dry-run."
         required: false
-        default: "false"
+        default: true
         type: boolean
+      confirmation:
+        description: "When dry_run=false, type RUN_VIDEO_PUBLISH_SCHEDULER to dispatch due production generation jobs."
+        required: false
+        default: ""
+        type: string
 
 permissions:
   actions: write
@@ -75,6 +80,8 @@ concurrency:
 
 jobs:
   schedule:
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_dispatch' || inputs.dry_run == true || inputs.confirmation == 'RUN_VIDEO_PUBLISH_SCHEDULER')
+    environment: production
     # Always run the decision step, so a disabled schedule states its reason on the run page instead of
     # going quiet, and states it as a notice rather than a failure. That distinction was earned: from
     # 2026-12-18 this job was red every ten minutes for a hold that was working exactly as written, 709
@@ -166,7 +173,7 @@ jobs:
           # query - every tick from 2026-12-22. The publisher and the social publisher carry the same
           # literal for the same reason. The queue itself no longer uses it: it goes over
           # SUPABASE_DB_URL, and this is only the fallback path's address.
-          SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+          SUPABASE_URL: "https://zqtssvlvmkzeeyqghqfk.supabase.co"
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
           GH_DISPATCH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}

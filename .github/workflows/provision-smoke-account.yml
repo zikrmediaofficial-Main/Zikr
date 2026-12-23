@@ -14,20 +14,27 @@ name: provision-smoke-account
 # decision about who can open the panel; this step only reports that the account is not one.
 on:
   workflow_dispatch:
+    inputs:
+      confirmation:
+        description: "Type PROVISION_SMOKE_ACCOUNT_PRODUCTION to authorize this production operation."
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 jobs:
   provision:
+    if: github.ref == 'refs/heads/main' && inputs.confirmation == 'PROVISION_SMOKE_ACCOUNT_PRODUCTION'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    environment: production
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - name: Make the smoke account exist, be confirmed, and be an admin
+      - name: Verify the smoke account exists, is confirmed, and already has profiles.role=admin
         env:
           SMOKE_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
           SMOKE_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}

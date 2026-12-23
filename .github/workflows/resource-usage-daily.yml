@@ -12,6 +12,7 @@ on:
 
 permissions:
   contents: write
+  pull-requests: write
 
 concurrency:
   group: resource-usage
@@ -19,6 +20,8 @@ concurrency:
 
 jobs:
   measure:
+    if: github.ref == 'refs/heads/main'
+    environment: production
     name: "measure provider usage"
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -48,16 +51,24 @@ jobs:
           CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
         run: node scripts/resource-usage.mjs --snapshot scripts/resource-usage-latest.json
 
-      - name: Commit the snapshot
-        if: always()
+      - name: Propose the snapshot through a pull request
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
         run: |
           set -euo pipefail
           if git diff --quiet -- scripts/resource-usage-latest.json; then
             echo "snapshot unchanged"
             exit 0
           fi
-          git config user.name "zikr-resource-gate"
-          git config user.email "bot@zikrmediaofficial.com"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          branch="automation/resource-usage-${GITHUB_RUN_ID}"
+          git switch -c "$branch"
           git add scripts/resource-usage-latest.json
           git commit -m "chore(resources): usage snapshot $(date -u +%Y-%m-%d)"
-          git push
+          git push origin "HEAD:refs/heads/$branch"
+          gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" \
+            --title "chore(resources): provider usage snapshot $(date -u +%Y-%m-%d)" \
+            --body "Daily provider usage snapshot from run $GITHUB_RUN_ID. Review the measured counters and diff before merging. This workflow never pushes directly to main."

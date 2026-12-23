@@ -25,6 +25,8 @@ concurrency:
 
 jobs:
   hadith-text:
+    if: github.ref == 'refs/heads/main'
+    environment: production
     name: Every hadith page carries its text
     runs-on: ubuntu-latest
     timeout-minutes: 60

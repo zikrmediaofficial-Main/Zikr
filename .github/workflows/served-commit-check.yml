@@ -30,6 +30,7 @@ concurrency:
 
 jobs:
   check:
+    if: github.ref == 'refs/heads/main'
     name: Production serves main's tip
     runs-on: ubuntu-latest
     timeout-minutes: 10

@@ -14,6 +14,10 @@ name: promo-render
 on:
   workflow_dispatch:
     inputs:
+      confirmation:
+        description: "Type RENDER_AND_UPLOAD_PROMO to authorize rendering and any selected Cloudinary/media-release upload."
+        required: true
+        type: string
       slug:
         description: One slug from src/features/promos/data/promo-library.json (overview, mushaf, kids, tafsir, adhkar, hadith, videos, articles, app, ramadan)
         required: true
@@ -39,6 +43,8 @@ concurrency:
 
 jobs:
   render:
+    if: github.ref == 'refs/heads/main' && inputs.confirmation == 'RENDER_AND_UPLOAD_PROMO'
+    environment: production
     name: Render, verify the cuts, upload
     runs-on: ubuntu-latest
     timeout-minutes: 45

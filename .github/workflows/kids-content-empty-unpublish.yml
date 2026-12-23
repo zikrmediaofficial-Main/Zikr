@@ -10,6 +10,11 @@ on:
         description: "Write the change. Leave false for a dry run that only lists the rows."
         required: false
         default: "false"
+      confirmation:
+        description: "When apply=true, type UNPUBLISH_EMPTY_KIDS_CONTENT to authorize changing published rows."
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -18,7 +23,7 @@ jobs:
   unpublish:
     name: Unpublish empty kids_content rows
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (inputs.apply != 'true' || inputs.confirmation == 'UNPUBLISH_EMPTY_KIDS_CONTENT') && (inputs.apply != 'true' || inputs.confirmation == 'UNPUBLISH_EMPTY_KIDS_CONTENT')
     environment: production
     timeout-minutes: 15
     env:

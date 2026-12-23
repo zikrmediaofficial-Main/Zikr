@@ -11,6 +11,10 @@ name: Ops - purge cached paths
 on:
   workflow_dispatch:
     inputs:
+      confirmation:
+        description: "Type PURGE_PRODUCTION_CACHE_PATHS to purge the exact paths below."
+        required: true
+        type: string
       paths:
         description: "Comma-separated public paths to purge, e.g. /videos,/en/videos"
         required: true
@@ -21,14 +25,23 @@ permissions:
 
 jobs:
   purge:
+    if: github.ref == 'refs/heads/main' && inputs.confirmation == 'PURGE_PRODUCTION_CACHE_PATHS'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    environment: production
     steps:
+      - name: Validate bounded public paths before any purge
+        id: paths
+        env:
+          SITE_URL: ${{ vars.SITE_URL || 'https://zikrmediaofficial.dpdns.org' }}
+          PATHS: ${{ inputs.paths }}
+        run: node scripts/validate-cache-purge-paths.mjs
+
       - name: Purge the named paths
         env:
           CACHE_PURGE_SECRET: ${{ secrets.CACHE_PURGE_SECRET }}
           SITE_URL: ${{ vars.SITE_URL || 'https://zikrmediaofficial.dpdns.org' }}
-          PATHS: ${{ inputs.paths }}
+          PATHS: ${{ steps.paths.outputs.paths }}
         run: |
           set -euo pipefail
           secret="$(printf '%s' "$CACHE_PURGE_SECRET" | tr -d '\n\r')"
@@ -41,7 +54,13 @@ jobs:
           cat /tmp/purge.json 2>/dev/null || true
           echo
           if [ "$code" != "200" ]; then echo "::error::the purge route answered HTTP $code"; exit 1; fi
-          echo "WORKER CACHE: deleted $(jq -r '.purged' /tmp/purge.json) of $(jq -r '.requested' /tmp/purge.json) paths at version $(jq -r '.version' /tmp/purge.json)."
+          requested="$(jq -er '.requested | numbers' /tmp/purge.json)"
+          purged="$(jq -er '.purged | numbers' /tmp/purge.json)"
+          if [ "$requested" -ne "$purged" ] || [ "$requested" -ne "$(printf '%s' "$PATHS" | tr ',' '\\n' | wc -l | tr -d ' ')" ]; then
+            echo "::error::Worker cache purge was partial: $purged of $requested requested paths were deleted. The edge purge will not run."
+            exit 1
+          fi
+          echo "WORKER CACHE: deleted $purged of $requested paths at version $(jq -r '.version' /tmp/purge.json)."
 
       # The Worker's caches.default is one store and Cloudflare's edge is another. A page served
       # from the edge never reaches the Worker at all, which is why its response carries no
@@ -53,7 +72,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ZONE_ID: ${{ secrets.CLOUDFLARE_ZONE_ID || '0911e4e9448d31f2be1a206becf266c6' }}
           SITE_URL: ${{ vars.SITE_URL || 'https://zikrmediaofficial.dpdns.org' }}
-          PATHS: ${{ inputs.paths }}
+          PATHS: ${{ steps.paths.outputs.paths }}
         run: |
           set -euo pipefail
           if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then echo "::error::CLOUDFLARE_API_TOKEN is missing, so the edge cache cannot be purged"; exit 1; fi
@@ -66,5 +85,11 @@ jobs:
             -H 'Content-Type: application/json' \
             --data "$files")"
           echo "HTTP $code"
-          jq -e '.success == true' /tmp/edge-purge.json > /dev/null || { echo "::error::the edge purge was refused"; jq -r '.errors[]?.message' /tmp/edge-purge.json; exit 1; }
-          echo "EDGE CACHE: the zone accepted the purge for $(jq -r '.result.files | length' /tmp/edge-purge.json) files."
+          jq -e '.success == true and (.result.id | type == "string" and length > 0)' /tmp/edge-purge.json > /dev/null || {
+            echo "::error::the edge purge was refused or returned no purge id"
+            jq -r '.errors[]?.message' /tmp/edge-purge.json
+            exit 1
+          }
+          purge_id="$(jq -r '.result.id' /tmp/edge-purge.json)"
+          requested="$(printf '%s' "$PATHS" | tr ',' '\\n' | wc -l | tr -d ' ')"
+          echo "EDGE CACHE: Cloudflare accepted all $requested requested file(s); purge id $purge_id."

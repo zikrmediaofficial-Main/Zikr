@@ -50,6 +50,8 @@ concurrency:
 
 jobs:
   sweep:
+    if: github.ref == 'refs/heads/main'
+    environment: production
     name: Sweep production contrast
     runs-on: ubuntu-latest
     # The deploy's own sweep cap is 480 s plus startup; thirty minutes is the ceiling that stops a
@@ -156,13 +158,14 @@ jobs:
           retention-days: 14
 
   baseline:
+    if: github.ref == 'refs/heads/main' && needs.sweep.result == 'success' && (github.event.schedule == '43 2 * * *' || inputs.baseline == true)
+    environment: production
     name: Capture the contrast reference
     needs: sweep
     # Only after a green floor-set sweep, and only on the daily fire or when dispatched with
     # `baseline` on. The reference is what every later measurement is judged against, so it may
     # only move forward on a clean measurement: publishing it from a sweep that never gated is how
     # a regression becomes the new normal, and that is the failure this job exists to prevent.
-    if: needs.sweep.result == 'success' && (github.event.schedule == '43 2 * * *' || inputs.baseline == true)
     runs-on: ubuntu-latest
     # One capture at a time. contrast-nightly.yml dispatches the same capture by hand and takes
     # this same group, so two sweeps cannot race to write the newest artifact.
