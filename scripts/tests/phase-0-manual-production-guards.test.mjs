@@ -372,8 +372,8 @@ const androidRecovery = readFileSync(".github/workflows/dispatch-android-release
 assert.match(androidRecovery, /^    if: github\.actor == ['"]zikrmediaofficial-Main['"]/m);
 assert.match(androidRecovery, /^    environment: production$/m);
 assert.match(androidRecovery, /tagTargetSha !== sourceSha/);
-assert.match(androidRecovery, /androidBuild\\.state !== ["\x27]success["\x27]/);
-assert.match(androidRecovery, /release\\.draft !== true/);
+assert.match(androidRecovery, /androidBuild\.state !== ["\x27]success["\x27]/);
+assert.match(androidRecovery, /release\.draft !== true/);
 const androidPublisher = readFileSync(".github/workflows/publish-android-release-assets.yml", "utf8");
 assert.match(androidPublisher, /\.verification\.verified/);
 assert.match(androidPublisher, /signature_reason == "valid"/);
