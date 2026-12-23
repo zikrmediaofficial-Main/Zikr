@@ -616,6 +616,8 @@ jobs:
   verify:
     name: Verify the deployed release
     needs: deploy
+    if: github.ref == 'refs/heads/main'
+    environment: production
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
