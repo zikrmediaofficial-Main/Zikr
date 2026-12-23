@@ -75,6 +75,8 @@ concurrency:
 
 jobs:
   schedule:
+    if: github.ref == 'refs/heads/main'
+    environment: production
     # Always run the decision step, so a disabled schedule states its reason on the run page instead of
     # going quiet, and states it as a notice rather than a failure. That distinction was earned: from
     # 2026-12-18 this job was red every ten minutes for a hold that was working exactly as written, 709
