@@ -1,0 +1,48 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const cases = [
+  { workflow: ".github/workflows/deploy-netlify.yml", job: "deploy", confirmation: "DEPLOY_NETLIFY_PRODUCTION" },
+  { workflow: ".github/workflows/db-query.yml", job: "query", confirmation: "RUN_READ_ONLY_PRODUCTION_QUERY" },
+  { workflow: ".github/workflows/db-reindex-hadiths-search.yml", job: "reindex", confirmation: "REINDEX_HADITHS_SEARCH_PRODUCTION" },
+  { workflow: ".github/workflows/db-vacuum-hadiths.yml", job: "vacuum", confirmation: "VACUUM_HADITHS_PRODUCTION" },
+  { workflow: ".github/workflows/provision-smoke-account.yml", job: "provision", confirmation: "PROVISION_SMOKE_ACCOUNT_PRODUCTION" },
+  { workflow: ".github/workflows/provision-panel-reader.yml", job: "provision", confirmation: "PROVISION_PANEL_READER_PRODUCTION" },
+  { workflow: ".github/workflows/ops-purge-paths.yml", job: "purge", confirmation: "PURGE_PRODUCTION_CACHE_PATHS" },
+  { workflow: ".github/workflows/pages-preview.yml", job: "preview", confirmation: "PUBLISH_STATIC_PREVIEW" },
+  { workflow: ".github/workflows/cloudinary-private-upload-smoke.yml", job: "cloudinary-private-upload", confirmation: "UPLOAD_AUTHENTICATED_CLOUDINARY_SMOKE" },
+];
+
+for (const item of cases) {
+  const source = readFileSync(item.workflow, "utf8");
+  const lines = source.split("\n");
+  const start = lines.findIndex((line) => line === "  " + item.job + ":");
+  assert.notEqual(start, -1, item.workflow + ": expected job " + item.job);
+  const end = lines.findIndex((line, index) => index > start && /^  [A-Za-z0-9_-]+:\s*$/.test(line));
+  const block = lines.slice(start, end < 0 ? lines.length : end).join("\n");
+
+  assert.match(block, /^    if: github\.ref == ['"]refs\/heads\/main['"] && inputs\.confirmation == ['"][A-Z0-9_]+['"]$/m);
+  assert.ok(block.includes("inputs.confirmation == '" + item.confirmation + "'"), item.workflow + ": wrong confirmation token");
+  assert.match(block, /^    environment: production$/m, item.workflow + ": protected production environment is required");
+  assert.ok(source.includes('description: "Type ' + item.confirmation), item.workflow + ": typed confirmation input must be explicit");
+  assert.match(source, /^  workflow_dispatch:/m, item.workflow + ": must be manual dispatch only");
+}
+
+const queryWorkflow = readFileSync(".github/workflows/db-query.yml", "utf8");
+assert.doesNotMatch(queryWorkflow, /^      sql:\s*$/m, "production diagnostics must not accept caller-provided SQL");
+assert.doesNotMatch(queryWorkflow, /inputs\.sql|allow_write/, "production diagnostics must not expose arbitrary SQL or a write bypass");
+for (const name of ["migration-status", "statement-timeout", "search-index-health"]) {
+  assert.match(queryWorkflow, new RegExp("^          - " + name + "$", "m"));
+}
+assert.match(queryWorkflow, /case "\$QUERY_NAME" in[\s\S]*migration-status[\s\S]*statement-timeout[\s\S]*search-index-health[\s\S]*esac/);
+assert.match(queryWorkflow, /SQL="select /, "only fixed SELECT statements are allowed");
+
+const cloudinaryWorkflow = readFileSync(".github/workflows/cloudinary-private-upload-smoke.yml", "utf8");
+assert.match(cloudinaryWorkflow, /^  workflow_dispatch:/m);
+assert.doesNotMatch(cloudinaryWorkflow, /^  push:/m, "Cloudinary smoke must not upload on an implicit push");
+assert.match(cloudinaryWorkflow, /The script does not delete the uploaded asset/);
+
+const previewWorkflow = readFileSync(".github/workflows/pages-preview.yml", "utf8");
+assert.match(previewWorkflow, /verify-public-assets-no-secret\.mjs/);
+
+console.log("manual production controls: " + cases.length + " guarded workflows; arbitrary SQL input removed; asset secret scan wired");
