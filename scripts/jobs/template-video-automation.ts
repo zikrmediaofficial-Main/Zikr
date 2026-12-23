@@ -1,5 +1,5 @@
 import type { FailedVideoItem } from "./run-failure-annotation";
-import { createSkipRecorder, describeSeedingAccountingGap, isSeedingInfrastructureFault } from "../../src/features/videos/services/seeding-accounting";
+import { createSkipRecorder, describeSeedingAccountingGap, isSeedingInfrastructureFault, type SkipCause } from "../../src/features/videos/services/seeding-accounting";
 import { highestKidsEpisodeSequence, nextKidsEpisodeSequence } from "../../src/features/videos/services/kids-series-numbering";
 import { retryAtNextWorkerWindow } from "../../src/features/videos/services/retry-window";
 import { countsAsRunFailure, shouldRearmSlot } from "../../src/features/videos/services/video-run-outcome";
@@ -72,7 +72,7 @@ import { getYouTubeUploadRefreshToken } from "../../src/features/social/services
 import { listVideoSources, resolveQuranChapterSource, resolveQuranPerAyahSource, resolveQuranSourceDetail, resolveVideoSource } from "../../src/features/videos/services/video-sources";
 import { ADHKAR_EDITORIAL_BRIEFS } from "../../src/features/videos/data/adhkar-editorial-briefs";
 import { EDITORIAL_FRIDAY_DUAS, adhkarSlotCandidates, listCuratedVideoSources, resolveAdhkarCorpusItem, resolveAdhkarEntry, resolveCuratedVideoSource, validateStoryEntryForUse } from "../../src/features/videos/data/curated-content";
-import { describeFilmSeedCollision, filmSeedCollision, filmSeedCollisionReason, isLiveFilmStatus, type SeedFilmRow } from "../../src/features/videos/services/film-seed-guard";
+import { describeFilmSeedCollision, filmSeedCollision, filmSeedCollisionReason, isLiveFilmStatus, sameKeySkipReason, type SeedFilmRow } from "../../src/features/videos/services/film-seed-guard";
 import { narrationMatchesSourceText, resolveComparableSourceText } from "../../src/features/videos/services/video-source-text-gate";
 import {
   buildMushafCorpus,
@@ -702,7 +702,7 @@ async function quranVersesFor(surah: number, fromAyah: number, toAyah: number): 
  * Write why a branch skipped a slot. Quiet on any screen the owner reads, loud in the record: a branch
  * that skips for a week should be a query, not a mystery discovered by noticing nothing was made.
  */
-async function recordBranchSkip(input: { branch: string; automationKey: string; reasonAr: string; refusedIds: string[]; publishSlotId?: string | null }): Promise<void> {
+async function recordBranchSkip(input: { branch: string; automationKey: string; cause: SkipCause; reasonAr: string; refusedIds: string[]; publishSlotId?: string | null }): Promise<void> {
   const slotId = input.publishSlotId ?? (PUBLISH_SLOT_UUID.test(PUBLISH_SLOT_ID) ? PUBLISH_SLOT_ID : null);
   try {
     await supabaseServerAdminRequest("/rest/v1/video_branch_skips", {
@@ -711,6 +711,7 @@ async function recordBranchSkip(input: { branch: string; automationKey: string; 
       body: JSON.stringify({
         branch: input.branch,
         automation_key: input.automationKey,
+        cause: input.cause,
         reason_ar: input.reasonAr,
         refused_ids: input.refusedIds,
         ...(slotId ? { publish_slot_id: slotId } : {}),
@@ -3356,6 +3357,7 @@ export async function seedAutomatedVideoRequests(
       await recordSkip({
         branch: targetType,
         automationKey: `daily-target:${targetType}:${cairoDateKeyFor(now)}:${i}`,
+        cause: "refused",
         reasonAr: `النوع ${targetType} وصل إلى هدفه اليومي (${typeTarget}) في ${cairoDateKeyFor(now)}؛ الفتحة تُترك لليوم التالي بدل تجاوز الهدف.`,
         refusedIds: [],
       });
@@ -3385,7 +3387,8 @@ export async function seedAutomatedVideoRequests(
         await recordSkip({
           branch: key.split(/[-:]/)[0] || "slot",
           automationKey: key,
-          reasonAr: `الفتحة لم تُنتج طلبًا لأن المفتاح ${key} له طلب بالفعل في يوم القاهرة هذا؛ لا يُنشأ طلب ثانٍ لنفس الفتحة.`,
+          cause: "duplicate",
+          reasonAr: sameKeySkipReason(key),
           refusedIds: [],
           publishSlotId: slotStamp.publish_slot_id ?? null,
         });
@@ -3423,6 +3426,7 @@ export async function seedAutomatedVideoRequests(
         await recordSkip({
           branch: "quran",
           automationKey: key,
+          cause: "no-content",
           reasonAr: missingRecording
             ? `لا توجد تلاوة محفوظة لسورة رقم ${requestedSurahId} في المستودع، فلا يمكن تصويرها. تحتاج الفتحة تلاوة لهذه السورة أو سورة أخرى بدلًا منها.`
             : `لا توجد سورة متاحة لهذه الفتحة: السور المحفوظة في المستودع (${BUNDLED_QURAN_SURAH_IDS.length}) صُوّرت كلها مرة واحدة. تحتاج الفتحة تلاوة جديدة، أو إذنًا بإعادة السورة بمشهد آخر.`,
@@ -3486,6 +3490,7 @@ export async function seedAutomatedVideoRequests(
         await recordSkip({
           branch: "quran",
           automationKey: key,
+          cause: "refused",
           reasonAr: filmBody.reasonAr,
           refusedIds: [],
           publishSlotId: slotStamp.publish_slot_id ?? null,
@@ -3509,6 +3514,7 @@ export async function seedAutomatedVideoRequests(
         await recordSkip({
           branch: "quran",
           automationKey: key,
+          cause: "refused",
           reasonAr:
             `لم يُكتب الطلب: نص فيلم سورة ${surahId} لا يطابق المصحف — ${seedVerseCheck.detail}. ` +
             `الفتحة تُتخطى ولا يُكتب طلب ببطاقة لا تحمل آية.`,
@@ -3584,7 +3590,8 @@ export async function seedAutomatedVideoRequests(
         await recordSkip({
           branch: key.split(/[-:]/)[0] || "slot",
           automationKey: key,
-          reasonAr: `الفتحة لم تُنتج طلبًا لأن المفتاح ${key} له طلب بالفعل في يوم القاهرة هذا؛ لا يُنشأ طلب ثانٍ لنفس الفتحة.`,
+          cause: "duplicate",
+          reasonAr: sameKeySkipReason(key),
           refusedIds: [],
           publishSlotId: slotStamp.publish_slot_id ?? null,
         });
@@ -3596,7 +3603,14 @@ export async function seedAutomatedVideoRequests(
         if (!pick.row) {
           // A slot with nothing to film is the owner's business, not a log line: the control centre
           // reads video_branch_skips through publish_slot_id and prints the reason on the slot card.
-          await recordSkip({ branch: "hadith", automationKey: key, reasonAr: pick.reasonAr, refusedIds: [], publishSlotId: slotStamp.publish_slot_id ?? null });
+          await recordSkip({
+            branch: "hadith",
+            automationKey: key,
+            cause: "no-content",
+            reasonAr: pick.reasonAr,
+            refusedIds: [],
+            publishSlotId: slotStamp.publish_slot_id ?? null,
+          });
           console.log(`[video-worker] ${key}: ${pick.detail}; the slot is skipped and the reason is recorded for the control centre.`);
           continue;
         }
@@ -3640,7 +3654,8 @@ export async function seedAutomatedVideoRequests(
         await recordSkip({
           branch: key.split(/[-:]/)[0] || "slot",
           automationKey: key,
-          reasonAr: `الفتحة لم تُنتج طلبًا لأن المفتاح ${key} له طلب بالفعل في يوم القاهرة هذا؛ لا يُنشأ طلب ثانٍ لنفس الفتحة.`,
+          cause: "duplicate",
+          reasonAr: sameKeySkipReason(key),
           refusedIds: [],
           publishSlotId: slotStamp.publish_slot_id ?? null,
         });
@@ -3650,7 +3665,14 @@ export async function seedAutomatedVideoRequests(
       if (fridayProgramEnabled) {
         const pick = await getFridayDuaRow(slot - 2);
         if (!pick.row) {
-          await recordSkip({ branch: "dua", automationKey: key, reasonAr: pick.reasonAr, refusedIds: [], publishSlotId: slotStamp.publish_slot_id ?? null });
+          await recordSkip({
+            branch: "dua",
+            automationKey: key,
+            cause: "no-content",
+            reasonAr: pick.reasonAr,
+            refusedIds: [],
+            publishSlotId: slotStamp.publish_slot_id ?? null,
+          });
           console.log(`[video-worker] ${key}: ${pick.detail}; the slot is skipped and the reason is recorded for the control centre.`);
           continue;
         }
@@ -3698,7 +3720,8 @@ export async function seedAutomatedVideoRequests(
         await recordSkip({
           branch: key.split(/[-:]/)[0] || "slot",
           automationKey: key,
-          reasonAr: `الفتحة لم تُنتج طلبًا لأن المفتاح ${key} له طلب بالفعل في يوم القاهرة هذا؛ لا يُنشأ طلب ثانٍ لنفس الفتحة.`,
+          cause: "duplicate",
+          reasonAr: sameKeySkipReason(key),
           refusedIds: [],
           publishSlotId: slotStamp.publish_slot_id ?? null,
         });
@@ -3732,6 +3755,7 @@ export async function seedAutomatedVideoRequests(
         await recordSkip({
           branch: "adhkar",
           automationKey: key,
+          cause: "no-content",
           reasonAr: curated && curated.refused.length
             ? "لا يوجد محتوى صالح لهذه الفتحة: كل مصادر الأذكار المتاحة بلا مرجع في المكتبة."
             : "لا يوجد محتوى صالح لهذه الفتحة: مكتبة المصادر فارغة لهذا الفرع.",
@@ -3765,6 +3789,7 @@ export async function seedAutomatedVideoRequests(
         await recordSkip({
           branch: "adhkar",
           automationKey: key,
+          cause: "duplicate",
           reasonAr: `كل أذكار هذه الفتحة (${adhkarCandidates.length}) لها فيلم بالفعل؛ الفتحة تُترك بلا فيلم بدل نشر الذكر نفسه مرة ثانية بمعرّف محتوى جديد.`,
           refusedIds: [],
           publishSlotId: slotStamp.publish_slot_id ?? null,
@@ -3816,7 +3841,8 @@ export async function seedAutomatedVideoRequests(
         await recordSkip({
           branch: key.split(/[-:]/)[0] || "slot",
           automationKey: key,
-          reasonAr: `الفتحة لم تُنتج طلبًا لأن المفتاح ${key} له طلب بالفعل في يوم القاهرة هذا؛ لا يُنشأ طلب ثانٍ لنفس الفتحة.`,
+          cause: "duplicate",
+          reasonAr: sameKeySkipReason(key),
           refusedIds: [],
           publishSlotId: slotStamp.publish_slot_id ?? null,
         });
@@ -3831,6 +3857,7 @@ export async function seedAutomatedVideoRequests(
         await recordSkip({
           branch: "story",
           automationKey: key,
+          cause: "refused",
           reasonAr: `${curatedStories.refused.length} مدخل قصة لا يشير إلى نطاق آيات في المصحف، فلا يوجد نص يُقرأ بدل الموجز.`,
           refusedIds: curatedStories.refused.map((item) => item.id),
         });
@@ -3855,7 +3882,13 @@ export async function seedAutomatedVideoRequests(
           targetSeconds: TARGET_VIDEO_SECONDS,
         });
         if (!plan.ok) {
-          await recordSkip({ branch: "story", automationKey: key, reasonAr: plan.reasonAr, refusedIds: [row.id] });
+          await recordSkip({
+            branch: "story",
+            automationKey: key,
+            cause: "no-content",
+            reasonAr: plan.reasonAr,
+            refusedIds: [row.id],
+          });
           continue;
         }
         storyEpisode = {
@@ -3903,7 +3936,8 @@ export async function seedAutomatedVideoRequests(
         await recordSkip({
           branch: key.split(/[-:]/)[0] || "slot",
           automationKey: key,
-          reasonAr: `الفتحة لم تُنتج طلبًا لأن المفتاح ${key} له طلب بالفعل في يوم القاهرة هذا؛ لا يُنشأ طلب ثانٍ لنفس الفتحة.`,
+          cause: "duplicate",
+          reasonAr: sameKeySkipReason(key),
           refusedIds: [],
           publishSlotId: slotStamp.publish_slot_id ?? null,
         });
@@ -3985,7 +4019,8 @@ export async function seedAutomatedVideoRequests(
         await recordSkip({
           branch: key.split(/[-:]/)[0] || "slot",
           automationKey: key,
-          reasonAr: `الفتحة لم تُنتج طلبًا لأن المفتاح ${key} له طلب بالفعل في يوم القاهرة هذا؛ لا يُنشأ طلب ثانٍ لنفس الفتحة.`,
+          cause: "duplicate",
+          reasonAr: sameKeySkipReason(key),
           refusedIds: [],
           publishSlotId: slotStamp.publish_slot_id ?? null,
         });
@@ -4003,6 +4038,7 @@ export async function seedAutomatedVideoRequests(
         await recordSkip({
           branch: "other",
           automationKey: key,
+          cause: "no-content",
           reasonAr: `نُفدت نصوص التذكير (${reminders.length}) كلها؛ الفتحة تُترك بلا فيلم بدل تكرار نص.`,
           refusedIds: [],
           publishSlotId: slotStamp.publish_slot_id ?? null,
@@ -4044,6 +4080,7 @@ export async function seedAutomatedVideoRequests(
       await recordSkip({
         branch: "quran",
         automationKey: key,
+        cause: "refused",
         reasonAr: "لا آيات على الطلب: نص الفيلم عنوان البطاقة لا آيات السورة، فالبطاقة كانت ستكرّر العنوان بلا آية.",
         refusedIds: [],
         publishSlotId: slotStamp.publish_slot_id ?? null,
@@ -4074,6 +4111,7 @@ export async function seedAutomatedVideoRequests(
       await recordSkip({
         branch: "text",
         automationKey: key,
+        cause: "refused",
         reasonAr: narrationVerdict.reasonAr,
         refusedIds: [],
         publishSlotId: slotStamp.publish_slot_id ?? null,
@@ -4097,6 +4135,7 @@ export async function seedAutomatedVideoRequests(
       await recordSkip({
         branch: "verse-speech",
         automationKey: key,
+        cause: "refused",
         reasonAr: verseSpeech.reasonAr,
         refusedIds: [],
         publishSlotId: slotStamp.publish_slot_id ?? null,
@@ -4118,6 +4157,7 @@ export async function seedAutomatedVideoRequests(
       await recordSkip({
         branch: String(payload.category),
         automationKey: key,
+        cause: "refused",
         reasonAr: "الطلب بلا مصدر: لا يوجد sourceId ولا curatedSourceId ولا فيديو جاهز، فالصف لا يُنشأ بدل أن يُرفض عند كل تشغيل.",
         refusedIds: [],
         publishSlotId: slotStamp.publish_slot_id ?? null,
@@ -4136,6 +4176,7 @@ export async function seedAutomatedVideoRequests(
         await recordSkip({
           branch: "quran",
           automationKey: key,
+          cause: "refused",
           reasonAr: !declaredText
             ? "الطلب بلا نص آيات: الصف يحمل عنوانًا فقط ولا آيات، فالصف لا يُنشأ."
             : `نص الطلب عنوان لا آيات («${declaredText}»، ${declaredText.length} حرفًا). النص يجب أن يأتي من آيات السورة نفسها التي تأتي منها الأوقات.`,
@@ -4154,6 +4195,7 @@ export async function seedAutomatedVideoRequests(
       await recordSkip({
         branch: String(payload.category),
         automationKey: key,
+        cause: "refused",
         reasonAr: `مدة الفيلم ${Math.round(plannedSeconds)} ثانية تتجاوز سقف هذه الفئة ${classCeilingSeconds} ثانية، فالصف لا يُنشأ بدل أن يُرفض عند التصيير.`,
         refusedIds: [],
         publishSlotId: slotStamp.publish_slot_id ?? null,
@@ -4168,6 +4210,7 @@ export async function seedAutomatedVideoRequests(
       await recordSkip({
         branch: String(payload.category),
         automationKey: key,
+        cause: "refused",
         reasonAr: `التعليق يحتاج نحو ${narrationEstimateSeconds.toFixed(1)} ثانية (${text.trim().length} حرفًا بمعدل ١١ حرفًا في الثانية) وسقف الفئة ${classCeilingSeconds} ثانية، فالصف لا يُنشأ.`,
         refusedIds: [],
         publishSlotId: slotStamp.publish_slot_id ?? null,
@@ -4191,6 +4234,7 @@ export async function seedAutomatedVideoRequests(
       await recordSkip({
         branch: String(payload.category),
         automationKey: key,
+        cause: "refused",
         reasonAr: `الطلب بلا فئة طول: المدة المقصودة غير معروفة (${Number.isFinite(intendedSeconds) ? intendedSeconds.toFixed(1) : "NaN"} ثانية)، فلا يُعرف أي مظروف زمني يُقاس عليه الفيلم، والصف لا يُنشأ بدل أن يخمّن الفحص.`,
         refusedIds: [],
         publishSlotId: slotStamp.publish_slot_id ?? null,
@@ -4233,6 +4277,7 @@ export async function seedAutomatedVideoRequests(
       await recordSkip({
         branch: String(payload.category),
         automationKey: key,
+        cause: "duplicate",
         reasonAr: filmSeedCollisionReason(filmCollision, { automationKey: key, filmHash: seedFilmHash }),
         refusedIds: [],
         publishSlotId: slotStamp.publish_slot_id ?? null,
@@ -4274,6 +4319,7 @@ export async function seedAutomatedVideoRequests(
         await recordSkip({
           branch: String(payload.category ?? branchKey.split(/[-:]/)[0] ?? "slot"),
           automationKey: key || `slot-${i}`,
+          cause: "duplicate",
           reasonAr: `الفتحة ${slotId || "—"} لها طلب بالفعل في يوم القاهرة هذا؛ لم يُنشأ طلب ثانٍ ولم تفشل الجولة.`,
           refusedIds: [],
           publishSlotId: slotId || null,
@@ -4295,6 +4341,7 @@ export async function seedAutomatedVideoRequests(
       await recordSkip({
         branch: branchKey.split(/[-:]/)[0] || "slot",
         automationKey: branchKey || `slot-${i}`,
+        cause: "fault",
         reasonAr: `تعذّر إنتاج طلب لهذه الفتحة: ${message.slice(0, 200)}`,
         refusedIds: [],
         publishSlotId: null,
@@ -4344,6 +4391,7 @@ export async function seedAutomatedVideoRequests(
           await recordSkip({
             branch: "schedule",
             automationKey: `unprepared-slot:${cairoDateKeyFor(now)}:${slot.hour}:${slot.minute}`,
+            cause: "fault",
             reasonAr:
               "انتهت جولة التوليد دون إنشاء أي فيلم، وهذه الفتحة ما زالت أمامنا اليوم ولم يُجهَّز لها صف. السبب مسجَّل هنا بدل أن تمرّ الفتحة فارغة دون أن يعرفها أحد.",
             refusedIds: [],

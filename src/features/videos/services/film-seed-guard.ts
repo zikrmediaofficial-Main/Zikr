@@ -63,13 +63,24 @@ export function filmSeedCollision(
  * request that already holds the film, so whoever reads the control centre can open it rather than
  * guess which film was meant.
  */
+/**
+ * The sentence a slot carries when its automation key already has a request today.
+ *
+ * This is the seeder asking twice, not a shortage, and it is written from eight places - the collision
+ * guard and seven branch loops. It lives here so the eight agree by construction: the same sentence in
+ * eight files is the same sentence until someone edits one of them.
+ */
+export function sameKeySkipReason(automationKey: string): string {
+  return `الفتحة لم تُنتج طلبًا لأن المفتاح ${automationKey} له طلب بالفعل في يوم القاهرة هذا؛ لا يُنشأ طلب ثانٍ لنفس الفتحة.`;
+}
+
 export function filmSeedCollisionReason(
   collision: FilmSeedCollision,
   input: { automationKey: string; filmHash: string },
 ): string {
   const existing = collision.row;
   if (collision.kind === 'same-key') {
-    return `الفتحة لم تُنتج طلبًا لأن المفتاح ${input.automationKey} له طلب بالفعل في يوم القاهرة هذا؛ لا يُنشأ طلب ثانٍ لنفس الفتحة.`;
+    return sameKeySkipReason(input.automationKey);
   }
   const where = existing.automation_key
     ? ` بالمفتاح ${existing.automation_key}`
