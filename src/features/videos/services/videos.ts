@@ -558,7 +558,17 @@ export async function getKidsGeneratedVideoBySlug(slug: string): Promise<Video |
   };
 }
 
+/**
+ * The films this site produced, up to `limit`.
+ *
+ * This is the shape the hub had until 23 December: getVideos caps its list first and the filter runs
+ * afterwards, so a row that is not a film spends one of the caller's slots and the result comes back
+ * short - exactly the hole that made the hub render 59 films where it asked for 60. It reads a wider
+ * window and applies the limit after the filter.
+ */
 export async function getInternalGeneratedVideos(limit = 24, options?: { cacheable?: boolean }): Promise<Video[]> {
-  const rows = await getVideos(undefined, Math.max(1, Math.min(100, Math.trunc(limit))), options);
-  return rows.filter(isInternalGeneratedVideo);
+  const safeLimit = Math.max(1, Math.min(100, Math.trunc(limit)));
+  const rows = await getVideos(undefined, Math.min(100, safeLimit * 2), options);
+  const films = rows.filter(isInternalGeneratedVideo);
+  return films.slice(0, safeLimit);
 }
