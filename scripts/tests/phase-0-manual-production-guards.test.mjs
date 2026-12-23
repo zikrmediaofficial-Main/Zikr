@@ -12,6 +12,8 @@ const cases = [
   { workflow: ".github/workflows/pages-preview.yml", job: "preview", confirmation: "PUBLISH_STATIC_PREVIEW" },
   { workflow: ".github/workflows/cloudinary-private-upload-smoke.yml", job: "cloudinary-private-upload", confirmation: "UPLOAD_AUTHENTICATED_CLOUDINARY_SMOKE" },
   { workflow: ".github/workflows/promo-library-upload.yml", job: "upload", confirmation: "UPLOAD_PROMO_LIBRARY" },
+  { workflow: ".github/workflows/upload-episode-film.yml", job: "upload", confirmation: "UPLOAD_EPISODE_FILM_TO_MEDIA_RELEASE" },
+  { workflow: ".github/workflows/promo-render.yml", job: "render", confirmation: "RENDER_AND_UPLOAD_PROMO" },
 ];
 
 for (const item of cases) {
@@ -91,5 +93,15 @@ assert.notEqual(deployStart, -1);
 const deployEnd = deployLines.findIndex((line, index) => index > deployStart && /^  [A-Za-z0-9_-]+:\s*$/.test(line));
 const deployBlock = deployLines.slice(deployStart, deployEnd < 0 ? deployLines.length : deployEnd).join("\n");
 assert.match(deployBlock, /^    environment: production$/m);
+
+
+const episodeWorkflow = readFileSync(".github/workflows/upload-episode-film.yml", "utf8");
+assert.match(episodeWorkflow, /UPLOAD_EPISODE_FILM_TO_MEDIA_RELEASE/);
+assert.match(episodeWorkflow, /^    environment: production$/m);
+
+const promoRender = readFileSync(".github/workflows/promo-render.yml", "utf8");
+assert.match(promoRender, /RENDER_AND_UPLOAD_PROMO/);
+assert.match(promoRender, /^    environment: production$/m);
+assert.match(promoRender, /gh pr create --base main --head/);
 
 console.log("manual production controls: " + cases.length + " production workflow gates; Android release paths gated; promo manifest changes use PRs; arbitrary SQL input removed; asset secret scan wired");
