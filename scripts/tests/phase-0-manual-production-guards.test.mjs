@@ -214,4 +214,19 @@ assert.match(liveChrome, /^    environment: production$/m);
 const hadithGuard = readFileSync(".github/workflows/hadith-text-guard.yml", "utf8");
 assert.match(hadithGuard, /^    environment: production$/m);
 
+
+for (const [workflow, job] of [
+  [".github/workflows/screen-clip-library-text.yml", "screen"],
+  [".github/workflows/refresh-published-links.yml", "refresh"],
+  [".github/workflows/repair-quran-credit.yml", "repair"],
+  [".github/workflows/rewrite-published-descriptions.yml", "rewrite"],
+]) {
+  const source = readFileSync(workflow, "utf8");
+  const lines = source.split("\n");
+  const start = lines.findIndex((line) => line === "  " + job + ":");
+  const end = lines.findIndex((line, index) => index > start && /^  [A-Za-z0-9_-]+:\s*$/.test(line));
+  const jobBlock = lines.slice(start, end < 0 ? lines.length : end).join("\n");
+  assert.match(jobBlock, /^    if: github\.ref == ['"]refs\/heads\/main['"]$/m, workflow + ": secrets must not be exposed to an unreviewed dry-run ref");
+}
+
 console.log("manual production controls: " + cases.length + " production workflow gates; Android release paths gated; promo manifest changes use PRs; arbitrary SQL input removed; asset secret scan wired");
