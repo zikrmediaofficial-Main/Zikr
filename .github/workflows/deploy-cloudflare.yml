@@ -97,7 +97,16 @@ jobs:
     steps:
       # The gate below runs a repository script, so this job needs the repository. It did not before
       # the script existed: everything here used to be `gh` and `git ls-remote`, which need no tree.
+      # Pinned to the sha this run was dispatched for, never to the ref that named the dispatch. A
+      # deploy-candidate tag exists to name the dispatch and to satisfy the proof in the freshness
+      # job; the dispatcher deletes it once the run has checked out, and on 2026-12-23 run
+      # 51283429211's build job started 29 seconds after that delete and had no ref left to fetch -
+      # "couldn't find remote ref refs/tags/deploy-candidate-4a41b143" - so the run failed at its
+      # first checkout. Four jobs check out separately, so the run has not checked out until the
+      # last of them has. A checkout that names a ref where it means a sha is the whole defect.
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
       # A post-deploy load check that failed and rolled both Workers back leaves its commit on main,
       # and nothing reverts a commit. This refuses to deploy anything containing that commit until a
       # later commit clears it in docs/release/load-check-clear.json with a reason, so a fix is
@@ -276,7 +285,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
+      # Pinned to the sha this run was dispatched for, never to the ref that named the dispatch. A
+      # deploy-candidate tag exists to name the dispatch and to satisfy the proof in the freshness
+      # job; the dispatcher deletes it once the run has checked out, and on 2026-12-23 run
+      # 51283429211's build job started 29 seconds after that delete and had no ref left to fetch -
+      # "couldn't find remote ref refs/tags/deploy-candidate-4a41b143" - so the run failed at its
+      # first checkout. Four jobs check out separately, so the run has not checked out until the
+      # last of them has. A checkout that names a ref where it means a sha is the whole defect.
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -420,7 +438,16 @@ jobs:
     permissions:
       contents: read
     steps:
+      # Pinned to the sha this run was dispatched for, never to the ref that named the dispatch. A
+      # deploy-candidate tag exists to name the dispatch and to satisfy the proof in the freshness
+      # job; the dispatcher deletes it once the run has checked out, and on 2026-12-23 run
+      # 51283429211's build job started 29 seconds after that delete and had no ref left to fetch -
+      # "couldn't find remote ref refs/tags/deploy-candidate-4a41b143" - so the run failed at its
+      # first checkout. Four jobs check out separately, so the run has not checked out until the
+      # last of them has. A checkout that names a ref where it means a sha is the whole defect.
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -895,8 +922,16 @@ jobs:
         id: runstart
         run: echo "at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
 
+      # Pinned to the sha this run was dispatched for, never to the ref that named the dispatch. A
+      # deploy-candidate tag exists to name the dispatch and to satisfy the proof in the freshness
+      # job; the dispatcher deletes it once the run has checked out, and on 2026-12-23 run
+      # 51283429211's build job started 29 seconds after that delete and had no ref left to fetch -
+      # "couldn't find remote ref refs/tags/deploy-candidate-4a41b143" - so the run failed at its
+      # first checkout. Four jobs check out separately, so the run has not checked out until the
+      # last of them has. A checkout that names a ref where it means a sha is the whole defect.
       - uses: actions/checkout@v7
         with:
+          ref: ${{ github.sha }}
           # The contrast net below needs the previous commit to know which pages this
           # deploy touched.
           fetch-depth: 2
