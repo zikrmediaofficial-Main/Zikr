@@ -323,4 +323,10 @@ for (const [workflow, job] of [
   assert.match(jobBlock, /^    environment: production$/m);
 }
 
+
+const wanExtended = readFileSync(".github/workflows/hf-wan-extended-smoke.yml", "utf8");
+assert.doesNotMatch(wanExtended, /^  push:/m, "HF free GPU smoke must not be triggered by an ordinary push");
+assert.match(wanExtended, /^    if: github\.ref == ['"]refs\/heads\/main['"] && inputs\.confirm_zero_gpu_usage == true$/m);
+assert.match(wanExtended, /^    environment: production$/m);
+
 console.log("manual production controls: " + cases.length + " production workflow gates; Android release paths gated; promo manifest changes use PRs; arbitrary SQL input removed; asset secret scan wired");
