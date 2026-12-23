@@ -17,6 +17,7 @@ import { releaseClaimedRowAfterThrow } from "@/features/videos/services/video-cl
 import { shouldTargetFacebookVideo } from "../../src/features/social/services/facebook-video-policy";
 import { createStageTimer } from "../../src/features/videos/services/stage-timings";
 import { resolveWorkerDailyTarget } from "../../src/features/videos/config/daily-target";
+import { describeSlotCovered, isSlotDayConflict, type SlotCoveringRow } from "../../src/features/videos/services/slot-request-guard";
 import { isRecitationAudioUrl } from "../../src/features/videos/services/recitation-approval";
 import { ttsRecitationDeclaration } from "../../src/features/videos/services/recitation-declaration";
 import { createHash } from "node:crypto";
@@ -760,6 +761,58 @@ async function publishSlotStampFor(minuteOfDay: number | null): Promise<{ publis
   if (minuteOfDay === null || !Number.isInteger(minuteOfDay)) return {};
   const id = await resolvePublishSlotIdForMinute(minuteOfDay);
   return id ? { publish_slot_id: id } : {};
+}
+
+/**
+ * The slot a scheduler dispatch named, and the minute it publishes at.
+ *
+ * A dispatch used to be a label and nothing more: PUBLISH_SLOT_ID was stamped on every row the run
+ * made, while the publish minute still came from the programme's own four minutes. A dispatch for a
+ * 14:00 slot therefore seeded films at 08:00, 06:30 and 20:00, stamped all of them as that slot, and
+ * then the scheduler's reconcile check saw rows for the slot and treated it as covered - a wrong film
+ * at a wrong time, hidden behind a guard that said the slot was done.
+ *
+ * So the dispatch now decides the minute, and the batch is one film for that minute (see `budget`).
+ * A slot id that does not resolve to a row is not a reason to fail the run: it falls back to the
+ * programme's minute and says so, which is the behaviour before this existed.
+ */
+async function loadDispatchedSlot(): Promise<{ id: string; minuteOfDay: number } | null> {
+  if (!PUBLISH_SLOT_UUID.test(PUBLISH_SLOT_ID)) return null;
+  try {
+    const rows = await supabaseServerAdminRequest<Array<{ minute_of_day: number | null }>>(
+      `/rest/v1/video_publish_slots?id=eq.${encodeURIComponent(PUBLISH_SLOT_ID)}&select=minute_of_day&limit=1`,
+    );
+    const minute = rows?.[0]?.minute_of_day;
+    if (typeof minute !== "number" || !Number.isInteger(minute) || minute < 0 || minute > 1439) {
+      console.warn(
+        `[video-worker] PUBLISH_SLOT_ID ${PUBLISH_SLOT_ID} did not resolve to a publish minute; the run keeps the programme's minute.`,
+      );
+      return null;
+    }
+    return { id: PUBLISH_SLOT_ID, minuteOfDay: minute };
+  } catch (error) {
+    console.warn(
+      "[video-worker] Could not read the dispatched publish slot; the run keeps the programme's minute:",
+      error instanceof Error ? error.message : error,
+    );
+    return null;
+  }
+}
+
+/** The rows already carrying one slot stamp, for the line that says which one covers it. */
+async function requestsCoveringSlot(slotId: string): Promise<SlotCoveringRow[]> {
+  try {
+    const rows = await supabaseServerAdminRequest<SlotCoveringRow[]>(
+      `/rest/v1/video_generation_requests?publish_slot_id=eq.${encodeURIComponent(slotId)}&select=id,status,created_at&order=created_at.desc&limit=5`,
+    );
+    return rows ?? [];
+  } catch (error) {
+    console.warn(
+      "[video-worker] Could not read the rows already carrying this slot:",
+      error instanceof Error ? error.message : error,
+    );
+    return [];
+  }
 }
 
 function videoRetryDelayMinutes(attempt: number, requestId: string) {
@@ -3129,6 +3182,11 @@ export async function seedAutomatedVideoRequests(
   const seriesProgramEnabled = process.env.DAILY_VIDEO_PROGRAM === "quran-adhkar-series";
   if (process.env.AUTO_VIDEO_ENABLED?.toLowerCase() === "false") return 0;
   if (await isVideoGenerationPaused()) return 0;
+  // A dispatch names one slot. That makes this run a film for that slot's minute, not a batch for the
+  // programme's minutes, and it is what stops a dispatch from seeding films at times the slot does
+  // not own. Null when this is the worker's own run, which keeps the programme exactly as it was.
+  // Read after the pause check, so a paused run costs no query.
+  const dispatchedSlot = await loadDispatchedSlot();
   const now = new Date();
   const quotaTimeZone = process.env.PROMO_VIDEO_TIMEZONE?.trim() || DEFAULT_PUBLISH_TIME_ZONE;
   const quotaWindow = resolveZonedDailyVideoQuotaWindow(now, quotaTimeZone);
@@ -3213,6 +3271,11 @@ export async function seedAutomatedVideoRequests(
   const allowed = allTypes
     ? Math.max(0, Math.min(ALL_TYPE_VIDEO_MODES.length, remainingRunBatch, remainingDailyQuota, seedBudget, expressiblePublishSlots))
     : Math.min(3, remainingRunBatch, remainingDailyQuota, urgent ? remainingDailyQuota : pacedAllowance);
+  // A dispatch names one slot, so it buys one film: the batch is capped rather than paced. Kept as its
+  // own term instead of folded into the expression above, so the all-types rule still reads as one
+  // line and the lock on it (scripts/tests/video-publish-slot-and-prophet-review.test.ts) still means
+  // what it says. A dispatched run must not seed the day's whole batch against one slot.
+  const budget = dispatchedSlot ? Math.min(allowed, 1) : allowed;
   // An empty catalogue here means the Cairo day's quota is already spent, so no
   // template selection was loaded. Seed nothing instead of failing the run: a
   // broken catalogue throws inside loadTemplateSelectionCatalog before this point.
@@ -3232,13 +3295,13 @@ export async function seedAutomatedVideoRequests(
   // it was - four films at the programme's four minutes.
   const studioDay = await loadStudioDayPlan(now);
   const runDayModes = allTypes && studioDay.dayTypes
-    ? dayModes({ modes: ALL_TYPE_VIDEO_MODES, slotsInDay: allowed, dayTypes: studioDay.dayTypes })
+    ? dayModes({ modes: ALL_TYPE_VIDEO_MODES, slotsInDay: budget, dayTypes: studioDay.dayTypes })
     : null;
   const typedTimesTaken = new Map<string, number>();
   // Films each type has already been asked for today, counted from the quota read rather than a second query.
   const perTypeToday = countRequestsByType(dailyRows ?? []);
 
-  for (let i = 0; i < allowed; i += 1) {
+  for (let i = 0; i < budget; i += 1) {
     let branchKey = "";
     try {
     if (await isVideoGenerationPaused()) break;
@@ -3262,13 +3325,17 @@ export async function seedAutomatedVideoRequests(
     // this position, which is today's behaviour to the minute. A type whose times do not reach this film -
     // the wrong weekday, or more films than times - keeps the programme minute as well, and says so. A type
     // that goes dark because someone typed a time is worse than one that runs at the old time for a day.
-    const slotTime = resolveProgrammeSlotTime({
-      index: publishSlot,
-      mode,
-      programmeMinutes,
-      typedMinutesByType: studioDay.typedMinutes,
-      takenByType: typedTimesTaken,
-    });
+    const slotTime = dispatchedSlot
+      // A dispatched run publishes at the slot it was dispatched for. The programme's minute is not a
+      // substitute here: it is what produced films at 08:00 labelled as a 14:00 slot.
+      ? { minuteOfDay: dispatchedSlot.minuteOfDay, typeSlug: null as string | null, fellBack: false }
+      : resolveProgrammeSlotTime({
+          index: publishSlot,
+          mode,
+          programmeMinutes,
+          typedMinutesByType: studioDay.typedMinutes,
+          takenByType: typedTimesTaken,
+        });
     if (slotTime.typeSlug) typedTimesTaken.set(slotTime.typeSlug, (typedTimesTaken.get(slotTime.typeSlug) ?? 0) + 1);
     if (slotTime.fellBack) {
       console.log(
@@ -4195,10 +4262,29 @@ export async function seedAutomatedVideoRequests(
       });
       created += 1;
     } catch (error) {
-      if (!isContentHashConflict(error)) throw error;
-      console.warn(
-        `[template-video] Skipping duplicate content hash for ${key} (${contentHash.slice(0, 12)}); an equivalent video request already exists.`,
-      );
+      if (isSlotDayConflict(error)) {
+        // The database refused a second row for one slot and Cairo day, which is the rule working.
+        // Failing the run here would leave the slot silent with nothing on the card to explain it, so
+        // say which row already covers the slot, record the skip so the run's accounting still adds
+        // up, and let the batch continue.
+        const slotId = slotStamp.publish_slot_id ?? "";
+        const covering = slotId ? await requestsCoveringSlot(slotId) : [];
+        const covered = describeSlotCovered({ slotId, day: cairoDateKeyFor(now), covering });
+        console.log(`[video-worker] ${key || `slot-${i}`}: ${covered}.`);
+        await recordSkip({
+          branch: String(payload.category ?? branchKey.split(/[-:]/)[0] ?? "slot"),
+          automationKey: key || `slot-${i}`,
+          reasonAr: `الفتحة ${slotId || "—"} لها طلب بالفعل في يوم القاهرة هذا؛ لم يُنشأ طلب ثانٍ ولم تفشل الجولة.`,
+          refusedIds: [],
+          publishSlotId: slotId || null,
+        });
+      } else if (isContentHashConflict(error)) {
+        console.warn(
+          `[template-video] Skipping duplicate content hash for ${key} (${contentHash.slice(0, 12)}); an equivalent video request already exists.`,
+        );
+      } else {
+        throw error;
+      }
     }
     } catch (error) {
       // A decision is recorded and the batch moves on; a fault stops it. Recording four skips
@@ -4229,7 +4315,7 @@ export async function seedAutomatedVideoRequests(
   }
   console.log(
     `[video-worker] Seeding decision: cairoDay=${day} target=${dailyTarget} alreadyToday=${dailyQuota.reservedCount} ` +
-      `allowed=${allowed} duplicateSlots=${duplicateSlots} refusedAsBrief=${refusedAsBrief} created=${created}.`,
+      `allowed=${allowed} budget=${budget} duplicateSlots=${duplicateSlots} refusedAsBrief=${refusedAsBrief} created=${created}.`,
   );
   // A run that creates nothing must not read as healthy. When a slot is still ahead today and no row
   // is prepared for it, that is the fact that let 18:00 and 20:00 go by on 2026-12-17 with every run
@@ -4277,7 +4363,7 @@ export async function seedAutomatedVideoRequests(
   // produced plus what it explained. A slot that ends any other way is a hole in the accounting, and
   // a hole is how a short batch went unnoticed while looking like a decision.
   const accountingGap = describeSeedingAccountingGap({
-    attempted: allowed,
+    attempted: budget,
     requests: created - createdAtLoopStart,
     skips: skippedSlots(),
   });
