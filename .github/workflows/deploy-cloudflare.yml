@@ -149,6 +149,27 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
+          # One rule for "which ref may deploy", shared by this step and the gate proof below, so a
+          # tag cannot be a deploy ref in one place and a branch dispatch in another. deploy-ref-rule
+          is_deploy_ref() { case "$1" in refs/heads/main|refs/tags/deploy-candidate-*) return 0 ;; *) return 1 ;; esac; }  # deploy-ref-rule
+          if [ "${GITHUB_REF}" != "refs/heads/main" ]; then
+            # A deploy-candidate tag names the sha it builds, so it is never "behind main": main is
+            # allowed to have moved, and that is the whole reason the tag exists. What is checked
+            # instead is that the tag still points at the commit this run checked out, so a tag
+            # moved or deleted between dispatch and start cannot deploy a different tree.
+            tagged=$(git ls-remote "https://github.com/${GITHUB_REPOSITORY}.git" "${GITHUB_REF}" | cut -f1)
+            if [ -z "$tagged" ]; then
+              echo "::warning::${GITHUB_REF} could not be read back, so this run cannot prove it is the tag's commit. Proceeding: a guard that stops the site shipping on a network error is worse than the risk."
+            elif [ "$tagged" != "$GITHUB_SHA" ]; then
+              echo "::error::${GITHUB_REF} points at ${tagged:0:8} but this run checked out ${GITHUB_SHA:0:8}. Nothing is deployed from a tag that does not name this commit."
+              echo "stale=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            else
+              echo "This run is on ${GITHUB_REF}, which names $GITHUB_SHA."
+            fi
+            echo "stale=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           tip=$(git ls-remote "https://github.com/${GITHUB_REPOSITORY}.git" refs/heads/main | cut -f1)
           if [ -z "$tip" ]; then
             # Cannot see the tip, so cannot prove this run is current. Deploy rather than skip: a
@@ -205,9 +226,11 @@ jobs:
           set -uo pipefail
           green=false
           reason=""
-          if [ "${GITHUB_REF}" != "refs/heads/main" ]; then
+          is_deploy_ref() { case "$1" in refs/heads/main|refs/tags/deploy-candidate-*) return 0 ;; *) return 1 ;; esac; }  # deploy-ref-rule
+          if ! is_deploy_ref "${GITHUB_REF}"; then
             # A branch dispatch is not a deploy path, and its check runs are not evidence for main.
-            reason="this run is on ${GITHUB_REF}, not main"
+            # A deploy-candidate tag is: it is created on a sha whose gate already concluded.
+            reason="this run is on ${GITHUB_REF}, not main and not a deploy-candidate tag"
           elif [ "${{ steps.tip.outputs.stale }}" = "true" ] || [ "${{ steps.known_bad.outputs.blocked }}" = "true" ]; then
             reason="this run is not going to deploy"
           elif ! check_runs=$(timeout 30 gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/check-runs?per_page=100&filter=all" 2>/tmp/quality-gate-check-runs.err); then
@@ -3270,10 +3293,12 @@ jobs:
   conclusion:
     name: The run's colour is the deploy's colour
     needs: [freshness, gate, deploy]
-    # main only: a manual branch dispatch is a proof run that never deploys on purpose, and
-    # turning those red would teach people that red here means "proof run" rather than
-    # "nothing shipped". The false green this job exists to stop happened on main.
-    if: always() && github.ref == 'refs/heads/main'
+    # main, and a deploy-candidate tag: a manual branch dispatch is a proof run that never deploys
+    # on purpose, and turning those red would teach people that red here means "proof run" rather
+    # than "nothing shipped". A tag deploy does ship, so it needs the same colour and the same
+    # budget a main deploy gets - a deploy whose cost nobody reports is the thing this job exists
+    # to stop. The false green this job exists to stop happened on main.
+    if: always() && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/deploy-candidate-'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -3357,7 +3382,7 @@ jobs:
   budget:
     name: Deploy budget
     needs: [freshness, gate, deploy]
-    if: always() && github.ref == 'refs/heads/main'
+    if: always() && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/deploy-candidate-'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
