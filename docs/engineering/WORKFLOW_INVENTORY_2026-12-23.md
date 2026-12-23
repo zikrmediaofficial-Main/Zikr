@@ -108,136 +108,138 @@ The file `docs/PAUSED_SCHEDULED_WORKFLOWS_2026-12-18.md` says every repository w
 
 The source of `postdeploy-load-check.yml` says it runs after successful `deploy-cloudflare` events, pins the deployed public/admin Worker versions, performs a route burst check, and may roll both Workers back only after a qualifying pinned site failure. `deploy-cloudflare.yml` also still contains an in-job post-deploy load check and rollback path. Re-enabling the standalone workflow without understanding why it was disabled risks duplicated probes or overlapping rollback decisions. It remains disabled pending a documented owner decision and non-production proof. See [issue #2005](https://github.com/zikrmediaofficial-Main/Zikr/issues/2005).
 
-## Complete file and state census
+## Complete per-file trigger, environment, and job inventory
 
-All 124 files below were returned by the GitHub `.github/workflows/` directory listing and queried individually for provider workflow state. Every entry is `active` except `postdeploy-load-check.yml`, which is `disabled_manually`.
+All 124 workflow YAML files were fetched individually from `main` and their top-level event triggers, UTC cron declarations, presence of a `production` environment, and top-level job names were recorded. GitHub's individual workflow API returned 123 `active` and one `disabled_manually`. The `production environment` column means at least one job declares `environment: production`; it does not prove that every event executes that job or that the environment secrets are present.
 
-```text
-android-native-login-test.yml
-android-release-signing-preflight.yml
-annotation-proof-throwaway.yml
-app-version-agreement.yml
-apply-corpus-narrative-migrations.yml
-apply-hadith-index-migrations.yml
-apply-library-search-migration.yml
-apply-supabase-migration.yml
-apply-tiktok-provider-migration.yml
-apply-videos-public-read-policy.yml
-audit-video-media.yml
-auto-publish-android-release.yml
-backfill-film-hash.yml
-backfill-legacy-video-qa.yml
-branch-push-lint.yml
-build-android-release.yml
-build-without-database.yml
-cf-analytics.yml
-ci-mirror.yml
-circleci-config-validation.yml
-cloudinary-private-upload-smoke.yml
-contrast-nightly.yml
-cron-worker-liveness.yml
-d1-snapshot-throwaway.yml
-db-explain-companion-search.yml
-db-hadiths-index-choice.yml
-db-query.yml
-db-reindex-hadiths-search.yml
-db-vacuum-hadiths.yml
-dead-database-route-walk.yml
-delete-cloudinary-assets.yml
-delete-cloudinary-orphans.yml
-deploy-cloudflare.yml
-deploy-netlify.yml
-deploy-serving-version.yml
-deployed-contrast-schedule.yml
-dispatch-android-release-recovery.yml
-english-content-sync.yml
-enqueue-approved-video.yml
-error-rate-nightly.yml
-expand-held-articles.yml
-film-attribution-report.yml
-free-tier-budget-daily.yml
-generate-ai-video.yml
-generate-written-content.yml
-gpg-signing-test.yml
-hadith-text-guard.yml
-hady-seed-dry-run.yml
-heartbeat-watchdog.yml
-hf-video-provider-smoke.yml
-hf-wan-extended-smoke.yml
-kids-content-empty-unpublish.yml
-kids-level-catalog.yml
-link-related-content.yml
-list-media-store.yml
-live-chrome-nightly.yml
-migration-coverage-full-sweep.yml
-offline-pack-watch.yml
-ops-purge-paths.yml
-pages-preview.yml
-plan-cloudinary-cleanup.yml
-postdeploy-load-check.yml [disabled_manually]
-prerender-guard-broken-build.yml
-preview-contrast.yml
-preview-worker-without-database.yml
-production-build.yml
-promo-library-upload.yml
-promo-render.yml
-provision-panel-reader.yml
-provision-smoke-account.yml
-publish-android-release-assets.yml
-publish-site-content.yml
-publish-social.yml
-publish-stall-guard.yml
-published-master-ratchet.yml
-quality-gate.yml
-quran-tafsir-en-sync.yml
-ramadan-streams-nightly.yml
-rebuild-osm-chunk.yml
-recitation-timings-nightly.yml
-reconcile-cloudinary-catalog.yml
-reconcile-supabase-migration-history.yml
-refresh-article-catalogue.yml
-refresh-offline-content.yml
-refresh-published-links.yml
-release-finalization.yml
-repair-channel-links.yml
-repair-quran-credit.yml
-repair-recitation-declarations.yml
-repo-health.yml
-resource-usage-daily.yml
-resource-usage-hourly.yml
-rewrite-published-descriptions.yml
-scheduler-watchdog.yml
-screen-clip-library-text.yml
-served-commit-check.yml
-served-commit-dispatch.yml
-set-youtube-thumbnails.yml
-sign-android-release-tag.yml
-site-audio-orphan-retention.yml
-site-health.yml
-staging-two-accounts.yml
-startup-lab.yml
-static-freshness-nightly.yml
-storage-retention.yml
-studio-seed-series.yml
-supabase-org-usage.yml
-supabase-production-health.yml
-supabase-restore-seed-data.yml
-sync-social-insights.yml
-unpublish-empty-videos-throwaway.yml
-upload-episode-film.yml
-upload-library-clip.yml
-verify-deployed-commit.yml
-verify-public-routes-dead-database.yml
-verse-reflections.yml
-video-master-retention.yml
-video-publish-scheduler.yml
-videos-refusal-probe-throwaway.yml
-workers-quota-alert.yml
-youtube-availability.yml
-youtube-readiness.yml
-youtube-video-privacy.yml
-zikr-weekly-read.yml
-```
+This is a static source inventory. Job-level `if` conditions, path filters, permissions, secrets, concurrency, external dispatch callers, and the last meaningful execution must be read before a workflow is classified as safe to disable or change. A native cron listed here is not necessarily the primary scheduler when a separate dispatcher provides a fallback.
+
+| Workflow | API state | Event triggers | UTC cron | Production environment | Jobs |
+|---|---|---|---|---|---|
+| `android-native-login-test.yml` | `active` | pull_request,push,workflow_dispatch | — | — | build-debug-apk |
+| `android-release-signing-preflight.yml` | `active` | push,workflow_dispatch | — | — | preflight |
+| `annotation-proof-throwaway.yml` | `active` | workflow_dispatch | — | — | throw |
+| `app-version-agreement.yml` | `active` | schedule,workflow_dispatch | 20 6 * * * | — | agreement |
+| `apply-corpus-narrative-migrations.yml` | `active` | workflow_dispatch | — | — | apply |
+| `apply-hadith-index-migrations.yml` | `active` | workflow_dispatch | — | production | apply |
+| `apply-library-search-migration.yml` | `active` | workflow_dispatch | — | production | apply |
+| `apply-supabase-migration.yml` | `active` | workflow_dispatch | — | production | apply |
+| `apply-tiktok-provider-migration.yml` | `active` | workflow_dispatch | — | production | apply |
+| `apply-videos-public-read-policy.yml` | `active` | workflow_dispatch | — | production | apply |
+| `audit-video-media.yml` | `active` | schedule,workflow_dispatch | 41 4 * * * | production | audit |
+| `auto-publish-android-release.yml` | `active` | schedule,workflow_dispatch | */30 * * * * | — | auto-publish |
+| `backfill-film-hash.yml` | `active` | workflow_dispatch,push | — | — | backfill |
+| `backfill-legacy-video-qa.yml` | `active` | push,workflow_dispatch | — | production | backfill |
+| `branch-push-lint.yml` | `active` | push,workflow_dispatch | — | — | verify-push |
+| `build-android-release.yml` | `active` | workflow_dispatch | — | — | build |
+| `build-without-database.yml` | `active` | workflow_dispatch | — | — | build |
+| `cf-analytics.yml` | `active` | workflow_dispatch | — | — | query |
+| `ci-mirror.yml` | `active` | push,pull_request,workflow_dispatch | — | — | config-guard,source-verify,application-build-docs,android-release-draft |
+| `circleci-config-validation.yml` | `active` | pull_request,workflow_dispatch | — | — | validate |
+| `cloudinary-private-upload-smoke.yml` | `active` | push | — | production | cloudinary-private-upload |
+| `contrast-nightly.yml` | `active` | workflow_dispatch | — | — | baseline |
+| `cron-worker-liveness.yml` | `active` | schedule,workflow_dispatch | 9,39 * * * * | — | liveness |
+| `d1-snapshot-throwaway.yml` | `active` | workflow_dispatch | — | — | snapshot |
+| `db-explain-companion-search.yml` | `active` | workflow_dispatch | — | — | explain |
+| `db-hadiths-index-choice.yml` | `active` | workflow_dispatch | — | — | choose |
+| `db-query.yml` | `active` | workflow_dispatch | — | — | query |
+| `db-reindex-hadiths-search.yml` | `active` | workflow_dispatch | — | — | reindex |
+| `db-vacuum-hadiths.yml` | `active` | workflow_dispatch | — | — | vacuum |
+| `dead-database-route-walk.yml` | `active` | workflow_dispatch | — | — | walk |
+| `delete-cloudinary-assets.yml` | `active` | workflow_dispatch | — | production | delete |
+| `delete-cloudinary-orphans.yml` | `active` | workflow_dispatch | — | production | delete |
+| `deploy-cloudflare.yml` | `active` | workflow_dispatch,workflow_call | — | — | freshness,gate,build,deploy,conclusion,budget |
+| `deploy-netlify.yml` | `active` | workflow_dispatch | — | — | deploy |
+| `deploy-serving-version.yml` | `active` | workflow_dispatch | — | — | serving |
+| `deployed-contrast-schedule.yml` | `active` | schedule,workflow_dispatch | 17 */6 * * *;43 2 * * * | — | sweep,baseline |
+| `dispatch-android-release-recovery.yml` | `active` | push,workflow_dispatch | — | — | dispatch |
+| `english-content-sync.yml` | `active` | workflow_run,schedule,workflow_dispatch | 15 7 * * * | production | sync |
+| `enqueue-approved-video.yml` | `active` | workflow_dispatch | — | production | enqueue |
+| `error-rate-nightly.yml` | `active` | schedule,workflow_dispatch | 43 3 * * * | — | guard |
+| `expand-held-articles.yml` | `active` | schedule,workflow_dispatch | 23 6 * * * | production | expand |
+| `film-attribution-report.yml` | `active` | schedule,workflow_dispatch | 23 4 * * 1 | production | report |
+| `free-tier-budget-daily.yml` | `active` | schedule,workflow_dispatch | 17 4 * * 1 | — | budget,beat |
+| `generate-ai-video.yml` | `active` | schedule,workflow_dispatch | 17 3 * * * | production | alert-selftest,generate,caption-render-check |
+| `generate-written-content.yml` | `active` | schedule,workflow_dispatch | 15 7,13,19 * * * | production | generate |
+| `gpg-signing-test.yml` | `active` | workflow_dispatch | — | — | test-signing |
+| `hadith-text-guard.yml` | `active` | schedule,workflow_dispatch | 23 3 * * 2 | — | hadith-text |
+| `hady-seed-dry-run.yml` | `active` | workflow_dispatch | — | — | dry-run |
+| `heartbeat-watchdog.yml` | `active` | schedule,workflow_dispatch | 23 5 * * * | — | watchdog,beat |
+| `hf-video-provider-smoke.yml` | `active` | workflow_dispatch | — | production | provider-smoke |
+| `hf-wan-extended-smoke.yml` | `active` | push,workflow_dispatch | — | — | wan-extended-smoke |
+| `kids-content-empty-unpublish.yml` | `active` | workflow_dispatch | — | production | unpublish |
+| `kids-level-catalog.yml` | `active` | pull_request,push,workflow_dispatch | — | — | check |
+| `link-related-content.yml` | `active` | schedule,workflow_dispatch | 41 */6 * * * | production | link |
+| `list-media-store.yml` | `active` | workflow_dispatch | — | production | list |
+| `live-chrome-nightly.yml` | `active` | schedule,workflow_dispatch | 37 3 * * * | — | guard |
+| `migration-coverage-full-sweep.yml` | `active` | schedule,workflow_dispatch | 0 3 * * * | — | sweep |
+| `offline-pack-watch.yml` | `active` | schedule,workflow_dispatch | 23 4 * * * | — | pack-watch |
+| `ops-purge-paths.yml` | `active` | workflow_dispatch | — | — | purge |
+| `pages-preview.yml` | `active` | workflow_dispatch | — | production | preview |
+| `plan-cloudinary-cleanup.yml` | `active` | workflow_dispatch | — | production | plan |
+| `postdeploy-load-check.yml` | `disabled_manually` | workflow_run,workflow_dispatch | — | — | load-check,rollback |
+| `prerender-guard-broken-build.yml` | `active` | schedule,workflow_dispatch,push | 17 4 * * 1 | — | broken |
+| `preview-contrast.yml` | `active` | pull_request,workflow_dispatch | — | — | scope,instrument,contrast |
+| `preview-worker-without-database.yml` | `active` | workflow_dispatch | — | — | preview |
+| `production-build.yml` | `active` | workflow_dispatch | — | — | build |
+| `promo-library-upload.yml` | `active` | workflow_dispatch | — | — | upload |
+| `promo-render.yml` | `active` | workflow_dispatch | — | — | render |
+| `provision-panel-reader.yml` | `active` | workflow_dispatch | — | — | provision |
+| `provision-smoke-account.yml` | `active` | workflow_dispatch | — | — | provision |
+| `publish-android-release-assets.yml` | `active` | push,workflow_dispatch | — | — | publish |
+| `publish-site-content.yml` | `active` | workflow_dispatch | — | production | publish |
+| `publish-social.yml` | `active` | workflow_run,workflow_dispatch | — | production | admit-trigger,publish |
+| `publish-stall-guard.yml` | `active` | workflow_dispatch | — | production | recent,guard |
+| `published-master-ratchet.yml` | `active` | schedule,workflow_dispatch | 23 5 * * * | production | ratchet |
+| `quality-gate.yml` | `active` | pull_request,push,workflow_dispatch | — | — | verify,live-database,static-pages |
+| `quran-tafsir-en-sync.yml` | `active` | schedule,workflow_dispatch | 40 4 * * * | production | sync |
+| `ramadan-streams-nightly.yml` | `active` | schedule,workflow_dispatch | 23 3 * * * | — | streams |
+| `rebuild-osm-chunk.yml` | `active` | workflow_dispatch | — | — | rebuild |
+| `recitation-timings-nightly.yml` | `active` | workflow_dispatch | — | — | verify |
+| `reconcile-cloudinary-catalog.yml` | `active` | workflow_dispatch | — | production | reconcile |
+| `reconcile-supabase-migration-history.yml` | `active` | workflow_dispatch | — | — | reconcile |
+| `refresh-article-catalogue.yml` | `active` | schedule,workflow_dispatch | 10 4 * * * | — | refresh |
+| `refresh-offline-content.yml` | `active` | workflow_dispatch | — | production | refresh |
+| `refresh-published-links.yml` | `active` | workflow_dispatch | — | production | refresh |
+| `release-finalization.yml` | `active` | workflow_dispatch | — | — | release,deploy,verify |
+| `repair-channel-links.yml` | `active` | workflow_dispatch | — | production | repair |
+| `repair-quran-credit.yml` | `active` | workflow_dispatch | — | production | repair |
+| `repair-recitation-declarations.yml` | `active` | workflow_dispatch | — | production | repair |
+| `repo-health.yml` | `active` | schedule,workflow_dispatch | 23 */6 * * * | — | health |
+| `resource-usage-daily.yml` | `active` | schedule,workflow_dispatch | 10 3 * * * | — | measure |
+| `resource-usage-hourly.yml` | `active` | workflow_dispatch | — | — | measure |
+| `rewrite-published-descriptions.yml` | `active` | workflow_dispatch | — | production | rewrite |
+| `scheduler-watchdog.yml` | `active` | schedule,workflow_dispatch | 7,22,37,52 * * * * | — | watchdog |
+| `screen-clip-library-text.yml` | `active` | schedule,workflow_dispatch | 20 */6 * * * | — | screen |
+| `served-commit-check.yml` | `active` | schedule,workflow_dispatch | 27,57 * * * * | — | check |
+| `served-commit-dispatch.yml` | `active` | schedule,workflow_dispatch | 17,47 * * * * | — | decide |
+| `set-youtube-thumbnails.yml` | `active` | workflow_dispatch | — | production | covers |
+| `sign-android-release-tag.yml` | `active` | push,workflow_dispatch | — | — | sign |
+| `site-audio-orphan-retention.yml` | `active` | workflow_dispatch | — | production | cleanup |
+| `site-health.yml` | `active` | schedule,workflow_dispatch | 23 * * * * | — | health |
+| `staging-two-accounts.yml` | `active` | workflow_dispatch | — | — | run |
+| `startup-lab.yml` | `active` | push,workflow_dispatch | — | — | lab |
+| `static-freshness-nightly.yml` | `active` | schedule,workflow_dispatch | 23 4 * * * | — | freshness |
+| `storage-retention.yml` | `active` | schedule,workflow_dispatch | 17 2 * * * | production | cleanup |
+| `studio-seed-series.yml` | `active` | workflow_dispatch | — | — | seed |
+| `supabase-org-usage.yml` | `active` | workflow_dispatch | — | — | read,logs |
+| `supabase-production-health.yml` | `active` | push,schedule,workflow_run,workflow_dispatch | 23 4 * * 1;37 3 * * *;52 4 * * 1 | — | health,beat,content |
+| `supabase-restore-seed-data.yml` | `active` | workflow_dispatch | — | production | restore-tafsir |
+| `sync-social-insights.yml` | `active` | push,schedule,workflow_dispatch | 13 */6 * * * | production | sync |
+| `unpublish-empty-videos-throwaway.yml` | `active` | workflow_dispatch | — | — | unpublish |
+| `upload-episode-film.yml` | `active` | workflow_dispatch | — | — | upload |
+| `upload-library-clip.yml` | `active` | workflow_dispatch | — | production | upload |
+| `verify-deployed-commit.yml` | `active` | workflow_dispatch | — | — | verify |
+| `verify-public-routes-dead-database.yml` | `active` | workflow_dispatch,schedule | 0 5 * * * | — | walk |
+| `verse-reflections.yml` | `active` | workflow_dispatch | — | production | reflect |
+| `video-master-retention.yml` | `active` | schedule,workflow_dispatch | 43 2 * * * | production | retention |
+| `video-publish-scheduler.yml` | `active` | schedule,workflow_dispatch | 7 * * * * | — | schedule |
+| `videos-refusal-probe-throwaway.yml` | `active` | workflow_dispatch | — | — | probe |
+| `workers-quota-alert.yml` | `active` | schedule,workflow_dispatch | 17 */3 * * * | — | quota |
+| `youtube-availability.yml` | `active` | schedule,workflow_dispatch | 23 6 * * * | — | check |
+| `youtube-readiness.yml` | `active` | workflow_dispatch,schedule | 23 5 * * * | production | readiness |
+| `youtube-video-privacy.yml` | `active` | workflow_dispatch | — | production | privacy,readiness |
+| `zikr-weekly-read.yml` | `active` | schedule,workflow_dispatch | 0 8 * * 0 | — | read |
 
 ## Remaining Phase 0 work
 
