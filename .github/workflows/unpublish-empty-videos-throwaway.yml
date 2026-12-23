@@ -14,12 +14,19 @@ on:
         description: "Write the change. Leave false for a dry run."
         type: boolean
         default: false
+      confirmation:
+        description: "When apply=true, type UNPUBLISH_EMPTY_VIDEOS to authorize changing published rows."
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
 
 jobs:
   unpublish:
+    if: github.ref == 'refs/heads/main' && (inputs.apply != true || inputs.confirmation == 'UNPUBLISH_EMPTY_VIDEOS')
+    environment: production
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
