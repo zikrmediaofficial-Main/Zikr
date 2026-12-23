@@ -245,7 +245,7 @@ assert.match(emptyVideoUnpublish, /github\.ref == ['"]refs\/heads\/main['"] && \
 assert.match(emptyVideoUnpublish, /^    environment: production$/m);
 
 const videoScheduler = readFileSync(".github/workflows/video-publish-scheduler.yml", "utf8");
-assert.match(videoScheduler, /^  schedule:\n    if: github\.ref == ['"]refs\/heads\/main['"]$/m);
+assert.match(videoScheduler, /^  schedule:\n    if: .*github\.ref == ['"]refs\/heads\/main['"] && /m);
 assert.match(videoScheduler, /^    environment: production$/m);
 
 
