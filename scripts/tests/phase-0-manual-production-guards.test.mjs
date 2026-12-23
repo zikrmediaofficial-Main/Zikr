@@ -11,6 +11,7 @@ const cases = [
   { workflow: ".github/workflows/ops-purge-paths.yml", job: "purge", confirmation: "PURGE_PRODUCTION_CACHE_PATHS" },
   { workflow: ".github/workflows/pages-preview.yml", job: "preview", confirmation: "PUBLISH_STATIC_PREVIEW" },
   { workflow: ".github/workflows/cloudinary-private-upload-smoke.yml", job: "cloudinary-private-upload", confirmation: "UPLOAD_AUTHENTICATED_CLOUDINARY_SMOKE" },
+  { workflow: ".github/workflows/promo-library-upload.yml", job: "upload", confirmation: "UPLOAD_PROMO_LIBRARY" },
 ];
 
 for (const item of cases) {
@@ -67,4 +68,17 @@ assert.match(androidBuild, /^    environment: production$/m);
 assert.match(androidBuild, /publish_confirmation/);
 assert.match(androidBuild, /PUBLISH_ANDROID_RELEASE_ASSETS/);
 
-console.log("manual production controls: " + cases.length + " manual production workflows guarded; Android release paths gated; arbitrary SQL input removed; asset secret scan wired");
+
+for (const workflow of [".github/workflows/cf-analytics.yml", ".github/workflows/deploy-serving-version.yml"]) {
+  const source = readFileSync(workflow, "utf8");
+  assert.match(source, /^    if: github\.ref == ['"]refs\/heads\/main['"]$/m, workflow + ": Cloudflare credentials must not be exposed to non-main code");
+}
+
+const promoWorkflow = readFileSync(".github/workflows/promo-library-upload.yml", "utf8");
+assert.match(promoWorkflow, /pull-requests: write/);
+assert.match(promoWorkflow, /GH_TOKEN: \$\{\{ github\.token \}\}/);
+assert.match(promoWorkflow, /gh pr create --repo/);
+assert.doesNotMatch(promoWorkflow, /git push origin ["']HEAD:\$\{\{ github\.ref_name \}\}/, "promo manifest workflow must never push directly to the dispatch branch or main");
+assert.match(promoWorkflow, /automation\/promo-library-upload-\$\{GITHUB_RUN_ID\}/);
+
+console.log("manual production controls: " + cases.length + " production workflow gates; Android release paths gated; promo manifest changes use PRs; arbitrary SQL input removed; asset secret scan wired");
