@@ -84,7 +84,14 @@ The live database confirms layered uniqueness:
 
 This is evidence of two nearby scheduler evaluations, not duplicate generation or publication. The native schedule appeared later than its nominal minute, while the Worker continued its normal ten-minute tick. Keep the fallback until additional run windows and stopped-Worker behavior have been measured; do not remove it based on this single example. The evidence and remaining work are tracked in [issue #2006](https://github.com/zikrmediaofficial-Main/Zikr/issues/2006).
 
-## Additional production-sensitive workflow guard findings\n\nThree manual workflows warrant separate guard work before further dispatch:\n- `apply-corpus-narrative-migrations.yml` targets the live Supabase project via Management API but has no explicit `github.ref == refs/heads/main` guard and no protected `production` environment. It remains undispatched; see [#2013](https://github.com/zikrmediaofficial-Main/Zikr/issues/2013).\n- `deploy-netlify.yml` can run a `netlify deploy --prod` without an explicit main-only guard or protected production environment. Its role as a disaster-recovery fallback must be verified; see [#2014](https://github.com/zikrmediaofficial-Main/Zikr/issues/2014).\n- `pages-preview.yml` is a manual Pages preview but checks out the dispatch ref and passes `SUPABASE_SERVICE_ROLE_KEY` into the build. It needs a main-only or dedicated scoped-preview guard and an artifact secret scan; see [#2015](https://github.com/zikrmediaofficial-Main/Zikr/issues/2015).\n\nNo migration, Netlify deployment, Pages deployment, or secret/configuration change was made during the review.
+## Additional production-sensitive workflow guard findings
+
+Three manual workflows warrant separate guard work before further dispatch:
+- `apply-corpus-narrative-migrations.yml` targets the live Supabase project via Management API but has no explicit `github.ref == refs/heads/main` guard and no protected `production` environment. It remains undispatched; see [#2013](https://github.com/zikrmediaofficial-Main/Zikr/issues/2013).
+- `deploy-netlify.yml` can run a `netlify deploy --prod` without an explicit main-only guard or protected production environment. Its role as a disaster-recovery fallback must be verified; see [#2014](https://github.com/zikrmediaofficial-Main/Zikr/issues/2014).
+- `pages-preview.yml` is a manual Pages preview but checks out the dispatch ref and passes `SUPABASE_SERVICE_ROLE_KEY` into the build. It needs a main-only or dedicated scoped-preview guard and an artifact secret scan; see [#2015](https://github.com/zikrmediaofficial-Main/Zikr/issues/2015).
+
+No migration, Netlify deployment, Pages deployment, or secret/configuration change was made during the review.
 
 Additional high-risk manual operations identified during workflow review:
 - `db-query.yml` sends caller-supplied SQL to production Management API. Its read-only gate checks only the first token and permits `WITH`/`EXPLAIN`; `allow_write` explicitly bypasses even that. It lacks a main-only guard and protected production environment. See [#2016](https://github.com/zikrmediaofficial-Main/Zikr/issues/2016).
@@ -92,7 +99,9 @@ Additional high-risk manual operations identified during workflow review:
 - `provision-smoke-account.yml` and `provision-panel-reader.yml` use the service-role key to create or role-assign exact configured accounts without a protected production environment or explicit main-ref guard. See [#2017](https://github.com/zikrmediaofficial-Main/Zikr/issues/2017). The smoke-account script only verifies `profiles.role=admin`; it does not grant admin, so the workflow's step title is misleading.
 - `ops-purge-paths.yml` purges the live Worker and Cloudflare edge cache using production secrets without an explicit main-only/protected-environment guard. See [#2018](https://github.com/zikrmediaofficial-Main/Zikr/issues/2018).
 
-No SQL, Auth provisioning, role assignment, or cache purge was executed during the review.\n\n## Publish stall guard classification finding
+No SQL, Auth provisioning, role assignment, or cache purge was executed during the review.
+
+## Publish stall guard classification finding
 
 A production `publish-stall-guard.yml` run (#51413361375) at 2026-12-23 19:01:21Z failed because a queued row appeared overdue. The row itself carried an explicit `youtube-quota-cap` deferral reason stating that two uploads had already been consumed for the quota day and the item was intentionally deferred to the next day. The same report showed:
 - one deferred queued row;
@@ -251,7 +260,9 @@ This is a static source inventory. Job-level `if` conditions, path filters, perm
 
 ## Remaining Phase 0 work
 
-- [ ] Review the full per-file triggers, permissions, environment, concurrency, references, external dispatchers, last meaningful run, and effects. File-state census alone is not sufficient classification.
+- [x] Record all 124 files' event triggers, UTC cron declarations, production-environment presence, and top-level job names in the per-file matrix.
+- [x] Read the provider state for all 124 workflows: 123 active and one manually disabled.
+- [ ] Complete job-level conditions/path filters, permissions, secret access, concurrency, external dispatch references, recent run history, and provider-side effect review for production-sensitive workflows before any state change.
 - [ ] Resolve the intended state/ownership of `postdeploy-load-check.yml` without enabling it until the duplicate-probe/rollback question is proved.
 - [ ] Reconcile Cloudflare Cron dispatch targets with native GitHub schedules and verify idempotency and provider-side effects.
 - [ ] Reconcile canonical host/provider identity in dated docs and Supabase Auth config against live provider settings.
