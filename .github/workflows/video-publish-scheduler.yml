@@ -16,26 +16,34 @@ run-name: "${{ github.event.inputs.dispatch_origin || 'unlabelled' }} - ZIKR Vid
 # src/features/videos/services/publish-lead.ts and publish-slot-schedule.ts, with tests, so the screen
 # and the scheduler cannot disagree about it.
 #
-# Automatic dispatch remains disabled until enabled on purpose. The old job-level gate was
-# `vars.VIDEO_PUBLISH_SCHEDULER_ENABLED == 'true' || inputs.dry_run`; the first step now reports the
-# same gate as a failure instead of leaving the scheduled workflow skipped. The four worker crons are
-# still in place, so enabling live mode before they are retired would generate twice. Retiring them is
-# a separate, deliberate change.
+# LIVE since 2026-12-23. Two things changed, and the order mattered:
 #
-# What turning it on would actually do, measured on 2026-12-14 so nobody has to rediscover it:
-#   - With the variable set and nothing else changed, nothing dispatches. The script runs in SHADOW mode
-#     unless SCHEDULER_MODE=live; this workflow now sets SCHEDULER_MODE=SHADOW explicitly, and the
-#     decision step fails visibly rather than leaving a scheduled run green while nothing is sent.
-#     Shadow is the default on purpose, so the scheduler's coverage can be compared with the crons
-#     for free before it can cost a video.
-#   - In live mode it dispatches only for slots whose generation-start window is open right now (slot
-#     enabled, weekday matches, now between slot minus lead and the slot). It never generates "everything
-#     unscheduled", and it dispatches one run per slot per date, keyed slotId@date, writing a dispatch row
-#     so a later tick cannot repeat it.
-#   - That per-slot key is not a global guard. It stops one slot getting two promo videos; it does not
-#     stop the four crons (03:17, 09:17, 15:17, 21:17 UTC) filling the queue for everything else. Live
-#     mode with the crons in place means more generation work, so the crons must be retired in the same
-#     change that sets SCHEDULER_MODE=live.
+#   1. The slot-day index is applied and verified. `video_generation_requests_slot_day_unique` - a
+#      partial unique index on publish_slot_id plus the Cairo day of created_at - is in the database,
+#      confirmed by a catalog query rather than by an apply's exit code, and every writer turns a
+#      violation of it into a named no-op instead of a dead run
+#      (src/features/videos/services/slot-request-guard.ts).
+#   2. Ownership is decided, not left to absence. The scheduler owns slot dispatch: it holds the lead
+#      arithmetic, the dispatch ledger and the ten-minute clock. The worker's own enqueue path stays
+#      as it is - it runs inside the job that renders and cannot collide with a slot row, because if
+#      the two ever want the same slot the index makes one of them a no-op rather than a duplicate.
+#
+# What live mode does, measured on 2026-12-14 so nobody has to rediscover it:
+#   - It dispatches only for slots whose generation-start window is open right now (slot enabled,
+#     weekday matches, now between slot minus lead and the slot). It never generates "everything
+#     unscheduled", and it dispatches one run per slot per date, keyed slotId@date, writing a dispatch
+#     row so a later tick cannot repeat it.
+#   - A dispatched run makes one film, for the slot's own publish minute. Before 2026-12-23 a dispatch
+#     seeded up to four films at the programme's own minutes and stamped every one of them with the
+#     slot, so the card claimed films it did not have.
+#   - The worker still runs its own six-hourly dispatch and its daily cron for what is not a slot:
+#     retries, the drain, social and the reports. Those runs do not read the dispatch ledger, which is
+#     exactly why the rule lives in the database rather than in a convention between two callers.
+#
+# The hold this replaces said the four worker crons had to be retired first. There is one cron now plus
+# a six-hourly dispatch, and the index makes a collision a no-op rather than a duplicate, so the
+# ordering that note described no longer applies. What is left of it is the reason to keep the index:
+# two writers, one slot, one row.
 on:
   schedule:
     # A FALLBACK, not the cadence. The ten-minute tick is dispatched by the Worker's cron trigger
@@ -67,15 +75,16 @@ concurrency:
 
 jobs:
   schedule:
-    # Always run the decision step, so a disabled or shadow-only schedule states its reason on the
-    # run page instead of going quiet. It states it as a notice, not a failure: since 2026-12-18
-    # this job failed every ten minutes because SCHEDULER_MODE is deliberately SHADOW, 709 runs and
-    # 30 of the last 30 red, for a hold that was working exactly as written.
+    # Always run the decision step, so a disabled schedule states its reason on the run page instead of
+    # going quiet, and states it as a notice rather than a failure. That distinction was earned: from
+    # 2026-12-18 this job was red every ten minutes for a hold that was working exactly as written, 709
+    # runs and 30 of the last 30, which is how a real red stops being read.
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      # This stays shadow-only until the four worker crons are deliberately retired.
-      SCHEDULER_MODE: "SHADOW"
+      # Live since 2026-12-23, on its own change, because the slot-day index is applied and verified
+      # and the scheduler owns slot dispatch. See the note at the top of this file for both.
+      SCHEDULER_MODE: "live"
     steps:
       - name: Report why the scheduler cannot dispatch
         env:
