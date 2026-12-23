@@ -393,4 +393,16 @@ const smokeProvision = readFileSync(".github/workflows/provision-smoke-account.y
 assert.match(smokeProvision, /already has profiles\.role=admin/);
 assert.doesNotMatch(smokeProvision, /Make the smoke account exist, be confirmed, and be an admin/);
 
+
+const purgeWorkflow = readFileSync(".github/workflows/ops-purge-paths.yml", "utf8");
+assert.match(purgeWorkflow, /PATHS: \$\{\{ inputs\.paths \}\}/);
+assert.match(purgeWorkflow, /PATHS: \$\{\{ steps\.paths\.outputs\.paths \}\}/);
+assert.match(purgeWorkflow, /Validate bounded public paths before any purge/);
+assert.match(purgeWorkflow, /purging the exact paths below/);
+const purgeValidator = readFileSync("scripts/validate-cache-purge-paths.mjs", "utf8");
+assert.match(purgeValidator, /MAX_PATHS = 20/);
+assert.match(purgeValidator, /PUBLIC_SECTIONS/);
+assert.match(purgeValidator, /origin !== base\.origin/);
+assert.doesNotMatch(purgeWorkflow, /PATHS: \$\{\{ inputs\.paths \}\}[\s\S]{0,900}Purge the same paths at the edge/);
+
 console.log("manual production controls: " + cases.length + " production workflow gates; Android release paths gated; promo manifest changes use PRs; arbitrary SQL input removed; asset secret scan wired");
