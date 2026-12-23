@@ -58,6 +58,25 @@ const nextConfig: NextConfig = {
   },
   reactStrictMode: true,
   poweredByHeader: false,
+  // Next's file tracer never reaches lib/native-route.external.js: its only callers sit behind
+  // `experimental.goRoutes` / `runtime === 'go'`, which this project does not use, so Turbopack
+  // tracing prunes it from every nft.json and from standalone. OpenNext still bundles next-server
+  // verbatim into handler.mjs, where the same require survives as a literal
+  // `require("./lib/native-route.external")`, so the built tree imported a module it did not
+  // carry and scripts/assert-build-carries-its-imports.mjs failed the deploy build on 2026-12-23
+  // (run 51300230091). Include the module and its two siblings explicitly: native-route.external
+  // requires native-route-proxy and native-headers, so all three travel together or none does.
+  // The paths are node_modules-relative globs resolved from the project root; '/*' is the same
+  // catch-all route key outputFileTracingExcludes already uses. Guarded by
+  // scripts/tests/native-route-tracing.test.mjs, which also proves the guard still fails when a
+  // genuinely required module is missing - the fix carries the file, it does not excuse it.
+  outputFileTracingIncludes: {
+    '/*': [
+      './node_modules/next/dist/server/lib/native-route.external.js',
+      './node_modules/next/dist/server/lib/native-route-proxy.js',
+      './node_modules/next/dist/server/lib/native-headers.js',
+    ],
+  },
   outputFileTracingExcludes: {
     '/*': [
       './.env.local',
