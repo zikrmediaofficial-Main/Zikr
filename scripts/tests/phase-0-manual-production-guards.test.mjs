@@ -329,4 +329,10 @@ assert.doesNotMatch(wanExtended, /^  push:/m, "HF free GPU smoke must not be tri
 assert.match(wanExtended, /^    if: github\.ref == ['"]refs\/heads\/main['"] && inputs\.confirm_zero_gpu_usage == true$/m);
 assert.match(wanExtended, /^    environment: production$/m);
 
+
+const timingVerifier = readFileSync(".github/workflows/recitation-timings-nightly.yml", "utf8");
+assert.match(timingVerifier, /^  workflow_dispatch:$/m);
+assert.doesNotMatch(timingVerifier, /^  schedule:/m, "the 4-hour known-failing timing sweep must remain manual until its repair is proven");
+assert.match(timingVerifier, /^    if: github\.ref == ['"]refs\/heads\/main['"]$/m);
+
 console.log("manual production controls: " + cases.length + " production workflow gates; Android release paths gated; promo manifest changes use PRs; arbitrary SQL input removed; asset secret scan wired");
