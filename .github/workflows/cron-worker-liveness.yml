@@ -33,6 +33,7 @@ concurrency:
 
 jobs:
   liveness:
+    if: github.ref == 'refs/heads/main'
     name: Did the cron Worker dispatch?
     runs-on: ubuntu-latest
     timeout-minutes: 5
