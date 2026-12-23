@@ -123,4 +123,25 @@ assert.doesNotMatch(gpgTagSigner, /^  push:/m, "GPG signing must not execute wor
 assert.match(gpgTagSigner, /^    if: github\.event_name == ['"]workflow_dispatch['"] && github\.ref == ['"]refs\/heads\/main['"]$/m);
 assert.match(gpgTagSigner, /name: android-release-signing/);
 
+
+for (const [workflow, job] of [
+  [".github/workflows/supabase-production-health.yml", "health"],
+  [".github/workflows/supabase-org-usage.yml", "read"],
+  [".github/workflows/resource-usage-daily.yml", "measure"],
+  [".github/workflows/resource-usage-hourly.yml", "measure"],
+  [".github/workflows/workers-quota-alert.yml", "quota"],
+  [".github/workflows/repo-health.yml", "health"],
+  [".github/workflows/served-commit-dispatch.yml", "decide"],
+  [".github/workflows/verify-deployed-commit.yml", "verify"],
+  [".github/workflows/error-rate-nightly.yml", "guard"],
+]) {
+  const source = readFileSync(workflow, "utf8");
+  const lines = source.split("\n");
+  const start = lines.findIndex((line) => line === "  " + job + ":");
+  assert.notEqual(start, -1, workflow + ": expected guarded job " + job);
+  const blockEnd = lines.findIndex((line, index) => index > start && /^  [A-Za-z0-9_-]+:\s*$/.test(line));
+  const jobBlock = lines.slice(start, blockEnd < 0 ? lines.length : blockEnd).join("\n");
+  assert.match(jobBlock, /^    if: github\.ref == ['"]refs\/heads\/main['"]$/m, workflow + ": manual/scheduled job must only run from main");
+}
+
 console.log("manual production controls: " + cases.length + " production workflow gates; Android release paths gated; promo manifest changes use PRs; arbitrary SQL input removed; asset secret scan wired");
