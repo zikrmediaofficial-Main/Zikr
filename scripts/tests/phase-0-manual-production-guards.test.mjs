@@ -311,7 +311,6 @@ const verseReflections = readFileSync(".github/workflows/verse-reflections.yml",
 assert.match(verseReflections, /inputs\.dry_run == ['"]true['"] \|\| inputs\.confirmation == ['"]WRITE_VERSE_REFLECTIONS['"]/);
 
 
-const startupLab = readFileSync(".github/workflows/startup-lab.yml", "utf8");
 assert.match(startupLab, /^  workflow_dispatch:/m);
 assert.doesNotMatch(startupLab, /^  push:/m, "Cloudflare startup version upload must never run on a side-branch push");
 assert.match(startupLab, /UPLOAD_INACTIVE_STARTUP_VERSIONS/);
