@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 import { appendFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 
 const PUBLIC_SECTIONS = new Set([
   "about", "adhkar", "audio", "battles", "companions", "competitions", "contact",
@@ -59,7 +61,7 @@ export function normalizeCachePurgePaths(input, siteUrl) {
   return result;
 }
 
-if (import.meta.url === new URL("file://" + process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   try {
     const paths = normalizeCachePurgePaths(process.env.PATHS, process.env.SITE_URL);
     const joined = paths.join(",");
