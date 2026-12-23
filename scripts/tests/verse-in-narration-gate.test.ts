@@ -28,6 +28,7 @@ const ASR = [
   { ayahNumber: 3, text: "إِلَّا ٱلَّذِينَ ءَامَنُوا۟ وَعَمِلُوا۟ ٱلصَّٰلِحَٰتِ وَتَوَاصَوْا۟ بِٱلْحَقِّ وَتَوَاصَوْا۟ بِٱلصَّبْرِ" },
 ];
 const span = { surah: 103, fromAyah: 1, toAyah: 3 };
+const span = { fromAyah: 1, toAyah: 3 };
 const other = { reviewedAgainstRange: { fromAyah: 1, toAyah: 3 }, surahId: 103 };
 
 // ── the refusal ─────────────────────────────────────────────────────────────────────────────
@@ -48,7 +49,6 @@ assert.ok(shortAyah, "a short ayah is caught");
 const short = findSpokenVerse({
   script: "ثم يقول: الرحمن علم القرآن.",
   ayahs: [{ ayahNumber: 1, text: "ٱلرَّحْمَٰنُ عَلَّمَ ٱلْقُرْءَانَ" }],
-  surah: 55,
   fromAyah: 1,
   toAyah: 2,
 });
