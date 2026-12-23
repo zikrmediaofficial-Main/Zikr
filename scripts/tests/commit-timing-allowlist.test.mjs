@@ -10,7 +10,7 @@
 // repository with two writers, because a stub of git would only prove that the stub works.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, writeFileSync, mkdirSync } from "node:fs";
+import { mkdtempSync, writeFileSync, mkdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -31,6 +31,8 @@ function world() {
   sh(seed, "config", "user.name", "seed");
   mkdirSync(join(seed, "src/quran"), { recursive: true });
   mkdirSync(join(seed, "public/offline-content/v1"), { recursive: true });
+  mkdirSync(join(seed, "scripts/quran"), { recursive: true });
+  writeFileSync(join(seed, "scripts/quran/commit-timing-allowlist.mjs"), readFileSync(script, "utf8"));
   writeFileSync(join(seed, ALLOWLIST), '["one"]\n');
   writeFileSync(join(seed, MANIFEST), '{"surahs":114}\n');
   writeFileSync(join(seed, "unrelated.txt"), "a\n");
