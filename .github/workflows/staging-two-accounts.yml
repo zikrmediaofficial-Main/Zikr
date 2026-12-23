@@ -18,6 +18,11 @@ name: staging-two-accounts
 #     the production project, so pointing this at production fails closed.
 on:
   workflow_dispatch:
+    inputs:
+      confirmation:
+        description: "Type RUN_STAGING_TWO_ACCOUNT_TEST to authorize retrieving staging keys and running the test."
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -28,6 +33,8 @@ concurrency:
 
 jobs:
   run:
+    if: github.ref == 'refs/heads/main' && inputs.confirmation == 'RUN_STAGING_TWO_ACCOUNT_TEST'
+    environment: staging
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
