@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       confirmation:
-        description: "Type UPLOAD_AUTHENTICATED_CLOUDINARY_SMOKE to create a private smoke-test asset. The script does not delete the uploaded asset."
+        description: "Type UPLOAD_AUTHENTICATED_CLOUDINARY_SMOKE to upload, verify, and immediately delete one authenticated smoke-test asset."
         required: true
         type: string
 
