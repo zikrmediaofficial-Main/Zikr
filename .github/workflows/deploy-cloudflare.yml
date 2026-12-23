@@ -477,7 +477,12 @@ jobs:
 
       - name: OpenNext build
         env:
-          NODE_OPTIONS: --max-old-space-size=7168
+          # Loads the REST counter into every node process this build spawns, including the
+          # prebuild bakes and next build's workers. Appended to the memory flag, never replacing
+          # it: a replaced NODE_OPTIONS would count only the process that starts the build, and a
+          # fraction of the truth looks exactly like a small number. See scripts/build-rest-counter.cjs.
+          NODE_OPTIONS: --max-old-space-size=7168 --require ./scripts/build-rest-counter.cjs
+          ZIKR_BUILD_REST_REPORT: ${{ runner.temp }}/zikr-build-rest.jsonl
           NEXT_TELEMETRY_DISABLED: "1"
           NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
@@ -631,7 +636,10 @@ jobs:
 
       - name: Build the public worker without the admin surface
         env:
-          NODE_OPTIONS: --max-old-space-size=7168
+          # The same counter as the admin build, appended the same way. Both builds write to one
+          # file, so the report covers the corpus walk rather than half of it.
+          NODE_OPTIONS: --max-old-space-size=7168 --require ./scripts/build-rest-counter.cjs
+          ZIKR_BUILD_REST_REPORT: ${{ runner.temp }}/zikr-build-rest.jsonl
           NEXT_TELEMETRY_DISABLED: "1"
           NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
@@ -671,6 +679,45 @@ jobs:
       # content hashes, so a name both builds emitted is byte-identical and `-n` leaves the
       # public copy alone; what this adds is exactly the files only the admin build emitted.
       # Without it /admin loads with no stylesheet and no hydration.
+      # The build's own testimony about its REST reads, so the egress question stops being an
+      # inference from an IP range. Both builds append to one file, so this covers the corpus walk
+      # rather than whichever half happened to load the counter.
+      - name: Report the build's REST reads
+        if: always()
+        run: |
+          set -uo pipefail
+          f="${RUNNER_TEMP}/zikr-build-rest.jsonl"
+          if [ ! -f "$f" ]; then
+            echo "::warning::no REST report was written; the counter did not load into the build"
+            exit 0
+          fi
+          echo "--- build REST reads ---"
+          cat "$f"
+          total_calls=$(jq -s 'map(.restCalls) | add // 0' "$f")
+          total_rows=$(jq -s 'map(.rowsReturned) | add // 0' "$f")
+          total_matched=$(jq -s 'map(.rowsMatched) | add // 0' "$f")
+          echo "TOTAL rest_calls=${total_calls} rows_returned=${total_rows} rows_matched=${total_matched}"
+          {
+            echo "### Build REST reads"
+            echo ""
+            echo "| rest calls | rows returned | rows matched |"
+            echo "|---|---|---|"
+            echo "| ${total_calls} | ${total_rows} | ${total_matched} |"
+            echo ""
+            echo '```'
+            jq -r '.top[]? | "\(.calls)\t\(.rowsReturned)\t\(.shape)"' "$f" | sort -rn | head -20
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the REST report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: build-rest-report
+          path: ${{ runner.temp }}/zikr-build-rest.jsonl
+          retention-days: 30
+          if-no-files-found: warn
+
       - name: Add the admin build's client assets to the public build
         run: |
           before=$(find .open-next/assets/_next -type f | wc -l)
