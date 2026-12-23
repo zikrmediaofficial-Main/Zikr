@@ -189,7 +189,11 @@ export function resolveNextVideoPublishAt(input: {
   // publish outside the grid at all. Counting distinct slots rather than rows is the difference
   // between "this day is full" and "this day had three films go out in the 08:00 window".
   const reservedSlotsByDay = new Map<string, Set<number>>();
-  const offSlotRowsByDay = new Map<string, number>();
+  // Off-grid rows are kept as TIMES, not as a count. A row that sits on no slot minute does not
+  // occupy one of the day's places - counting it did, and that is what emptied today's slots - but
+  // it does still publish at that moment, so a candidate slot within the match tolerance of it must
+  // not be handed out.
+  const offSlotTimesByDay = new Map<string, number[]>();
   for (const row of input.rows) {
     if (!["queued", "partial", "processing", "published"].includes(row.status)) continue;
     const completedPlatforms = completedPlatformsForRow(row);
@@ -203,7 +207,9 @@ export function resolveNextVideoPublishAt(input: {
       const dayPlatformKey = platform + ":" + cairoDateKey(at);
       const slotIndex = nearestSlotIndex(at, input.slots);
       if (slotIndex === null) {
-        offSlotRowsByDay.set(dayPlatformKey, (offSlotRowsByDay.get(dayPlatformKey) ?? 0) + 1);
+        const times = offSlotTimesByDay.get(dayPlatformKey) ?? [];
+        times.push(at.getTime());
+        offSlotTimesByDay.set(dayPlatformKey, times);
         continue;
       }
       const taken = reservedSlotsByDay.get(dayPlatformKey) ?? new Set<number>();
@@ -211,9 +217,23 @@ export function resolveNextVideoPublishAt(input: {
       reservedSlotsByDay.set(dayPlatformKey, taken);
     }
   }
-  /** Rows a platform has already spent on this Cairo day: distinct slots taken, plus off-grid rows. */
+  /**
+   * Places a platform has spent on this Cairo day: the distinct slots taken.
+   *
+   * Off-grid rows are deliberately NOT added here. A row that sits on no slot minute is not one of
+   * the day's places, and counting it as one made the allocator believe a day was full while its
+   * slots were empty: on 20 December four films created between 03:32 and 03:57Z spent four places
+   * between them - one on the 08:00 Cairo slot, three on no slot at all - so the 18:00 and 20:00
+   * slots were never offered and three films were pushed to the next day. The films were made, the
+   * queue was healthy, and the day still published nothing.
+   */
   const usedByPlatformOnDay = (platform: string, dayKey: string): number =>
-    (reservedSlotsByDay.get(platform + ":" + dayKey)?.size ?? 0) + (offSlotRowsByDay.get(platform + ":" + dayKey) ?? 0);
+    reservedSlotsByDay.get(platform + ":" + dayKey)?.size ?? 0;
+
+  /** Whether a candidate instant would land on top of a row that already publishes off the grid. */
+  const landsOnOffGridRow = (platform: string, dayKey: string, instant: Date): boolean =>
+    (offSlotTimesByDay.get(platform + ":" + dayKey) ?? [])
+      .some((time) => Math.abs(time - instant.getTime()) < SLOT_MATCH_TOLERANCE_MS);
 
   const leadMs = Math.max(0, input.minimumLeadMinutes ?? 15) * 60_000;
   const searchDays = Math.max(1, Math.min(60, Math.floor(input.searchDays ?? 31)));
@@ -246,7 +266,11 @@ export function resolveNextVideoPublishAt(input: {
       // one of the day's places, so a day of manual off-slot videos is still full. What changed is that
       // three films in the 08:00 window are one slot, not three.
       const dayHasRoom = platforms.every((platform) => usedByPlatformOnDay(platform, dayKey) < capacity);
-      if (dayHasRoom && platforms.every((platform) => !reservedSlotsByDay.get(platform + ":" + dayKey)?.has(slotIndex))) {
+      if (
+        dayHasRoom
+        && platforms.every((platform) => !reservedSlotsByDay.get(platform + ":" + dayKey)?.has(slotIndex))
+        && platforms.every((platform) => !landsOnOffGridRow(platform, dayKey, instant))
+      ) {
         return instant.toISOString();
       }
     }
