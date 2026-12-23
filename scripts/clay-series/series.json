@@ -6,5 +6,54 @@
   "from": 2,
   "to": 2,
   "_why": "The series' promise to the viewer: prophets are not depicted, the story is told through place and light. Declared once here so no episode can drop it or say it differently."
- }
+ },
+ "_numbering_why": "The episode number is a production-plan position, not a publishing order and not a chronological one. صالح الخامسة publishes first (21 Dec) and آدم الثالثة publishes last (3 Jan), so the channel is out of order by design. Nothing derives these numbers: the plan assigns them, and the build refuses a card that asks for a number the plan does not give.",
+ "episodes": {
+  "1": {
+   "prophet": "يونس",
+   "status": "published",
+   "published": "2026-12-12",
+   "youtube": "RNgJG02Sugo",
+   "note": "Published straight to the channel, so it has no queue row. The queue starts at 2, which is why a queue count cannot number this series."
+  },
+  "2": {
+   "prophet": "نوح",
+   "status": "published",
+   "published": "2026-12-20"
+  },
+  "3": {
+   "prophet": "آدم",
+   "status": "queued",
+   "scheduled_at": "2027-01-03T18:00:00+00:00"
+  },
+  "4": {
+   "prophet": "يعقوب",
+   "status": "planned",
+   "decided": "2026-12-21",
+   "decided_by": "the owner, through the main agent",
+   "reason": "الرابعة was the only hole in the middle of the run, between آدم الثالثة and صالح الخامسة, and يعقوب was the only finished prophet film without a number. Assigning it here moves nothing else. It is a decision, not a derivation: neither the queue order nor the manifests produce it."
+  },
+  "5": {
+   "prophet": "صالح",
+   "status": "queued",
+   "scheduled_at": "2026-12-21T18:00:00+00:00"
+  },
+  "6": {
+   "prophet": "إبراهيم",
+   "status": "queued",
+   "scheduled_at": "2026-12-24T18:00:00+00:00"
+  },
+  "7": {
+   "prophet": "لوط",
+   "status": "queued",
+   "scheduled_at": "2026-12-28T18:00:00+00:00"
+  },
+  "8": {
+   "prophet": "إسماعيل",
+   "status": "planned",
+   "scheduled_at": "2026-12-31T20:00:00+02:00"
+  }
+ },
+ "_status_why": "status says whether an entry exists in the pipeline: queued means a row in social_publish_queue, published means a film is live on the channel, planned means the episode exists on paper only. scheduled_at is the intended slot either way, so a date without queued is a plan and not a claim.",
+ "_pace_rule": "Narration pace is measured per segment in characters per second before an episode is cut, and compared with the previous episode's figure. Measured so far: يعقوب 5.03, لوط 5.73, إسماعيل 6.29 - a drift of about 0.6 per episode with the same one-sentence direction note, which is why the note now carries an explicit pace instruction instead of relying on the text to set it. A jump of more than about 0.4 against the previous episode is a re-generation, not a judgement call. A series that drifts is a series that is wrong one day with no moment where it went wrong."
 }
