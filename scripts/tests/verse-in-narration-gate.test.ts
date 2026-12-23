@@ -27,7 +27,6 @@ const ASR = [
   { ayahNumber: 2, text: "إِنَّ ٱلْإِنسَٰنَ لَفِى خُسْرٍ" },
   { ayahNumber: 3, text: "إِلَّا ٱلَّذِينَ ءَامَنُوا۟ وَعَمِلُوا۟ ٱلصَّٰلِحَٰتِ وَتَوَاصَوْا۟ بِٱلْحَقِّ وَتَوَاصَوْا۟ بِٱلصَّبْرِ" },
 ];
-const span = { surah: 103, fromAyah: 1, toAyah: 3 };
 const span = { fromAyah: 1, toAyah: 3 };
 const other = { reviewedAgainstRange: { fromAyah: 1, toAyah: 3 }, surahId: 103 };
 
