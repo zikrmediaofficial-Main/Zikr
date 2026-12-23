@@ -26,6 +26,18 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Refuse a stale or non-current main commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin refs/heads/main:refs/remotes/origin/main
+          current_main="$(git rev-parse refs/remotes/origin/main)"
+          if [ "$current_main" != "$GITHUB_SHA" ]; then
+            echo "::error::Refusing the Netlify fallback deploy: selected SHA $GITHUB_SHA is not current main $current_main."
+            exit 1
+          fi
+          echo "Approved exact main SHA: $current_main"
+
       - uses: pnpm/action-setup@v6
 
       - uses: actions/setup-node@v7
