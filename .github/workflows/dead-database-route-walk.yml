@@ -1,0 +1,105 @@
+name: Dead-database route walk
+
+# Hand-dispatched only. A full production build on every push is a cost nobody asked for.
+#
+# What this proves, and what it does not: it builds the app with the Supabase URL pointed at a host
+# that cannot answer, runs the built output with `next start`, and walks every public route in both
+# languages. That covers the production build, the prerendered static output and the server render
+# path. It does NOT cover the Cloudflare Worker: no CPU ceiling, no 1102s, no D1 read cache. A green
+# run here is not a statement about the Worker.
+on:
+  workflow_dispatch:
+    inputs:
+      dead_host:
+        description: "Supabase URL for the build. Must be a host that cannot answer."
+        required: false
+        default: "http://127.0.0.1:9"
+      max_routes:
+        description: "Safety cap on routes walked (0 = all)"
+        required: false
+        default: "0"
+
+permissions:
+  contents: read
+
+jobs:
+  walk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: ${{ inputs.dead_host }}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: dead-anon-key-for-the-walk
+      SUPABASE_SERVICE_ROLE_KEY: dead-service-role-key-for-the-walk
+      # Production's own value. If this ever changes in production, change it here in the same commit.
+      SEARCH_INDEX_DISABLED: "true"
+      NEXT_TELEMETRY_DISABLED: "1"
+      DEAD_HOST: ${{ inputs.dead_host }}
+      MAX_ROUTES: ${{ inputs.max_routes }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Install pnpm
+        run: npm install -g pnpm@10
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Prove the dead host really refuses
+        run: |
+          set -euo pipefail
+          if node -e "fetch(process.env.DEAD_HOST, { signal: AbortSignal.timeout(3000) }).then(() => { console.log('THE HOST ANSWERED. This build would not test anything.'); process.exit(9); }).catch((e) => { console.log('dead host refuses as intended:', e.cause?.code || e.name); process.exit(0); })"; then
+            echo "dead host confirmed unreachable"
+          else
+            echo "::error::The configured Supabase URL answered. Point dead_host at a host that cannot answer."
+            exit 1
+          fi
+
+      - name: Build with the database unreachable
+        run: pnpm build
+
+      - name: Start the built output
+        run: |
+          set -euo pipefail
+          npx next start -p 3111 > /tmp/next-start.log 2>&1 &
+          echo $! > /tmp/next.pid
+          for i in $(seq 1 120); do
+            if curl -s -o /dev/null --max-time 2 http://127.0.0.1:3111/api/health; then
+              echo "server answered after ${i}s"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::next start never answered on 3111"
+          tail -50 /tmp/next-start.log
+          exit 1
+
+      - name: Walk every public route in both languages
+        run: |
+          set -euo pipefail
+          node scripts/dead-db-route-walk.mjs \
+            --base http://127.0.0.1:3111 \
+            --max-routes "${MAX_ROUTES:-0}" \
+            --out dead-db-route-walk.md \
+            --json dead-db-route-walk.json
+
+      - name: Print the table
+        if: always()
+        run: cat dead-db-route-walk.md || true
+
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: dead-db-route-walk
+          path: |
+            dead-db-route-walk.md
+            dead-db-route-walk.json
+          if-no-files-found: warn
+
+      - name: Stop the server
+        if: always()
+        run: kill "$(cat /tmp/next.pid)" 2>/dev/null || true
