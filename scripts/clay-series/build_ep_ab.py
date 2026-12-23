@@ -30,6 +30,10 @@ VERSE_SOURCE = os.environ.get("VERSE_SOURCE", "everyayah")
 QURAN_AUDIO_CDN = os.environ.get("QURAN_AUDIO_CDN", "")
 
 LEAD, GAP, TAIL = 0.35, 0.50, 0.90
+# The item kinds a segment may carry: n narration, p pause, and the verse kinds the shipped
+# manifests use. Anything else is a manifest error and is named as one, because the alternative
+# is a KeyError on a float index that says nothing about the film.
+VERSE_ITEM_KINDS = ("q", "v", "vt", "vtop")
 
 
 def run(args):
@@ -432,7 +436,25 @@ def stage_audio(spec):
                     norm(src, a)
                     cache[src.name] = src_hash
                 text, style = esc(spec["narration"][str(key)]), "Narr"
-            else:
+            elif kind == "p":
+                # A declared pause: silence of the length the manifest names, drawing no caption.
+                # آدم's manifest uses one to hold the frame between two thoughts, and this builder
+                # read every non-narration item as a verse, so that episode could not be re-rendered
+                # at all - it failed on the key instead of on anything about the film.
+                a = work / ("pause-%s.wav" % key)
+                if not a.exists():
+                    silence(float(key), a)
+                d = dur(a)
+                parts.append(a)
+                t += d
+                continue
+            elif kind in VERSE_ITEM_KINDS:
+                if key not in spec["verses"]:
+                    sys.exit("segment %d carries a %r item with key %r and the manifest has no "
+                             "entry for it in verses: the item kinds this builder reads are "
+                             "'n' (narration), 'p' (pause) and %s (verse), and a verse item's "
+                             "key has to name one of the manifest's verses"
+                             % (i, kind, key, ", ".join(VERSE_ITEM_KINDS)))
                 v = spec["verses"][key]
                 raw = work / ("%s-raw.wav" % key)
                 a = work / ("%s.wav" % key)
@@ -457,6 +479,10 @@ def stage_audio(spec):
                 print("verse %s audio %.2fs (manifest %.2fs)" % (key, got, want))
                 text = esc(v["text"]) + "\\N{\\fs34\\c&H00B8D8E8}" + esc(v["label"])
                 style = "Quran"
+            else:
+                sys.exit("segment %d carries an item of unknown kind %r with key %r: this "
+                         "builder reads 'n' (narration), 'p' (pause) and %s (verse)"
+                         % (i, kind, key, ", ".join(VERSE_ITEM_KINDS)))
             d = dur(a)
             parts.append(a); events.append((t, t + d, style, text))
             t += d
