@@ -99,6 +99,10 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 20
+    permissions:
+      # This job reads run history AND dispatches deploy-cloudflare.yml; actions: read alone breaks the dispatch.
+      actions: write
+      contents: read
     env:
       SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
       NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
@@ -434,6 +438,7 @@ jobs:
         if: ${{ !cancelled() }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PUBLISHER_WORKFLOW: publish-social.yml
         run: node scripts/ci/rebuild-after-publish.mjs
 
       - name: Report completion

@@ -118,6 +118,32 @@ export function decideDeploy({ published, deploys = [], previousRun = null, curr
     };
   }
 
+  const differentFromMain = Boolean(servedSha && mainTip && !servesMainTip({ servedSha, mainTip }));
+  if (differentFromMain) {
+    const previousReported = Boolean(
+      previousRun &&
+      previousRun.status === "completed" &&
+      previousRun.conclusion === "failure" &&
+      (!currentSha || !previousRun.head_sha || previousRun.head_sha === currentSha),
+    );
+    if (!previousReported) {
+      return {
+        action: "alarm",
+        reason: `production serves ${String(servedSha).slice(0, 12)} but main is at ${String(mainTip).slice(0, 12)}; the live site is behind main`,
+        run: null,
+        mainBehind: true,
+        alreadyReported: false,
+      };
+    }
+    return {
+      action: "skip",
+      reason: `production still serves ${String(servedSha).slice(0, 12)} while main is at ${String(mainTip).slice(0, 12)}; this difference was already reported by publisher run ${previousRun.id}`,
+      run: null,
+      mainBehind: true,
+      alreadyReported: true,
+    };
+  }
+
   // A cancelled or skipped run is not an outcome. The deploy workflow now collapses its queue by
   // cancelling runs whose head is no longer main's tip (the freshness job), so the newest completed
   // run is routinely "cancelled" while the deploy that actually shipped finished green. Reading
@@ -266,31 +292,22 @@ async function run() {
   ).then(response => response.json());
 
   let previousRun = null;
-  try {
-    const own = await github(`/repos/${repo}/actions/workflows/${publisherWorkflow}/runs?per_page=10`).then(response =>
-      response.json(),
-    );
-    previousRun = (own.workflow_runs ?? []).find(run => String(run.id) !== String(currentRunId)) ?? null;
-  } catch {
-    // Without the previous run we cannot tell a repeat alarm; report it.
-    previousRun = null;
+  const own = await github(`/repos/${repo}/actions/workflows/${publisherWorkflow}/runs?per_page=10`).then(response => response.json());
+  if (!Array.isArray(own?.workflow_runs)) {
+    throw new Error(`could not read prior publisher history for ${publisherWorkflow}: response did not contain workflow_runs`);
   }
+  previousRun = own.workflow_runs.find(run => String(run.id) !== String(currentRunId)) ?? null;
 
-  // Read what production actually serves, and what main is at, but only when the newest completed
-  // deploy run is a failure: that is the only branch that consults them, and a healthy deploy should
-  // not pay for two extra network reads on every tick.
-  const newestFinished = (deployRuns.workflow_runs ?? []).find(
-    run => run.status === "completed" && (run.conclusion === "success" || run.conclusion === "failure"),
+  // Compare the live site with the current branch tip on every publisher run, not only after a red
+  // deploy. A green deploy can still be older than main, and a quiet publish log says nothing about
+  // whether production is serving the code that was merged.
+  const servedSha = await readServedCommit();
+  const mainTip = await readMainTip(repo, branch);
+  if (!servedSha) throw new Error("could not read production's commit from /api/health");
+  if (!mainTip) throw new Error(`could not read ${branch}'s current commit from GitHub`);
+  console.log(
+    `[rebuild-after-publish] production serves ${String(servedSha).slice(0, 12)}, ${branch} is at ${String(mainTip).slice(0, 12)}`,
   );
-  let servedSha = null;
-  let mainTip = null;
-  if (newestFinished && newestFinished.conclusion !== "success") {
-    servedSha = await readServedCommit();
-    mainTip = await readMainTip(repo, branch);
-    console.log(
-      `[rebuild-after-publish] the last deploy run finished ${newestFinished.conclusion}; production serves ${servedSha ?? "an unread commit"}, main is at ${mainTip ?? "an unread commit"}`,
-    );
-  }
 
   const decision = decideDeploy({
     published,
@@ -306,6 +323,13 @@ async function run() {
   console.log(`[rebuild-after-publish] published=${published} action=${decision.action}: ${decision.reason}`);
 
   if (decision.action === "alarm") {
+    if (decision.mainBehind) {
+      const heading = decision.alreadyReported ? "Production still differs from main" : "Production differs from main";
+      appendSummary(`### ${heading}\n\n${decision.reason}\n\nThis difference was not retried from a publisher tick.`);
+      console.error(`::error::${decision.reason}`);
+      process.exitCode = 1;
+      return;
+    }
     // The heading used to be "Deploy needs a human" and nothing else. Next to a bare red step it
     // reads as a diagnosis when it is only a state, and on 2026-12-19 it cost an investigation:
     // the reader saw the summary and never the annotation below it, which named the failed run and
