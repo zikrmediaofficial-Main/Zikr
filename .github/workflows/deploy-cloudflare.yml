@@ -884,12 +884,18 @@ jobs:
       # Complete here, before spending minutes uploading 1.4 GB. The ship job asks the same question
       # again on what it downloaded, because the tree being complete where it was built says nothing
       # about what arrived.
-      - name: Assert each build carries every module its worker imports
+      # The OpenNext bundle, from its own worker.js. For the admin Worker that is the entry wrangler
+      # bundles (wrangler.admin.jsonc main is .open-next/worker.js), so it is full coverage; for the
+      # public Worker wrangler.jsonc's main is worker.ts at the repository root, whose own imports are
+      # checkout files this does not walk. The step name says which tree it is talking about.
+      - name: Assert the OpenNext bundles carry every module their worker imports
         if: success()
         run: |
-          set -euo pipefail
-          node scripts/assert-build-carries-its-imports.mjs .open-next
-          node scripts/assert-build-carries-its-imports.mjs "$RUNNER_TEMP/admin-open-next"
+          set -uo pipefail
+          status=0
+          node scripts/assert-build-carries-its-imports.mjs .open-next || status=1
+          node scripts/assert-build-carries-its-imports.mjs "$RUNNER_TEMP/admin-open-next" || status=1
+          exit $status
 
       # Both trees have to reach the ship job. The public build keeps the record artifact it already
       # was, seven days, so a person can read what shipped; the admin build is copied to the
@@ -1043,11 +1049,13 @@ jobs:
       # that happened to the admin Worker only: the public Worker shipped from a complete artifact
       # and the admin Worker failed to bundle, so production served two commits until it was fixed.
       # Failing here means a truncated artifact cannot half-deploy at all.
-      - name: Assert both builds arrived complete
+      - name: Assert both OpenNext bundles arrived complete
         run: |
-          set -euo pipefail
-          node scripts/assert-build-carries-its-imports.mjs .open-next
-          node scripts/assert-build-carries-its-imports.mjs "$RUNNER_TEMP/admin-open-next"
+          set -uo pipefail
+          status=0
+          node scripts/assert-build-carries-its-imports.mjs .open-next || status=1
+          node scripts/assert-build-carries-its-imports.mjs "$RUNNER_TEMP/admin-open-next" || status=1
+          exit $status
 
       # Let wrangler delegate to `opennextjs-cloudflare deploy`: its populate step
       # is what installs the prerendered pages into the cache the Worker reads.

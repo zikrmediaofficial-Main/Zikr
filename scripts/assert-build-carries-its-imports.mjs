@@ -18,6 +18,16 @@
  * not there. Bare specifiers (packages) are ignored: they come from node_modules, not the tree.
  *
  * Usage: node scripts/assert-build-carries-its-imports.mjs <dir> [<dir> ...]
+ *
+ * WHAT THIS CHECKS, AND WHAT IT DOES NOT. It walks one build tree from that tree's `worker.js` and
+ * checks every relative import inside it. For the admin Worker that is full coverage: wrangler.admin.jsonc
+ * sets `main` to `.open-next/worker.js`, so the tree walked is the entry wrangler bundles. For the
+ * public Worker it is not: wrangler.jsonc sets `main` to `worker.ts` at the repository root, and
+ * worker.ts imports `.open-next/worker.js` plus eight repository modules of its own (host-guard,
+ * worker-cache-policy, queue-gateway, cache-version-d1, worker-cache-token, worker-cache-store,
+ * hadith-fallback-health, build-commit.generated). Those are checkout files, so they are always
+ * present in the job that runs this, and the hole is small - but it is a hole, and the step name and
+ * this comment say so rather than letting the check's name claim more than it does.
  */
 
 import { existsSync, readFileSync, statSync } from "node:fs";
@@ -48,6 +58,21 @@ export function relativeSpecifiers(source) {
 }
 
 const CANDIDATE_SUFFIXES = ["", ".js", ".mjs", ".cjs", ".json"];
+const INDEX_SUFFIXES = [".js", ".mjs", ".cjs"];
+
+/**
+ * A specifier ending in `.external` is a marker, not a file.
+ *
+ * The bundler emits `./lib/native-route.external` in the handler when it leaves a module external -
+ * there is nothing to arrive at that path, in any tree, complete or not. A resolver that looks for
+ * the specifier, .js, .mjs, .cjs, .json and an index sibling reports that marker missing every time.
+ * On 2026-12-23 it did, at step 29 of deploy run 51300230091, and the tree it was checking was
+ * never incomplete. So the marker is skipped, and the message below says what was looked for so a
+ * reader can tell "a marker" from "a file that did not arrive".
+ */
+function isBundlerExternal(specifier) {
+  return specifier.endsWith(".external");
+}
 
 function resolveInside(base, specifier) {
   const target = resolve(base, specifier);
@@ -91,6 +116,7 @@ export function missingImports(directory, entry = "worker.js") {
       continue;
     }
     for (const specifier of relativeSpecifiers(source)) {
+      if (isBundlerExternal(specifier)) continue;
       const resolved = resolveInside(dirname(file), specifier);
       if (!resolved) {
         missing.push({ from: file.slice(root.length + 1) || file, specifier });
@@ -127,9 +153,14 @@ function main(argv) {
     }
     if (missing.length > 20) console.error(`  ... and ${missing.length - 20} more`);
     console.error("");
-    console.error("  A tree that is complete where it was built and incomplete here was truncated in transit:");
-    console.error("  actions/upload-artifact skips dot-files and dot-directories unless the step sets");
-    console.error("  include-hidden-files: true, and .build/ is one of them.");
+    console.error(`  Each specifier was looked for as itself, plus ${CANDIDATE_SUFFIXES.filter(Boolean).join(", ")},`);
+    console.error(`  and as a directory with ${INDEX_SUFFIXES.map((s) => "index" + s).join(", ")}. Specifiers ending`);
+    console.error("  .external are the bundler's marker for a module it left external and are not checked.");
+    console.error("");
+    console.error("  This says the tree does not contain those modules. It does not say why: a tree can be");
+    console.error("  incomplete because it was truncated in transit, because the build never produced the");
+    console.error("  module, or because the import resolves somewhere this check does not look. Read the");
+    console.error("  build that produced it before choosing a cause.");
   }
   process.exit(failed === 0 ? 0 : 1);
 }
