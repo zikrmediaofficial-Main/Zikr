@@ -905,6 +905,8 @@ jobs:
     # produced a run that printed "NO DEPLOY ... this run deployed nothing" while production was
     # serving 3a90279d. The colour job reads these, not the job's colour.
     outputs:
+      ordering: ${{ steps.ordering.outputs.state }}
+      served_at_lock: ${{ steps.ordering.outputs.served }}
       public_worker: ${{ steps.deploy.outcome }}
       admin_worker: ${{ steps.deploy_admin.outcome }}
       cron_worker: ${{ steps.cron-trigger.outcome }}
@@ -934,9 +936,54 @@ jobs:
     # No job-level env: a secret at this level reaches every step in the job, including the
     # ones that never make a request. ZIKR_CI_SMOKE_TOKEN is set on the steps that do.
     steps:
+      # A tag can have passed freshness before a newer deploy took this lock. Compare to the
+      # commit production serves now, not to main: main may move while an exact gated tag waits.
+      # Every later step requires this step's admission, including steps with always()/!cancelled().
+      - name: Refuse to overwrite a newer production deploy
+        id: ordering
+        shell: bash
+        env:
+          ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          block() {
+            echo "state=blocked" >> "$GITHUB_OUTPUT"
+            echo "::error::DEPLOY ORDER UNVERIFIED. $1 No production writes were performed."
+            exit 1
+          }
+          candidate="$GITHUB_SHA"
+          [[ "$candidate" =~ ^[0-9a-f]{40}$ ]] || block 'The pinned candidate is not a full commit SHA.'
+          body=$(curl -fsS --max-time 20 \
+            -H 'cache-control: no-cache' -H "x-zikr-ci-smoke: ${ZIKR_CI_SMOKE_TOKEN:-}" \
+            "https://zikrmediaofficial.dpdns.org/api/health?cb=deploy-order-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-$(date +%s%N)") \
+            || block 'The production health read failed while holding the mutation lock.'
+          served=$(jq -er '.commit | strings | select(test("^[0-9a-f]{40}$"))' <<< "$body") \
+            || block 'Production health did not return a full commit SHA.'
+          [[ "$served" =~ ^[0-9a-f]{40}$ ]] || block 'Production health did not return exactly one commit SHA.'
+          echo "served=$served" >> "$GITHUB_OUTPUT"
+          if [[ "$served" != "$candidate" ]]; then
+            # In candidate...served, "ahead" means production is a descendant of the candidate.
+            status=$(gh api "repos/$GITHUB_REPOSITORY/compare/$candidate...$served?per_page=1" --jq .status) \
+              || block "GitHub could not compare pinned $candidate with served $served."
+            case "$status" in
+              ahead)
+                echo "state=superseded" >> "$GITHUB_OUTPUT"
+                echo "::notice::Newer deploy already landed: production serves $served, a descendant of pinned $candidate. No production writes were performed."
+                exit 0
+                ;;
+              behind) ;;
+              *) block "Production $served is not a proven ancestor or descendant of pinned $candidate." ;;
+            esac
+          fi
+          # Equality is allowed: the public Worker may have shipped without the admin Worker.
+          echo "state=admitted" >> "$GITHUB_OUTPUT"
+          echo "Deploy order verified under the lock: pinned $candidate, production serves $served."
+
       # The moment this job started, so the record step can refuse a deployment that predates it.
       - name: Run started
         id: runstart
+        if: ${{ steps.ordering.outputs.state == 'admitted' }}
         run: echo "at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
 
       # Pinned to the sha this run was dispatched for, never to the ref that named the dispatch. A
@@ -947,6 +994,7 @@ jobs:
       # first checkout. Four jobs check out separately, so the run has not checked out until the
       # last of them has. A checkout that names a ref where it means a sha is the whole defect.
       - uses: actions/checkout@v7
+        if: ${{ steps.ordering.outputs.state == 'admitted' }}
         with:
           ref: ${{ github.sha }}
           # The contrast net below needs the previous commit to know which pages this
@@ -958,19 +1006,23 @@ jobs:
       # before it: one wasted build on a misconfigured repository, in exchange for a token that
       # never sits in the job which runs the build scripts.
       - name: Require Cloudflare credentials before deploying
+        if: ${{ steps.ordering.outputs.state == 'admitted' }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: bash scripts/require-cloudflare-deploy-env.sh
 
       - uses: pnpm/action-setup@v6
+        if: ${{ steps.ordering.outputs.state == 'admitted' }}
 
       - uses: actions/setup-node@v7
+        if: ${{ steps.ordering.outputs.state == 'admitted' }}
         with:
           node-version: 22
           cache: pnpm
 
       - name: Install dependencies
+        if: ${{ steps.ordering.outputs.state == 'admitted' }}
         run: pnpm install --frozen-lockfile
 
 
@@ -980,12 +1032,14 @@ jobs:
       # A missing artifact means the build did not succeed, and the job condition below has already
       # refused to start in that case; this download is where that would become visible if it did.
       - name: Take the public build the gate was measured against
+        if: ${{ steps.ordering.outputs.state == 'admitted' }}
         uses: actions/download-artifact@v7
         with:
           name: open-next-build
           path: .open-next
 
       - name: Take the admin build
+        if: ${{ steps.ordering.outputs.state == 'admitted' }}
         uses: actions/download-artifact@v7
         with:
           name: open-next-admin
@@ -997,6 +1051,7 @@ jobs:
       # and the admin Worker failed to bundle, so production served two commits until it was fixed.
       # Failing here means a truncated artifact cannot half-deploy at all.
       - name: Assert both builds arrived complete
+        if: ${{ steps.ordering.outputs.state == 'admitted' }}
         run: |
           set -euo pipefail
           node scripts/assert-build-carries-its-imports.mjs .open-next
@@ -1009,6 +1064,7 @@ jobs:
       # not involved.
       - name: Deploy
         id: deploy
+        if: ${{ steps.ordering.outputs.state == 'admitted' }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -1135,6 +1191,7 @@ jobs:
       # rather than leaving a publish that looks like it did not happen.
       - name: Provision the cache purge secret
         id: purge_secret
+        if: ${{ steps.ordering.outputs.state == 'admitted' }}
         # THIS STEP MAY NOT HOLD THE DEPLOY. On 2026-12-22 it failed and everything after it was
         # skipped: the admin Worker never deployed, the admin probe never ran, the smoke never ran.
         # The public Worker shipped and the admin Worker did not, and the only place that was
@@ -1196,6 +1253,7 @@ jobs:
       # this deploy just wrote and requires 200, which separates "the secret is right" from "the
       # secret is on the wrong script" without a publish and without Supabase.
       - name: Purge the cache with the secret this deploy just wrote
+        if: ${{ steps.ordering.outputs.state == 'admitted' }}
         env:
           CACHE_PURGE_SECRET: ${{ secrets.CACHE_PURGE_SECRET }}
           SITE_URL: ${{ vars.SITE_URL || 'https://zikrmediaofficial.dpdns.org' }}
@@ -1240,7 +1298,7 @@ jobs:
         # and the next step purged the edge for it. A cache retirement is a change to production:
         # it may only happen on the strength of a deploy that actually went out. The rollback step
         # below already reads the deploy this way; this is the same gate for the same reason.
-        if: ${{ !cancelled() && steps.deploy.outcome == 'success' }}
+        if: ${{ steps.ordering.outputs.state == 'admitted' && (!cancelled() && steps.deploy.outcome == 'success') }}
         env:
           SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
@@ -1273,7 +1331,7 @@ jobs:
         # Same gate as the retirement above: a purge of production for a build that was never
         # deployed clears a cache nobody asked to clear, and on 2026-12-20 it did exactly that
         # five seconds before two paths and /search answered 503.
-        if: ${{ !cancelled() && steps.deploy.outcome == 'success' }}
+        if: ${{ steps.ordering.outputs.state == 'admitted' && (!cancelled() && steps.deploy.outcome == 'success') }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ZONE_ID: 0911e4e9448d31f2be1a206becf266c6
@@ -1309,6 +1367,7 @@ jobs:
       # this deploy.
       - name: The Worker answers before anything else is checked
         id: worker_answers
+        if: ${{ steps.ordering.outputs.state == 'admitted' }}
         env:
           SMOKE_BASE_URL: https://zikrmediaofficial.dpdns.org
           ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
@@ -1362,7 +1421,7 @@ jobs:
       # thrown away for the admin deploy, so its two numbers describe what the asset layer
       # actually received. Read only: it prints and warns, and it never fails the release.
       - name: Does the prerender cache reach the deployed assets?
-        if: always()
+        if: ${{ steps.ordering.outputs.state == 'admitted' && (always()) }}
         run: |
           set -uo pipefail
           {
@@ -1423,6 +1482,7 @@ jobs:
       # first was the window in which /admin answered the error boundary with a
       # ChunkLoadError: its HTML referenced chunks the public Worker had not shipped yet.
       - name: Restore the admin build for its deploy
+        if: ${{ steps.ordering.outputs.state == 'admitted' }}
         run: |
           rm -rf .open-next
           cp -a "$RUNNER_TEMP/admin-open-next" .open-next
@@ -1433,6 +1493,7 @@ jobs:
       # Worker deploys after the public one, so its success means both reached Cloudflare.
       - name: Deploy the admin worker
         id: deploy_admin
+        if: ${{ steps.ordering.outputs.state == 'admitted' }}
         env:
           ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -1472,6 +1533,7 @@ jobs:
       # the shape of a record that looks complete and is not, so it is deployed from here now.
       - name: Deploy the cron-trigger worker
         id: cron-trigger
+        if: ${{ steps.ordering.outputs.state == 'admitted' }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -1504,7 +1566,7 @@ jobs:
       # the secret is on the Worker and the route has been asked.
       - name: Deploy the queue gateway
         id: queue_gateway
-        if: ${{ !cancelled() && steps.deploy.outcome == 'success' }}
+        if: ${{ steps.ordering.outputs.state == 'admitted' && (!cancelled() && steps.deploy.outcome == 'success') }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -1525,7 +1587,7 @@ jobs:
           echo "deployed=true" >> "$GITHUB_OUTPUT"
 
       - name: Provision the queue gateway's secret
-        if: ${{ !cancelled() && steps.deploy.outcome == 'success' }}
+        if: ${{ steps.ordering.outputs.state == 'admitted' && (!cancelled() && steps.deploy.outcome == 'success') }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -1564,7 +1626,7 @@ jobs:
       # only do if a secret exists to compare against. Nothing is written: the request is refused
       # before any translation happens.
       - name: The queue gateway answers as a configured gateway
-        if: ${{ !cancelled() && steps.deploy.outcome == 'success' }}
+        if: ${{ steps.ordering.outputs.state == 'admitted' && (!cancelled() && steps.deploy.outcome == 'success') }}
         env:
           GATEWAY_URL: ${{ steps.queue_gateway.outputs.url }}
         run: |
@@ -1599,7 +1661,7 @@ jobs:
       # deploy of a Worker whose source changed is the failure this whole step exists to catch.
       # So: if this commit touched the Worker, the deploy step must have succeeded.
       - name: The cron-trigger worker changed, so it must have been deployed
-        if: always()
+        if: ${{ steps.ordering.outputs.state == 'admitted' && (always()) }}
         run: |
           set -euo pipefail
           if git diff --quiet HEAD~1 HEAD -- workers/cron-trigger; then
@@ -1626,6 +1688,7 @@ jobs:
       # the assistant key is provisioned on zikr below, so a rebuilt Worker cannot come back
       # without it.
       - name: Provision the admin Worker's service-role key
+        if: ${{ steps.ordering.outputs.state == 'admitted' }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -1685,6 +1748,7 @@ jobs:
       # «غير متاح» and the settings page threw. This calls the probe that reads one real row
       # and requires a 200. The body is a boolean and a code, so printing it leaks nothing.
       - name: Prove the admin Worker can read its data
+        if: ${{ steps.ordering.outputs.state == 'admitted' }}
         env:
           ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -1772,6 +1836,7 @@ jobs:
       # this step held the concurrency group for seven minutes with every request refused, and
       # every deploy behind it queued behind a step that was never going to pass.
       - name: Prove every admin client asset is served by the public Worker
+        if: ${{ steps.ordering.outputs.state == 'admitted' }}
         timeout-minutes: 6
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -1794,6 +1859,7 @@ jobs:
       # on every deploy so it cannot drift back to keyless, and the step fails loudly
       # instead of reporting success while the key is absent.
       - name: Provision the assistant key
+        if: ${{ steps.ordering.outputs.state == 'admitted' }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -1828,6 +1894,7 @@ jobs:
       # secret the social insights job already uses; the channel id is the one stored
       # in youtube_sync_state.
       - name: Provision the YouTube feed
+        if: ${{ steps.ordering.outputs.state == 'admitted' }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -1875,6 +1942,7 @@ jobs:
       # A missing value is a warning, not a failure: the public Worker already warned
       # about it above, and nothing about this deploy depends on the mirror.
       - name: Mirror the public-only keys onto the admin Worker
+        if: ${{ steps.ordering.outputs.state == 'admitted' }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -1932,6 +2000,7 @@ jobs:
       # stays as the signal that nothing was deployed (the deliberate build-only window in the
       # Deploy step leaves this run with no credentials and nothing to assert).
       - name: Assert the public worker serves this commit
+        if: ${{ steps.ordering.outputs.state == 'admitted' }}
         env:
           ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
           # The guard below reads both of these, and a merge removed them: on 09b31e0d the step
@@ -2066,6 +2135,7 @@ jobs:
       # search answers "does the thing work". Neither substitutes for the other, and both are a
       # single request.
       - name: Post-deploy search answers
+        if: ${{ steps.ordering.outputs.state == 'admitted' }}
         env:
           SMOKE_BASE_URL: https://zikrmediaofficial.dpdns.org
           ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
@@ -2122,7 +2192,7 @@ jobs:
       # much headroom is left. Wrangler prints it on every successful deploy, so
       # record it next to the bundle size on the run summary.
       - name: Report startup CPU headroom
-        if: always()
+        if: ${{ steps.ordering.outputs.state == 'admitted' && (always()) }}
         run: |
           node scripts/worker-startup-report.mjs /tmp/wrangler-deploy.log >> "$GITHUB_STEP_SUMMARY"
 
@@ -2133,7 +2203,7 @@ jobs:
       # content pages, then re-checks every one of them and fails on any 5xx.
       - name: Warm cache and health-check the deploy
         id: guard
-        if: ${{ !cancelled() }}
+        if: ${{ steps.ordering.outputs.state == 'admitted' && (!cancelled()) }}
         env:
           GUARD_BASE_URL: https://zikrmediaofficial.dpdns.org
         run: node scripts/postdeploy-guard.mjs "$GUARD_BASE_URL"
@@ -2172,7 +2242,7 @@ jobs:
       # from the build's own prerender manifest when there is one. Each route is warmed once; the
       # script still makes its own decision about whether a page cached.
       - name: Warm the public cache
-        if: success()
+        if: ${{ steps.ordering.outputs.state == 'admitted' && (success()) }}
         # Non-fatal on purpose. The warm exists to make the first visitor fast; a warm that runs out
         # of time is a performance problem, not a reason to mark a deploy failed that has already
         # served - and the failure triggers a rollback job that can undo the change it just
@@ -2254,7 +2324,7 @@ jobs:
       # deployed artifact, because a future change that returns 200 here, or that adds a public
       # cache header to a not-found response, would restore the defect silently.
       - name: A page that does not exist is not served as a page
-        if: ${{ !cancelled() }}
+        if: ${{ steps.ordering.outputs.state == 'admitted' && (!cancelled()) }}
         env:
           ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
         run: |
@@ -2298,7 +2368,7 @@ jobs:
       # routes" without saying how many answered, and which ones never did, is the same silence
       # the 1102 hunt spent a day on.
       - name: Keep the warming report
-        if: ${{ !cancelled() }}
+        if: ${{ steps.ordering.outputs.state == 'admitted' && (!cancelled()) }}
         uses: actions/upload-artifact@v7
         with:
           name: warm-public-routes
@@ -2319,7 +2389,7 @@ jobs:
       # and a gate that fails on cold is a gate that gets re-run until it passes.
       - name: Assert search answers with results
         id: search
-        if: ${{ !cancelled() }}
+        if: ${{ steps.ordering.outputs.state == 'admitted' && (!cancelled()) }}
         env:
           ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
         run: |
@@ -2360,7 +2430,7 @@ jobs:
 
       - name: Newest contrast baseline
         id: baseline
-        if: ${{ !cancelled() }}
+        if: ${{ steps.ordering.outputs.state == 'admitted' && (!cancelled()) }}
         continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -2429,7 +2499,7 @@ jobs:
       # set: the skip needs the tool to have said, positively, that no page changed.
       - name: Decide the contrast scope for this commit
         id: contrast_scope
-        if: ${{ !cancelled() }}
+        if: ${{ steps.ordering.outputs.state == 'admitted' && (!cancelled()) }}
         run: |
           set -uo pipefail
           pages=$(node scripts/touched-pages.mjs --base HEAD~1 --named-only)
@@ -2457,7 +2527,7 @@ jobs:
       # must stop the deploy here rather than roll back a good commit on a number it cannot trust.
       # No token and no network: the page is served from disk on an ephemeral port.
       - name: Contrast instrument, fixture page
-        if: ${{ !cancelled() && steps.contrast_scope.outputs.sweep == 'true' }}
+        if: ${{ steps.ordering.outputs.state == 'admitted' && (!cancelled() && steps.contrast_scope.outputs.sweep == 'true') }}
         timeout-minutes: 10
         run: |
           set -euo pipefail
@@ -2475,7 +2545,7 @@ jobs:
 
       - name: Contrast sweep on the deployed commit
         id: contrast
-        if: ${{ !cancelled() && steps.contrast_scope.outputs.sweep == 'true' }}
+        if: ${{ steps.ordering.outputs.state == 'admitted' && (!cancelled() && steps.contrast_scope.outputs.sweep == 'true') }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           # The sweep drives HeadlessChrome, and the zone's scripted-client rule blocks that shape
@@ -2698,7 +2768,7 @@ jobs:
         # scripts/contrast-guard-proof.mjs exercises as "a missing artifact with an empty scope".
         # A sweep skipped for any other reason still skips this step, as it did before: a green
         # check that never ran is not evidence.
-        if: ${{ !cancelled() && (steps.contrast.outcome != 'skipped' || steps.contrast_scope.outputs.sweep == 'false') }}
+        if: ${{ steps.ordering.outputs.state == 'admitted' && (!cancelled() && (steps.contrast.outcome != 'skipped' || steps.contrast_scope.outputs.sweep == 'false')) }}
         run: |
           set -euo pipefail
           if [ ! -f /tmp/deployed-contrast.json ]; then
@@ -2740,7 +2810,7 @@ jobs:
       # to act on it is half a gate. The whole sweep goes up, elements and ratios and the
       # sections that carried them, whatever the outcome.
       - name: Keep the contrast measurement
-        if: always()
+        if: ${{ steps.ordering.outputs.state == 'admitted' && (always()) }}
         uses: actions/upload-artifact@v7
         with:
           name: deployed-contrast
@@ -2758,7 +2828,7 @@ jobs:
       # and the sweep ran with none and printed "not a pass". It is minted here, masked, and handed
       # to the sweep through the environment; the script never prints the value.
       - name: Mint the admin sweep's session
-        if: ${{ !cancelled() }}
+        if: ${{ steps.ordering.outputs.state == 'admitted' && (!cancelled()) }}
         env:
           # REQUIRED FROM HERE ON. An account that opens the panel now exists and is supplied as
           # ADMIN_SWEEP_EMAIL / ADMIN_SWEEP_PASSWORD, so a deploy that cannot measure the admin
@@ -2794,7 +2864,7 @@ jobs:
       # admin elements serving: the sweep failed, the rollback was skipped, and nothing said so.
       - name: Contrast sweep on the admin surface
         id: admin_contrast
-        if: ${{ !cancelled() }}
+        if: ${{ steps.ordering.outputs.state == 'admitted' && (!cancelled()) }}
         # This step has no timeout of its own for two hours on 2026-12-19: the sweep hung
         # inside a browser it never got an answer from, and because the job timeout is what
         # finally kills it, the run held the deploy concurrency group and every other lane's
@@ -2889,7 +2959,7 @@ jobs:
       # out what it already knew. Uploaded on failure as well as success, because the failure is
       # exactly when the file is worth reading.
       - name: Keep the admin contrast measurement
-        if: ${{ !cancelled() }}
+        if: ${{ steps.ordering.outputs.state == 'admitted' && (!cancelled()) }}
         uses: actions/upload-artifact@v5
         with:
           name: admin-contrast
@@ -2907,7 +2977,7 @@ jobs:
       # purge invisible. This runs after both Workers are deployed and after the post-deploy checks,
       # so the run ends red for the right reason with the deploy complete.
       - name: A cache purge secret that could not be provisioned still fails the run
-        if: ${{ always() && steps.purge_secret.outcome == 'failure' }}
+        if: ${{ steps.ordering.outputs.state == 'admitted' && (always() && steps.purge_secret.outcome == 'failure') }}
         run: |
           echo "::error::CACHE_PURGE_SECRET was not provisioned onto the Worker, so a published change keeps serving the old page until its TTL expires. Both Workers deployed anyway, because an admin build nobody deployed is the worse failure. The step's own message is above, under Provision the cache purge secret."
           echo "### The cache purge secret is not on the Worker" >> "$GITHUB_STEP_SUMMARY"
@@ -2932,7 +3002,7 @@ jobs:
         # killed", and on 2026-12-19 the second one rolled back a build whose 21 measured pages
         # were all clean. Only a measured regression rolls back now; a killed or unmeasured sweep
         # fails the run under its own name and leaves production alone.
-        if: ${{ !cancelled() && steps.deploy.outcome == 'success' && (steps.worker_answers.outcome == 'failure' || steps.deploy_admin.outcome != 'success' || steps.guard.outcome == 'failure' || steps.contrast.outputs.verdict == 'fail' || steps.admin_contrast.outputs.verdict == 'fail') }}
+        if: ${{ !cancelled() && steps.ordering.outputs.state == 'admitted' && steps.deploy.outcome == 'success' && (steps.worker_answers.outcome == 'failure' || steps.deploy_admin.outcome != 'success' || steps.guard.outcome == 'failure' || steps.contrast.outputs.verdict == 'fail' || steps.admin_contrast.outputs.verdict == 'fail') }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -3069,7 +3139,7 @@ jobs:
       # widening that so a failed deploy can start another deploy is a worse trade than a red that
       # names the gap, which deploy-drift-watch.yml picks up within half an hour.
       - name: Say where production actually is after a rollback or a cancellation
-        if: always() && (cancelled() || steps.rollback.outcome == 'success' || steps.rollback.outcome == 'failure')
+        if: ${{ steps.ordering.outputs.state == 'admitted' && (always() && (cancelled() || steps.rollback.outcome == 'success' || steps.rollback.outcome == 'failure')) }}
         env:
           ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -3133,6 +3203,7 @@ jobs:
       # in a pull request: no image URL a browser picks may go through /_next/image, because that
       # is the Worker optimiser, and the optimiser is what produced the AVIF encodes.
       - name: No image goes through the optimiser
+        if: ${{ steps.ordering.outputs.state == 'admitted' }}
         run: |
           set -euo pipefail
           node scripts/audit-image-cost.mjs https://zikrmediaofficial.dpdns.org /tmp/image-cost.json \
@@ -3170,7 +3241,7 @@ jobs:
       # exists to answer. A deploy that leaves an unknown version serving and does not say so is
       # the same defect as the branches that could not verify their deploy.
       - name: Record the Worker versions this deploy left serving
-        if: ${{ !cancelled() }}
+        if: ${{ steps.ordering.outputs.state == 'admitted' && (!cancelled()) }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -3208,13 +3279,13 @@ jobs:
             > /tmp/deploy-versions/deploy-versions.json
           cat /tmp/deploy-versions/deploy-versions.json
       - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() }}
+        if: ${{ steps.ordering.outputs.state == 'admitted' && (!cancelled()) }}
         with:
           name: deploy-versions
           path: /tmp/deploy-versions/deploy-versions.json
           retention-days: 30
       - name: Post-deploy load check
-        if: success()
+        if: ${{ steps.ordering.outputs.state == 'admitted' && (success()) }}
         env:
           LOAD_CHECK_BASE_URL: https://zikrmediaofficial.dpdns.org
           LOAD_CHECK_PUBLIC_DOMAIN: https://zikrmediaofficial.dpdns.org
@@ -3245,7 +3316,7 @@ jobs:
       # header and passed on the browser alone. If an edge bypass is ever needed it gets
       # built with its Cloudflare rule in the same change, not before.
       - name: Post-deploy smoke (390px, signed out + signed in)
-        if: success()
+        if: ${{ steps.ordering.outputs.state == 'admitted' && (success()) }}
         env:
           # The Worker's own hostname, for the same reason as the load check: a runner
           # cannot pass Bot Fight Mode on the public domain, and the Worker serves the
@@ -3273,7 +3344,7 @@ jobs:
       # on a deleted runner is a red deploy nobody can diagnose; the run id and the step name are in
       # the artifact name so the image for a given failure is findable from the run page.
       - name: Keep the smoke's screenshots
-        if: always()
+        if: ${{ steps.ordering.outputs.state == 'admitted' && (always()) }}
         uses: actions/upload-artifact@v7
         with:
           name: postdeploy-smoke-${{ github.run_id }}-${{ github.job }}
@@ -3291,6 +3362,7 @@ jobs:
       # search answers "does the thing work". Neither substitutes for the other, and both are a
       # single request.
       - name: Post-deploy search answers
+        if: ${{ steps.ordering.outputs.state == 'admitted' }}
         env:
           SMOKE_BASE_URL: https://zikrmediaofficial.dpdns.org
           ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
@@ -3351,7 +3423,7 @@ jobs:
       # It now has a hard ceiling and cannot fail or block the deploy: a report that cannot be
       # fetched says so in the summary and the release carries on.
       - name: Report free-tier usage
-        if: always()
+        if: ${{ steps.ordering.outputs.state == 'admitted' && (always()) }}
         continue-on-error: true
         timeout-minutes: 4
         env:
@@ -3388,7 +3460,7 @@ jobs:
       # newest one and deploys those version ids, which is the only way to be sure a rollback
       # lands on a different build than the one that just failed.
       - name: Record the last good deployment
-        if: success()
+        if: ${{ steps.ordering.outputs.state == 'admitted' && (success()) }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -3406,7 +3478,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Keep the last good deployment
-        if: success()
+        if: ${{ steps.ordering.outputs.state == 'admitted' && (success()) }}
         uses: actions/upload-artifact@v7
         with:
           name: last-good-deployment
@@ -3417,7 +3489,7 @@ jobs:
       # measured writes one line to /tmp/measurement-coverage.txt; this prints them together, in the
       # place a person reads after a deploy, and says plainly when there was nothing to report.
       - name: Measurement coverage
-        if: always()
+        if: ${{ steps.ordering.outputs.state == 'admitted' && (always()) }}
         shell: bash
         run: |
           set -euo pipefail
@@ -3472,6 +3544,8 @@ jobs:
           ADMIN_WORKER: ${{ needs.deploy.outputs.admin_worker }}
           CACHE_SECRET: ${{ needs.deploy.outputs.cache_secret }}
           CRON_WORKER: ${{ needs.deploy.outputs.cron_worker }}
+          ORDERING: ${{ needs.deploy.outputs.ordering }}
+          SERVED_AT_LOCK: ${{ needs.deploy.outputs.served_at_lock }}
           SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
@@ -3482,6 +3556,17 @@ jobs:
           fi
           if [ "${BLOCKED}" = "true" ]; then
             echo "::error::BLOCKED, NOT DEPLOYED. The freshness guard refused this run, so nothing was deployed by it."
+            exit 1
+          fi
+          if [ "${ORDERING}" = "superseded" ]; then
+            message="NEWER DEPLOY ALREADY LANDED. Under the mutation lock, production served ${SERVED_AT_LOCK}, a descendant of pinned ${SHA}. This run deployed nothing and performed zero production writes."
+            echo "::notice::${message}"
+            echo "$message" >> "$GITHUB_STEP_SUMMARY"
+            # This is not a shipped run. A success would start the separate workflow_run load check.
+            exit 1
+          fi
+          if [ "${ORDERING}" = "blocked" ]; then
+            echo "::error::DEPLOY ORDER UNVERIFIED, NOT DEPLOYED. The under-lock guard could not prove it was safe to write; see that step for the reason. This run performed zero production writes."
             exit 1
           fi
           # What actually went up. Two facts, both true, in one line: on 2026-12-22 this job said
