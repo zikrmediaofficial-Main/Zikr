@@ -111,9 +111,43 @@ export default {
     const message = String(error.stderr ?? "");
     assert.match(message, /INCOMPLETE/, "the failure must say the tree is incomplete");
     assert.match(message, /durable-objects\/sharded-tag-cache\.js/, "the failure must name the missing module");
-    assert.match(message, /include-hidden-files/, "the failure must name the cause a reader can act on");
+    assert.match(message, /looked for as itself/, "the failure must say what it looked for, so a marker cannot be mistaken for a missing file");
+    assert.match(message, /\.external are the bundler's marker/, "and it must name the marker case it skips");
+    assert.ok(
+      !/include-hidden-files/.test(message),
+      "it must not name a cause it cannot know: truncation in transit is one reason a tree is incomplete and the guard cannot tell which",
+    );
   }
   assert.ok(failed, "an incomplete tree must exit non-zero");
+}
+
+// 5b. A bundler external is a marker, not a file that failed to arrive.
+//
+// The handler the build produces carries `./lib/native-route.external` when the bundler leaves that
+// module external. There is nothing at that path in any tree, so a resolver that looks for the
+// specifier and its extensions reports it missing every time. On 2026-12-23 it did: deploy run
+// 51300230091 failed at step 29 on this marker, and the tree was never incomplete.
+{
+  const root = tree();
+  write(root, "worker.js", WORKER);
+  write(root, ".build/side-effect.js", "globalThis.x = 1;\n");
+  write(root, ".build/durable-objects/sharded-tag-cache.js", "export const cache = 1;\n");
+  write(root, ".build/durable-objects/bucket-cache-purge.js", "module.exports = 1;\n");
+  write(root, ".build/handler.js", `import external ${importedFrom("./native-route.external")};\nexport const handle = () => external;\n`);
+  const output = execFileSync(process.execPath, ["scripts/assert-build-carries-its-imports.mjs", root], { encoding: "utf8" });
+  assert.match(output, /complete/, "a tree carrying a bundler external must still read as complete");
+
+  write(root, ".build/handler.js", `import external ${importedFrom("./native-route.external")};\nimport { gone } ${importedFrom("./not-there.js")};\nexport const handle = () => external || gone;\n`);
+  let failed = false;
+  try {
+    execFileSync(process.execPath, ["scripts/assert-build-carries-its-imports.mjs", root], { encoding: "utf8" });
+  } catch (error) {
+    failed = true;
+    const message = String(error.stderr ?? "");
+    assert.match(message, /not-there\.js/, "a genuine missing module beside a marker is still named");
+    assert.ok(!message.includes("native-route.external"), "and the marker itself is not named");
+  }
+  assert.ok(failed, "the guard must still fail on a real missing module");
 }
 
 // 6. A complete tree exits zero, so the guard does not red a healthy build.
@@ -129,4 +163,4 @@ export default {
   assert.match(output, /complete/);
 }
 
-console.log("✅ The build-completeness guard follows the worker's own imports and fails on a tree the artifact truncated");
+console.log("✅ The build-completeness guard follows the worker's own imports, skips a bundler external, and still fails on a module that is really missing");
