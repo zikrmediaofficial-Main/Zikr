@@ -285,4 +285,8 @@ const verifyEnd = releaseFinalization.split("\n").findIndex((line, index) => ind
 const verifyBlock = releaseFinalization.split("\n").slice(verifyStart, verifyEnd < 0 ? undefined : verifyEnd).join("\n");
 assert.match(verifyBlock, /^    environment: production$/m);
 
+
+const servedCommitCheck = readFileSync(".github/workflows/served-commit-check.yml", "utf8");
+assert.match(servedCommitCheck, /^    if: github\.ref == ['"]refs\/heads\/main['"]$/m);
+
 console.log("manual production controls: " + cases.length + " production workflow gates; Android release paths gated; promo manifest changes use PRs; arbitrary SQL input removed; asset secret scan wired");
