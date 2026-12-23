@@ -166,6 +166,14 @@ export const messages = {
   "videos.detail.unavailable.title": { ar: "الفيديو غير متاح مؤقتًا", en: "This film is temporarily unavailable" },
   "videos.detail.unavailable.body": { ar: "تعذر تحميل هذا الفيديو الآن. هذا ليس خطأ في الرابط — حاول مرة أخرى بعد قليل.", en: "This film could not be loaded right now. This is not a broken link - try again in a moment." },
   "videos.detail.unavailable.back": { ar: "العودة إلى الأفلام", en: "Back to the films" },
+  // An article whose row exists but which is not being served. It is not a missing page: the slug
+  // is real and the body is there, it just has not been approved for publishing. The reader is told
+  // it is not ready, and the page answers 200 with noindex rather than 404, so a crawler is not told
+  // a page that exists has been removed. Same rule as the English pending article below.
+  "articles.detail.not-ready.title": { ar: "هذا المقال غير جاهز بعد", en: "This article is not ready yet" },
+  "articles.detail.not-ready.body": { ar: "المقال موجود، لكنه لم يُنشر بعد. هذا ليس خطأ في الرابط. عُد قريبًا.", en: "The article exists, but it is not published yet. This is not a broken link. Check back soon." },
+  "articles.detail.not-ready.back": { ar: "العودة إلى المقالات", en: "Back to the articles" },
+  "articles.detail.not-ready.meta-description": { ar: "هذا المقال غير جاهز للنشر بعد على منصة ذِكرٌ.", en: "This article is not ready to be published on ZIKR yet." },
   "videos.page.official-channels-connected-to-this-video": { ar: "القنوات الرسمية المرتبطة بمكتبة الفيديوهات", en: "Official channels connected to this video library" },
   "videos.page.official-youtube-channel": { ar: "قناة ذِكر الرسمية على YouTube", en: "Official YouTube channel" },
   "videos.page.subscribers": { ar: " مشترك", en: " subscribers" },
