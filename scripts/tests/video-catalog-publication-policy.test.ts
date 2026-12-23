@@ -274,8 +274,12 @@ for (const [metadata, expected, message] of generalVideoMetadataCases) {
 const generalVideoServiceSource = readFileSync("src/features/videos/services/videos.ts", "utf8");
 assert.match(generalVideoServiceSource, /metadata->>audience\.eq\.general/);
 assert.doesNotMatch(generalVideoServiceSource, /metadata->>audience\.neq\.kids/);
-assert.match(generalVideoServiceSource, /isGeneralAudienceVideoMetadata\(row\.metadata\)/);
-assert.match(generalVideoServiceSource, /if \(!isGeneralAudienceVideoMetadata\(rows\[0\]\.metadata\)\) return null;/);
+// The audience check itself lives in the shared predicate (video-public-visibility.ts),
+// which is exercised behaviourally by video-public-visibility.test.ts. Here we only pin
+// that both public reads delegate to that one predicate, so list and detail cannot drift.
+assert.match(generalVideoServiceSource, /isPubliclyServedVideo\(row\)/);
+assert.match(generalVideoServiceSource, /if \(!isPubliclyServedVideo\(rows\[0\]\)\) return null;/);
+assert.match(generalVideoServiceSource, /selectPubliclyServedVideoSlugs\(rows\)/);
 
 console.log("Social video catalog publication and Kids QA gates passed.");
 

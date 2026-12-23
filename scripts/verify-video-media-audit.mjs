@@ -55,6 +55,7 @@ if (!audit.includes('supabaseServerAdminExactCount("videos")') ||
 
 const service = read("src/features/videos/services/videos.ts");
 const mediaContract = read("src/features/videos/services/video-media-contract.ts");
+const sharedVisibility = read("src/features/videos/services/video-public-visibility.ts");
 const requiredFallbackStates = ["cloudinary_missing", "unavailable", "youtube_only", "purged"];
 if (!requiredFallbackStates.every((state) => mediaContract.includes(JSON.stringify(state)))) {
   failures.push("Public video media contract must cover every unavailable internal-media state before using a confirmed YouTube fallback");
@@ -91,7 +92,8 @@ if (!mediaContract.includes("metadata.mediaState === \"purged\"") ||
     !audit.includes("row.thumbnail_url, !explicitlyPurged")) {
   failures.push("An explicit purge tombstone must survive media reconciliation; retained source URLs must not be probed or promoted back into playback");
 }
-if (!service.includes('from "./video-media-contract"') || !service.includes("resolveVideoMediaUrl(row)")) {
+if (!service.includes('from "./video-public-visibility"') || !service.includes("isPubliclyRenderableVideo") ||
+    !sharedVisibility.includes("resolveVideoMediaUrl(row)")) {
   failures.push("Public video service must use the canonical media resolver contract");
 }
 

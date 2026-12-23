@@ -24,17 +24,30 @@ for (const token of [
 for (const token of [
   'from "./video-media-contract"',
   'from "./video-audience-visibility"',
-  "function isPubliclyRenderableVideo",
-  "resolveVideoMediaUrl(row)",
+  'from "./video-public-visibility"',
+  "isPubliclyServedVideo",
+  "isPubliclyRenderableVideo(row)",
   "defaultOgImage",
   "metadata->>audience.eq.general",
-  "isGeneralAudienceVideoMetadata(row.metadata)",
   "const generalVideos: Video[] = renderableRows.map",
   "getKidsGeneratedVideos(safeLimit, options)",
   "const publicVideos = [...combined.values()]",
   ".slice(0, safeLimit)",
 ]) {
   if (!service.includes(token)) failures.push(`video service missing QA contract: ${token}`);
+}
+// The audience and media checks themselves live in the shared public-visibility
+// predicate: isPubliclyServedVideo applies isGeneralAudienceVideoMetadata(row.metadata)
+// and isPubliclyRenderableVideo resolves the media URL through the media contract.
+// Pin that delegation here so the service cannot bypass the shared rule.
+const publicVisibility = read("src/features/videos/services/video-public-visibility.ts");
+for (const token of [
+  "function isPubliclyRenderableVideo",
+  "return Boolean(resolveVideoMediaUrl(row));",
+  "isGeneralAudienceVideoMetadata(row.metadata)",
+  "function isPubliclyServedVideo",
+]) {
+  if (!publicVisibility.includes(token)) failures.push(`shared public visibility missing QA contract: ${token}`);
 }
 for (const token of [
   "metadata->>audience=eq.kids",

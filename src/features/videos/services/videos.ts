@@ -10,7 +10,12 @@ import { defaultOgImage } from "@/lib/site";
 import { supabaseServerAdminRequest } from "@/lib/supabase/admin-rest";
 import { resolveKidsVideoSocialPublicationForDetail } from "@/features/social/services/kids-video-social-detail";
 import { resolveVideoMediaUrl, resolveVideoThumbnail, resolveVideoYoutubeId } from "./video-media-contract";
-import { isGeneralAudienceVideoMetadata, isSiteHiddenVideoMetadata } from "./video-audience-visibility";
+import { isSiteHiddenVideoMetadata } from "./video-audience-visibility";
+import {
+  isPubliclyRenderableVideo,
+  isPubliclyServedVideo,
+  selectPubliclyServedVideoSlugs,
+} from "./video-public-visibility";
 import { isSiteProducedFilm, listingUnavailable, siteProducedWindow } from "./video-listing-availability";
 import { isKidsVideoGenerationRequestContent } from "@/features/kids/services/kids-video-request-visibility";
 import {
@@ -19,10 +24,6 @@ import {
   resolveKidsVideoQaStatusForApproval,
   type VideoPublishRequestSnapshot,
 } from "./video-publish-approval";
-
-function isPubliclyRenderableVideo(row: Record<string, unknown>): boolean {
-  return Boolean(resolveVideoMediaUrl(row));
-}
 
 // Videos
 export async function getVideoCategories(): Promise<VideoCategory[]> {
@@ -118,11 +119,7 @@ async function readVideos(
     }
   }
 
-  const renderableRows = rows.filter((row) =>
-    !isSiteHiddenVideoMetadata(row.metadata) &&
-    isGeneralAudienceVideoMetadata(row.metadata) &&
-    isPubliclyRenderableVideo(row),
-  );
+  const renderableRows = rows.filter(isPubliclyServedVideo);
   const generalVideos: Video[] = renderableRows.map(r => ({
     id: r.id as string,
     title: r.title as string,
@@ -221,17 +218,18 @@ export async function getInternalGeneratedVideosListing(
  */
 export async function getPublishedVideoSlugs(): Promise<{ slug: string }[]> {
   if (!isSupabaseConfigured()) return [];
-  const rows = await supabaseServerContentRequest<Array<{ slug: string; metadata: Record<string, unknown> | null }>>(
-    `/rest/v1/videos?select=slug,metadata&published=eq.true&or=(metadata->>audience.is.null,metadata->>audience.eq.general)&order=created_at.desc`,
+  const rows = await supabaseServerContentRequest<Array<Record<string, unknown>>>(
+    `/rest/v1/videos?select=slug,published,youtube_id,video_url,thumbnail_url,metadata&published=eq.true&or=(metadata->>audience.is.null,metadata->>audience.eq.general)&order=created_at.desc`,
     { timeoutMs: 8000, retries: 1, cache: "no-store" },
   ).catch(error => {
     console.error("[content] Failed to list published video slugs:", error);
     return [];
   });
-  return rows
-    .filter((row) => typeof row.slug === "string" && row.slug.trim())
-    .filter((row) => !isSiteHiddenVideoMetadata(row.metadata))
-    .map((row) => ({ slug: row.slug.trim() }));
+  // The list asks the same question the detail page asks, through the same selection. It used to ask a
+  // narrower one - published and siteHidden only - so a row published without media was listed by /videos
+  // and refused by /videos/<slug>. Seven rows were in exactly that state on 20 December: listed, and a 404
+  // to every reader and crawler that followed the link.
+  return selectPubliclyServedVideoSlugs(rows);
 }
 
 
@@ -348,9 +346,7 @@ export async function getVideoBySlug(slug: string): Promise<Video | null> {
       // that is not there - not the unavailable card, which is only for a read that could not be made.
       if (mirrored.row === null) return null;
       const row = mirrored.row;
-      if (isSiteHiddenVideoMetadata(row.metadata)) return null;
-      if (!isGeneralAudienceVideoMetadata(row.metadata)) return null;
-      if (!isPubliclyRenderableVideo(row)) return null;
+      if (!isPubliclyServedVideo(row)) return null;
       console.warn(`[videos] served /videos/${slug} from the D1 videos table mirror: the database did not answer`);
       return mapVideoRow(row);
     }
@@ -370,12 +366,11 @@ export async function getVideoBySlug(slug: string): Promise<Video | null> {
     });
     return kidsSuitableVideo;
   }
-  if (!isGeneralAudienceVideoMetadata(rows[0].metadata)) return null;
-  if (!isPubliclyRenderableVideo(rows[0])) {
-    // The row exists but carries nothing playable. Answering with a hand-written film of the same
-    // slug would be a different video under the same address.
-    return null;
-  }
+  // The same predicate the list asks (isPubliclyServedVideo): a slug that cannot render cannot be
+  // listed, and a listed slug must render. The row exists but carries nothing playable, so it is
+  // refused here too - answering with a hand-written film of the same slug would be a different
+  // video under the same address.
+  if (!isPubliclyServedVideo(rows[0])) return null;
   const r = rows[0];
 
   return {

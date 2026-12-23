@@ -123,7 +123,15 @@ const videoCatalog = stripComments(readFileSync("src/features/videos/services/vi
 const videoDetailPage = stripComments(readFileSync("src/app/(ar)/videos/[slug]/page.tsx", "utf8"));
 assert.ok(videoCatalog.includes('metadata.generator === "zikr_internal_video_factory"'), "internal generated video catalog must use a distinct generator marker");
 const videoMediaContract = stripComments(readFileSync("src/features/videos/services/video-media-contract.ts", "utf8"));
-assert.ok(videoCatalog.includes("resolveVideoMediaUrl(row)"), "video catalog must delegate media URL validation to the shared media contract");
+// The catalog delegates through the shared public-visibility predicate, which is the
+// one place that resolves the media URL: isPubliclyRenderableVideo calls
+// resolveVideoMediaUrl(row) and isPubliclyServedVideo builds on it. Pin the delegation
+// chain, not the old direct call shape in videos.ts.
+const publicVisibility = stripComments(readFileSync("src/features/videos/services/video-public-visibility.ts", "utf8"));
+assert.ok(publicVisibility.includes("return Boolean(resolveVideoMediaUrl(row));") &&
+  videoCatalog.includes("isPubliclyRenderableVideo(row)") &&
+  videoCatalog.includes("isPubliclyServedVideo"),
+  "video catalog must delegate media URL validation to the shared media contract");
 assert.ok(videoMediaContract.includes("if (!isTrustedGeneratedMediaUrl(parsed)) continue;"),
   "internal generated media must be served only from a trusted HTTPS host, through the shared predicate");
 assert.ok(videoMediaContract.includes('MEDIA_RELEASE_PATH_PREFIX = "/zikrmediaofficial-Main/Zikr/releases/download/"') &&
