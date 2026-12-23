@@ -1,4 +1,9 @@
 import { assertApprovedAudioSource } from "@/features/media/services/video-audio-source";
+import {
+  isClayVerseGatedRow,
+  publishRowThroughVerseGate,
+  verseGateRefusalForItem,
+} from "@/features/social/services/verse-gate-publish";
 import { supabaseServerAdminRequest } from "@/lib/supabase/admin-rest";
 import { retireCacheForPublishOutcome } from "@/features/social/services/publish-cache-retirement";
 import { assertCloudinaryVideoUrl } from "@/features/videos/services/video-media-url";
@@ -125,6 +130,13 @@ type PlatformResult = {
   providerCallSkipped?: boolean;
   videoCatalogApprovalBlocked?: boolean;
   videoCatalogPublicationPending?: boolean;
+  /** The publish-path verse gate refused this row: no platform call was made and the reason is in `error`. */
+  verseGateBlocked?: boolean;
+  /**
+   * The publish-path verse gate could not run, so nothing was decided about the film. Held and
+   * retried with the reason on the row - never counted as a failure of the film.
+   */
+  verseGateUnavailable?: boolean;
   /**
    * The film was handed to the person instead of published: it is sitting in their
    * TikTok inbox as a draft. It is a delivered result (so the same film is never
@@ -955,6 +967,62 @@ async function recoverStaleSocialPublishItems() {
     console.error("[social-publishing] Failed to recover stale items:", error);
     throw new Error("Failed to recover stale social publish items; refusing to continue with an incomplete queue state.");
   }
+}
+
+export async function markClayVerseGateHolds(limit = 5): Promise<{ held: number; checked: number }> {
+  const now = new Date().toISOString();
+  const createdSince = encodeURIComponent(resolveSocialPublishCutoff(process.env.SOCIAL_PUBLISH_AFTER));
+  const select = "id,content_type,status,scheduled_at,updated_at,metadata";
+  let rows: SocialPublishQueueItem[];
+  try {
+    rows =
+      (await supabaseServerAdminRequest<SocialPublishQueueItem[]>(
+        "/rest/v1/social_publish_queue?content_type=eq.clay_video&status=in.(queued,partial)" +
+          `&or=(scheduled_at.is.null,scheduled_at.lte.${encodeURIComponent(now)})` +
+          `&created_at=gte.${createdSince}&metadata->>verseGateHold=is.null` +
+          `&select=${select}&order=scheduled_at.asc.nullsfirst&limit=` +
+          String(Math.max(1, Math.min(25, limit * 5))),
+      )) ?? [];
+  } catch (error) {
+    // The sweep is an early warning, not the gate: the per-row check at publish time is what stops an
+    // unchecked film, so a failed sweep costs a written reason, not a queue. Say so loudly enough that
+    // a sweep failing every tick is visible rather than silent.
+    console.error(
+      "[social-publishing] Verse-gate sweep could not run; every clay row will still be checked at publish time:",
+      error,
+    );
+    return { held: 0, checked: -1 };
+  }
+  const clayRows = (Array.isArray(rows) ? rows : []).filter(isClayVerseGatedRow).slice(0, Math.max(1, limit));
+  let held = 0;
+  for (const item of clayRows) {
+    const reason = await verseGateRefusalForItem(item);
+    if (!reason) continue;
+    const metadata = {
+      ...(item.metadata ?? {}),
+      verseGateHold: { reason, at: now },
+    } as SocialPublishQueueItem["metadata"];
+    const filter = buildVideoSocialQueueUpdateFilter(item.id, item.status, item.updated_at);
+    if (!filter) continue;
+    try {
+      const updated = await supabaseServerAdminRequest<Array<{ id: string }>>(
+        `/rest/v1/social_publish_queue?${filter}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+          body: JSON.stringify({
+            error_message: reason,
+            metadata,
+            updated_at: buildNextRowVersionUpdatedAt(item.updated_at),
+          }),
+        },
+      );
+      if (Array.isArray(updated) && updated.length > 0) held += 1;
+    } catch (error) {
+      console.error("[social-publishing] Could not record the verse-gate hold for", item.id, error);
+    }
+  }
+  return { held, checked: clayRows.length };
 }
 
 /**
@@ -1968,16 +2036,23 @@ async function publishPlatform(
         error: "Video catalog publication is pending: " + catalogApproval.reason,
       };
     }
-    const publication =
+    // The verse gate, at the moment of publishing and on this exact row. Not a status written by an
+    // earlier sweep: a row that became due between the sweep and the claim is checked here, and a
+    // sweep that failed changes nothing about this check. A refusal makes no platform call, and
+    // `attempted` keeps that distinguishable from a platform that was called and refused.
+    const gated = await publishRowThroughVerseGate(item, () =>
       platform === "facebook"
         ? item.video_url
-          ? await publishFacebookVideoItem(item, false)
-          : await publishFacebookPost(item)
+          ? publishFacebookVideoItem(item, false)
+          : publishFacebookPost(item)
         : platform === "facebook_reels"
-          ? await publishFacebookVideoItem(item, true)
+          ? publishFacebookVideoItem(item, true)
           : platform === "tiktok"
-            ? await publishTikTokItem(item)
-            : await publishYoutubeItem(item);
+            ? publishTikTokItem(item)
+            : publishYoutubeItem(item),
+    );
+    if (!gated.attempted) return { platform, ...gated.result };
+    const publication = gated.result;
     const remoteId = typeof publication === "string"
       ? publication
       : publication && typeof publication === "object"
@@ -2784,14 +2859,23 @@ export async function processSocialPublishItem(
   for (const result of results) {
     // Automated QA deferrals are not provider failures; keep them out of the
     // permanent per-platform result ledger so a corrected render can be retried.
-    if (result.approvalBlocked) continue;
+    if (result.approvalBlocked || result.verseGateUnavailable) continue;
     mergedResults[result.platform] = result;
   }
 
   const allResults = platforms.map(platform => mergedResults[platform]).filter((result): result is PlatformResult => Boolean(result));
   const successes = allResults.filter(result => result.ok === true && typeof result.remoteId === "string" && result.remoteId.trim().length > 0);
-  const failures = results.filter(result => !result.ok && !result.approvalBlocked);
+  const failures = results.filter(result => !result.ok && !result.approvalBlocked && !result.verseGateUnavailable);
   const approvalDeferredPlatforms = results.filter(result => result.approvalBlocked).map(result => result.platform);
+  // A gate that could not run is a broken instrument, not a verdict on the film. It defers like an
+  // approval hold: the row keeps its place and its attempts, and the reason is written on it. A
+  // gate that REFUSED the film is a different thing entirely and stays a failure. See
+  // verse-gate-publish.ts for where the two are told apart.
+  const verseGateUnavailablePlatforms = results.filter(result => result.verseGateUnavailable === true).map(result => result.platform);
+  const verseGateUnavailableReasons = results
+    .filter(result => result.verseGateUnavailable === true)
+    .map(result => result.error)
+    .filter((value): value is string => typeof value === "string" && value.length > 0);
   const deferredFailures = failures.filter(failure =>
     failure.platform === "facebook_reels" && isFacebookReelsCooldownDeferredError(failure.error),
   );
@@ -2853,7 +2937,7 @@ export async function processSocialPublishItem(
   const videoCatalogApprovalBlocked = results.some(result => result.videoCatalogApprovalBlocked === true);
   const videoCatalogPublicationPending = results.some(result => result.videoCatalogPublicationPending === true);
   const videoCatalogApprovalReason = results.find(result => result.videoCatalogApprovalBlocked === true || result.videoCatalogPublicationPending === true)?.error ?? null;
-  const hasDeferredTargets = unavailablePlatforms.length > 0 || approvalDeferredPlatforms.length > 0 || deferredFailures.length > 0;
+  const hasDeferredTargets = unavailablePlatforms.length > 0 || approvalDeferredPlatforms.length > 0 || verseGateUnavailablePlatforms.length > 0 || deferredFailures.length > 0;
   const shouldRetry = shouldScheduleSocialPublishRetry({
     facebookReelsNextAllowedAt,
     hasDeferredTargets,
@@ -2970,6 +3054,15 @@ export async function processSocialPublishItem(
   if (videoCatalogApprovalReason) errorMessages.push(videoCatalogApprovalReason);
   if (unavailablePlatforms.length) errorMessages.push("Waiting for channel configuration: " + unavailablePlatforms.join(", "));
   if (approvalDeferredPlatforms.length) errorMessages.push("Approval revalidation held publishing for: " + approvalDeferredPlatforms.join(", "));
+  if (verseGateUnavailableReasons.length) {
+    errorMessages.push("Verse gate could not check this film, so it was held rather than failed: " + verseGateUnavailableReasons.join("; "));
+    // A held row that only appears in its own error_message is not visible enough to be noticed in
+    // three weeks' time, so the hold is also a metadata key the admin queue counts. The sweep writes
+    // the same key; a row that passes is cleared below rather than carrying a stale hold.
+    publishMetadata.verseGateHold = { reason: verseGateUnavailableReasons.join("; "), at: new Date().toISOString() };
+  } else if ("verseGateHold" in publishMetadata) {
+    delete publishMetadata.verseGateHold;
+  }
   const publishedVideoUrl = persistedStatus === "published"
     ? youtubeWatchUrlForPublishedQueueRow(item.video_url, mergedResults.youtube)
     : null;

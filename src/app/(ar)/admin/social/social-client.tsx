@@ -35,7 +35,7 @@ export type QueueItem = SocialPublishQueueItem & {
     approvalStatus: string | null;
   };
 };
-type QueueReadiness = { approvalPending: number; approvalPendingWithFile?: number; approvalPendingNoFile?: number; queuedEligible: number };
+type QueueReadiness = { approvalPending: number; approvalPendingWithFile?: number; approvalPendingNoFile?: number; queuedEligible: number; verseGateHeld?: number; verseGateReasons?: string[] };
 type Health = {
   youtubeConfigured: boolean;
   youtubeUploadReady: boolean;
@@ -1066,6 +1066,18 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
                   : ""),
               tone: "warning" as const,
             },
+            // Held, not failed: the verse gate could not check these films, so they keep their slot
+            // and wait for the instrument to be fixed. Shown only when there are any, because a zero
+            // here would be a fourth number saying nothing.
+            ...((readiness.verseGateHeld ?? 0) > 0
+              ? [{
+                  key: "verseGate",
+                  label: "موقوف — تعذّر فحص آيات الفيلم",
+                  value: readiness.verseGateHeld ?? 0,
+                  note: (readiness.verseGateReasons ?? []).join(" · ") || "السبب غير مسجّل على الصف",
+                  tone: "warning" as const,
+                }]
+              : []),
             {
               key: "published",
               label: "فيديوهات منشورة",

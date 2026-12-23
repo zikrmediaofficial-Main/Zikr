@@ -94,9 +94,15 @@ check(
   /new Set<SocialPlatform>\(\["facebook", "facebook_reels", "youtube", "tiktok"\]\)/.test(availability),
   `${PLATFORM_AVAILABILITY}: the deliverable platform set changed without updating this guard`,
 );
+// The publisher now routes every platform through the publish-path verse gate, so the
+// TikTok adapter is invoked inside that gate's callback rather than awaited directly.
+// The rule is unchanged - the publish path must call the real adapter - so pin the
+// call inside the gated dispatch, with the import that proves it is the real adapter.
+const publisherSource = read("src/features/social/services/social-publishing.ts");
+const gatedDispatch = publisherSource.slice(publisherSource.indexOf("publishRowThroughVerseGate(item,"));
 check(
-  read("src/features/social/services/social-publishing.ts").includes("await publishTikTokItem(item)") &&
-    read("src/features/social/services/social-publishing.ts").includes("from \"@/features/social/services/tiktok-publish\""),
+  gatedDispatch.includes("publishTikTokItem(item)") &&
+    publisherSource.includes("from \"@/features/social/services/tiktok-publish\""),
   `${SOCIAL_CLIENT}: tiktok is a legal target, so the publisher must call the real adapter`,
 );
 check(
