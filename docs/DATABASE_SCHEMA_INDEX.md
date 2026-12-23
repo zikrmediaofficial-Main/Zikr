@@ -95,4 +95,4 @@ The 2026-11-07 audit found `public.quran_tafsir` empty on the current production
 
 ## `video_generation_requests.content`
 
-`content.textAr` is the **body** - the verse text that is read out or drawn - and never the card label. The label is derived at render from the surah and ayah range; it is not stored in this field. A body that equals the card title is refused by `resolveQuranFilmBody` and again by the render. Named in migration `20261221150000_textar_is_the_verse_body.sql`.
+`content.textAr` is the **body** - the verse text that is read out or drawn - and never the card label. The label is derived at render from the surah and ayah range; it is not stored in this field. A body that equals the card title is refused by `resolveQuranFilmBody` and again by the render. Named in migration `20261221150100_textar_is_the_verse_body.sql`.
