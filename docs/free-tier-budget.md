@@ -34,7 +34,7 @@ Two things cost money but are not running: a custom domain (for AdSense) and app
 |---|---|---|---|---|---|
 | 1 | Supabase database | 500 MB per project; project pauses after 1 week idle; 2 active projects ([pricing](https://supabase.com/pricing)) | **needs login** (dashboard) | Move large immutable text (Quran, tafsir, hadith bodies) to the static offline bundle the repo already ships and serve it from the CDN; keep Postgres for rows that change | Registry + fallback documented; needs his dashboard number |
 | 2 | Supabase storage | 1 GB ([pricing](https://supabase.com/pricing)) | **needs login** | Cloudflare R2 free (10 GB) for bulk audio and images; Supabase Storage for small authenticated files only | Escape hatch documented |
-| 3 | Supabase egress | 5 GB/month ([pricing](https://supabase.com/pricing)) | **needs login** | Serve media from R2 (zero egress) and cache API responses | Documented |
+| 3 | Supabase egress | 5 GB/month ([pricing](https://supabase.com/pricing)) | **dashboard only - the API does not serve it** (21.362 GB of 5 GB at 08:25 on 2026-12-21) | Serve media from R2 (zero egress) and cache API responses | Documented; not readable from the Management API |
 | 4 | Supabase edge functions | 500,000 invocations/month | **needs login** | Prayer scheduler can move to a GitHub Actions cron if it climbs; self cap set at 350k | Self cap in registry |
 | 5 | Supabase auth | 50,000 MAU/month | **needs login** | No action at this scale | Documented |
 | 6 | Vercel | Hobby: 100 GB fast data transfer, 1M CDN requests, 1M function invocations per month; 100 deployments/day; 45 min build; 100 MB static upload ([limits](https://vercel.com/docs/limits), [pricing](https://vercel.com/docs/pricing/legacy-pricing)) | **needs login** | Media to R2 cuts the bandwidth line; self cap 60 deployments/day; keep the 4.5 MB adhan file out of the build | Caps in registry |
@@ -50,6 +50,18 @@ Two things cost money but are not running: a custom domain (for AdSense) and app
 | 16 | Cloudflare Pages (alternative host) | 500 builds/month, 20,000 files, static assets free ([limits](https://developers.cloudflare.com/pages/platform/limits/)) | 0 | Only if Vercel's limits ever bite; a Next app needs an adapter, so this is a last resort, not a drop-in | Alternative only |
 
 Not a free tier and not replaceable by one: a custom domain (AdSense), Google Play ($25 once), Apple Developer ($99/year). See section 5.
+
+**Egress is not readable from the Management API, and that is a fact about the API rather than a
+gap somebody could close.** Probed 2026-12-21 with a personal access token against
+`/v1/projects/{ref}/usage`, `/billing/usage`, `/v1/organizations/{slug}/usage` with and without
+windows, and the analytics endpoints `usage.egress`, `usage.egress-requests`, `usage.bandwidth`,
+`usage.db-egress`, `usage.function-egress` and `usage.storage`. Eight of the nine answer 404; the two
+that work are `usage.api-counts` and `usage.api-requests-count`. The token is valid and the API is
+reachable - egress is simply not one of the metrics it serves, so the dashboard is the only source.
+
+What the API does give is direction rather than a point, and direction is what a single dashboard
+reading cannot: `usage.api-counts` returns hourly rows, 244,732 REST requests on 2026-12-20 against
+336,877 on 2026-12-21 between 00:00Z and 09:00Z, +38% over the same span.
 
 ## 3. How each allowance is spent (the budget rules)
 
