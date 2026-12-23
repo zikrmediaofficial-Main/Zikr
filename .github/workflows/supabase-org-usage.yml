@@ -125,7 +125,8 @@ jobs:
 
   # The logs endpoint is the only place the request headers live. One GET per query, read only.
   logs:
-    if: ${{ inputs.minutes != '' }}
+    if: github.ref == 'refs/heads/main' && inputs.minutes != ''
+    environment: production
     runs-on: ubuntu-slim
     timeout-minutes: 10
     steps:
