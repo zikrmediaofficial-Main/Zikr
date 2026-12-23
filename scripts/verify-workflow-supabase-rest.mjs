@@ -32,6 +32,12 @@ const ALLOWLIST = [
     reason:
       "This is explanatory text about the retired gateway path; the queue read now uses the configured Postgres backend.",
   },
+  {
+    file: "video-publish-scheduler.yml",
+    path: "/rest/v1",
+    reason:
+      "This is explanatory text about the retired gateway path; the queue read now uses QUEUE_BACKEND=postgres over SUPABASE_DB_URL, and the literal names the failure the switch avoids.",
+  },
 ];
 
 function inspect(workflowDir) {
