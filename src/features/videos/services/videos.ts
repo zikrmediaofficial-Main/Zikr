@@ -173,16 +173,24 @@ export async function getVideos(
  * claim about what the site has, the mirror is the last body the database gave. The page says
  * "unavailable" in words a reader can act on only when the mirror has nothing either.
  */
+async function readPublicVideos(
+  limit: number,
+  options?: { cacheable?: boolean },
+): Promise<{ videos: Video[]; failed: boolean }> {
+  const safeLimit = Math.max(1, Math.min(100, Math.trunc(limit)));
+  const status: VideoReadStatus = { failed: false };
+  const videos = await readVideos(undefined, safeLimit, options, status);
+  return { videos, failed: status.failed };
+}
+
 export async function getPublicVideoListing(
   limit = 24,
   options?: { cacheable?: boolean },
 ): Promise<VideoListing> {
-  const safeLimit = Math.max(1, Math.min(100, Math.trunc(limit)));
-  const status: VideoReadStatus = { failed: false };
-  const videos = await readVideos(undefined, safeLimit, options, status);
+  const read = await readPublicVideos(limit, options);
   // The rows survive a failed first read: readVideos fills them from the D1 table mirror, and the
   // listing says "unavailable" only when there is nothing to show (see listingUnavailable).
-  return { videos, unavailable: listingUnavailable(status, videos) };
+  return { videos: read.videos, unavailable: listingUnavailable(read, read.videos) };
 }
 
 /** A video the site's own factory produced, as opposed to an imported or fallback row. */
@@ -198,8 +206,13 @@ export async function getInternalGeneratedVideosListing(
   limit = 24,
   options?: { cacheable?: boolean },
 ): Promise<VideoListing> {
-  const listing = await getPublicVideoListing(limit, options);
-  return { videos: listing.videos.filter(isInternalGeneratedVideo), unavailable: listing.unavailable };
+  const read = await readPublicVideos(limit, options);
+  // The flag is computed on the rows the hub will actually show, not on the rows the read
+  // returned: a mirror body whose rows are all filtered out by isInternalGeneratedVideo would
+  // otherwise answer "not unavailable" with an empty list, which is the empty-catalogue sentence
+  // the card was supposed to replace.
+  const videos = read.videos.filter(isInternalGeneratedVideo);
+  return { videos, unavailable: listingUnavailable(read, videos) };
 }
 
 /**

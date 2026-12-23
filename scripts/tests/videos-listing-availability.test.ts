@@ -23,14 +23,21 @@ test("a database that answered with no films is an empty catalogue, not unavaila
   assert.equal(listingUnavailable({ failed: false }, []), false);
 });
 
-test("the listing derives its flag from the rows it returns", () => {
+test("both listing functions derive the flag from the rows they return", () => {
   const source = readFileSync(
     new URL("../../src/features/videos/services/videos.ts", import.meta.url).pathname,
     "utf8",
   );
   assert.match(
     source,
-    /unavailable: listingUnavailable\(status, videos\)/,
+    /unavailable: listingUnavailable\(read, read\.videos\)/,
     "getPublicVideoListing must not discard the rows a failed read filled from the mirror",
+  );
+  // The hub filters those rows through isInternalGeneratedVideo. A body whose rows all fail that
+  // filter must not come back as "not unavailable" with an empty list.
+  assert.match(
+    source,
+    /filter\(isInternalGeneratedVideo\)[\s\S]{0,160}unavailable: listingUnavailable\(read, videos\)/,
+    "getInternalGeneratedVideosListing must compute the flag after the filter",
   );
 });
