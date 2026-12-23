@@ -26,6 +26,10 @@ const ALLOWED = new Map([
     "same Node renderer path as the Hugging Face provider",
   ],
   [
+    "src/features/social/services/verse-gate-publish.ts",
+    "the publish-path verse gate runs only on the Node publisher: it spawns python3 against a manifest in the checkout and probes that manifest with access(); it cannot run in the Worker, and its only importer is social-publishing.ts, which is already allowed for the same reason",
+  ],
+  [
     "src/features/social/services/social-publishing.ts",
     "the publish path stages one copy of the master so the glyph gate and the platform upload read the same bytes; this module already imports the gate, which spawns ffmpeg and cannot run in the Worker, and nothing under src/app imports it except a type-only import in the admin client",
   ],
