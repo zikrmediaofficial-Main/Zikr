@@ -76,7 +76,7 @@ export async function ensureHeartbeatBranch(): Promise<void> {
     accept: "application/vnd.github+json",
     "content-type": "application/json",
   };
-  const refUrl = apiUrl(`/git/ref/heads/${BRANCH}`);
+  const refUrl = apiUrl(`/git/ref/heads/${encodeURIComponent(BRANCH)}`);
   const existing = await fetch(refUrl, { headers });
   if (existing.ok) return;
   if (existing.status !== 404) {
