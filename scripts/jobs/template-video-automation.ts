@@ -113,7 +113,7 @@ import {
 import { quranPipelineAudioReciter, quranPipelineReciterNameAr, quranReciterArabicNameForCode, quranReciterAttribution, quranReciterAuditTrail, resolveQuranVideoReciter, writableQuranReciterSource, type QuranVideoReciter } from "../../src/features/videos/services/quran-reciter";
 import { BUNDLED_QURAN_RECITER, BUNDLED_QURAN_SURAH_IDS, bundledQuranAudioUrl, bundledQuranAyahCount, bundledQuranCaptionCredit, bundledQuranCardText, bundledQuranDurationSeconds, bundledQuranLocalPath, bundledQuranSurahIdFromAudioUrl } from "../../src/features/videos/services/bundled-quran-audio";
 import { BUNDLED_QURAN_AYAH_RECITER, bundledQuranAyahLocalPath, parseBundledQuranAyahUrl } from "../../src/features/videos/services/bundled-quran-ayah-audio";
-import { APPROVED_BUNDLED_RECITATION_SOURCE_ID } from "../../src/features/videos/services/recitation-approval";
+import { APPROVED_BUNDLED_RECITATION_SOURCE_ID, recitationDeclarationForWrite } from "../../src/features/videos/services/recitation-approval";
 import { assertApprovedAudioSource } from "../../src/features/media/services/video-audio-source";
 import { verifyHadithAgainstCorpus } from "../../src/features/videos/services/source-verification";
 import { planAyahPages, parseVideoClipSpec, planClipAyahPages, quranFilmBodyText } from "../../src/features/videos/services/quran-ayah-pages";
@@ -270,6 +270,33 @@ import { resolveNextScheduledHadyEpisode } from "../../src/features/videos/servi
 const execFileAsync = promisify(execFile);
 const BATCH_SIZE = Math.max(1, Number(process.env.AUTO_VIDEO_BATCH_SIZE ?? process.env.DAILY_VIDEO_TARGET ?? 13));
 const TARGET_VIDEO_SECONDS = Math.min(45, Math.max(10, Number(process.env.AUTO_VIDEO_SECONDS ?? 18)));
+/**
+ * The factory writes its own rows, so it owes the same declaration the one writer makes.
+ *
+ * createVideoGenerationRequest runs every request through recitationDeclarationForWrite before it
+ * inserts. This file does not call it: it POSTs to video_generation_requests itself, at four places,
+ * and until 2026-12-23 none of them declared anything except the Quran branch, which names the
+ * bundled source and its chapter. The database's before-insert guard reads exactly that question, so
+ * installing the guard while the factory wrote nothing would have refused every hadith, dua, adhkar,
+ * story and `other` seed in the batch - the writer and the guard land together or the guard breaks
+ * the thing that fills it.
+ *
+ * One rule, called at each site rather than a hand-written boolean per branch: the declaration is
+ * whatever recitationDeclarationForWrite says it is. A request that declares audio and no source is
+ * refused here, in the writer, with a message naming the caller's own fields rather than by the
+ * database with a message that cannot.
+ */
+function declareRecitationBeforeInsert(
+  content: Record<string, unknown>,
+  automationKey: string,
+): Record<string, unknown> {
+  const declared = recitationDeclarationForWrite(content);
+  if ("refused" in declared) {
+    throw new Error(`[video-worker] ${automationKey}: refused before insert - ${declared.refused}`);
+  }
+  return declared.content;
+}
+
 const VIDEO_TEMPLATE_VERSION = CURRENT_VIDEO_RENDERER_VERSION;
 const VIDEO_OUTPUT_CRF = Math.min(23, Math.max(16, Number(process.env.VIDEO_OUTPUT_CRF ?? 18) || 18));
 const VIDEO_AUDIO_BITRATE = process.env.VIDEO_AUDIO_BITRATE?.trim() || "192k";
@@ -2750,6 +2777,7 @@ async function seedWeeklyLaylEpisodeRequest(now: Date): Promise<number> {
       headers: { Prefer: "return=minimal" },
       body: JSON.stringify({
         ...payload,
+        content: declareRecitationBeforeInsert(payload.content as Record<string, unknown>, String(payload.automation_key ?? "weekly-layl")),
         ...publishSlotStamp(),
         content_hash: contentHash,
         source_hash: sourceHashValue,
@@ -2871,7 +2899,7 @@ export async function seedWeeklyHadyEpisodeRequest(now: Date): Promise<number> {
           title: episode.titleAr + " (مرفوضة من فحص المصدر)",
           description: refusalDescription,
           category: "other",
-          content: refusalContent,
+          content: declareRecitationBeforeInsert(refusalContent, automationKey + ":refused"),
           film_hash: filmHashFor({ category: "other", description: refusalDescription, content: refusalContent }),
           duration: 120,
           status: "cancelled",
@@ -2964,7 +2992,10 @@ export async function seedWeeklyHadyEpisodeRequest(now: Date): Promise<number> {
         title: episode.titleAr,
         description: episode.descriptionAr,
         category: "other",
-        content: { ...content, contentHash, sourceHash: sourceHashValue, templateVersion: VIDEO_TEMPLATE_VERSION, longForm: hadyLengthClass === "long" },
+        content: declareRecitationBeforeInsert(
+          { ...content, contentHash, sourceHash: sourceHashValue, templateVersion: VIDEO_TEMPLATE_VERSION, longForm: hadyLengthClass === "long" },
+          automationKey,
+        ),
         film_hash: filmHashFor({
           category: "other",
           description: episode.descriptionAr,
@@ -4252,6 +4283,7 @@ export async function seedAutomatedVideoRequests(
         headers: { Prefer: "return=minimal" },
         body: JSON.stringify({
           ...payload,
+          content: declareRecitationBeforeInsert(payload.content as Record<string, unknown>, String(key || `slot-${i}`)),
           ...slotStamp,
           content_hash: contentHash,
           source_hash: sourceHashValue,

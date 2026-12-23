@@ -13,9 +13,29 @@
  * Two conditions keep the declaration honest, and both matter more than the convenience.
  *   - A film that already declares anything is left alone. A Quran row with a recitationSourceId is
  *     not this module's to overwrite.
- *   - A film of a category that claims scripture is left alone. `hasRecitation: false` on a Quran or
- *     hadith film would answer the gate's question falsely, and the gate would then pass a film
- *     whose card carries an ayah.
+ *   - A film of a category that claims scripture is left alone - with one exception, added on
+ *     2026-12-23, and the reason the label stopped being decisive.
+ *
+ * THE EXCEPTION: A HADITH FILM MAY DECLARE NO RECITATION, AND MUST SAY WHAT ITS AUDIO IS INSTEAD.
+ *
+ * A hadith film's audio is Arabic TTS narration of the hadith text. It is not a recording of a
+ * reciter, and the recitation register - which governs recorded recitation and the licences behind
+ * it - has nothing to say about it. The old rule refused the declaration because the row is
+ * scripture-typed, which is a guard rejecting a correct statement on the basis of a label rather
+ * than a property.
+ *
+ * So the declaration is allowed, and it is no longer a bare boolean: it carries the audio kind it
+ * was written for, and this module refuses a scripture-typed row whose audio kind it cannot state.
+ * The rule is "you may say there is no recitation, but only while saying what there is instead", so
+ * the false can never be reached by accident or by omission.
+ *
+ * THE EXCEPTION STOPS AT HADITH, AND QURAN IS STILL REFUSED. Not for the label: because
+ * judgeRecitationSource in recitation-approval.ts treats any complete declaration as the answer
+ * (`if (declarationVerdict.states) return { ok: true }`), so a Quran row that declares
+ * hasRecitation: false publishes without its audio ever being tied to a source or a chapter. A Quran
+ * film playing TTS instead of a recitation is exactly the row the register exists to stop, and a
+ * boolean must not be able to say it is fine. The factory's Quran rows declare the bundled CC0
+ * source and its chapters, so nothing in the pipeline needs the exception there.
  *
  * The residual case is named rather than hidden: a `type: "other"` film whose narration reads an
  * ayah aloud is not a scripture row by category, so it declares no recitation and passes this gate.
@@ -25,6 +45,8 @@
 
 export type TtsRecitationDeclaration = {
   hasRecitation: false;
+  /** What the audio is instead, so the false is a statement about something rather than a blank. */
+  audioKind: "arabic_tts_narration";
   recitationDeclarationAt: string;
   recitationDeclarationNote: string;
 };
@@ -46,10 +68,14 @@ export function ttsRecitationDeclaration(input: {
   if (input.recitationSourceId != null) return null;
   if (input.recitationChapters != null) return null;
   const type = typeof input.type === "string" ? input.type.trim() : "";
-  if (type === "quran" || type === "hadith") return null;
+  // Quran stays refused: judgeRecitationSource accepts a complete declaration as the answer, so a
+  // Quran row declaring no recitation would publish with its audio tied to no source at all. See the
+  // header. Hadith is narration of a text, not a recording, and declares with its audio kind.
+  if (type === "quran") return null;
   if (input.verseCheckState !== "match") return null;
   return {
     hasRecitation: false,
+    audioKind: "arabic_tts_narration",
     recitationDeclarationAt: (input.now ?? new Date()).toISOString(),
     recitationDeclarationNote: TTS_NO_RECITATION_NOTE,
   };
