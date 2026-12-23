@@ -52,7 +52,7 @@ jobs:
         run: node scripts/resource-usage.mjs --snapshot scripts/resource-usage-latest.json
 
       - name: Propose the snapshot through a pull request
-        if: always()
+        if: success()
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
