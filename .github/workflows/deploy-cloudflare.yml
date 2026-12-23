@@ -711,6 +711,15 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Keep the REST report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: build-rest-report
+          path: ${{ runner.temp }}/zikr-build-rest.jsonl
+          retention-days: 30
+          if-no-files-found: warn
+
       - name: Add the admin build's client assets to the public build
         run: |
           before=$(find .open-next/assets/_next -type f | wc -l)
@@ -1883,6 +1892,9 @@ jobs:
       # requests a second and finishes in well under a minute. It is here because on 2026-12-12
       # this step held the concurrency group for seven minutes with every request refused, and
       # every deploy behind it queued behind a step that was never going to pass.
+      # Build and deploy are separate runners: admin-next exists only in the build job. The
+      # deploy runner receives the preserved OpenNext artifact as admin-open-next, so prove
+      # the assets from that artifact rather than a path that cannot cross jobs.
       - name: Prove every admin client asset is served by the public Worker
         if: ${{ steps.ordering.outputs.state == 'admitted' }}
         timeout-minutes: 6
@@ -1894,11 +1906,11 @@ jobs:
             echo "::error::Required Cloudflare credentials are missing from this step."
             exit 1
           fi
-          if [ ! -d "$RUNNER_TEMP/admin-next" ]; then
-            echo "::error::the admin build's client assets were not kept, so the panel cannot be proved"
+          if [ ! -d "$RUNNER_TEMP/admin-open-next/assets/_next" ]; then
+            echo "::error::the downloaded admin artifact has no client assets, so the panel cannot be proved"
             exit 1
           fi
-          node scripts/verify-admin-assets-served.mjs --admin-dir "$RUNNER_TEMP/admin-next" --base https://zikrmediaofficial.dpdns.org | tee -a "$GITHUB_STEP_SUMMARY"
+          node scripts/verify-admin-assets-served.mjs --admin-dir "$RUNNER_TEMP/admin-open-next/assets/_next" --base https://zikrmediaofficial.dpdns.org | tee -a "$GITHUB_STEP_SUMMARY"
 
       # The assistant answers only when the worker holds a Gemini key. Without it
       # getAvailableKeys() returns nothing, callDirectSdk returns null on its first line,

@@ -32,6 +32,7 @@ const indexOf = (name) => {
 const keep = indexOf("Keep the admin build's client assets");
 const merge = indexOf("Add the admin build's client assets to the public build");
 const adminDeploy = indexOf("Deploy the admin worker");
+const takeAdmin = indexOf("Take the admin build");
 const publicBuild = indexOf("Build the public worker without the admin surface");
 const publicDeploy = indexOf("Deploy");
 const assetGate = indexOf("Every admin client asset reaches the public asset set");
@@ -46,6 +47,12 @@ assert.ok(merge < publicDeploy, "the merge must run before the public Worker is 
 assert.ok(merge < assetGate, "the full-asset check has to run after the merge, against the merged set");
 assert.ok(assetGate < publicDeploy, "the full-asset check has to run before the public Worker is uploaded");
 assert.ok(publicDeploy < proof, "the proof has to read the deployed Worker");
+assert.ok(takeAdmin < proof, "the admin artifact must be downloaded before the post-deploy proof");
+assert.match(
+  steps[takeAdmin].body,
+  /path: \$\{\{ runner\.temp \}\}\/admin-open-next/,
+  "the deploy runner must download the preserved admin build into admin-open-next",
+);
 
 // The stash copies the admin build's `_next` tree out of .open-next, because the public
 // build overwrites .open-next.
@@ -85,8 +92,13 @@ assert.match(
 );
 assert.match(
   steps[proof].body,
-  /verify-admin-assets-served\.mjs --admin-dir "\$RUNNER_TEMP\/admin-next" --base/,
-  "the proof must ask the deployed Worker for every admin client asset, not just the stylesheets",
+  /verify-admin-assets-served\.mjs --admin-dir "\$RUNNER_TEMP\/admin-open-next\/assets\/_next" --base/,
+  "the proof must read every client asset from the downloaded admin artifact and ask the Worker, not just check stylesheets",
+);
+assert.match(
+  steps[proof].body,
+  /\[ ! -d "\$RUNNER_TEMP\/admin-open-next\/assets\/_next" \]/,
+  "the post-deploy proof must fail clearly if the downloaded artifact has no client assets",
 );
 // workers.dev is gone: it was a second public address for the whole site with no
 // cache rule and no rate limit, and it is switched off. The proof measures the

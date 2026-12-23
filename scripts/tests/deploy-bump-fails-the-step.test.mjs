@@ -24,15 +24,11 @@ import { stripComments } from "../lib/source-code.mjs";
 const STEP = "Retire the Worker page cache for this build";
 const BUMP = "node scripts/ci/bump-cache-version.mjs";
 /**
- * The workflow with its comments removed, so a comment cannot satisfy this guard.
- *
- * The YAML `#` lines go first and by hand: `stripComments` knows line and block comments, and a YAML
- * comment is full of apostrophes ("a step's status") that would open a string it never closes and
- * blank the rest of the file. Removing them first leaves only code for the stripper to read, and
- * neither step changes the line count, so a reported line still points at the real one.
+ * The workflow is YAML with embedded shell, so the JavaScript comment scanner cannot safely parse
+ * it. Remove full-line YAML comments only, ensuring a comment cannot satisfy this guard.
  */
 function withoutComments(source) {
-  return stripComments(source.replace(/^[ \t]*#.*$/gm, ""));
+  return source.replace(/^[ \t]*#.*$/gm, "");
 }
 
 const file = withoutComments(readFileSync(".github/workflows/deploy-cloudflare.yml", "utf8"));
