@@ -29,13 +29,19 @@
  * The rule is "you may say there is no recitation, but only while saying what there is instead", so
  * the false can never be reached by accident or by omission.
  *
- * THE EXCEPTION STOPS AT HADITH, AND QURAN IS STILL REFUSED. Not for the label: because
- * judgeRecitationSource in recitation-approval.ts treats any complete declaration as the answer
- * (`if (declarationVerdict.states) return { ok: true }`), so a Quran row that declares
- * hasRecitation: false publishes without its audio ever being tied to a source or a chapter. A Quran
- * film playing TTS instead of a recitation is exactly the row the register exists to stop, and a
- * boolean must not be able to say it is fine. The factory's Quran rows declare the bundled CC0
- * source and its chapters, so nothing in the pipeline needs the exception there.
+ * THE RULE, in the terms it should be read in: a declaration may say there is no recitation only
+ * when the audio it names instead is the kind of audio that row is supposed to have. TTS narration on
+ * a hadith is. TTS narration on a Quran verse is not - a Quran film's audio is supposed to be a
+ * recitation, so "no recitation, TTS instead" is not an honest statement about a different kind of
+ * audio, it is the hole the register exists to close. The label was not the property for hadith; it
+ * is the property for Quran.
+ *
+ * THE EXCEPTION STOPS AT HADITH, AND QURAN IS STILL REFUSED. Concretely, because judgeRecitationSource
+ * in recitation-approval.ts treats any complete declaration as the answer
+ * (`if (declarationVerdict.states) return { ok: true }`), a Quran row that declares
+ * hasRecitation: false would publish without its audio ever being tied to a source or a chapter. The
+ * factory's Quran rows declare the bundled CC0 source and its chapters, so nothing in the pipeline
+ * needs the exception there.
  *
  * The residual case is named rather than hidden: a `type: "other"` film whose narration reads an
  * ayah aloud is not a scripture row by category, so it declares no recitation and passes this gate.

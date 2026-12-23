@@ -98,6 +98,11 @@ assert.equal(statesItsRecitation((hadithSeed as { content: Record<string, unknow
 const quranSeedWithAudio = recitationDeclarationForWrite({ renderer: "template", type: "quran", surahId: 1, audioUrl: "https://cdn.example/001.mp3" });
 assert.ok("refused" in quranSeedWithAudio, "a Quran seed that declares audio and no source must still be refused");
 
+// A Quran request with no audio chosen yet is not a request that has no recitation, it is a request
+// that has not finished being specified. It must not reach the table by declaring itself either.
+const quranSeedWithoutAudio = recitationDeclarationForWrite({ renderer: "template", type: "quran", surahId: 1, ayahStart: 1, ayahEnd: 7 });
+assert.ok("refused" in quranSeedWithoutAudio, "a Quran request with no audio must not be declared as carrying no recitation");
+
 // A Quran seed that declares the bundled source and its chapter passes untouched - that is the
 // factory's own Quran branch, and it is what keeps the exception from being needed there.
 const quranSeedWithSource = recitationDeclarationForWrite({
