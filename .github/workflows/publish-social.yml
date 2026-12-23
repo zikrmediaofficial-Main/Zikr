@@ -117,7 +117,7 @@ jobs:
 
   publish:
     needs: admit-trigger
-    if: needs.admit-trigger.outputs.allowed == 'true'
+    if: github.ref == 'refs/heads/main' && needs.admit-trigger.outputs.allowed == 'true'
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 20
