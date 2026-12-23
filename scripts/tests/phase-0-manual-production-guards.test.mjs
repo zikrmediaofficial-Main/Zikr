@@ -45,4 +45,26 @@ assert.match(cloudinaryWorkflow, /The script does not delete the uploaded asset/
 const previewWorkflow = readFileSync(".github/workflows/pages-preview.yml", "utf8");
 assert.match(previewWorkflow, /verify-public-assets-no-secret\.mjs/);
 
-console.log("manual production controls: " + cases.length + " guarded workflows; arbitrary SQL input removed; asset secret scan wired");
+
+const androidPreflight = readFileSync(".github/workflows/android-release-signing-preflight.yml", "utf8");
+assert.match(androidPreflight, /^    if: github\.ref == ['"]refs\/heads\/main['"]$/m);
+assert.match(androidPreflight, /^    environment:\s*\n      name: android-release-signing$/m);
+
+const androidAutoPublish = readFileSync(".github/workflows/auto-publish-android-release.yml", "utf8");
+assert.match(androidAutoPublish, /^    if: github\.ref == ['"]refs\/heads\/main['"]$/m);
+assert.match(androidAutoPublish, /^  schedule:/m, "automatic release publisher should remain scheduled only from the default branch");
+
+const backfill = readFileSync(".github/workflows/backfill-film-hash.yml", "utf8");
+assert.match(backfill, /^  workflow_dispatch:/m);
+assert.doesNotMatch(backfill, /^  push:/m, "service-role backfill must not run code from a side branch");
+assert.match(backfill, /^    if: github\.ref == ['"]refs\/heads\/main['"]$/m);
+assert.match(backfill, /^    environment: production$/m);
+assert.match(backfill, /APPLY_FILM_HASH_BACKFILL/);
+
+const androidBuild = readFileSync(".github/workflows/build-android-release.yml", "utf8");
+assert.match(androidBuild, /^    if: github\.ref == ['"]refs\/heads\/main['"]$/m);
+assert.match(androidBuild, /^    environment: production$/m);
+assert.match(androidBuild, /publish_confirmation/);
+assert.match(androidBuild, /PUBLISH_ANDROID_RELEASE_ASSETS/);
+
+console.log("manual production controls: " + cases.length + " manual production workflows guarded; Android release paths gated; arbitrary SQL input removed; asset secret scan wired");
