@@ -1172,6 +1172,108 @@ export function describeSkippedClaimForNoPlatform(): string {
     + "This run publishes nothing by configuration, not by selection.";
 }
 
+/**
+ * The keys this sweep may remove. It is deliberately not every hold key: `hold` records a reason a human or an
+ * agent set for its own cause - bd4dab1f's is "notdef glyphs in the rendered Arabic" - and an approval
+ * predicate passing says nothing about whether that defect was fixed. The sweep lifts the approval block,
+ * which is the key that hides the row from the candidate query, and leaves `hold` on the row as a record for
+ * the lane that owns the film.
+ */
+const APPROVAL_HOLD_KEYS = ["approvalBlocked", "approvalBlockedAt", "approvalBlockedReason"] as const;
+
+/**
+ * Release the rows whose approval hold no longer holds.
+ *
+ * markVideoApprovalHolds writes approvalBlocked on a row it cannot approve, and the candidate query then
+ * filters those rows out with metadata->>approvalBlocked=is.null. That filter is what makes the hold
+ * permanent: the row is never returned, so nothing ever re-checks it, and a hold recorded in December still
+ * hides a row in December after the approval it was waiting for has been recorded.
+ *
+ * bd4dab1f is that row. It was held on 2026-12-17 with "the file on this row has not been approved for
+ * publishing yet", while its automated QA passed on 2026-12-12 with every check true. Three publishing runs
+ * reported success and published nothing, and no run could say why, because a row that is filtered out before
+ * the scan cannot be logged as skipped.
+ *
+ * So the same predicate that decides whether to write the hold decides whether to lift it: a row whose
+ * approval now exists loses the key and returns to the candidate set on the next scan. The row's other
+ * metadata is preserved - only the hold keys are removed - and the write is a compare-and-set on updated_at,
+ * so a row another worker is holding is left alone.
+ */
+export async function releaseStaleApprovalHolds(limit = 25): Promise<{ released: number; checked: number }> {
+  const createdSince = encodeURIComponent(resolveSocialPublishCutoff(process.env.SOCIAL_PUBLISH_AFTER));
+  const select = "id,content_type,content_id,title,body,image_url,video_url,target_platforms,status,scheduled_at,published_at,error_message,metadata,created_at,updated_at";
+  let rows: SocialPublishQueueItem[];
+  try {
+    rows = (await supabaseServerAdminRequest<SocialPublishQueueItem[]>(
+      "/rest/v1/social_publish_queue?status=in.(queued,partial,failed)" +
+        `&created_at=gte.${createdSince}&metadata->>approvalBlocked=not.is.null` +
+        `&select=${select}&order=scheduled_at.asc.nullsfirst&limit=` + String(Math.max(1, Math.min(100, limit))),
+    )) ?? [];
+  } catch (error) {
+    console.error("[social-publishing] Approval-hold release scan failed; queue processing continues:", error);
+    return { released: 0, checked: 0 };
+  }
+  const candidates = Array.isArray(rows) ? rows : [];
+  let released = 0;
+  for (const item of candidates) {
+    let approved = false;
+    try {
+      approved = await hasVideoApprovalForQueueItem(item);
+    } catch (error) {
+      console.error("[social-publishing] Approval-hold release check failed for", item.id, error);
+      continue;
+    }
+    if (!approved) continue;
+    const metadata = { ...(item.metadata ?? {}) } as Record<string, unknown>;
+    const otherHold = metadata.hold;
+    for (const key of APPROVAL_HOLD_KEYS) delete metadata[key];
+    const filter = buildVideoSocialQueueUpdateFilter(item.id, item.status, item.updated_at);
+    if (!filter) continue;
+    try {
+      const updated = await supabaseServerAdminRequest<Array<{ id: string }>>(
+        `/rest/v1/social_publish_queue?${filter}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+          body: JSON.stringify({ error_message: null, metadata, updated_at: buildNextRowVersionUpdatedAt(item.updated_at) }),
+        },
+      );
+      if (Array.isArray(updated) && updated.length > 0) {
+        released += 1;
+        console.info(`[social-publishing] ${item.id} approval hold released: the approval it was waiting for now exists.`);
+        if (otherHold && typeof otherHold === "object") {
+          const reason = (otherHold as Record<string, unknown>).reason;
+          console.info(
+            `[social-publishing] ${item.id} still carries a separate hold, left in place: ${typeof reason === "string" ? reason : "no reason recorded"}`,
+          );
+        }
+      }
+    } catch (error) {
+      console.error("[social-publishing] Could not release the approval hold for", item.id, error);
+    }
+  }
+  return { released, checked: candidates.length };
+}
+
+/**
+ * Say out loud how many rows the approval filter is hiding.
+ *
+ * The candidate query drops every row carrying approvalBlocked before the scan, so those rows are invisible to
+ * the publisher and to anyone reading its log: no claim, no skip, no error message. A count in the run output
+ * is the difference between "the queue was empty" and "the queue had work that this filter removed".
+ */
+export async function countApprovalBlockedRows(cap = 500): Promise<number> {
+  try {
+    const rows = await supabaseServerAdminRequest<Array<{ id: string }>>(
+      "/rest/v1/social_publish_queue?status=in.(queued,partial,failed)&metadata->>approvalBlocked=not.is.null&select=id&limit=" + String(Math.max(1, Math.min(1000, cap))),
+    );
+    return Array.isArray(rows) ? rows.length : 0;
+  } catch (error) {
+    console.error("[social-publishing] Could not count approval-blocked rows:", error);
+    return 0;
+  }
+}
+
 export async function claimPendingSocialPublishItems(
   limit = 10,
   enabledPlatforms: readonly SocialPlatform[] = getEnabledSocialPlatforms(process.env),
@@ -1180,6 +1282,14 @@ export async function claimPendingSocialPublishItems(
   await finalizeDeliveredQueueRows();
   await retireUndeliverableQueueRows();
   await recoverStaleSocialPublishItems();
+  const released = await releaseStaleApprovalHolds();
+  if (released.released > 0) {
+    console.info(`[social-publishing] Released ${released.released} approval hold(s) of ${released.checked} scanned; those rows are candidates again.`);
+  }
+  const stillHidden = await countApprovalBlockedRows();
+  if (stillHidden > 0) {
+    console.info(`[social-publishing] ${stillHidden} row(s) are held by approvalBlocked and were not candidates for this run.`);
+  }
   const normalItems = await getPendingSocialPublishItems(limit, enabledPlatforms, onReject);
   // Failed Facebook-auth items are intentionally not auto-retried. An expired
   // page token will otherwise create an unbounded retry loop and repeated provider
