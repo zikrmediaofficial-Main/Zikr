@@ -95,7 +95,10 @@ for (const [label, marker, expected] of [
 {
   const collector = workflow.indexOf("- name: Measurement coverage");
   assert.notEqual(collector, -1, "a Measurement coverage step must exist");
-  const jobEnd = workflow.indexOf("\n  baseline:", collector);
+  // The deploy job used to end where the baseline job began. That job moved to the schedule
+  // (the sweep leaves the deploy), so the deploy job now ends at the conclusion job; the rule
+  // is unchanged — the collector sits inside the deploy job, after the steps that write lines.
+  const jobEnd = workflow.indexOf("\n  conclusion:", collector);
   assert.notEqual(jobEnd, -1, "and it must sit inside the deploy job, after the steps that write the lines");
   assert.ok(collector < jobEnd, "the collector must be in the deploy job");
   const block = workflow.slice(collector, jobEnd);
