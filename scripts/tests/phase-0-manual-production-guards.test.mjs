@@ -391,7 +391,8 @@ assert.match(slotScheduler, /github\.event_name != ['"]workflow_dispatch['"] \|\
 
 const netlifyDeploy = readFileSync(".github/workflows/deploy-netlify.yml", "utf8");
 assert.match(netlifyDeploy, /git fetch --no-tags origin refs\/heads\/main:refs\/remotes\/origin\/main/);
-assert.match(netlifyDeploy, /current_main !==? "\$GITHUB_SHA"/);
+assert.match(netlifyDeploy, /current_main="\$\(git rev-parse refs\/remotes\/origin\/main\)"/);
+assert.match(netlifyDeploy, /"\$current_main" != "\$GITHUB_SHA"/);
 assert.match(netlifyDeploy, /Refusing the Netlify fallback deploy/);
 const smokeProvision = readFileSync(".github/workflows/provision-smoke-account.yml", "utf8");
 assert.match(smokeProvision, /already has profiles\.role=admin/);
