@@ -30,6 +30,13 @@ jobs:
     timeout-minutes: 5
     environment: production
     steps:
+      - name: Validate bounded public paths before any purge
+        id: paths
+        env:
+          SITE_URL: ${{ vars.SITE_URL || 'https://zikrmediaofficial.dpdns.org' }}
+          PATHS: ${{ steps.paths.outputs.paths }}
+        run: node scripts/validate-cache-purge-paths.mjs
+
       - name: Purge the named paths
         env:
           CACHE_PURGE_SECRET: ${{ secrets.CACHE_PURGE_SECRET }}
