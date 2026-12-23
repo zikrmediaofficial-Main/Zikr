@@ -1,6 +1,6 @@
 # ZIKR Project Release & Build Status
 
-Last reconciled: 2026-12-12. Android v1.1.23 is the current published release, built and published from this repository. The production web deployment table below remains the historical 2026-11-16 Vercel baseline; the live site is now served from Cloudflare at zikrmediaofficial.dpdns.org.
+Last reconciled: 2026-12-21. Android v1.1.24 is the current published release (18 December), built and published from this repository. The production web deployment table below remains the historical 2026-11-16 Vercel baseline; the live site is now served from Cloudflare at zikrmediaofficial.dpdns.org.
 Repository: https://github.com/zikrmediaofficial-Main/Zikr  
 Production URL: https://zikrmediaofficial.dpdns.org
 
