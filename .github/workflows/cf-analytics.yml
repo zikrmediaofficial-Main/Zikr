@@ -105,6 +105,66 @@ jobs:
           echo "--- outcome rows ---"
           jq -r '.data.viewer.accounts[0].workersInvocationsAdaptive[]? | "\(.dimensions.status) requests=\(.sum.requests) errors=\(.sum.errors)"' /tmp/outcomes-out.json
 
+      # The window total cannot answer "did the fix do anything". A day that contains a
+      # 629-kill hour and a day of ordinary hours have the same total, and averaging them
+      # hides which is which. This prints the same outcome rows split by hour, so a change
+      # that landed mid-day can be read against the hours either side of it on the same day -
+      # no historical baseline, no waiting for tomorrow.
+      - name: Hourly invocation outcomes
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SINCE: ${{ inputs.since }}
+          UNTIL: ${{ inputs.until }}
+          SCRIPT: ${{ inputs.script }}
+        run: |
+          set -euo pipefail
+          since="${SINCE:-$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)}"
+          until="${UNTIL:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
+          jq -n --arg acct "$CLOUDFLARE_ACCOUNT_ID" --arg since "$since" --arg until "$until" --arg script "$SCRIPT" '{
+            query: "query($acct:String!,$since:Time!,$until:Time!,$script:String!){viewer{accounts(filter:{accountTag:$acct}){workersInvocationsAdaptive(limit:1000,filter:{datetime_geq:$since,datetime_leq:$until,scriptName:$script}){sum{requests errors}dimensions{datetimeHour status}}}}}",
+            variables: {acct:$acct, since:$since, until:$until, script:$script}
+          }' > /tmp/hourly.json
+          curl -sS -X POST https://api.cloudflare.com/client/v4/graphql \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' \
+            --data-binary @/tmp/hourly.json -o /tmp/hourly-out.json
+          if jq -e '.errors != null and (.errors | length) > 0' /tmp/hourly-out.json > /dev/null; then
+            echo "::error::the GraphQL API refused the hourly query: $(jq -r '.errors[0].message' /tmp/hourly-out.json)"
+            exit 1
+          fi
+          rows=$(jq -r '.data.viewer.accounts[0].workersInvocationsAdaptive[]? | [.dimensions.datetimeHour, .dimensions.status, .sum.requests, .sum.errors] | @tsv' /tmp/hourly-out.json)
+          if [ -z "$rows" ]; then
+            echo "::warning::the hourly query returned no rows; this plan may not serve datetimeHour for workersInvocationsAdaptive."
+            head -c 2000 /tmp/hourly-out.json
+            exit 0
+          fi
+          # One line per hour: requests, killed, and the percentage. An hour with a kill rate
+          # far above the rest is an incident, not a rate - it is printed like every other row
+          # so it can be read, and the mean below excludes nothing, so the reader is told.
+          echo "hour                  requests  killed  pct"
+          printf '%s\n' "$rows" | awk -F'\t' '
+            { key=$1; req[key]+=$3; if ($2=="exceededResources") kill[key]+=$4 }
+            END {
+              for (k in req) {
+                pct = req[k] > 0 ? (kill[k] / req[k] * 100) : 0
+                printf "%s  %8d  %6d  %5.2f%%\n", k, req[k], kill[k], pct
+              }
+            }' | sort
+          {
+            echo "### Hourly invocation outcomes"
+            echo ""
+            echo "| hour | requests | killed | pct |"
+            echo "|---|---|---|---|"
+            printf '%s\n' "$rows" | awk -F'\t' '
+              { key=$1; req[key]+=$3; if ($2=="exceededResources") kill[key]+=$4 }
+              END {
+                for (k in req) {
+                  pct = req[k] > 0 ? (kill[k] / req[k] * 100) : 0
+                  printf "| %s | %d | %d | %.2f%% |\n", k, req[k], kill[k], pct
+                }
+              }' | sort
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: CPU by route, if this plan serves it
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
