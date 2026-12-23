@@ -62,6 +62,51 @@ function token() {
   return value;
 }
 
+/**
+ * The heartbeat ref is durable storage outside main. It is deliberately separate from the
+ * source branch so a heartbeat commit cannot trigger the workflows it is monitoring. If the
+ * ref was removed or has never been provisioned, bootstrap it from the current main tip.
+ *
+ * Multiple scheduled writers may race on the first run. A losing POST (422/409) is accepted
+ * only after a fresh GET proves the ref now exists.
+ */
+export async function ensureHeartbeatBranch(): Promise<void> {
+  const headers = {
+    authorization: `Bearer ${token()}`,
+    accept: "application/vnd.github+json",
+    "content-type": "application/json",
+  };
+  const refUrl = apiUrl(`/git/ref/heads/${BRANCH}`);
+  const existing = await fetch(refUrl, { headers });
+  if (existing.ok) return;
+  if (existing.status !== 404) {
+    throw new Error(`checking heartbeat branch ${BRANCH} answered ${existing.status}: ${(await existing.text()).slice(0, 200)}`);
+  }
+
+  const mainResponse = await fetch(apiUrl("/git/ref/heads/main"), { headers });
+  if (!mainResponse.ok) {
+    throw new Error(`reading main to initialize heartbeat branch answered ${mainResponse.status}: ${(await mainResponse.text()).slice(0, 200)}`);
+  }
+  const mainRef = await mainResponse.json();
+  const sha = mainRef?.object?.sha;
+  if (typeof sha !== "string" || !/^[0-9a-f]{40}$/i.test(sha)) {
+    throw new Error("GitHub main ref response did not contain a valid commit SHA; heartbeat branch was not created.");
+  }
+
+  const created = await fetch(apiUrl("/git/refs"), {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ ref: `refs/heads/${BRANCH}`, sha }),
+  });
+  if (created.ok) return;
+  if (created.status === 409 || created.status === 422) {
+    const raced = await fetch(refUrl, { headers });
+    if (raced.ok) return;
+    throw new Error(`creating heartbeat branch lost a concurrent-create race, but ${BRANCH} is still unavailable (HTTP ${raced.status}): ${(await raced.text()).slice(0, 200)}`);
+  }
+  throw new Error(`creating heartbeat branch ${BRANCH} answered ${created.status}: ${(await created.text()).slice(0, 200)}`);
+}
+
 async function readFile(name) {
   const response = await fetch(apiUrl(`/contents/${DIR}/${name}.json?ref=${BRANCH}`), {
     headers: { authorization: `Bearer ${token()}`, accept: "application/vnd.github+json" },
@@ -73,7 +118,11 @@ async function readFile(name) {
 }
 
 async function writeFile(name, record) {
-  const existing = await readFile(name);
+  let existing = await readFile(name);
+  if (!existing.sha) {
+    await ensureHeartbeatBranch();
+    existing = await readFile(name);
+  }
   const body = {
     message: `heartbeat: ${name} ran at ${record.lastRunAt}`,
     content: Buffer.from(`${JSON.stringify(record, null, 2)}\n`, "utf8").toString("base64"),
