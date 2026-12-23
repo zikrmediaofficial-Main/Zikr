@@ -15,6 +15,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { countSql, judgeProof, parseProof } from "../../scripts/migration-proof.mjs";
+import { stripSqlComments } from "../lib/source-code.mjs";
 
 const scratch = () => mkdtempSync(join(tmpdir(), "migration-proof-"));
 const fileWith = (body) => {
@@ -128,7 +129,18 @@ assert.throws(() => parseProof("-- proof: public.a >= 1 where\n"), /cannot read/
 
 // 10. The real file that was blocked. If its declaration is edited, this is what notices.
 {
-  const proof = parseProof(readFileSync("supabase/migrations/20261222140000_quran_khatmah_run_plan.sql", "utf8"));
+  // The declaration is itself a `--` comment, so stripping would erase the very line under
+  // test. The file is therefore read twice, deliberately: once through stripSqlComments for
+  // everything the parser judges (the same text the workflow hands to the database, so no
+  // other comment in the file can stand in for a statement), and once raw to lift out the
+  // single declaration line, which is then the only raw text the parser ever sees.
+  const migrationPath = "supabase/migrations/20261222140000_quran_khatmah_run_plan.sql";
+  const strippedMigration = stripSqlComments(readFileSync(migrationPath, "utf8"));
+  const declaration = readFileSync(migrationPath, "utf8")
+    .split("\n")
+    .find((line) => /^\s*--\s*proof:/i.test(line));
+  assert.ok(declaration, "20261222140000 must carry its `-- proof:` declaration line");
+  const proof = parseProof(strippedMigration + "\n" + declaration + "\n");
   assert.ok(proof, "20261222140000 is the file this change exists for; it must declare its proof");
   assert.equal(proof.table, "public.quran_khatmah_units");
   assert.equal(proof.floor, 106, "the file writes one unit per row of its own VALUES list; it has 106 of them");
