@@ -3703,5 +3703,122 @@
     ],
     "width": 1672,
     "height": 941
+  },
+  "/video/shows/characters/huda/huda-blink-turn.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1536,
+    "height": 827
+  },
+  "/video/shows/characters/huda/huda-expressions.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1536,
+    "height": 1024
+  },
+  "/video/shows/characters/huda/huda-mouths.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1536,
+    "height": 1024
+  },
+  "/video/shows/characters/huda/huda-poses.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1536,
+    "height": 1024
+  },
+  "/video/shows/characters/soliman/soliman-turnaround.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1536,
+    "height": 1024
+  },
+  "/video/shows/characters/soliman/soliman-blink-turn.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1536,
+    "height": 807
+  },
+  "/video/shows/characters/soliman/soliman-expressions.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1536,
+    "height": 1024
+  },
+  "/video/shows/characters/soliman/soliman-mouths.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1536,
+    "height": 1024
+  },
+  "/video/shows/characters/soliman/soliman-poses.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1536,
+    "height": 1024
   }
 }
