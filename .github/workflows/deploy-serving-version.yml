@@ -15,8 +15,8 @@ name: Deploy serving version
 #   wrangler deployments status --name zikr        the version receiving traffic now
 #   wrangler deployments list   --name zikr        the recent deployments and when they were made
 #
-# No environment, no secret beyond the two Cloudflare credentials the deploy already uses, no
-# concurrency group: it mutates nothing, so two of them cannot disagree.
+# Read-only, but the Cloudflare API token is production-scoped. It runs from reviewed main under
+# the protected production environment; two concurrent reads cannot disagree about deployed state.
 on:
   workflow_dispatch:
     inputs:
