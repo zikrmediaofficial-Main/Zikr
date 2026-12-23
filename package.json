@@ -153,7 +153,8 @@
     "articles:catalogue": "node scripts/bake-article-catalogue.mjs",
     "gate:steps:check": "node scripts/verify-shared-gate-steps.mjs",
     "video:media:divergence": "tsx scripts/jobs/check-video-media-divergence.ts",
-    "video:catalog-gate:fingerprint": "node scripts/ci/generate-video-catalog-gate-fingerprint.mjs"
+    "video:catalog-gate:fingerprint": "node scripts/ci/generate-video-catalog-gate-fingerprint.mjs",
+    "verify:sweep": "node scripts/verify-sweep.mjs"
   },
   "dependencies": {
     "@capacitor/android": "7.6.11",
