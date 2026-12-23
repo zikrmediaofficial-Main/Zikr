@@ -12,6 +12,13 @@
  */
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
+import { stripComments } from "./lib/source-code.mjs";
+
+// Every file this reads is source, and every assertion is that a call, an import or a token is
+// present in it. A comment naming that token is not the token, so the reads strip comments before
+// anything is matched. stripComments keeps every offset and line number, so a failure still points
+// at the line a person will find.
+const readSource = (path) => stripComments(readFileSync(path, "utf8"));
 
 const root = process.cwd();
 const failures = [];
@@ -44,7 +51,7 @@ const shellFiles = [
 for (const file of shellFiles) {
   let source;
   try {
-    source = readFileSync(join(root, file), "utf8");
+    source = readSource(join(root, file));
   } catch {
     continue;
   }
@@ -69,7 +76,7 @@ const corePages = [
 for (const file of corePages) {
   let source;
   try {
-    source = readFileSync(join(root, file), "utf8");
+    source = readSource(join(root, file));
   } catch {
     continue;
   }
@@ -102,7 +109,7 @@ for (const file of [
   ...walkSource(join(root, "src/features")),
   ...walkSource(join(root, "src/app")),
 ]) {
-  const source = readFileSync(file, "utf8");
+  const source = readSource(file);
   if (source.startsWith('"use client"') || source.startsWith("'use client'")) continue;
   if (!promiseCachePattern.test(source)) continue;
   const moduleLevel = source
@@ -125,7 +132,7 @@ const navFiles = [
 for (const file of navFiles) {
   let source;
   try {
-    source = readFileSync(join(root, file), "utf8");
+    source = readSource(join(root, file));
   } catch {
     continue;
   }
@@ -141,8 +148,8 @@ for (const file of navFiles) {
 // component, so the shell encloses both. Either arrangement satisfies the property; what
 // must not happen is neither.
 try {
-  const navbar = readFileSync(join(root, "src/components/layout/navbar.tsx"), "utf8");
-  const shell = readFileSync(join(root, "src/components/layout/site-shell.tsx"), "utf8");
+  const navbar = readSource(join(root, "src/components/layout/navbar.tsx"));
+  const shell = readSource(join(root, "src/components/layout/site-shell.tsx"));
   const inNavbar = navbar.includes("AuthStateProvider");
   const shellOpen = shell.indexOf("<AuthStateProvider");
   const shellClose = shell.indexOf("</AuthStateProvider>");
@@ -157,7 +164,7 @@ try {
   /* navbar is covered by the shell scan above */
 }
 try {
-  const mobileNav = readFileSync(join(root, "src/components/layout/mobile-nav.tsx"), "utf8");
+  const mobileNav = readSource(join(root, "src/components/layout/mobile-nav.tsx"));
   if (/isAuthenticated/.test(mobileNav)) {
     failures.push(
       "src/components/layout/mobile-nav.tsx: accepts an isAuthenticated prop again — the drawer must read useAuthState() instead of a prop the static shell cannot fill.",
@@ -174,7 +181,7 @@ try {
 for (const file of corePages) {
   let source;
   try {
-    source = readFileSync(join(root, file), "utf8");
+    source = readSource(join(root, file));
   } catch {
     continue;
   }

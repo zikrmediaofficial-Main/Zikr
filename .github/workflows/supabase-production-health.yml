@@ -13,6 +13,20 @@ on:
   # the signal; the way back to hourly is this one line.
   schedule:
     - cron: "23 4 * * 1"
+    # Nightly: published articles that have no English body. The count was 31 on 13 December, 33 the
+    # next morning and 41 that afternoon, and each time it was rediscovered by hand.
+    - cron: "37 3 * * *"
+    # Weekly: the Arabic search fold. The hamza is folded by a migration, and whether the index
+    # really answers one word as one word is something only production can confirm.
+    - cron: "52 4 * * 1"
+  # The same checks at the moment the condition is created, not only on a clock: a publish run is
+  # what adds an untranslated article, and a migration push is what changes the search index.
+  workflow_run:
+    workflows:
+      - "ZIKR English Content Sync"
+      - "ZIKR Site Content Publisher"
+    types:
+      - completed
   workflow_dispatch:
 
 permissions:
@@ -117,3 +131,122 @@ jobs:
         run: |
           set -eu
           node scripts/heartbeat.mjs write --name supabase-production-health --conclusion "${{ needs.health.result }}"
+
+  # Two checks that read production, in the file that already holds production credentials.
+  #
+  # Neither can fail because of a pull request: an author cannot translate an article or reindex a
+  # search corpus from their branch, and a gate that goes red for something nobody in the diff caused
+  # is a gate that gets switched off within a week. So they run where the condition is created - after
+  # a publish or translate run, after a migration push, nightly and weekly - and they report into an
+  # issue rather than into a red build. The one thing that turns this job red is a count above a
+  # deliberate ceiling, which is a pipeline that has stopped translating rather than one article
+  # somebody is still writing.
+  content:
+    name: Published content checks
+    if: |
+      github.event_name == 'workflow_run' ||
+      github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'push' ||
+      github.event.schedule == '37 3 * * *' ||
+      github.event.schedule == '52 4 * * 1'
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
+    env:
+      SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      GH_REPO: ${{ github.repository }}
+      # Deliberate, not a ratchet. 41 was the count on 13 December after three manual rediscoveries.
+      # A number above this is the publishing pipeline, not a single draft.
+      ENGLISH_BODY_CEILING: "60"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Published articles without an English body
+        if: github.event_name != 'push' && github.event.schedule != '52 4 * * 1'
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          title="Published articles without an English body"
+          if [ -z "${SUPABASE_SERVICE_ROLE_KEY:-}" ]; then
+            echo "::warning::SUPABASE_SERVICE_ROLE_KEY is not set, so no published article was checked."
+            existing=$(gh issue list --state open --search "Published content checks cannot run in:title" --json number --jq '.[0].number // empty')
+            if [ -z "$existing" ]; then
+              gh issue create --title "Published content checks cannot run" --body "The published-content job has no SUPABASE_SERVICE_ROLE_KEY, so it has been reporting nothing. Set the secret or remove the job; a check that cannot run is not a passing check."
+            fi
+            exit 0
+          fi
+          set +e
+          node scripts/verify-english-article-bodies.mjs --list > english-missing.txt
+          set -e
+          count=$(grep -c . english-missing.txt || true)
+          {
+            echo "### Published articles without an English body: ${count}"
+            echo
+            if [ "$count" -gt 0 ]; then
+              echo "A published article with no English body renders the not-available notice to every English reader."
+              echo
+              echo '```'
+              head -50 english-missing.txt
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          body=$(printf '%s\n' \
+            "${count} published article(s) have no English body as of $(date -u +%Y-%m-%dT%H:%M:%SZ)." \
+            "" \
+            "$(head -50 english-missing.txt)" \
+            "" \
+            "Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
+            "This is a signal, not a broken build: load the bodies or unpublish the articles.")
+          existing=$(gh issue list --state open --search "$title in:title" --json number --jq '.[0].number // empty')
+          if [ "$count" -gt 0 ]; then
+            if [ -z "$existing" ]; then
+              gh issue create --title "$title" --body "$body"
+            else
+              gh issue comment "$existing" --body "$body"
+            fi
+          elif [ -n "$existing" ]; then
+            gh issue close "$existing" --comment "Every published article has an English body again."
+          fi
+          if [ "$count" -gt "${ENGLISH_BODY_CEILING}" ]; then
+            echo "::error::${count} published articles have no English body, above the ceiling of ${ENGLISH_BODY_CEILING}."
+            exit 1
+          fi
+
+      - name: The search fold answers the same for both spellings
+        id: hamza
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event.schedule == '52 4 * * 1'
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -uo pipefail
+          if [ -z "${SUPABASE_SERVICE_ROLE_KEY:-}" ]; then
+            echo "::warning::SUPABASE_SERVICE_ROLE_KEY is not set, so the search fold was not checked."
+            exit 0
+          fi
+          node scripts/verify-arabic-hamza-search.mjs
+
+      # A fold regression is a real defect rather than content drift, so it fails - and a failure
+      # nobody opens the Actions tab for is the silent failure this file exists to refuse.
+      - name: Open an issue when the search fold regresses
+        if: failure() && steps.hamza.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          title="Arabic search fold regressed"
+          existing=$(gh issue list --state open --search "$title in:title" --json number --jq 'length')
+          body="The hamza fold check failed at $(date -u +%Y-%m-%dT%H:%M:%SZ): two spellings of the same word answer with different rows.
+          Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
+          The fold lives in the search index migration; a reindex or a normalisation change can undo it."
+          if [ "$existing" = "0" ]; then
+            gh issue create --title "$title" --body "$body"
+          else
+            echo "An open issue for this regression already exists; not creating a duplicate."
+          fi
