@@ -11,6 +11,7 @@ import type { Article } from "@/features/articles/types/articles";
 import { pageMetadata, siteConfig } from "@/lib/site";
 import { estimateReadingMinutes, isPublishableEditorialBody, splitEditorialParagraphs } from "@/lib/content-quality";
 import { getRequestLocale } from "@/lib/i18n/server";
+import { t } from "@/lib/i18n/messages";
 import { DetailCard, DetailShell } from "@/features/sections/components/detail-shell";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
@@ -125,6 +126,42 @@ function PendingEnglishArticle({ titleAr, slug }: { titleAr: string; slug: strin
   );
 }
 
+/**
+ * The honest state for an article whose row exists but which is not being served.
+ *
+ * Until now this page answered 404, which is the same answer a slug that was never written gets.
+ * That is a lie in the direction that costs the most: the article is real, somebody wrote it, and
+ * the reason it is dark is a publishing decision rather than a missing page. So the reader is told
+ * it is not ready, and the page answers 200 with noindex rather than 404 - a crawler must not be
+ * told that a page which exists has been removed. That is this repository's convention for
+ * "exists, not published": the English pending article above uses the same shape, and the film
+ * page does the same with its unavailable card.
+ */
+function ArticleNotReady({ title, slug, locale }: { title: string; slug: string; locale: "ar" | "en" }) {
+  return (
+    <Container className="py-16">
+      <Card className="mx-auto max-w-2xl space-y-4 p-8 text-center">
+        <h1 className="text-2xl font-bold text-brand-gold" dir={locale === "en" ? "ltr" : "rtl"}>
+          {t(locale, "articles.detail.not-ready.title")}
+        </h1>
+        <p className="text-sm leading-7 text-brand-cream/70">
+          {t(locale, "articles.detail.not-ready.body")}
+        </p>
+        {/* The title is shown so the reader can tell this from a wrong URL: the article they asked
+            for is the one that is not ready. */}
+        <p className="text-base font-semibold text-brand-gold/90" dir="rtl">{title}</p>
+        <Link
+          href="/library"
+          className="inline-flex rounded-lg bg-brand-gold px-6 py-2.5 text-sm font-semibold text-brand-emeraldDeep"
+        >
+          {t(locale, "articles.detail.not-ready.back")}
+        </Link>
+        <p className="text-xs text-brand-cream/40">{slug}</p>
+      </Card>
+    </Container>
+  );
+}
+
 export async function generateMetadata({
   params,
 }: {
@@ -154,6 +191,17 @@ export async function generateMetadata({
   }
 
   const qualityApproved = hasSubstantialContent(article);
+  if (!qualityApproved) {
+    // The row is there and the body is not being served. Answering with the not-found metadata
+    // would put the same lie in the head that the 404 used to put in the status.
+    return pageMetadata({
+      title: t(isEnglish ? "en" : "ar", "articles.detail.not-ready.title"),
+      description: t(isEnglish ? "en" : "ar", "articles.detail.not-ready.meta-description"),
+      path: `/library/${article.slug}`,
+      noindex: true,
+    });
+  }
+
   const metadata = pageMetadata({
     title: article.title,
     description:
@@ -191,8 +239,13 @@ export default async function ArticleDetailPage({
     return <PendingEnglishArticle titleAr={article.title} slug={article.slug} />;
   }
 
-  if (!hasSubstantialContent(article)) {
+  if (!article) {
     notFound();
+  }
+
+  if (!hasSubstantialContent(article)) {
+    // Not a 404: the slug is real. See ArticleNotReady.
+    return <ArticleNotReady title={article.title} slug={article.slug} locale={locale} />;
   }
 
   const categories = await getArticleCategories();
