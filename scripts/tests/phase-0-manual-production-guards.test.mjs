@@ -259,4 +259,15 @@ const recitationTimings = readFileSync(".github/workflows/recitation-timings-nig
 assert.match(recitationTimings, /^    if: github\.ref == ['"]refs\/heads\/main['"]$/m);
 assert.match(recitationTimings, /^  contents: write$/m);
 
+
+const staticFreshness = readFileSync(".github/workflows/static-freshness-nightly.yml", "utf8");
+assert.match(staticFreshness, /^    if: github\.ref == ['"]refs\/heads\/main['"]$/m);
+assert.match(staticFreshness, /^    environment: production$/m);
+
+const startupLab = readFileSync(".github/workflows/startup-lab.yml", "utf8");
+assert.match(startupLab, /^  workflow_dispatch:$/m);
+assert.doesNotMatch(startupLab, /^  push:/m, "Cloudflare startup lab must not execute workflow code from lab branches");
+assert.match(startupLab, /^    if: github\.ref == ['"]refs\/heads\/main['"]$/m);
+assert.match(startupLab, /^    environment: preview$/m);
+
 console.log("manual production controls: " + cases.length + " production workflow gates; Android release paths gated; promo manifest changes use PRs; arbitrary SQL input removed; asset secret scan wired");
