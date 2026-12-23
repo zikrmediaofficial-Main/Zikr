@@ -807,6 +807,16 @@ jobs:
           } | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
 
 
+      # Complete here, before spending minutes uploading 1.4 GB. The ship job asks the same question
+      # again on what it downloaded, because the tree being complete where it was built says nothing
+      # about what arrived.
+      - name: Assert each build carries every module its worker imports
+        if: success()
+        run: |
+          set -euo pipefail
+          node scripts/assert-build-carries-its-imports.mjs .open-next
+          node scripts/assert-build-carries-its-imports.mjs "$RUNNER_TEMP/admin-open-next"
+
       # Both trees have to reach the ship job. The public build keeps the record artifact it already
       # was, seven days, so a person can read what shipped; the admin build is copied to the
       # runner's temp directory during the build because the public build overwrites the workspace,
@@ -820,6 +830,12 @@ jobs:
           retention-days: 7
           include-hidden-files: true
 
+      # include-hidden-files is not optional here. On 2026-12-23 this artifact was uploaded without
+      # it, so .open-next/.build/durable-objects/*.js - a dot-directory - never reached the deploy
+      # job; wrangler then could not resolve three imports in the admin worker and the admin deploy
+      # failed after the public Worker had already shipped, leaving production on two commits. The
+      # public artifact had the flag and was fine. A tree is not uploaded until its dot-directories
+      # are, and actions/upload-artifact skips them unless this line is set.
       - name: Upload the admin build for the deploy job
         if: success()
         uses: actions/upload-artifact@v7
@@ -827,6 +843,7 @@ jobs:
           name: open-next-admin
           path: ${{ runner.temp }}/admin-open-next
           retention-days: 1
+          include-hidden-files: true
 
   # THE SHIP JOB. It compiles nothing: the build job above has already produced both trees, beside
   # the gate rather than behind it. What is left here is everything that must happen after the gate
@@ -938,6 +955,17 @@ jobs:
         with:
           name: open-next-admin
           path: ${{ runner.temp }}/admin-open-next
+
+      # Before the first upload to production, not after it. A tree that lost its dot-directories in
+      # transit bundles a Worker whose imports point at files that are not there, and on 2026-12-23
+      # that happened to the admin Worker only: the public Worker shipped from a complete artifact
+      # and the admin Worker failed to bundle, so production served two commits until it was fixed.
+      # Failing here means a truncated artifact cannot half-deploy at all.
+      - name: Assert both builds arrived complete
+        run: |
+          set -euo pipefail
+          node scripts/assert-build-carries-its-imports.mjs .open-next
+          node scripts/assert-build-carries-its-imports.mjs "$RUNNER_TEMP/admin-open-next"
 
       # Let wrangler delegate to `opennextjs-cloudflare deploy`: its populate step
       # is what installs the prerendered pages into the cache the Worker reads.
