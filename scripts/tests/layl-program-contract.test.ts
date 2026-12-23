@@ -87,9 +87,14 @@ assert.ok(
   /resolveRenderDuration\(\s*audioDuration,\s*TARGET_VIDEO_SECONDS,\s*maxDurationSeconds,/.test(durationCall),
   "the worker must apply the request-scoped duration contract",
 );
+// The call now delegates the floor instead of restating it. What that function decides - a span is
+// held to the recitation floor, a chapter and every non-quran film are not - belongs to its own
+// behavioural test (scripts/tests/quran-film-floor-padding.test.ts), which measures the durations.
+// This contract test stops at the call site on purpose: re-pinning the condition inside
+// quranFilmFloorSeconds here would make the Layl contract go red on a quran decision it does not own.
 assert.ok(
-  durationCall.includes('request.category === "quran" ? QURAN_MIN_NARRATION_SECONDS : 0'),
-  "and the floor it applies is the quran recitation floor, only for quran",
+  durationCall.includes("quranFilmFloorSeconds("),
+  "and the floor it applies comes from quranFilmFloorSeconds, the one place the quran floor is decided",
 );
 assert.ok(worker.includes("assertPlayableOutput(outputPath, width, height, maxDurationSeconds, signal)"), "the final media probe must enforce the same duration ceiling");
 assert.ok(worker.includes("requestedVisualTheme"), "the renderer must honor an allowed, server-pinned Layl theme");

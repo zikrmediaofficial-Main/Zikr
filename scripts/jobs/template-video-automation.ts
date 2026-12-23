@@ -122,7 +122,7 @@ import { parseVideoAudioDefaults, videoAudioDefaultReciterCode, videoAudioDefaul
 import { buildGeneratedSceneRecord, isSceneCaptureRecorded, sceneCaptureSkipReason, shouldCaptureGeneratedScene } from "../../src/features/videos/services/scene-library-record";
 import { captionBandFromContent, envelopeForRender } from "../../src/features/videos/services/legacy-render-envelope";
 import { resolveQuranFilmBody } from "../../src/features/videos/services/quran-film-body";
-import { QURAN_AUTO_MAX_SPAN_AYAHS, QURAN_MIN_NARRATION_SECONDS, QURAN_SPAN_JOIN_START_AYAHS, quranSpanFitsFloor } from "../../src/features/videos/services/quran-verse-span";
+import { QURAN_AUTO_MAX_SPAN_AYAHS, QURAN_MIN_NARRATION_SECONDS, QURAN_SPAN_JOIN_START_AYAHS, quranFilmFloorSeconds, quranSpanFitsFloor } from "../../src/features/videos/services/quran-verse-span";
 import { declaredLengthClass } from "../../src/features/videos/services/video-auto-approval";
 import {
   TRUE_PEAK_CEILING_DBFS,
@@ -5825,14 +5825,16 @@ const assPath = temp + "/captions.ass";
     throwIfVideoLeaseAborted(signal);
     const audioProbe = await probeMedia(audioPath, signal);
     const audioDuration = Number(audioProbe.format?.duration ?? 0);
-    // A quran film may not be under a minute. Where the recitation comes to just under it - Al-Fatiha is
-    // 58.8 seconds - the film holds its last frame and the audio is padded with silence for the difference,
-    // rather than the chapter being refused or the recitation being slowed.
+    // A quran span is rendered up to the minute; a chapter is not padded at all and ships at the length its
+    // recitation is. The gate reads the same distinction - durationEnvelope holds a span to
+    // QURAN_FILM_MIN_SECONDS and gives a chapter no floor - so the renderer now reads it from the same
+    // place the rest of the worker does: the film's own content, through quranWindowFromContent.
+    const quranIsSpan = quranWindowFromContent(request.content, bundledQuranAyahCount) !== null;
     const duration = resolveRenderDuration(
       audioDuration,
       TARGET_VIDEO_SECONDS,
       maxDurationSeconds,
-      request.category === "quran" ? QURAN_MIN_NARRATION_SECONDS : 0,
+      quranFilmFloorSeconds(request.category === "quran" && quranIsSpan),
     );
     const storyboard = !isTemplatePreview &&
       !isLaylProgram &&

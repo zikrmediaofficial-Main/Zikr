@@ -114,3 +114,20 @@ export function quranSpanFitsFloor(seconds: number): QuranSpanFit {
   }
   return { ok: true, seconds };
 }
+
+/**
+ * The floor a quran film is rendered up to.
+ *
+ * A span is held to the minute: it exists only because it cleared the floor, and the approval gate
+ * measures a span against QURAN_FILM_MIN_SECONDS.
+ *
+ * A chapter is not held to anything. The owner's rule, 23 December: the minute applies to the big surahs,
+ * and everything else publishes at its own length rather than being tied to a duration. The gate already
+ * reads it that way - durationEnvelope gives a quran chapter min 0 and gives only a span the minute - so a
+ * renderer that padded every chapter to 60 was the last place still applying a rule the gate had dropped,
+ * and it applied it by freezing the last frame for the difference: Al-Ikhlas is 25.4 seconds and shipped
+ * as a 60-second film with thirty-four seconds of still picture.
+ */
+export function quranFilmFloorSeconds(isSpan: boolean): number {
+  return isSpan ? QURAN_MIN_NARRATION_SECONDS : 0;
+}
