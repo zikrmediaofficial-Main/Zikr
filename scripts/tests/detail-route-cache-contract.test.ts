@@ -21,6 +21,10 @@ import {
   cacheablePublicPath,
   carriesReaderIdentity,
 } from "../../src/lib/worker-cache-policy";
+import {
+  RESERVED_CACHE_KEY_PARAMS,
+  publicPageCacheKey,
+} from "../../src/lib/worker-cache-store";
 
 const source = readFileSync("worker.ts", "utf8");
 
@@ -347,9 +351,46 @@ assert.ok(
   source.includes("x-zikr-cache"),
   "a cache hit and a miss must be distinguishable in the response, so the next measurement can prove the cache works rather than assume it",
 );
-assert.ok(
-  source.includes("url.toString()"),
-  "the key must carry the locale and the query string: the English tree and a filtered render are different pages",
-);
+// This was `source.includes("url.toString()")` until 23 December. That grep went red when the
+// URL-to-key step moved out of worker.ts into publicPageCacheKey - a change that kept every
+// property the message claims - and it would have stayed green for a rename or a call that passed
+// the wrong URL through. The question is what the key contains, so it is asked of the builder.
+{
+  const version = "9.gate";
+  const keyFor = (url: URL) => publicPageCacheKey(url, version).url;
+  const english = new URL("https://zikrmediaofficial.dpdns.org/en/videos?tag=one");
+  const arabic = new URL("https://zikrmediaofficial.dpdns.org/videos?tag=one");
+
+  assert.notEqual(
+    keyFor(arabic),
+    keyFor(english),
+    "the key must carry the locale and the query string: the English tree and a filtered render are different pages",
+  );
+
+  const filtered = new URL(english);
+  filtered.searchParams.set("tag", "two");
+  assert.notEqual(
+    keyFor(filtered),
+    keyFor(english),
+    "an ordinary query parameter must vary the key: a filtered render is a different page from the unfiltered one",
+  );
+
+  const reserved = new URL(english);
+  for (const name of Object.values(RESERVED_CACHE_KEY_PARAMS)) {
+    reserved.searchParams.append(name, "1");
+    reserved.searchParams.append(name, "1.gate");
+  }
+  assert.equal(
+    keyFor(reserved),
+    keyFor(english),
+    "a reserved parameter must not vary the key: it belongs to the cache, not to the page",
+  );
+
+  assert.equal(
+    new URL(keyFor(english)).searchParams.get(RESERVED_CACHE_KEY_PARAMS.version),
+    version,
+    "every key carries the version, so a deploy retires the whole set at once",
+  );
+}
 
 console.log("detail-route-cache-contract: the allowlist admits exactly the public routes, refuses the rest, and no reader-specific request is cached");

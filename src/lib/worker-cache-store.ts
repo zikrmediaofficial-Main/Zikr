@@ -38,6 +38,56 @@ export const UNAVAILABLE_RENDER_MARKER = "data-zikr-unavailable";
  */
 export const UNAVAILABLE_TTL_SECONDS = 60;
 
+/** Reserved for internal cache keys only; never inherit these values from a request URL. */
+export const RESERVED_CACHE_KEY_PARAMS = {
+  version: "__cv",
+  unavailable: "__zu",
+} as const;
+
+/** The canonical healthy key, used for both serving and purging. */
+export function publicPageCacheKey(url: URL, version: string): Request {
+  const keyed = new URL(url.toString());
+  for (const name of Object.values(RESERVED_CACHE_KEY_PARAMS)) keyed.searchParams.delete(name);
+  keyed.searchParams.set(RESERVED_CACHE_KEY_PARAMS.version, version);
+  return new Request(keyed.toString(), { method: "GET" });
+}
+
+/** Derive the failure key from a canonical healthy key, which can never contain this parameter. */
+export function unavailableKeyFor(key: Request): Request {
+  const url = new URL(key.url);
+  url.searchParams.set(RESERVED_CACHE_KEY_PARAMS.unavailable, "1");
+  return new Request(url.toString(), { method: key.method });
+}
+
+/**
+ * Read the page from the Worker's cache: the good entry first, and the card only if there is none.
+ *
+ * This is the read half of the split key. A card on its own key can never shadow a good page, and
+ * a page with no good entry but a stored card answers from the card instead of paying a render per
+ * visitor - which is the whole reason the card is stored at all.
+ *
+ * A cache that cannot be read is not a reason to fail a page: both reads are guarded, and the
+ * caller falls through to the origin exactly as it would on a miss.
+ */
+export async function readStoredPage(
+  cache: { match: (key: Request) => Promise<Response | undefined> },
+  key: Request,
+): Promise<Response | null> {
+  try {
+    const hit = await cache.match(key);
+    if (hit) return hit;
+  } catch {
+    // A cache that cannot be read is not a reason to fail a page.
+  }
+  try {
+    const card = await cache.match(unavailableKeyFor(key));
+    if (card) return card;
+  } catch {
+    // Same.
+  }
+  return null;
+}
+
 export function reportsUnavailable(html: string): boolean {
   return html.includes(UNAVAILABLE_RENDER_MARKER);
 }
@@ -50,7 +100,10 @@ export function reportsUnavailable(html: string): boolean {
  * swallowed for the same reason it always was: a cache that cannot write must not fail a page.
  */
 export async function storePageUnlessUnavailable(
-  cache: { put: (key: Request, response: Response) => Promise<void> },
+  cache: {
+    put: (key: Request, response: Response) => Promise<void>;
+    delete?: (key: Request) => Promise<boolean>;
+  },
   key: Request,
   response: Response,
   prepare: (response: Response, ttlSeconds?: number) => Response,
@@ -65,11 +118,20 @@ export async function storePageUnlessUnavailable(
     return "skipped-unavailable";
   }
   if (reportsUnavailable(html)) {
-    // Stored, but for a minute: the card must not outlive the outage, and it must not cost a
-    // render per visitor either.
-    await cache.put(key, prepare(response, UNAVAILABLE_TTL_SECONDS));
+    // Stored on the card's own key, for a minute: it must not outlive the outage, it must not cost
+    // a render per visitor, and - the reason the key is separate - it must not touch the page's
+    // entry. Writing it here is the only place a failure render can go.
+    await cache.put(unavailableKeyFor(key), prepare(response, UNAVAILABLE_TTL_SECONDS));
     return "stored-unavailable";
   }
   await cache.put(key, prepare(response));
+  // A good page was just stored, so any card left from the outage is stale by definition. It would
+  // expire on its own in a minute, but deleting it means a page whose TTL is shorter than a minute
+  // cannot fall back to a card from the previous failure.
+  try {
+    await cache.delete?.(unavailableKeyFor(key));
+  } catch {
+    // A delete that fails leaves an entry that expires in a minute; it never fails the page.
+  }
   return "stored";
 }
