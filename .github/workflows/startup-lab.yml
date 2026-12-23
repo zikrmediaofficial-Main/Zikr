@@ -28,7 +28,7 @@ permissions:
 jobs:
   lab:
     if: github.ref == 'refs/heads/main'
-    environment: preview
+    environment: production
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
