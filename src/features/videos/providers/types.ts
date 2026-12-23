@@ -169,7 +169,11 @@ export function getVideoEngineConfig(env = process.env): VideoEngineConfig {
       Math.max(5, Number(env.VIDEO_DEFAULT_DURATION ?? 8) || 8),
     ),
     dryRun: bool(env.VIDEO_AUTOMATION_DRY_RUN, false),
-    autoPublishEnabled: bool(env.AUTO_VIDEO_PUBLISH_ENABLED, true),
+    // Absent means off. The worker always writes this variable from admin settings before it
+    // builds this config, so this default only decides what a caller that never went through
+    // the worker sees - and a factory that publishes because a variable went missing is worse
+    // than one that stays quiet until somebody sets it.
+    autoPublishEnabled: bool(env.AUTO_VIDEO_PUBLISH_ENABLED, false),
     requiresApproval: bool(env.AUTO_VIDEO_PUBLISH_REQUIRES_APPROVAL, false),
   };
 }
