@@ -107,7 +107,7 @@ assert.ok(
 
 // And the workflow must not hand it an empty URL through a secret that may not exist.
 assert.ok(
-  /SUPABASE_URL:\s*https:\/\/zqtssvlvmkzeeyqghqfk\.supabase\.co/.test(stepEnv),
+  /SUPABASE_URL:\s*"?https:\/\/zqtssvlvmkzeeyqghqfk\.supabase\.co"?/.test(stepEnv),
   "the decide step must set SUPABASE_URL to the project's literal URL, as the publisher does; secrets.SUPABASE_URL is not set in this repository and arrives empty",
 );
 
