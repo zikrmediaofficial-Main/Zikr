@@ -254,4 +254,9 @@ const autoAndroidPublish = readFileSync(".github/workflows/auto-publish-android-
 assert.match(autoAndroidPublish, /^    if: github\.ref == ['"]refs\/heads\/main['"]$/m);
 assert.match(autoAndroidPublish, /^    environment: production$/m);
 
+
+const recitationTimings = readFileSync(".github/workflows/recitation-timings-nightly.yml", "utf8");
+assert.match(recitationTimings, /^    if: github\.ref == ['"]refs\/heads\/main['"]$/m);
+assert.match(recitationTimings, /^  contents: write$/m);
+
 console.log("manual production controls: " + cases.length + " production workflow gates; Android release paths gated; promo manifest changes use PRs; arbitrary SQL input removed; asset secret scan wired");
