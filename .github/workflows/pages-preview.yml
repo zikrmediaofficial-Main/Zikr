@@ -6,6 +6,11 @@ name: ZIKR Static Preview (Pages)
 # approved separately. Manual only, so no push can move production by accident.
 on:
   workflow_dispatch:
+    inputs:
+      confirmation:
+        description: "Type PUBLISH_STATIC_PREVIEW to authorize this production operation."
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -16,6 +21,7 @@ concurrency:
 
 jobs:
   preview:
+    if: github.ref == 'refs/heads/main' && inputs.confirmation == 'PUBLISH_STATIC_PREVIEW'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     environment: production
