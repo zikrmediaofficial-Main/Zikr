@@ -77,14 +77,26 @@ export function isClayVerseGatedRow(item: Pick<SocialPublishQueueItem, "content_
 
 /** The manifest path the placement wrote into the approval, or "" when the row names none. */
 export function clayManifestPathForItem(item: Pick<SocialPublishQueueItem, "metadata">): string {
-  // The tie lives inside the approval, not at the top of metadata: placeManualEpisodeForPublish
-  // writes it there and every clay row on the queue carries it there (صالح, إبراهيم, لوط). Reading
-  // the top level would find nothing and hold every row - a gate that refuses correct work, which is
-  // how gates get disabled.
-  const approval = item.metadata?.manualEpisodeApproval;
-  if (!approval || typeof approval !== "object") return "";
-  const path = (approval as Record<string, unknown>).manifestPath;
-  return typeof path === "string" ? path.trim() : "";
+  // Three shapes, one fact. The tie is written by whoever placed the row, and there is more than one
+  // such writer: placeManualEpisodeForPublish writes it inside the approval, and the reconciler that
+  // re-ties a film to a master writes it at the top of metadata beside a manifestTie. This used to
+  // read the approval only, with a comment explaining that the top level would find nothing - which
+  // was true of the writer its author had in mind and false of the one that ran on 2026-12-26. Row
+  // 73208a63 carried a complete tie (path, file sha256, manifest commit) at the top level and was
+  // held on every tick for a fact it stated plainly.
+  //
+  // Order matters: the approval is the placement's own statement and wins when it exists, so a
+  // reconciled row cannot be dragged back to an older path by a stale top-level field.
+  const fromRecord = (value: unknown, key: string): string => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return "";
+    const path = (value as Record<string, unknown>)[key];
+    return typeof path === "string" ? path.trim() : "";
+  };
+  const fromApproval = fromRecord(item.metadata?.manualEpisodeApproval, "manifestPath");
+  if (fromApproval) return fromApproval;
+  const fromMetadata = fromRecord(item.metadata, "manifestPath");
+  if (fromMetadata) return fromMetadata;
+  return fromRecord(item.metadata?.manifestTie, "manifestPath");
 }
 
 /**
