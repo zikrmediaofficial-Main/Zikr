@@ -3070,6 +3070,40 @@ function cairoMinuteOfDayFor(value: Date): number {
   return (pick("hour") % 24) * 60 + pick("minute");
 }
 
+/**
+ * The slots a person has already filled, keyed by Cairo date and minute.
+ *
+ * The seeder and a placement write to the same schedule and never consulted each other: nothing asked
+ * whether the minute it was about to fill already held a row. On 2026-12-26 that was three posts inside
+ * five minutes, and a clay episode placed by hand at 20:00 on 28 December sat where the seeder would put
+ * a quran film the same minute - two rows due together, racing for one channel.
+ *
+ * Published counts as taken. A slot whose film already went out is more clearly occupied than one that
+ * is waiting, and re-seeding it would produce a second film for a minute that has had its post.
+ */
+async function takenSlotKeys(now: Date): Promise<Set<string>> {
+  const midnight = new Date(now.getTime() - cairoMinuteOfDayFor(now) * 60_000);
+  const from = new Date(midnight.getTime() - 24 * 60 * 60_000).toISOString();
+  const to = new Date(midnight.getTime() + 3 * 24 * 60 * 60_000).toISOString();
+  const rows = await supabaseServerAdminRequest<Array<{ scheduled_at: string | null }>>(
+    `/rest/v1/social_publish_queue?scheduled_at=gte.${encodeURIComponent(from)}&scheduled_at=lt.${encodeURIComponent(to)}&status=in.(queued,processing,partial,published)&select=scheduled_at&limit=200`,
+  ).catch((error) => {
+    // A read that failed is not an empty schedule. Seeding on top of an unread queue is the collision
+    // this function exists to prevent, so the caller is told and the run keeps the behaviour it had.
+    console.warn("[video-worker] could not read the filled slots; the collision check is off for this run: " + (error instanceof Error ? error.message : String(error)));
+    return null;
+  });
+  if (!rows) return new Set();
+  const taken = new Set<string>();
+  for (const row of rows) {
+    if (!row.scheduled_at) continue;
+    const at = new Date(row.scheduled_at);
+    if (Number.isNaN(at.getTime())) continue;
+    taken.add(cairoDateKeyFor(at) + ":" + cairoMinuteOfDayFor(at));
+  }
+  return taken;
+}
+
 function isCairoFriday(value: Date): boolean {
   return new Intl.DateTimeFormat("en-US", { timeZone: "Africa/Cairo", weekday: "short" }).format(value) === "Fri";
 }
@@ -3338,6 +3372,8 @@ export async function seedAutomatedVideoRequests(
   // notices: the loop counts what it attempted, and the run refuses to finish when the two do not
   // add up.
   const createdAtLoopStart = created;
+  // One read for the whole run: which minutes of the next few Cairo days already hold a row.
+  const takenSlots = await takenSlotKeys(now);
   // The counter cannot call itself: it is built around the recorder it was given.
   const { recordSkip, skipped: skippedSlots } = createSkipRecorder(recordBranchSkip);
 
@@ -3414,6 +3450,21 @@ export async function seedAutomatedVideoRequests(
       continue;
     }
     const slotStamp = await publishSlotStampFor(publishMinuteOfDay);
+    // A minute that already holds a row belongs to that row. A placement is a person's decision and the
+    // seeder does not overrule it by arriving first; the skip is recorded so the slot card says why the
+    // minute was left alone rather than leaving it to look like a shortage of content.
+    if (takenSlots.has(cairoDateKeyFor(now) + ":" + publishMinuteOfDay)) {
+      console.log(`[video-worker] ${minuteLabel(publishMinuteOfDay)} on ${cairoDateKeyFor(now)} already holds a queue row; the slot is skipped rather than double-booked.`);
+      await recordSkip({
+        branch: "slot-taken",
+        automationKey: `slot-taken:${cairoDateKeyFor(now)}:${publishMinuteOfDay}`,
+        cause: "refused",
+        reasonAr: `الفتحة ${minuteLabel(publishMinuteOfDay)} محجوزة لصف وضعه إنسان أو نشره بالفعل؛ لا يُولَّد فيلم آخر في نفس الدقيقة حتى لا يخرج منشوران معًا.`,
+        refusedIds: [],
+        publishSlotId: slotStamp.publish_slot_id ?? null,
+      });
+      continue;
+    }
 
     let payload: Record<string, unknown>;
     let key = "";
