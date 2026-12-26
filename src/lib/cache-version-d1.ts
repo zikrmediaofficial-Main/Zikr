@@ -30,10 +30,14 @@ const VERSION_QUERY = "select version from content_cache_version where id = 'pub
  * nobody wrote.
  */
 export async function readD1CacheVersion(
-  env: Record<string, unknown>,
+  env: Record<string, unknown> | null | undefined,
   log: (message: string) => void = message => console.error(message),
 ): Promise<string | null> {
-  const binding = env.CACHE_DB as D1LikeBinding | undefined;
+  // The bump hands this function the same env it was given, and a Worker without the binding is a
+  // runtime this module must describe rather than one it may assume away. A missing env has no
+  // CACHE_DB, so it takes the no-binding path below and returns null, which is what the caller
+  // already does when D1 cannot answer.
+  const binding = env?.CACHE_DB as D1LikeBinding | undefined;
   if (!binding || typeof binding.prepare !== "function") return null;
   try {
     const statement = binding.prepare(VERSION_QUERY);

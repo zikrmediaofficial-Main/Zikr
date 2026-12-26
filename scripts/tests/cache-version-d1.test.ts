@@ -25,6 +25,10 @@ const log = (message: string) => logs.push(message);
 {
   assert.equal(await readD1CacheVersion({}, log), null);
   assert.equal(await readD1CacheVersion({ CACHE_DB: {} }, log), null);
+  // The bump passes the env it was given straight through, so this read is reached with an absent
+  // env in the same Worker. It is the same no-binding answer, not a new one.
+  assert.equal(await readD1CacheVersion(null, log), null);
+  assert.equal(await readD1CacheVersion(undefined, log), null);
 }
 
 // 3. A missing row is not a version. Falling through beats inventing a token.
