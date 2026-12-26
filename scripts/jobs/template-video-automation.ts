@@ -260,7 +260,8 @@ import { formatTechnicalQaRejection } from "../../src/features/videos/services/v
 import { isReadyAdminNarrationAsset, resolveVideoAudioSource } from "../../src/features/media/services/video-audio-source";
 import { GENERAL_VIDEO_SCENES, KIDS_VIDEO_SCENES, isVideoSceneAllowedForAudience, resolveVideoHookLine, resolveDeterministicVideoHook, resolveDeterministicVideoMotion, resolveDeterministicVideoScene, resolveDeterministicVideoVisualTheme, type VideoScene, type VideoHookStyle } from "../../src/features/videos/services/video-creative-variation";
 import { clampCaptionBand, paginateCaptionText, resolveCaptionBandRatio, resolveVideoComposition, type VideoCompositionProfile } from "../../src/features/videos/services/video-composition";
-import { MAX_AUTO_VIDEO_SECONDS, QURAN_MAX_VIDEO_SECONDS, assertFilmCarriesItsNarration, autoFilmMaxSeconds, estimatedNarrationClearsFloor, estimatedNarrationSeconds, resolveRenderDuration, resolveRenderVideoBitrateCap } from "../../src/features/videos/services/render-duration";
+import { MAX_AUTO_VIDEO_SECONDS, QURAN_MAX_VIDEO_SECONDS, assertFilmCarriesItsNarration, autoFilmMaxSeconds, estimatedNarrationSeconds, resolveRenderDuration, resolveRenderVideoBitrateCap } from "../../src/features/videos/services/render-duration";
+import { adhkarNarrationText, adhkarRepetitionsToClearFloor } from "../../src/features/videos/services/adhkar-repetition";
 import { HADY_MAX_VIDEO_SECONDS, renderEnvelopeSeconds, resolveVideoDurationClass, reviewedCeilingSeconds as reviewedCeilingFromTable } from "../../src/features/videos/services/duration-ceilings";
 import { durationCeilingVersion } from "../../src/features/videos/services/qa-duration-rejudgement";
 import { measuredRequestDurationSeconds, resolveVideoCatalogDuration, resolveVideoResolution } from "../../src/features/videos/services/video-render-contract";
@@ -3873,16 +3874,26 @@ export async function seedAutomatedVideoRequests(
       // that cannot pass by construction. The walk takes the first dhikr that is both unfilmed and
       // long enough, and says plainly when there is none - which is a content answer, not a render one.
       let tooShortForFloor = 0;
+      // How many times the chosen dhikr is said, from the dhikr's own stated count. 1 unless the
+      // dhikr is short enough that saying it the number of times it says to say it is what clears
+      // the floor; see adhkar-repetition.ts for why that is faithful and padding is not.
+      let adhkarRepetitions = 1;
       for (const candidateIndex of adhkarCandidates) {
         const candidate = pool[candidateIndex];
         if (filmedAdhkar.has(adhkarCandidateFilmHash(candidate as { id?: unknown; text?: unknown }))) {
           filmedAtHead += 1;
           continue;
         }
-        if (!estimatedNarrationClearsFloor(String((candidate as { text?: unknown }).text ?? ""), AUTO_FILM_MIN_SECONDS)) {
+        const repetitions = adhkarRepetitionsToClearFloor({
+          text: String((candidate as { text?: unknown }).text ?? ""),
+          statedCount: Number((candidate as { count?: number }).count ?? 1),
+          floorSeconds: AUTO_FILM_MIN_SECONDS,
+        });
+        if (repetitions === null) {
           tooShortForFloor += 1;
           continue;
         }
+        adhkarRepetitions = repetitions;
         row = candidate;
         break;
       }
@@ -3892,14 +3903,14 @@ export async function seedAutomatedVideoRequests(
           automationKey: key,
           cause: tooShortForFloor > 0 ? "no-content" : "duplicate",
           reasonAr: tooShortForFloor > 0
-            ? `لا يوجد ذكر في هذه الفتحة يبلغ ${AUTO_FILM_MIN_SECONDS} ثانية من التلاوة: ${tooShortForFloor} ذكر أقصر من حد الفيلم، فلا يُولَّد فيلم يرفضه البوّاب بعد التوليد.`
+            ? `لا يوجد ذكر في هذه الفتحة يبلغ ${AUTO_FILM_MIN_SECONDS} ثانية من التلاوة ولو بتكراره العدد الذي يذكره نصه: ${tooShortForFloor} ذكر لا يبلغ حد الفيلم، فلا يُولَّد فيلم يرفضه البوّاب بعد التوليد.`
             : `كل أذكار هذه الفتحة (${adhkarCandidates.length}) لها فيلم بالفعل؛ الفتحة تُترك بلا فيلم بدل نشر الذكر نفسه مرة ثانية بمعرّف محتوى جديد.`,
           refusedIds: [],
           publishSlotId: slotStamp.publish_slot_id ?? null,
         });
         console.warn(
           tooShortForFloor > 0
-            ? `[video-worker] ${key}: ${tooShortForFloor} eligible dhikr are shorter than the ${AUTO_FILM_MIN_SECONDS}s media-gate floor; the slot is left empty rather than rendered into a refusal.`
+            ? `[video-worker] ${key}: ${tooShortForFloor} eligible dhikr cannot reach the ${AUTO_FILM_MIN_SECONDS}s media-gate floor even repeated to the count their own text states; the slot is left empty rather than rendered into a refusal.`
             : `[video-worker] ${key}: all ${adhkarCandidates.length} eligible dhikr already have a film; the slot is left empty rather than filming one of them twice.`,
         );
         continue;
@@ -3928,6 +3939,9 @@ export async function seedAutomatedVideoRequests(
           sourceLabel: row.sourceLabel,
           textAr: row.text,
           countAr: Number((row as { count?: number }).count ?? 1),
+          // Recorded on the row rather than derived at the render, so the film's record says how many
+          // times the dhikr was said and a re-render cannot silently change it.
+          adhkarRepetitions,
           gradeAr: row.grade,
           additionalSources: row.additionalSources ?? [],
           publicPath: "/adhkar",
@@ -5664,7 +5678,11 @@ const assPath = temp + "/captions.ass";
     const isVertical = height >= width;
 
     const narrationProfile = narrationProfileForRequest(request);
-    const narrationText = contentText(request);
+    const narrationText = request.category === "adhkar"
+      // A dhikr that states a count is said that many times when saying it once cannot clear the
+      // floor; the card draws the count, the narration says the words.
+      ? adhkarNarrationText(contentText(request), Number(request.content?.adhkarRepetitions ?? 1))
+      : contentText(request);
     // The card and the narration are the same string, and two of the doors that write an adhkar request
     // run this guard. The render did not, so a row written by any other door - a seeder, a migration, the
     // studio route before it called it - drew an empty card and narrated its description. This is the
