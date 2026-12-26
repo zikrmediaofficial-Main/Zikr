@@ -3874,9 +3874,7 @@ export async function seedAutomatedVideoRequests(
       // that cannot pass by construction. The walk takes the first dhikr that is both unfilmed and
       // long enough, and says plainly when there is none - which is a content answer, not a render one.
       let tooShortForFloor = 0;
-      // How many times the chosen dhikr is said, from the dhikr's own stated count. 1 unless the
-      // dhikr is short enough that saying it the number of times it says to say it is what clears
-      // the floor; see adhkar-repetition.ts for why that is faithful and padding is not.
+      // From the dhikr's own stated count; see adhkar-repetition.ts.
       let adhkarRepetitions = 1;
       for (const candidateIndex of adhkarCandidates) {
         const candidate = pool[candidateIndex];

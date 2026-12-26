@@ -44,7 +44,10 @@ assert.doesNotMatch(
 );
 const walkStart = WORKER.indexOf("const adhkarCandidates = adhkarSlotCandidates(");
 assert.ok(walkStart > 0);
-const walkBlock = WORKER.slice(walkStart, walkStart + 1600);
+// The window is measured in characters, so it has to grow when the walk does: it now also decides
+// how many times the chosen dhikr is said (adhkar-repetition.ts), which added about 400 characters
+// between the candidate list and the refusal branch. The assertion below is unchanged.
+const walkBlock = WORKER.slice(walkStart, walkStart + 2400);
 assert.match(walkBlock, /if \(!row\) \{/, "an exhausted pool leaves the slot empty rather than repeating a film");
 assert.match(walkBlock, /recordSkip\(/, "an exhausted pool is recorded with a reason");
 
