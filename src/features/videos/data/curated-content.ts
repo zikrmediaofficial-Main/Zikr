@@ -154,6 +154,35 @@ export const CURATED_ADHKAR_SOURCES: CuratedVideoSource[] = [
   { id: "curated-adhkar-dhikr-after-salah", category: "adhkar", timeOfDay: "any", title: "أستغفار ثلاثاً ثم: اللهم أنت السلام ومنك السلام", text: "أستغفر الله، أستغفر الله، أستغفر الله. اللهم أنت السلام ومنك السلام، تباركت يا ذا الجلال والإكرام.", sourceLabel: "صحيح مسلم 591 — باب استحباب الذكر بعد الصلاة", sourceUrl: `${SUNNAH}/muslim:591` },
   { id: "curated-adhkar-dhikr-without-exaggeration", category: "adhkar", timeOfDay: "any", title: "سبحان الله وبحمده عدد خلقه", text: "سبحان الله وبحمده، عدد خلقه، ورضا نفسه، وزنة عرشه، ومداد كلماته.", sourceLabel: "صحيح مسلم 2726 — باب التسبيح أول النهار وعند النوم", sourceUrl: `${SUNNAH}/muslim:2726` },
   { id: "curated-adhkar-counts", category: "adhkar", timeOfDay: "any", title: "لا حول ولا قوة إلا بالله", text: "لا حول ولا قوة إلا بالله.", sourceLabel: "صحيح البخاري 6384 — كنز من كنوز الجنة", sourceUrl: `${SUNNAH}/bukhari:6384` },
+  // The pool could not fill an adhkar slot on its own. On 2026-12-26 both adhkar slots were left
+  // empty with "3 eligible dhikr are shorter than the 25s media-gate floor": every curated dhikr
+  // already had a film, and the ones left were too short to become a film the gate would accept.
+  // Only Sayyid al-Istighfar clears that floor in a single pass; the other ten are 20 to 118
+  // characters and cannot, whatever the renderer does.
+  //
+  // Both dhikr below were already in the bundled adhkar data and were simply never curated as video
+  // sources. Each clears the floor in one pass at the estimator's 11 characters a second: 443
+  // characters (40.3s) and 342 characters (31.1s). No new text, no lower floor, no repetition - the
+  // pool was missing the two longest dhikr the site already publishes.
+  {
+    id: "curated-adhkar-morning-kingdom",
+    category: "adhkar",
+    title: "أصبحنا وأصبح الملك لله",
+    text: "",
+    corpus: { category: "morning", includes: "أَصْبَحْنَا وَأَصْبَحَ الْمُلْكُ" },
+    sourceLabel: "حصن المسلم 77 — مع تخريج المصادر المذكورة فيه",
+    sourceUrl: `${SUNNAH}/hisn:78`,
+  },
+  {
+    id: "curated-adhkar-wellbeing",
+    category: "adhkar",
+    timeOfDay: "any",
+    title: "اللهم إني أسألك العفو والعافية",
+    text: "",
+    corpus: { category: "evening", includes: "العَفْوَ وَالعافِيةَ" },
+    sourceLabel: "حصن المسلم 84 — مع تخريج المصادر المذكورة فيه",
+    sourceUrl: `${SUNNAH}/hisn:85`,
+  },
 ];
 
 /**
