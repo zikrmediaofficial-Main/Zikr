@@ -102,6 +102,21 @@ export const CACHEABLE_HUBS: readonly string[] = [
   // the index, so both are stored for minutes rather than the day the rest of the cache uses.
   // See cacheTtlSeconds.
   "/occasions", "/en/occasions",
+  // The section directory. It is a hub like the ones above and it was the one left out: it reads
+  // searchParams, the request locale and the chrome settings row on every visit, so every reader
+  // paid a Worker render and a settings read for a page that is the same for all of them.
+  //
+  // Measured 2026-12-26 against the build serving f797f6c, from the served headers and not from
+  // this file: /sections and /en/sections carried no cf-cache-status at all and answered 190/133/176
+  // and 156/140/149 ms to first byte, while the cached /stories and /hadith answered 90/91/89 and
+  // 92/92/90 ms with cf-cache-status: HIT on the second request.
+  //
+  // The group landings under it (/sections/<group>) stay out on purpose. They declare force-static
+  // with revalidate=false and are prerendered at build time, so the Worker never renders them and
+  // this cache would have nothing to store; what a section save changes is the directory's own
+  // navigation, and that is retired through the version token instead
+  // (src/app/api/admin/sections/route.ts calls the bump).
+  "/sections", "/en/sections",
 ];
 
 /**

@@ -37,10 +37,14 @@ assert.deepEqual(
   [
     "/companions", "/competitions", "/dua", "/en/companions", "/en/competitions",
     "/en/dua", "/en/hadith", "/en/library", "/en/occasions", "/en/prophets",
-    "/en/quran", "/en/search", "/en/stories", "/en/videos", "/hadith", "/library",
-    "/occasions", "/prophets", "/quran", "/search", "/stories", "/videos",
+    "/en/quran", "/en/search", "/en/sections", "/en/stories", "/en/videos",
+    "/hadith", "/library", "/occasions", "/prophets", "/quran", "/search",
+    "/sections", "/stories", "/videos",
   ],
-  "the hub set must be exactly these twenty-two, in both trees",
+  // The section directory joined the list on 2026-12-26. It was the one hub left out: it rendered on
+  // the Worker for every visitor and carried no cf-cache-status at all, while its neighbours were
+  // stored. Its group landings are prerendered files and stay out of both lists.
+  "the hub set must be exactly these twenty-four, in both trees",
 );
 
 // ── How long a stored entry lives ───────────────────────────────────────────
