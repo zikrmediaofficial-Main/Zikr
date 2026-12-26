@@ -3582,6 +3582,11 @@ export async function seedAutomatedVideoRequests(
         content: {
           renderer: "template",
           type: "quran",
+          // The publish gate refuses a film that states no audience before it reads QA:
+          // normalizeVideoAudience returns null for a missing value and the row is held with
+          // "audience unknown", which is how two films sat overdue on 26 December. Every seed
+          // payload in this file states one; kids content sets its own on its own branch.
+          audience: "general",
           sourceType: "quran",
           sourceId: filmWindow ? quranWindowId(filmWindow) : `quran:${surahId}:1`,
           ...(filmWindow
@@ -3712,6 +3717,7 @@ export async function seedAutomatedVideoRequests(
         content: {
           renderer: "template",
           type: "hadith",
+          audience: "general",
           sourceType: "hadith",
           sourceId: row.id,
           sourceUrl,
@@ -3773,6 +3779,7 @@ export async function seedAutomatedVideoRequests(
         content: {
           renderer: "template",
           type: "dua",
+          audience: "general",
           sourceType: "dua",
           sourceId: row.id,
           sourceUrl,
@@ -3912,6 +3919,7 @@ export async function seedAutomatedVideoRequests(
         content: {
           renderer: "template",
           type: "adhkar",
+          audience: "general",
           sourceType: "hadith",
           ...(typeof row.id === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(row.id)
             ? { sourceId: row.id }
@@ -4153,6 +4161,7 @@ export async function seedAutomatedVideoRequests(
         content: {
           renderer: "template",
           type: "general_reminder",
+          audience: "general",
           sourceType: "editorial",
           sourceLabel: "محتوى تحريري أصلي من منصة ذِكر",
           textAr,
