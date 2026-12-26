@@ -15,12 +15,22 @@ on:
   # main through a pull request, and main is the one ref that both deploys and is
   # gated by the Quality Gate and the CI mirror, so the deployed tree and the
   # reviewed tree cannot drift apart. main is protected and requires both gates.
-  # HELD ON PURPOSE, 2026-12-16: the owner asked that merging stop deploying until he
-  # says the word. The push trigger is removed rather than the workflow deleted, so the
-  # history and settings survive and restoring it is one line. A dispatch still deploys:
-  # this stops accidents, it does not disable the pipeline.
-  # push:
-  #   branches: [main]
+  #
+  # HELD 2026-12-16, RESTORED 2026-12-26 at the owner's word. What was true then: the pipeline had
+  # just produced a deploy that shipped half of itself, and holding the trigger was how he stopped
+  # a merge from reaching readers while that was being understood. What is true now: the freshness
+  # job below refuses a run whose head is no longer main's tip, the gate job runs the Quality Gate
+  # on the exact commit when it has not already concluded, the production mutation lock serialises
+  # the write, and the deploy-lag guard reports production falling behind main as an issue rather
+  # than as a red run somebody has to notice. So a merge deploys itself, and the machinery that
+  # makes that safe is the machinery that did not exist in December's first week.
+  #
+  # What would turn it off again: a deploy that ships a commit whose Quality Gate did not pass, two
+  # deploys writing production at once, or a run whose rollback left the site serving neither the
+  # old build nor the new one. None of those is a red run; each is a specific failure of the four
+  # guarantees above, and the trigger comes off again the same day one of them fails.
+  push:
+    branches: [main]
 
 permissions:
   contents: read
@@ -37,6 +47,13 @@ concurrency:
   # The queue is kept short by the freshness job below instead: a run whose head is no longer main's
   # tip skips its gate and its deploy, so a burst of merges becomes one real deploy and a set of
   # cheap no-ops rather than fourteen queued deploys of older and older commits.
+  #
+  # This is the choice made when the push trigger was restored on 2026-12-26: QUEUE, never cancel.
+  # Three merges in ten minutes produce one deploy of the tip and two no-ops, because freshness
+  # retires the older runs before they build. Cancelling would instead kill a deploy between the
+  # public Worker upload and the admin Worker upload, which is the failure that left /admin asking
+  # for chunk hashes nobody served on 2026-12-11. Waiting is cheap; a half-uploaded pair of Workers
+  # is not.
   #
   # The production mutation lock is on the deploy job, not here: only a job that writes to
   # production takes it. postdeploy-load-check.yml takes the same group for its rollback job and
