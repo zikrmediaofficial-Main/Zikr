@@ -14,6 +14,33 @@
  * video that goes out.
  */
 
+import { adhkarData } from "../../adhkar/data/adhkar-data";
+
+/**
+ * Every dhikr the site publishes, in the shape the guard compares with.
+ *
+ * The guard's length rule exists to catch a paragraph about the video - "فيديو تجميعي يشرح..." - and
+ * a long dhikr with no closing stop looks exactly like one to a shape test. On 2026-12-26 that
+ * refused «اللّهُمَّ إِنِّي أَسْأَلُكَ العَفْوَ وَالعافِيةَ...», 342 characters of Hisn al-Muslim 84
+ * that the site already publishes on its own adhkar page, as if it were a brief.
+ *
+ * So identity decides before shape does, the same way assertNotEditorialAdhkarSource refuses by
+ * identity rather than by phrasing. A text that is verbatim one of the site's own dhikr is the
+ * content by definition; nothing else is excused, and the phrase rules still run first so a brief
+ * can never borrow the exemption.
+ */
+function normalizedDhikr(text: string): string {
+  return (text ?? "")
+    .replace(/[\u0617-\u061A\u064B-\u0652\u0670\u06D6-\u06ED]/g, "")
+    .replace(/[^\u0621-\u064A\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+const BUNDLED_DHIKR = new Set(
+  Object.values(adhkarData).flatMap((category) => category.items.map((item) => normalizedDhikr(item.text))),
+);
+
 export type AdhkarCardTextProblem = {
   /** A short machine-readable reason, for tests and for the log line. */
   code: "refers_to_video" | "instruction_to_producer" | "unterminated_sentence" | "empty";
@@ -87,6 +114,7 @@ export function findAdhkarCardTextProblem(text: string): AdhkarCardTextProblem |
     const match = trimmed.match(pattern);
     if (match) return { code: "instruction_to_producer", match: match[0] };
   }
+  if (BUNDLED_DHIKR.has(normalizedDhikr(trimmed))) return null;
   if (!TERMINAL.test(trimmed)) {
     const stoppedMidway = INTERNAL_TERMINAL.test(trimmed);
     if (stoppedMidway || trimmed.length > PARAGRAPH_LENGTH) {

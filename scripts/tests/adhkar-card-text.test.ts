@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+
+const PARAGRAPH_LENGTH_FOR_TEST = 160;
 import {
   CURATED_ADHKAR_SOURCES,
   adhkarCorpusCategories,
@@ -179,3 +181,21 @@ for (const caption of [
 }
 
 console.log("Adhkar card text guard passed.");
+
+// Identity beats shape: a dhikr the site already publishes is the content even when it is long and
+// carries no closing stop. «اللّهُمَّ إِنِّي أَسْأَلُكَ العَفْوَ وَالعافِيةَ...» is 342 characters of
+// Hisn al-Muslim 84 and was refused as an unterminated sentence before this, which kept the only
+// long evening dhikr in the corpus out of the video pool.
+const LONG_CORPUS_DHIKR = String(
+  CURATED_ADHKAR_SOURCES.find((source) => source.id === "curated-adhkar-wellbeing")
+    ? resolveAdhkarEntry(CURATED_ADHKAR_SOURCES.find((source) => source.id === "curated-adhkar-wellbeing")!).text
+    : "",
+);
+assert.ok(LONG_CORPUS_DHIKR.length > PARAGRAPH_LENGTH_FOR_TEST, "the wellbeing dhikr must be long enough to trip the length rule");
+assert.equal(findAdhkarCardTextProblem(LONG_CORPUS_DHIKR), null, "a verbatim corpus dhikr is the content, whatever its punctuation");
+
+// And a paragraph of the same length that is not a corpus dhikr is still refused, so the exemption
+// cannot be reached by writing something long and stopping without a full stop.
+const NOT_A_DHIKR = "ذكر مأثور يذكر العبد بربه في الصباح والمساء ويذكره بفضل الذكر وأثره في القلب واللسان ".repeat(4).trim();
+assert.ok(NOT_A_DHIKR.length > PARAGRAPH_LENGTH_FOR_TEST);
+assert.equal(findAdhkarCardTextProblem(NOT_A_DHIKR)?.code, "unterminated_sentence", "a long non-corpus text is still refused");
