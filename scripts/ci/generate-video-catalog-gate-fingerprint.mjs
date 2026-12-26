@@ -7,9 +7,17 @@
  * memory is what failed on 2026-12-21: the gate changed, the constant did not, and three finished
  * films kept a verdict from rules that no longer existed.
  *
- * So the version is the rules. This hashes the source of the two modules that decide - the publication
- * policy, and the approval module that holds the master identity rule and the approved hosts - after
- * dropping comment-only lines. Change a rule and the fingerprint changes; change a comment line and it
+ * So the version is the rules. This hashes the source of the modules that decide - the publication
+ * policy, the approval module that holds the master identity rule and the approved hosts, and the
+ * digest module that decides whether the file about to be published is the file the approval
+ * describes - after dropping comment-only lines.
+ *
+ * The digest module is in this list because leaving it out is the same defect one module over: on
+ * 2026-12-26 the digest reader was fixed to consult both tags a master's name can carry, and the
+ * fingerprint did not move, so two finished films kept a verdict written by the reader that had just
+ * been replaced. A check whose inputs are a hand-picked list goes on certifying a verdict that a later
+ * fix has already made wrong; the list is therefore the decision's own inputs, not the files that
+ * happened to be open when it was written. Change a rule and the fingerprint changes; change a comment line and it
  * does not. `scripts/tests/video-catalog-gate-fingerprint.test.ts` recomputes it in CI, so a rule
  * change that forgets to regenerate fails the gate rather than shipping a stale verdict.
  *
@@ -18,9 +26,10 @@
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 
-const SOURCES = [
+export const SOURCES = [
   "src/features/social/services/video-catalog-publication-policy.ts",
   "src/features/videos/services/video-publish-approval.ts",
+  "src/features/videos/services/master-file-digest.ts",
 ];
 const TARGET = "src/features/social/services/video-catalog-gate-fingerprint.generated.ts";
 
