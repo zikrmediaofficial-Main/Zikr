@@ -235,7 +235,7 @@ import { selectVideoVoiceProfile, resolveVideoAudioRenderPolicy, buildVerifiedVi
 import { evaluateArabicNarrationText } from "../../src/features/videos/services/narration-quality";
 import { pickUnusedReminder } from "../../src/features/videos/services/reminder-pool";
 import { checkNarrationText } from "../../src/features/videos/services/narration-source";
-import { checkNarrationSpeaksVerse } from "../../src/features/videos/services/narration-verse-gate";
+import { checkNarrationSpeaksVerse, type NarrationVerseVerdict } from "../../src/features/videos/services/narration-verse-gate";
 import { resolveCuratedNarration, type ResolveReaders } from "../../src/features/videos/services/curated-source-resolution";
 import { assertQueueMasterMatches, queueMasterMismatch } from "../../src/features/videos/services/video-publish-approval";
 import { planNextStoryEpisode, type PublishedState, type StoryVerse } from "../../src/features/videos/services/story-series";
@@ -3582,6 +3582,11 @@ export async function seedAutomatedVideoRequests(
         content: {
           renderer: "template",
           type: "quran",
+          // The publish gate refuses a film that states no audience before it reads QA:
+          // normalizeVideoAudience returns null for a missing value and the row is held with
+          // "audience unknown", which is how two films sat overdue on 26 December. Every seed
+          // payload in this file states one; kids content sets its own on its own branch.
+          audience: "general",
           sourceType: "quran",
           sourceId: filmWindow ? quranWindowId(filmWindow) : `quran:${surahId}:1`,
           ...(filmWindow
@@ -3712,6 +3717,7 @@ export async function seedAutomatedVideoRequests(
         content: {
           renderer: "template",
           type: "hadith",
+          audience: "general",
           sourceType: "hadith",
           sourceId: row.id,
           sourceUrl,
@@ -3773,6 +3779,7 @@ export async function seedAutomatedVideoRequests(
         content: {
           renderer: "template",
           type: "dua",
+          audience: "general",
           sourceType: "dua",
           sourceId: row.id,
           sourceUrl,
@@ -3912,6 +3919,7 @@ export async function seedAutomatedVideoRequests(
         content: {
           renderer: "template",
           type: "adhkar",
+          audience: "general",
           sourceType: "hadith",
           ...(typeof row.id === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(row.id)
             ? { sourceId: row.id }
@@ -4153,6 +4161,7 @@ export async function seedAutomatedVideoRequests(
         content: {
           renderer: "template",
           type: "general_reminder",
+          audience: "general",
           sourceType: "editorial",
           sourceLabel: "محتوى تحريري أصلي من منصة ذِكر",
           textAr,
@@ -4225,11 +4234,23 @@ export async function seedAutomatedVideoRequests(
     // voice is actually given and the verse fields the row does carry, so neither a label nor a
     // missing audio source can keep a film out of it. It sits here, before the row exists, because a
     // narration that speaks the verse will speak it again on the third attempt.
-    const verseSpeech = checkNarrationSpeaksVerse({
-      text: contentText({ content } as GeneratedRequest),
-      content,
-      corpus: mushafCorpus(),
-    });
+    // A recorded profile hands the voice no text. A quran film plays the recitation file and its
+    // profile is mode "recorded", so there is no synthetic voice that could recite anything, and the
+    // string this gate would measure is the card's own verse. Reading that as narration refused every
+    // quran film from 2026-12-22, the day the gate landed, while the defect it was written for
+    // (2026-12-19) was a row that played arabic_tts_narration. The gate still runs for every tts row,
+    // which is the only place a synthetic voice can speak a verse.
+    const verseVoiceProfile = narrationProfileForRequest(payload as GeneratedRequest);
+    const verseSpeech: NarrationVerseVerdict = verseVoiceProfile.mode === "tts"
+      ? checkNarrationSpeaksVerse({
+          text: contentText({ content } as GeneratedRequest),
+          content,
+          corpus: mushafCorpus(),
+        })
+      : {
+          state: "not_measured",
+          detail: `recorded voice profile ${verseVoiceProfile.id}: no synthetic narration to measure`,
+        };
     if (verseSpeech.state === "mismatch") {
       refusedAsVerseSpeech += 1;
       await recordSkip({
