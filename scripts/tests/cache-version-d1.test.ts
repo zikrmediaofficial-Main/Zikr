@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readD1CacheVersion } from "../../src/lib/cache-version-d1";
+import { bumpD1CacheVersion, readD1CacheVersion } from "../../src/lib/cache-version-d1";
 
 /**
  * The cache version token, read from D1.
@@ -25,6 +25,10 @@ const log = (message: string) => logs.push(message);
 {
   assert.equal(await readD1CacheVersion({}, log), null);
   assert.equal(await readD1CacheVersion({ CACHE_DB: {} }, log), null);
+  // The bump passes the env it was given straight through, so this read is reached with an absent
+  // env in the same Worker. It is the same no-binding answer, not a new one.
+  assert.equal(await readD1CacheVersion(null, log), null);
+  assert.equal(await readD1CacheVersion(undefined, log), null);
 }
 
 // 3. A missing row is not a version. Falling through beats inventing a token.
@@ -70,4 +74,66 @@ const log = (message: string) => logs.push(message);
   assert.match(seen, /^\s*select\s+version\s+from\s+/i);
 }
 
-console.log("Cache version from D1 passed: answers when bound, falls through with a reason when it cannot.");
+// 6. The bump moves the row and reads the value back, so the caller reports the stored token rather
+//    than a number it computed. This is the write the section save depends on.
+{
+  logs.length = 0;
+  let ran = "";
+  const env = {
+    CACHE_DB: {
+      prepare: (sql: string) => {
+        if (/^\s*update/i.test(sql)) {
+          ran = sql;
+          return { run: async () => ({ meta: { changes: 1 } }) };
+        }
+        return { first: async () => ({ version: 7 }) };
+      },
+    },
+  };
+  const result = await bumpD1CacheVersion(env, log);
+  assert.deepEqual(result, { bumped: true, version: "7" });
+  assert.match(ran, /^\s*update\s+content_cache_version/i);
+  assert.match(ran, /version\s*=\s*version\s*\+\s*1/i);
+  assert.match(ran, /'public-pages'/);
+}
+
+// 7. Every way the bump can fail is reported, not swallowed. A bump that changed no row is the
+//    stale-navigation bug itself: the token did not move, so nothing was retired.
+{
+  logs.length = 0;
+  const noBinding = await bumpD1CacheVersion({}, log);
+  assert.equal(noBinding.bumped, false);
+  assert.match(logs.join("\n"), /no CACHE_DB binding/);
+
+  logs.length = 0;
+  const noRun = await bumpD1CacheVersion({ CACHE_DB: { prepare: () => ({ first: async () => ({ version: 1 }) }) } }, log);
+  assert.equal(noRun.bumped, false);
+  assert.match(logs.join("\n"), /cannot run a statement/);
+
+  logs.length = 0;
+  const zeroRows = await bumpD1CacheVersion(
+    { CACHE_DB: { prepare: () => ({ run: async () => ({ meta: { changes: 0 } }) }) } },
+    log,
+  );
+  assert.deepEqual(zeroRows, { bumped: false, version: null, reason: "no row updated" });
+  assert.match(logs.join("\n"), /updated no row/);
+
+  logs.length = 0;
+  const throws = await bumpD1CacheVersion(
+    {
+      CACHE_DB: {
+        prepare: () => ({
+          run: async () => {
+            throw new Error("D1_ERROR: database is locked");
+          },
+        }),
+      },
+    },
+    log,
+  );
+  assert.equal(throws.bumped, false);
+  assert.match(throws.reason ?? "", /locked/);
+  assert.match(logs.join("\n"), /bump failed/);
+}
+
+console.log("Cache version from D1 passed: answers when bound, falls through with a reason when it cannot, and every failed bump says so.");

@@ -25,6 +25,16 @@ assert.match(sectionsApi, /CATALOG_ITEMS\.map/, "the admin API must derive visib
 assert.match(sectionsApi, /normalizeOrder/, "the admin API must validate and normalize order data");
 assert.match(sectionsApi, /value: \{ visibility, order \}/, "visibility and order must be persisted together");
 assert.match(sectionsApi, /revalidateTag\('site-setting:section_visibility'/, "saving visibility/order must invalidate the public setting cache");
+// revalidateTag retires Next's data cache and nothing else. The pages the Worker stored are keyed
+// on the D1 version token, so a save that does not bump it leaves the cached directory serving the
+// previous navigation until the TTL expires - which is what it did before this change.
+assert.match(sectionsApi, /bumpD1CacheVersion/, "a section save must move the D1 page-cache token");
+assert.ok(
+  sectionsApi.indexOf("value: { visibility, order }") < sectionsApi.indexOf("const cache = await bumpPublicPageCacheVersion()"),
+  "the token must move after the settings are stored, not before them",
+);
+assert.match(sectionsApi, /cacheBumped/, "the save must report whether the page cache was retired");
+assert.match(adminSections, /cacheBumped === false/, "the admin screen must say when the save landed but the page cache did not retire");
 
 assert.match(adminSections, /SITE_CATALOG\.flatMap/, "the admin screen must list every canonical section, not a stale subset");
 assert.match(adminSections, /moveSection/, "the admin screen must expose ordering controls");
