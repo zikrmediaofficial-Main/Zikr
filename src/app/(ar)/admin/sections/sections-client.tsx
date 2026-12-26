@@ -84,11 +84,15 @@ export default function AdminSectionsPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ visibility: enabled, order }),
       });
-      const payload = await response.json() as { visibility?: Record<string, boolean>; order?: string[]; error?: string };
+      const payload = await response.json() as { visibility?: Record<string, boolean>; order?: string[]; error?: string; warning?: string; cacheBumped?: boolean };
       if (!response.ok) throw new Error(payload.error || 'تعذر حفظ إعدادات الأقسام');
       if (payload.visibility) setEnabled((current) => ({ ...current, ...payload.visibility }));
       if (Array.isArray(payload.order)) setOrder(payload.order);
       setSaved(true);
+      // Saved and cached are two facts. The save landed either way; when the page cache did not
+      // retire, the directory keeps the previous navigation and the operator is the one who can
+      // save again or ask for it, so it is said here rather than left in the console.
+      if (payload.cacheBumped === false && payload.warning) setError(payload.warning);
       window.setTimeout(() => setSaved(false), 3000);
     } catch (saveError: unknown) {
       setError(saveError instanceof Error ? saveError.message : 'تعذر حفظ إعدادات الأقسام');
