@@ -3,6 +3,7 @@ import test from "node:test";
 import { createHash } from "node:crypto";
 import {
   filenameDigestTag,
+  filenameDigestTags,
   recordedMasterDigest,
   releaseAssetDigest,
   releaseAssetOf,
@@ -150,6 +151,36 @@ test("the archive tag is accepted only against the bytes it names", async () => 
     fetchImpl: bytesFetch(Buffer.from("different bytes under the same name")),
   });
   assert.equal(swapped.ok, false);
+});
+
+test("a name that carries the film hash and the digest is read by the digest", async () => {
+  // 2026-12-26: both fresh Quran films were named <filmHash>-<digest16> and refused, because the
+  // parser read the film hash. The digest sits second and is the tag the bytes agree with.
+  const filmHash = "64e93968a663e3eb";
+  const url =
+    "https://github.com/zikrmediaofficial-Main/Zikr/releases/download/media-archive-2026-12-20/auto-quran-khatmah-film-" +
+    filmHash + "-" + TAG + ".mp4";
+  assert.deepEqual(filenameDigestTags(url), [filmHash, TAG]);
+
+  const accepted = await verifyApprovedMasterBytes({
+    videoUrl: url,
+    requestContent: {},
+    allowFilenameTag: true,
+    preferBytes: true,
+    fetchImpl: bytesFetch(BYTES),
+  });
+  assert.equal(accepted.ok, true, "the digest tag after the film hash is the one that counts");
+  assert.equal(accepted.ok && accepted.approvedBy, "filename-tag");
+
+  const swapped = await verifyApprovedMasterBytes({
+    videoUrl: url,
+    requestContent: {},
+    allowFilenameTag: true,
+    preferBytes: true,
+    fetchImpl: bytesFetch(Buffer.from("a different film under the same two tags")),
+  });
+  assert.equal(swapped.ok, false, "a file that matches neither tag is still refused");
+  assert.match(swapped.ok === false ? swapped.reason : "", /carries [a-f0-9]{16} or [a-f0-9]{16}/);
 });
 
 test("a handmade film's name proves nothing and is refused by name", async () => {

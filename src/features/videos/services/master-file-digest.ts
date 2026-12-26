@@ -101,6 +101,37 @@ export function filenameDigestTag(url: string | null | undefined): string | null
   const match = ARCHIVE_TAG.exec(withoutExtension);
   return match ? match[1].toLowerCase() : null;}
 
+/**
+ * Every 16-hex tag a master's name carries at its tail.
+ *
+ * A copied master's name can end in two of them: the film hash the render gave it, then the digest
+ * the archive appended. On 2026-12-26 both fresh Quran films were refused with "the approved name
+ * carries 64e93968a663e3eb" and "carries de4a422bb266679e" while the bytes hashed to 98e2843a... and
+ * 0716a792... - the two film hashes were read as digests. ARCHIVE_TAG matches the first of the pair,
+ * so the digest that sits after it was never consulted.
+ *
+ * The digest is the one the bytes agree with, so both trailing tags are candidates and the file is
+ * accepted when its sha256 begins with any of them. filenameDigestTag keeps its single answer for the
+ * callers that only ask what a name states.
+ */
+export function filenameDigestTags(url: string | null | undefined): string[] {
+  const value = typeof url === "string" ? url.trim() : "";
+  if (!value) return [];
+  let pathname: string;
+  try {
+    pathname = new URL(value).pathname;
+  } catch {
+    return [];
+  }
+  const base = pathname.split("/").filter(Boolean).pop() ?? "";
+  const withoutExtension = base.replace(/\.[A-Za-z0-9]+$/, "");
+  const tags: string[] = [];
+  for (const segment of withoutExtension.split("-").slice(-2)) {
+    if (/^[0-9a-f]{16}$/i.test(segment)) tags.push(segment.toLowerCase());
+  }
+  return tags;
+}
+
 /** `https://github.com/<owner>/<repo>/releases/download/<tag>/<asset>`, or null for any other URL. */
 export function releaseAssetOf(url: string | null | undefined): { owner: string; repo: string; tag: string; asset: string } | null {
   const value = typeof url === "string" ? url.trim() : "";
@@ -227,8 +258,8 @@ export async function verifyApprovedMasterBytes(input: {
   preferBytes?: boolean;
 }): Promise<MasterBytesVerdict> {
   const recorded = recordedMasterDigest(input.requestContent);
-  const tag = input.allowFilenameTag ? filenameDigestTag(input.videoUrl) : null;
-  if (!recorded && !tag) {
+  const tags = input.allowFilenameTag ? filenameDigestTags(input.videoUrl) : [];
+  if (!recorded && tags.length === 0) {
     return {
       ok: false,
       reason: "the approval records no file digest and the master's name carries none, so the file cannot be verified against the approval",
@@ -250,11 +281,11 @@ export async function verifyApprovedMasterBytes(input: {
       reason: "the published file's sha256 is " + published.sha256 + " and the approval records " + recorded,
     };
   }
-  if (tag && published.sha256.startsWith(tag)) {
+  if (tags.some((candidate) => published.sha256.startsWith(candidate))) {
     return { ok: true, digest: published, approvedBy: "filename-tag" };
   }
   return {
     ok: false,
-    reason: "the published file's sha256 is " + published.sha256 + " and the approved name carries " + String(tag),
+    reason: "the published file's sha256 is " + published.sha256 + " and the approved name carries " + (tags.join(" or ") || "none"),
   };
 }
