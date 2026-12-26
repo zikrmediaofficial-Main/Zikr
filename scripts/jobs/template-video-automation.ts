@@ -235,7 +235,7 @@ import { selectVideoVoiceProfile, resolveVideoAudioRenderPolicy, buildVerifiedVi
 import { evaluateArabicNarrationText } from "../../src/features/videos/services/narration-quality";
 import { pickUnusedReminder } from "../../src/features/videos/services/reminder-pool";
 import { checkNarrationText } from "../../src/features/videos/services/narration-source";
-import { checkNarrationSpeaksVerse } from "../../src/features/videos/services/narration-verse-gate";
+import { checkNarrationSpeaksVerse, type NarrationVerseVerdict } from "../../src/features/videos/services/narration-verse-gate";
 import { resolveCuratedNarration, type ResolveReaders } from "../../src/features/videos/services/curated-source-resolution";
 import { assertQueueMasterMatches, queueMasterMismatch } from "../../src/features/videos/services/video-publish-approval";
 import { planNextStoryEpisode, type PublishedState, type StoryVerse } from "../../src/features/videos/services/story-series";
@@ -4225,11 +4225,23 @@ export async function seedAutomatedVideoRequests(
     // voice is actually given and the verse fields the row does carry, so neither a label nor a
     // missing audio source can keep a film out of it. It sits here, before the row exists, because a
     // narration that speaks the verse will speak it again on the third attempt.
-    const verseSpeech = checkNarrationSpeaksVerse({
-      text: contentText({ content } as GeneratedRequest),
-      content,
-      corpus: mushafCorpus(),
-    });
+    // A recorded profile hands the voice no text. A quran film plays the recitation file and its
+    // profile is mode "recorded", so there is no synthetic voice that could recite anything, and the
+    // string this gate would measure is the card's own verse. Reading that as narration refused every
+    // quran film from 2026-12-22, the day the gate landed, while the defect it was written for
+    // (2026-12-19) was a row that played arabic_tts_narration. The gate still runs for every tts row,
+    // which is the only place a synthetic voice can speak a verse.
+    const verseVoiceProfile = narrationProfileForRequest(payload as GeneratedRequest);
+    const verseSpeech: NarrationVerseVerdict = verseVoiceProfile.mode === "tts"
+      ? checkNarrationSpeaksVerse({
+          text: contentText({ content } as GeneratedRequest),
+          content,
+          corpus: mushafCorpus(),
+        })
+      : {
+          state: "not_measured",
+          detail: `recorded voice profile ${verseVoiceProfile.id}: no synthetic narration to measure`,
+        };
     if (verseSpeech.state === "mismatch") {
       refusedAsVerseSpeech += 1;
       await recordSkip({
