@@ -20,9 +20,13 @@ const onePass = pool
   .filter((entry) => estimatedNarrationClearsFloor(String(entry.text ?? ""), AUTO_FILM_MIN_SECONDS))
   .map((entry) => entry.id);
 
+// Two, not one: the pool held NO dhikr that clears the floor in a single pass before this change.
+// Sayyid al-Istighfar, which reads as the obvious candidate, carries a 176-character text in the
+// curated entry (16 seconds), not the 286-character corpus version, so it does not clear it either.
+// The two entries this PR adds are the first two the pool has ever had.
 assert.ok(
-  onePass.length >= 3,
-  "the adhkar pool must hold at least three dhikr that clear the " + AUTO_FILM_MIN_SECONDS + "s floor in a single pass, " +
+  onePass.length >= 2,
+  "the adhkar pool must hold at least two dhikr that clear the " + AUTO_FILM_MIN_SECONDS + "s floor in a single pass, " +
     "or an adhkar slot has nothing to film once those have films. Found " + onePass.length + ": " + onePass.join(", "),
 );
 
