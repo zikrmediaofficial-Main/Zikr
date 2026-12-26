@@ -1,3 +1,5 @@
+import { queueRefusalForRequestContent } from "../../videos/services/qa-only-queue-refusal";
+
 /**
  * Find finished films that nothing queued, and queue them.
  *
@@ -48,6 +50,8 @@ export function mergeSweepMarker(
 export type SweepCandidate = {
   id: string;
   category: string | null;
+  /** The request's own content, so a QA-only render can be refused before anything is written. */
+  content?: unknown;
 };
 
 export type SweepDeps = {
@@ -77,6 +81,14 @@ export async function sweepMissingQueueRows(
   const candidates = await deps.findCandidates(limit);
   for (const candidate of candidates) {
     result.considered += 1;
+    // A QA render is not a film that lost its row; it is a film that was never meant to have one. The
+    // worker's enqueue refuses it too, but a sweep that offers it every tick is a sweep that keeps
+    // handing the same refusal to the same row.
+    const qaRefusal = queueRefusalForRequestContent(candidate.content);
+    if (qaRefusal) {
+      result.refused.push({ id: candidate.id, reason: qaRefusal });
+      continue;
+    }
     const rows = await deps.existingRows(candidate.id);
     if (rows.length > 0) {
       // Reported, not written. This is the assertion that keeps a second pass harmless.
