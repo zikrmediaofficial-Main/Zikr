@@ -144,11 +144,36 @@ test("a non-clay row is never gated, whatever its metadata says", async () => {
 
 test("the manifest path is read from the approval, which is where the placement writes it", () => {
   assert.equal(clayManifestPathForItem(CLAY_ROW), "scripts/clay-series/manifests/adam.json");
+});
+
+// The reconciler writes the same fact somewhere else. On 2026-12-26 row 73208a63 carried a complete
+// tie at the top of metadata - path, file sha256 and the manifest commit - and this function
+// returned "", so the verse gate held the film on every tick for a fact the row stated plainly.
+// A gate written against one writer's habits rather than against the data refuses correct work.
+test("the manifest path is read wherever a writer put it, not only inside the approval", () => {
   assert.equal(
-    clayManifestPathForItem({ metadata: { manifestPath: "scripts/clay-series/manifests/adam.json" } }),
-    "",
-    "a top-level manifestPath is not the tie and must not be read as one",
+    clayManifestPathForItem({ metadata: { manifestPath: "scripts/clay-series/manifests/ibrahim.json" } }),
+    "scripts/clay-series/manifests/ibrahim.json",
+    "a top-level manifestPath is the tie when nothing else states one",
   );
+  assert.equal(
+    clayManifestPathForItem({
+      metadata: { manifestTie: { manifestPath: "scripts/clay-series/manifests/ibrahim.json", fileSha256: "d3d5" } },
+    }),
+    "scripts/clay-series/manifests/ibrahim.json",
+    "the tie object is the third shape, and a reconciled row carries it",
+  );
+  assert.equal(
+    clayManifestPathForItem({
+      metadata: {
+        manualEpisodeApproval: { manifestPath: "scripts/clay-series/manifests/adam.json" },
+        manifestPath: "scripts/clay-series/manifests/ibrahim.json",
+      },
+    }),
+    "scripts/clay-series/manifests/adam.json",
+    "the approval wins: a stale top-level field must not drag a placed row back to an older manifest",
+  );
+  assert.equal(clayManifestPathForItem({ metadata: {} }), "", "a row that states no manifest is still held");
 });
 
 test("a gate run that printed REFUSED is a content verdict", () => {
