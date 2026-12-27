@@ -266,16 +266,19 @@ assert.match(
   "the queue payload must carry the chapters",
 );
 
-// The gate has to be on the publish path, not only available to it.
+// Policy 2026-12-27: the owner removed the content gates, so the publish path no longer asks the
+// recitation gate. The gate itself still refuses (pinned above); what this pins is that no hold on
+// its verdict was left behind in the publisher.
 const publishing = readFileSync("src/features/social/services/social-publishing.ts", "utf8");
-assert.ok(
+assert.equal(
   publishing.includes("checkFilmRecitation("),
-  "the queue selection must ask the recitation gate before approving a film",
+  false,
+  "the publish path must not ask the recitation gate any more (policy 2026-12-27)",
 );
-assert.match(
-  publishing,
-  /if \(!\(await hasFilmRecitationApproval\(item, request\)\)\) continue;/,
-  "a refused film must be held, not published with a warning",
+assert.equal(
+  publishing.includes("hasFilmRecitationApproval"),
+  false,
+  "and no hold on its verdict may remain",
 );
 
 console.log("recitation publish gate: ok");

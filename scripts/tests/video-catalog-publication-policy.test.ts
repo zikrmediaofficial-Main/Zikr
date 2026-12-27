@@ -234,8 +234,13 @@ assert.match(socialSource, /videoCatalogPublicationPending: true/);
 assert.match(socialSource, /const operationalFailures = failures\.filter\(failure => !failure\.providerCallSkipped && !deferredFailures\.includes\(failure\)\);/);
 assert.match(socialSource, /if \(videoCatalogApprovalReason\) errorMessages\.push\(videoCatalogApprovalReason\);/);
 assert.match(socialSource, /shouldScheduleSocialPublishRetry\(\{/);
-assert.match(socialSource, /requestAudience:\s*requestContent\?\.audience/,
-  "catalog publication must compare the queue and catalog audience to the current generation request audience");
+// Policy 2026-12-27: the audience comparison was part of the catalog gate, which the owner removed.
+// The catalog policy module still owns the rule (asserted above); the publisher no longer applies it.
+assert.equal(
+  socialSource.includes("requestAudience: requestContent?.audience"),
+  false,
+  "the publish path must not compare audiences any more (policy 2026-12-27)",
+);
 
 const processStart = socialSource.indexOf("async function processSocialPublishItem");
 const processCatalogGate = socialSource.indexOf("const videoCatalogApproval = await checkVideoCatalogPublication(item);", processStart);

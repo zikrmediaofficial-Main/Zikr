@@ -146,9 +146,9 @@ if (!videoPublishApproval.includes("inspectVideoQueueItemExternalApproval") ||
     !videoCatalogPolicy.includes("isAutomatedKidsVideoApprovalRecorded(metadata, catalogApprovalHash)")) {
   failures.push("Kids external social publishing must require matching complete automated QA in both the generation request and public catalog");
 }
-if (!socialPublishingService.includes("buildVideoApprovalSnapshotHashForRequest") ||
-    !socialPublishingService.includes("verifyApprovedMasterBytes") ||
-    !videoCatalogPolicy.includes("masterBytesVerified") ||
+// The master-bytes binding left the publish path with the content gates on 2026-12-27; the
+// catalog policy module keeps the rules it still owns.
+if (!videoCatalogPolicy.includes("masterBytesVerified") ||
     !videoCatalogPolicy.includes("isAutomatedKidsVideoApprovalRecorded(metadata, catalogApprovalHash)")) {
   failures.push("the social worker must bind the published file to the bytes the approval describes; a fingerprint derived from the master URL refused four due rows on 2026-12-21 after a host move");
 }
@@ -165,10 +165,11 @@ if (youtubeCredentials.includes("export async function getYouTubeUploadRefreshTo
       .includes("return readStored().catch(() => null)")) {
   failures.push("YouTube upload credential-store errors must propagate to retryable publishing paths instead of appearing unconfigured");
 }
-if (!socialPublishingService.includes("hasVideoApprovalForQueueItem") ||
-    !socialPublishingService.includes("Video held because automated QA, Kids safety, source provenance, or the current media fingerprint is missing, incomplete or stale.") ||
-    !socialPublishingService.includes("Video approval lookup failed; holding video item")) {
-  failures.push("the social worker must fail closed and revalidate the automated QA snapshot before provider calls");
+// Policy 2026-12-27: no content gate stands between a finished film and the channel. The QA facts
+// are still written onto the row as warnings, and that record is what this now pins.
+if (!socialPublishingService.includes("buildVideoContentPublicationRecord") ||
+    socialPublishingService.includes("Video held because automated QA, Kids safety, source provenance, or the current media fingerprint is missing, incomplete or stale.")) {
+  failures.push("the social worker publishes without a content gate and records the QA facts as warnings (owner's 2026-12-27 instruction)");
 }
 if (!socialPublishingService.includes("syncYouTubeVideoReferenceToCatalog") ||
     !socialPublishingService.includes("mergedResults.youtube") ||

@@ -186,9 +186,8 @@ for (const token of [
   "recoverStaleSocialPublishItems",
   "hasTransientFailure",
   "updated_at=lt.",
-  "Video held because automated QA, Kids safety, source provenance, or the current media fingerprint is missing, incomplete or stale.",
+  "buildVideoContentPublicationRecord",
   "getYouTubeVideoDisclosure",
-  "Video approval lookup failed; holding video item",
 ]) {
   if (!socialPublisher.includes(token)) failures.push(`social publisher missing automated delivery contract: ${token}`);
 }
