@@ -740,8 +740,16 @@ assert.match(socialPublishing, /\/rest\/v1\/articles\?id=eq\./, "general written
 assert.match(socialPublishing, /select=id,published,metadata&limit=2/, "general written-post delivery must revalidate the live article audience as well as its publication flag");
 assert.ok(socialPublishing.includes("isKidsWrittenSourceReservation(articles[0].metadata)"), "a general queue row must be blocked when its source article carries any Kids marker");
 assert.match(socialPublishing, /content_publish_queue\?content_table=eq\.articles/, "unpublished generated articles may only wait when a site-publication job remains active");
-assert.match(socialPublishing, /writtenArticlePublicationBlocked/, "withdrawn general articles must be held from social publication");
-assert.match(socialPublishing, /writtenArticlePublicationPending/, "not-yet-published articles must be deferred instead of being sent early");
+// Policy 2026-12-27, extended to written posts on the owner's word: the source verdict is recorded
+// as a warning and nothing waits on it. The block and defer branches are gone; what must remain is
+// the record that says what the check found.
+assert.match(socialPublishing, /recordWrittenPostSourcePublication\(item, await checkWrittenPostSourceApproval\(item\)\)/,
+  "the worker must still compute the written-post source verdict and write it onto the row");
+assert.match(socialPublishing, /writtenPostSourcePublication/, "and record it under a name a reader can find");
+assert.equal(socialPublishing.includes("writtenArticlePublicationBlocked"), false,
+  "no written-post publish may be blocked on its source any more (policy 2026-12-27)");
+assert.equal(socialPublishing.includes("writtenArticlePublicationPending"), false,
+  "and none may be deferred on it");
 
 const publishPlatformStart = socialPublishing.indexOf("async function publishPlatform(");
 const publishPlatformEnd = socialPublishing.indexOf("\n}\n\n", publishPlatformStart);
@@ -756,8 +764,12 @@ assert.ok(
   socialPublishing.indexOf("checkWrittenPostSourceApproval(item)") < socialPublishing.indexOf("publishPlatform(item, platform)"),
   "Kids source validation must run before any external social provider call",
 );
-assert.match(socialPublishing, /kidsSourceApprovalBlocked/);
-assert.match(socialPublishing, /kidsSourceApprovalPending/);
+// Policy 2026-12-27: a Kids story's source state is recorded, not enforced. The block and defer
+// flags are gone from the publisher; the verdict is on the row under writtenPostSourcePublication.
+assert.equal(socialPublishing.includes("kidsSourceApprovalBlocked"), false,
+  "a Kids written post may not be blocked on its source any more (policy 2026-12-27)");
+assert.equal(socialPublishing.includes("kidsSourceApprovalPending"), false,
+  "and none may be deferred on it");
 assert.match(worker, /published:\s*false/);
 assert.match(worker, /content_table:\s*"articles"/);
 const envExample = readFileSync(".env.example", "utf8");

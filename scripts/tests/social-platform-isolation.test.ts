@@ -452,17 +452,20 @@ assert.equal(
 
 
 const socialWorkerStart = revalidatedPublisherSource.indexOf("export async function processSocialPublishItem(");
-const videoApprovalCheck = revalidatedPublisherSource.indexOf("if (!(await hasVideoApprovalForQueueItem(item)))", socialWorkerStart);
-const sourceApprovalCheck = revalidatedPublisherSource.indexOf("const sourceApproval = await checkWrittenPostSourceApproval(item);", videoApprovalCheck);
-const clearApprovalHolds = revalidatedPublisherSource.indexOf("clearRevalidatedSocialApprovalDeferrals(item.metadata, platforms)", sourceApprovalCheck);
+// Policy 2026-12-27: the source check is recorded as a warning, not enforced, so what the order
+// still guarantees is that the verdict is on the row before any hold is cleared.
+const sourceApprovalRecord = revalidatedPublisherSource.indexOf(
+  "recordWrittenPostSourcePublication(item, await checkWrittenPostSourceApproval(item));",
+  socialWorkerStart,
+);
+const clearApprovalHolds = revalidatedPublisherSource.indexOf("clearRevalidatedSocialApprovalDeferrals(item.metadata, platforms)", sourceApprovalRecord);
 const runnablePlatformsCheck = revalidatedPublisherSource.indexOf("const runnablePlatforms =", clearApprovalHolds);
 assert.ok(
   socialWorkerStart >= 0 &&
-  videoApprovalCheck > socialWorkerStart &&
-  sourceApprovalCheck > videoApprovalCheck &&
-  clearApprovalHolds > sourceApprovalCheck &&
+  sourceApprovalRecord > socialWorkerStart &&
+  clearApprovalHolds > sourceApprovalRecord &&
   runnablePlatformsCheck > clearApprovalHolds,
-  "the worker may clear old approval holds only after QA/source revalidation and before selecting runnable targets",
+  "the worker must record the source verdict before it clears old approval holds and selects runnable targets",
 );
 const noRunnableTargetsStart = revalidatedPublisherSource.indexOf("if (runnablePlatforms.length === 0)", runnablePlatformsCheck);
 const recoveredAllTargetsStart = revalidatedPublisherSource.indexOf("if (allTargetsSucceeded)", noRunnableTargetsStart);

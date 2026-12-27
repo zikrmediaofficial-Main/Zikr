@@ -244,9 +244,9 @@ assert.equal(
 
 const processStart = socialSource.indexOf("async function processSocialPublishItem");
 const processCatalogGate = socialSource.indexOf("const videoCatalogApproval = await checkVideoCatalogPublication(item);", processStart);
-const processSourceApproval = socialSource.indexOf("const sourceApproval = await checkWrittenPostSourceApproval(item);", processStart);
+const processSourceApproval = socialSource.indexOf("recordWrittenPostSourcePublication(item, await checkWrittenPostSourceApproval(item));", processStart);
 assert.ok(processStart >= 0 && processCatalogGate > processStart && processCatalogGate < processSourceApproval,
-  "the queue must verify catalog publication before continuing to source checks and platform dispatch");
+  "the queue must verify catalog publication before recording the source verdict and dispatching to platforms");
 const platformStart = socialSource.indexOf("async function publishPlatform");
 const platformCatalogGate = socialSource.indexOf("const catalogApproval = await checkVideoCatalogPublication(item);", platformStart);
 const platformProviderCall = socialSource.indexOf("const publication =", platformStart);
