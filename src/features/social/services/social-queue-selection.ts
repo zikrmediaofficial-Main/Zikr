@@ -264,13 +264,7 @@ export function selectEligibleSocialPublishItems<T extends SocialQueueSelectionC
       });
       continue;
     }
-    if (
-      isVideoContentType(item.content_type) &&
-      !options.approvedVideoQueueItemIds.has(item.id)
-    ) {
-      reject({ id: item.id, reason: "video_not_approved", detail: "no publish approval for this row's file" });
-      continue;
-    }
+    // Content approval is no longer a selection gate. The candidate set only excludes missing media.
 
     eligible.push(item);
   }

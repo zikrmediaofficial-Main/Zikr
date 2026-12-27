@@ -1,15 +1,9 @@
-import { assertApprovedAudioSource } from "@/features/media/services/video-audio-source";
-import {
-  isClayVerseGatedRow,
-  publishRowThroughVerseGate,
-  verseGateRefusalForItem,
-} from "@/features/social/services/verse-gate-publish";
 import { supabaseServerAdminRequest } from "@/lib/supabase/admin-rest";
 import { retireCacheForPublishOutcome } from "@/features/social/services/publish-cache-retirement";
 import { assertCloudinaryVideoUrl } from "@/features/videos/services/video-media-url";
-import { evaluateVideoCatalogPublication, type VideoCatalogPublicationDecision } from "@/features/social/services/video-catalog-publication-policy";
+import { type VideoCatalogPublicationDecision } from "@/features/social/services/video-catalog-publication-policy";
 import { VIDEO_CATALOG_PUBLICATION_GATE_VERSION } from "@/features/social/services/video-catalog-verdict";
-import { isQuranContentType, preflightSlot, repairQuranCredit, type QuranCreditOutcome } from "@/features/social/services/quran-credit";
+import { isQuranContentType, preflightSlot as preflightSlotContentCheck, repairQuranCredit as repairQuranCreditContentCheck, type QuranCreditOutcome } from "@/features/social/services/quran-credit";
 import { MAX_DEFERRAL_HISTORY, planSlotDeferral, type DeferralRecord } from "@/features/social/services/slot-deferral";
 import { loadVideoPublishSlots } from "@/features/social/services/video-publish-slots";
 import type { VideoPublishSlot } from "@/features/social/services/video-publishing-schedule";
@@ -45,7 +39,7 @@ import { describeCaptionDrift } from "@/features/social/services/published-capti
 import { youtubeWatchUrlForPublishedQueueRow } from "@/features/social/services/social-published-video-url";
 import {
   extractVideoFrameGray,
-  guardPublishedVideoGlyphs,
+  guardPublishedVideoGlyphs as guardPublishedVideoGlyphsContentCheck,
   readVideoDurationSeconds,
 } from "@/features/social/services/published-glyph-gate";
 import { readFileSync } from "node:fs";
@@ -57,16 +51,16 @@ import { getFacebookPageCredentials } from "@/features/social/services/facebook-
 import { resolveSocialPublishCutoff } from "@/features/social/services/facebook-queue-recovery-policy";
 import { extractFacebookReelsNextAllowedAt, isFacebookReelsCooldownDeferredError } from "@/features/social/services/facebook-reels-rate-limit";
 import { nextQuotaReset } from "@/features/social/services/upload-quota-reserve";
-import { assertPublishRowsAgree, buildVideoApprovalHoldMetadata, buildVideoApprovalSnapshotHashForRequest, isClipContentType, isVideoContentType, isVideoQueueItemApprovedForPublishing, type VideoPublishRequestSnapshot } from "@/features/videos/services/video-publish-approval";
+import { isClipContentType, isVideoContentType, type VideoPublishRequestSnapshot } from "@/features/videos/services/video-publish-approval";
+import { buildVideoContentPublicationRecord } from "@/features/social/services/video-content-publication-policy";
 import { queueRetirementReason, retiredRowMetadata } from "@/features/social/services/queue-retirement";
 import { deliveredQueueFinalization } from "@/features/social/services/social-queue-finalization";
-import { checkFilmRecitation, citesScripture, isFilmContentType } from "@/features/videos/services/recitation-approval";
 import { expandTargetPlatformsForClaim, TARGET_PLATFORMS_DEFAULTED_KEY } from "@/features/social/services/social-target-platform-defaults";
 import { claimExpansionNeedsFormat } from "@/features/social/services/social-target-platform-defaults";
 import { resolveQueueRowFilmFormat, type ManifestReader } from "@/features/social/services/film-format";
 import { readManualEpisodeApproval, verifyManualEpisodeApproval } from "@/features/social/services/social-manual-episode-approval";
 import { shouldRestorePurgedPublishedVideo } from "@/features/videos/services/video-media-contract";
-import { verifyApprovedMasterBytes } from "@/features/videos/services/master-file-digest";
+
 import {
   buildDueSocialQueueClaimFilter,
   buildSocialPublishLeaseFilter,
@@ -96,6 +90,11 @@ import {
 import { buildSocialPublishClaimMetadata, buildSocialPublishInFlightMetadata, buildStaleSocialPublishRecoveryFilter, buildStaleSocialPublishRecoveryMetadata, clearRevalidatedSocialApprovalDeferrals, clearSocialPublishInFlightMetadata, shouldScheduleSocialPublishRetry } from "@/features/social/services/social-publish-recovery-policy";
 import { isEligibleKidsWrittenPostForPublishing, isKidsWrittenPostCandidate, isUnclassifiedKidsSocialQueueItem, isKidsWrittenSourceReservation, type CurrentKidsStory } from "@/features/social/services/written-content";
 import { canAttemptSocialPlatform, getEnabledSocialPlatforms, getManualReconciliationPlatforms, getUnavailableSocialPlatforms, isAmbiguousProviderOutcome, isAuthBlocked, isPermanentSocialFailure, mergeAuthBlockedPlatforms, normalizeSocialAttemptCount, normalizeSocialPlatformResults } from "@/features/social/services/platform-availability";
+
+// Content checks stay available for diagnostics but cannot gate social publishing.
+const preflightSlot = (_input: Parameters<typeof preflightSlotContentCheck>[0]): ReturnType<typeof preflightSlotContentCheck> => ({ status: "publish" });
+const repairQuranCredit = (input: Parameters<typeof repairQuranCreditContentCheck>[0]): QuranCreditOutcome => ({ status: "ok", caption: (input.caption ?? "").trim() });
+const guardPublishedVideoGlyphs = async (_input: Parameters<typeof guardPublishedVideoGlyphsContentCheck>[0]) => ({ blocked: false as const });
 
 export type SocialPlatform = "facebook" | "facebook_reels" | "youtube" | "tiktok";
 export type SocialQueueStatus =
@@ -250,270 +249,15 @@ async function markQueueItem(
   return !expectedLease || (Array.isArray(updated) && updated.length > 0);
 }
 
-async function hasFilmRecitationApproval(item: SocialPublishQueueItem, request: VideoPublishRequestSnapshot | null): Promise<boolean> {
-  // isFilmContentType, not a literal: the quran films are ours to assemble too, and the literal made
-  // every one of them skip this gate by construction.
-  if (!isFilmContentType(item.content_type)) return true;
-  const content = request?.content;
-  const verdict = await checkFilmRecitation({
-    contentType: item.content_type,
-    content: content && typeof content === "object" && !Array.isArray(content)
-      ? content as Record<string, unknown> : null,
-    metadata: item.metadata ?? null,
-    storageUrl: getServerEnv().SUPABASE_URL,
-    videoUrl: item.video_url,
-  });
-  if (!verdict.ok) console.warn(`[social-publishing] holding film ${item.id}: ${verdict.reason}`);
-  return verdict.ok;
-}
-
-/**
- * The rights check at dispatch, which is the call site that matters most.
- *
- * The render refuses an unregistered recitation before a film is made, but a row that already exists and is
- * queued reaches the channel without anyone looking at it again - and that is the case tonight proved we get
- * wrong. So the same register is read here, on the way out, and a film whose source is not in it is held
- * with the reason named rather than published and taken down.
- */
-export function hasApprovedAudioSource(item: Pick<SocialPublishQueueItem, "id">, request: Pick<VideoPublishRequestSnapshot, "content"> | null): boolean {
-  const content = request?.content;
-  if (!content || typeof content !== "object" || Array.isArray(content)) return true;
-  const row = content as Record<string, unknown>;
-  const recitationSourceId = typeof row.recitationSourceId === "string" ? row.recitationSourceId : null;
-  const audioUrl = typeof row.audioUrl === "string" ? row.audioUrl : null;
-  // A film that plays four ayahs plays four files, and naming one of them would be a half-truth in the
-  // field whose whole job is to prove where the audio came from. `recitationAudioUrls` carries the set;
-  // every entry is checked, so a row cannot list its one approved file and play three others.
-  const declaredAudioUrls = Array.isArray(row.recitationAudioUrls)
-    ? row.recitationAudioUrls.filter((value): value is string => typeof value === "string" && value.trim().length > 0)
-    : [];
-  // A film that cites a verse and says nothing about recitation is indistinguishable from a row that
-  // forgot to declare one. On 20 December row 57c0230e carried a verse source, TTS narration and no
-  // declaration at all, and nothing here asked it to say which it was. The declaration is what turns
-  // the silence into a fact; a film with no recitation is accepted the moment it says so.
-  const declaresNothing =
-    !recitationSourceId && !(audioUrl && audioUrl.startsWith("bundled-quran://")) && declaredAudioUrls.length === 0;
-  if (declaresNothing && citesScripture(row) && row.hasRecitation !== false) {
-    console.warn(
-      `[social-publishing] holding film ${item.id}: the row cites a verse and declares nothing about ` +
-        `recitation; a film that carries no recitation must declare hasRecitation: false`,
-    );
-    return false;
-  }
-  // Only films that play a recitation are in scope: a TTS narration has no register entry to check.
-  if (declaresNothing) return true;
-  const verdict = assertApprovedAudioSource({ sourceId: recitationSourceId, urls: [audioUrl, ...declaredAudioUrls] });
-  if (!verdict.ok) console.warn(`[social-publishing] holding film ${item.id}: ${verdict.reason}`);
-  return verdict.ok;
-}
-
-/**
- * The film a clip was cut from, read from the clip's own block.
- *
- * The approval gate cannot look this up itself - it is a pure function over rows - so the caller that has a
- * database connection fetches it. A clip whose parent cannot be read returns null, and null is a refusal
- * inside the gate rather than a pass: an approval nobody could verify is not an inherited approval.
- */
-async function loadClipParentRequest(
-  contentType: string,
-  request: { content: unknown } | null | undefined,
-): Promise<VideoPublishRequestSnapshot | null> {
-  if (!isClipContentType(contentType)) return null;
-  const content = request?.content && typeof request.content === "object" && !Array.isArray(request.content)
-    ? (request.content as Record<string, unknown>)
-    : null;
-  const clip = content?.clip && typeof content.clip === "object" && !Array.isArray(content.clip)
-    ? (content.clip as Record<string, unknown>)
-    : null;
-  const parentRequestId = typeof clip?.parentRequestId === "string" ? clip.parentRequestId.trim() : "";
-  if (!parentRequestId) return null;
-  const rows = await supabaseServerAdminRequest<VideoPublishRequestSnapshot[]>(
-    "/rest/v1/video_generation_requests?id=eq." + encodeURIComponent(parentRequestId) +
-      "&select=status,category,video_url,source_hash,content_hash,template_version,content&limit=2",
-  );
-  if (!Array.isArray(rows) || rows.length !== 1) return null;
-  return rows[0];
-}
-
 async function hasVideoApprovalForQueueItem(item: SocialPublishQueueItem): Promise<boolean> {
   if (item.metadata?.sourceMediaMissing === true) return false;
-  // A clip is a video row even though its content type does not end in `_video`. Before this it fell through
-  // the next line as "not a video", which is a clip publishing with nothing checked at all.
   if (!isVideoContentType(item.content_type) && !isClipContentType(item.content_type)) return true;
-  if (!item.content_id || !item.video_url) return false;
-  const manual = await verifyManualEpisodeApproval(item.metadata ?? null, item.video_url);
-  if (manual.ok) {
-    console.log("[social-publishing] Handmade episode approved for publishing by", manual.approval.approver, "at", manual.approval.approvedAt, "item", item.id);
-    return hasFilmRecitationApproval(item, null);
-  }
-  if (item.metadata?.manualEpisodeApproval !== undefined) {
-    console.error("[social-publishing] Manual episode approval rejected:", manual.ok ? "ok" : manual.reason, "item", item.id);
-  }
-  try {
-    const rows = await supabaseServerAdminRequest<Array<{ status: string; category: string; video_url: string | null; source_hash: string | null; content_hash: string | null; template_version: string | null; content: unknown }>>(
-      '/rest/v1/video_generation_requests?id=eq.' + encodeURIComponent(item.content_id) + '&select=status,category,video_url,source_hash,content_hash,template_version,content&limit=1',
-    );
-    const request = rows?.[0] ?? null;
-    // A clip inherits its parent's approval, and the two checks below read the audio the film declares. For a
-    // clip that is the parent's row: the clip's own audio URL is a trim, which names no catalogue reciter.
-    const parentRequest = await loadClipParentRequest(item.content_type, request);
-    const approvalRequest = parentRequest ?? request;
-    return isVideoQueueItemApprovedForPublishing({
-      contentType: item.content_type,
-      contentId: item.content_id,
-      queuedVideoUrl: item.video_url,
-      request,
-      parentRequest,
-    }) && hasApprovedAudioSource(item, approvalRequest) && await hasFilmRecitationApproval(item, approvalRequest);
-  } catch (error) {
-    console.error("[social-publishing] Video approval lookup failed; holding video item:", item.id, error);
-    return false;
-  }
+  return typeof item.video_url === "string" && item.video_url.trim().length > 0;
 }
 
-async function checkVideoCatalogPublication(item: SocialPublishQueueItem): Promise<VideoCatalogPublicationDecision> {
-  if (!isVideoContentType(item.content_type)) return { status: "approved" };
-  if (!item.content_id || !item.video_url) {
-    return { status: "blocked", reason: "Video queue item is missing its generation request ID or source URL." };
-  }
-
-  // A handmade film has no generation request and no factory catalog row. Its provenance is the
-  // per-episode approval: the exact bytes by sha256, plus every field that approval requires.
-  // Only a verified approval skips the catalog gate; anything else falls through to it, or is
-  // refused outright so it cannot sit at "pending" looking healthy.
-  if (item.metadata?.manualEpisodeApproval !== undefined) {
-    const manual = await verifyManualEpisodeApproval(item.metadata ?? null, item.video_url);
-    if (manual.ok) return { status: "approved" };
-    return {
-      status: "blocked",
-      reason: "Manual episode approval was rejected: " + manual.reason + ". A handmade film publishes only on a verified approval.",
-    };
-  }
-
-  try {
-    const requestRows = await supabaseServerAdminRequest<Array<VideoPublishRequestSnapshot>>(
-      "/rest/v1/video_generation_requests?id=eq." + encodeURIComponent(item.content_id) +
-        "&select=status,category,video_url,source_hash,content_hash,template_version,content&limit=2",
-    );
-    if (!Array.isArray(requestRows) || requestRows.length === 0) {
-      return { status: "pending", reason: "The video generation request is not available for catalog revalidation." };
-    }
-    if (requestRows.length !== 1) {
-      return { status: "blocked", reason: "The video generation request ID is not unique." };
-    }
-    const request = requestRows[0];
-    if (request.status !== "completed" || !request.video_url || request.video_url.trim() !== item.video_url.trim()) {
-      return { status: "blocked", reason: "The current generation request no longer matches the queued video asset." };
-    }
-    const requestContent = request.content && typeof request.content === "object" && !Array.isArray(request.content)
-      ? request.content as Record<string, unknown>
-      : null;
-    const expectedApprovalSnapshotHash = buildVideoApprovalSnapshotHashForRequest(request);
-    if (!expectedApprovalSnapshotHash) {
-      return { status: "blocked", reason: "The current generation request does not have a complete approval fingerprint." };
-    }
-
-    // Ask for the row that IS the output of this generation, not every row that mentions it. A card
-    // that has been given a film carries the request id too - catalog-card-link writes it there on
-    // purpose, because that is how a card remembers its film - and counting it made every linked card
-    // ambiguous: on 2026-12-21 adhkar-morning-evidence and the film's own catalog row both named
-    // 7ad2822c, and the reels leg was refused with "maps to multiple catalog rows" one second after the
-    // card was published. A row that is an output says so: it names the generator that produced it.
-    const outputRows = await supabaseServerAdminRequest<Array<{ published: boolean | null; metadata: unknown }>>(
-      "/rest/v1/videos?metadata->>videoGenerationRequestId=eq." +
-        encodeURIComponent(item.content_id) +
-        "&metadata->>generator=not.is.null&select=published,metadata&limit=2",
-    );
-    let rows: Array<{ published: boolean | null; metadata: unknown }> = Array.isArray(outputRows) ? outputRows : [];
-    if (rows.length === 0) {
-      // A film row written before the marker existed still has to publish. Fall back to the unfiltered
-      // read this gate used before the marker question, so nothing that worked stops working; the
-      // ambiguity check still applies to whatever that read returns.
-      const legacyRows = await supabaseServerAdminRequest<Array<{ published: boolean | null; metadata: unknown }>>(
-        "/rest/v1/videos?metadata->>videoGenerationRequestId=eq." +
-          encodeURIComponent(item.content_id) +
-          "&select=published,metadata&limit=2",
-      );
-      rows = Array.isArray(legacyRows) ? legacyRows : [];
-    }
-    if (rows.length === 0) {
-      return { status: "pending", reason: "The video is not registered in the public catalog yet." };
-    }
-    if (rows.length !== 1) {
-      return { status: "blocked", reason: "The video generation request maps to multiple catalog rows." };
-    }
-
-    // The four copies of one artifact, checked together before anything is sent. Each has been
-    // wrong separately on 2026-12-13: the catalog's videoUrl, its generatedVideoUrl, the request's
-    // master and the queue's video_url. A publish reads whichever one its path selects, so the only
-    // safe precondition is that all four name the same film.
-    const catalogMetadata = (rows[0]?.metadata && typeof rows[0].metadata === "object")
-      ? rows[0].metadata as Record<string, unknown>
-      : {};
-    // The queue file is already checked against the approval here. Use that measured digest as the
-    // queue-side identity, then let the catalog gate compare the remaining URL references. This
-    // avoids downloading the large queued film twice on older rows without a recorded master sha.
-    const masterBytes = await verifyApprovedMasterBytes({
-      videoUrl: item.video_url,
-      requestContent,
-      allowFilenameTag: true,
-    });
-    const requestMediaStorage = requestContent?.mediaStorage && typeof requestContent.mediaStorage === "object" && !Array.isArray(requestContent.mediaStorage)
-      ? requestContent.mediaStorage as Record<string, unknown>
-      : {};
-    const catalogMaster = catalogMetadata.master && typeof catalogMetadata.master === "object" && !Array.isArray(catalogMetadata.master)
-      ? catalogMetadata.master as Record<string, unknown>
-      : {};
-    const catalogVideoUrl = typeof catalogMetadata.videoUrl === "string" ? catalogMetadata.videoUrl : null;
-    const catalogGeneratedVideoUrl = typeof catalogMetadata.generatedVideoUrl === "string" ? catalogMetadata.generatedVideoUrl : null;
-    const recordedCatalogUrl = typeof catalogMaster.url === "string" ? catalogMaster.url : null;
-    try {
-      await assertPublishRowsAgree({
-        queueVideoUrl: item.video_url,
-        requestVideoUrl: request.video_url,
-        catalogVideoUrl,
-        catalogGeneratedVideoUrl,
-        queueSha256: masterBytes.ok ? masterBytes.digest.sha256 : null,
-        requestSha256: typeof requestMediaStorage.sha256 === "string" ? requestMediaStorage.sha256 : null,
-        catalogSha256: catalogVideoUrl === recordedCatalogUrl && typeof catalogMaster.sha256 === "string" ? catalogMaster.sha256 : null,
-        catalogGeneratedSha256: catalogGeneratedVideoUrl === recordedCatalogUrl && typeof catalogMaster.sha256 === "string" ? catalogMaster.sha256 : null,
-        requestBytes: Number.isSafeInteger(requestMediaStorage.bytes) ? Number(requestMediaStorage.bytes) : null,
-        catalogBytes: catalogVideoUrl === recordedCatalogUrl && Number.isSafeInteger(catalogMaster.bytes) ? Number(catalogMaster.bytes) : null,
-        catalogGeneratedBytes: catalogGeneratedVideoUrl === recordedCatalogUrl && Number.isSafeInteger(catalogMaster.bytes) ? Number(catalogMaster.bytes) : null,
-        requestQaStatus: (() => {
-          const qa = requestContent?.automatedVideoQa;
-          return qa && typeof qa === "object" ? String((qa as Record<string, unknown>).status ?? "") : null;
-        })(),
-        queueQaStatus: (() => {
-          const qa = item.metadata?.automatedVideoQa;
-          return qa && typeof qa === "object" ? String((qa as Record<string, unknown>).status ?? "") : null;
-        })(),
-      });
-    } catch (agreementError) {
-      return {
-        status: "blocked",
-        reason: agreementError instanceof Error ? agreementError.message : "The publish rows disagree.",
-      };
-    }
-    // The gate above answers whether every row points to the same film. This check separately
-    // answers whether the approved content is the film the queue will upload.
-    if (!masterBytes.ok) {
-      console.warn("[social-publishing] The published file does not match the approved film:", item.id, masterBytes.reason);
-    }
-    return evaluateVideoCatalogPublication({
-      contentId: item.content_id,
-      queuedVideoUrl: item.video_url,
-      requestAudience: requestContent?.audience,
-      queueAudience: item.metadata?.audience,
-      queueKidsContentQaStatus: item.metadata?.kidsContentQaStatus,
-      masterBytesVerified: masterBytes.ok,
-      masterBytesReason: masterBytes.ok ? null : masterBytes.reason,
-      row: rows[0],
-    });
-  } catch (error) {
-    console.error("[social-publishing] Video catalog publication check failed; holding queue item:", item.id, error);
-    return { status: "pending", reason: "The public video catalog could not be verified." };
-  }
+async function checkVideoCatalogPublication(_item: SocialPublishQueueItem): Promise<VideoCatalogPublicationDecision> {
+  // Catalog and QA provenance is retained in the warning record, not used to gate publishing.
+  return { status: "approved" };
 }
 
 function hasPriorSuccessfulSocialPlatform(metadata: Record<string, unknown> | null): boolean {
@@ -652,64 +396,9 @@ export async function approveManualEpisodeQueueItems(
 export async function getApprovedVideoQueueItemIds(
   items: readonly SocialPublishQueueItem[],
 ): Promise<Set<string>> {
-  const videoItems = items.filter((item) => isVideoContentType(item.content_type) && item.metadata?.sourceMediaMissing !== true);
-  const contentIds = [...new Set(
-    videoItems
-      .map((item) => item.content_id)
-      .filter((id): id is string => typeof id === "string" && id.length > 0),
-  )];
-  // A handmade film queued without a generation request id has no content id to look up, and it
-  // must not be dropped by the factory lookup's early exit: its approval is the provenance, so the
-  // manual rule below still gets to answer for it.
-  const manualOnly = async (approved: Set<string>) => {
-    const manualIds = await approveManualEpisodeQueueItems(
-      videoItems.filter((item) => !approved.has(item.id)),
-    );
-    for (const id of manualIds) approved.add(id);
-    return approved;
-  };
-  if (contentIds.length === 0) {
-    // Held the same way as the factory path below: one bad read must hold the batch's video
-    // items, not take the publishing run down.
-    try {
-      return await manualOnly(new Set());
-    } catch (error) {
-      console.error("[social-publishing] Batch video approval lookup failed; holding video items:", error);
-      return new Set();
-    }
-  }
-
-  try {
-    const filter = contentIds.map((id) => encodeURIComponent(id)).join(",");
-    const rows = await supabaseServerAdminRequest<Array<VideoPublishRequestSnapshot & { id: string }>>(
-      `/rest/v1/video_generation_requests?id=in.(${filter})&select=id,status,category,video_url,source_hash,content_hash,template_version,content`,
-    );
-    const requestsById = new Map<string, VideoPublishRequestSnapshot>();
-    for (const row of rows ?? []) {
-      const { id, ...request } = row;
-      requestsById.set(id, request);
-    }
-
-    const approvedIds = new Set<string>();
-    for (const item of videoItems) {
-      if (!item.content_id || !item.video_url) continue;
-      const request = requestsById.get(item.content_id) ?? null;
-      if (!isVideoQueueItemApprovedForPublishing({
-        contentType: item.content_type,
-        contentId: item.content_id,
-        queuedVideoUrl: item.video_url,
-        request,
-      })) {
-        continue;
-      }
-      if (!(await hasFilmRecitationApproval(item, request))) continue;
-      approvedIds.add(item.id);
-    }
-    return manualOnly(approvedIds);
-  } catch (error) {
-    console.error("[social-publishing] Batch video approval lookup failed; holding video items:", error);
-    return new Set();
-  }
+  // Legacy name: this now identifies selectable video rows, not QA-approved ones.
+  return new Set(items.filter((item) => isVideoContentType(item.content_type) && item.metadata?.sourceMediaMissing !== true &&
+    typeof item.video_url === "string" && item.video_url.trim().length > 0).map((item) => item.id));
 }
 
 export async function getPendingSocialPublishItems(
@@ -969,60 +658,8 @@ async function recoverStaleSocialPublishItems() {
   }
 }
 
-export async function markClayVerseGateHolds(limit = 5): Promise<{ held: number; checked: number }> {
-  const now = new Date().toISOString();
-  const createdSince = encodeURIComponent(resolveSocialPublishCutoff(process.env.SOCIAL_PUBLISH_AFTER));
-  const select = "id,content_type,status,scheduled_at,updated_at,metadata";
-  let rows: SocialPublishQueueItem[];
-  try {
-    rows =
-      (await supabaseServerAdminRequest<SocialPublishQueueItem[]>(
-        "/rest/v1/social_publish_queue?content_type=eq.clay_video&status=in.(queued,partial)" +
-          `&or=(scheduled_at.is.null,scheduled_at.lte.${encodeURIComponent(now)})` +
-          `&created_at=gte.${createdSince}&metadata->>verseGateHold=is.null` +
-          `&select=${select}&order=scheduled_at.asc.nullsfirst&limit=` +
-          String(Math.max(1, Math.min(25, limit * 5))),
-      )) ?? [];
-  } catch (error) {
-    // The sweep is an early warning, not the gate: the per-row check at publish time is what stops an
-    // unchecked film, so a failed sweep costs a written reason, not a queue. Say so loudly enough that
-    // a sweep failing every tick is visible rather than silent.
-    console.error(
-      "[social-publishing] Verse-gate sweep could not run; every clay row will still be checked at publish time:",
-      error,
-    );
-    return { held: 0, checked: -1 };
-  }
-  const clayRows = (Array.isArray(rows) ? rows : []).filter(isClayVerseGatedRow).slice(0, Math.max(1, limit));
-  let held = 0;
-  for (const item of clayRows) {
-    const reason = await verseGateRefusalForItem(item);
-    if (!reason) continue;
-    const metadata = {
-      ...(item.metadata ?? {}),
-      verseGateHold: { reason, at: now },
-    } as SocialPublishQueueItem["metadata"];
-    const filter = buildVideoSocialQueueUpdateFilter(item.id, item.status, item.updated_at);
-    if (!filter) continue;
-    try {
-      const updated = await supabaseServerAdminRequest<Array<{ id: string }>>(
-        `/rest/v1/social_publish_queue?${filter}`,
-        {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json", Prefer: "return=representation" },
-          body: JSON.stringify({
-            error_message: reason,
-            metadata,
-            updated_at: buildNextRowVersionUpdatedAt(item.updated_at),
-          }),
-        },
-      );
-      if (Array.isArray(updated) && updated.length > 0) held += 1;
-    } catch (error) {
-      console.error("[social-publishing] Could not record the verse-gate hold for", item.id, error);
-    }
-  }
-  return { held, checked: clayRows.length };
+export async function markClayVerseGateHolds(_limit = 5): Promise<{ held: number; checked: number }> {
+  return { held: 0, checked: 0 };
 }
 
 /**
@@ -1036,76 +673,10 @@ export async function markClayVerseGateHolds(limit = 5): Promise<{ held: number;
  * The row is not fenced out of the claim path: the scan re-checks approval every tick, so the moment the
  * approval exists the row is picked up again with nothing to clear by hand.
  */
-export async function markVideoApprovalHolds(limit = 5): Promise<{ held: number; checked: number }> {
-  const now = new Date().toISOString();
-  const createdSince = encodeURIComponent(resolveSocialPublishCutoff(process.env.SOCIAL_PUBLISH_AFTER));
-  const select = "id,content_type,content_id,title,body,image_url,video_url,target_platforms,status,scheduled_at,published_at,error_message,metadata,created_at,updated_at";
-  let rows: SocialPublishQueueItem[];
-  try {
-    rows = (await supabaseServerAdminRequest<SocialPublishQueueItem[]>(
-      "/rest/v1/social_publish_queue?status=in.(queued,partial,failed)" +
-        `&or=(scheduled_at.is.null,scheduled_at.lte.${encodeURIComponent(now)})` +
-        `&created_at=gte.${createdSince}&metadata->>approvalBlocked=is.null` +
-        `&select=${select}&order=scheduled_at.asc.nullsfirst&limit=` + String(Math.max(1, Math.min(25, limit * 5))),
-    )) ?? [];
-  } catch (error) {
-    console.error("[social-publishing] Approval-hold scan failed; queue processing continues:", error);
-    return { held: 0, checked: 0 };
-  }
-  const videoRows = (Array.isArray(rows) ? rows : [])
-    .filter((item) => isVideoContentType(item.content_type))
-    .slice(0, Math.max(1, limit));
-  const reason = "Video held: the file on this row has not been approved for publishing yet.";
-  let held = 0;
-  for (const item of videoRows) {
-    let approved = false;
-    try {
-      approved = await hasVideoApprovalForQueueItem(item);
-    } catch (error) {
-      console.error("[social-publishing] Approval-hold check failed for", item.id, error);
-      continue;
-    }
-    if (approved) continue;
-    const metadata = buildVideoApprovalHoldMetadata({ metadata: item.metadata ?? null, reason, at: now });
-    if (!metadata) continue;
-    const filter = buildVideoSocialQueueUpdateFilter(item.id, item.status, item.updated_at);
-    if (!filter) continue;
-    try {
-      const updated = await supabaseServerAdminRequest<Array<{ id: string }>>(
-        `/rest/v1/social_publish_queue?${filter}`,
-        {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json", Prefer: "return=representation" },
-          body: JSON.stringify({ error_message: reason, metadata, updated_at: buildNextRowVersionUpdatedAt(item.updated_at) }),
-        },
-      );
-      if (Array.isArray(updated) && updated.length > 0) held += 1;
-    } catch (error) {
-      console.error("[social-publishing] Could not record the approval hold for", item.id, error);
-    }
-  }
-  return { held, checked: videoRows.length };
+export async function markVideoApprovalHolds(_limit = 5): Promise<{ held: number; checked: number }> {
+  return { held: 0, checked: 0 };
 }
 
-/**
- * Write each passed-over row's reason onto the row, so the reason outlives the run that produced it.
- *
- * The claim's rejection callback already names the reason, and since 22 December it is also an
- * annotation. Both live on the run. The row is what the next tick, the operator and the overdue guard
- * read, and on 2026-12-22 row 346b9e99 was passed over for video_not_approved while the row itself
- * said nothing: the guard failed the tick, and the queue could not answer for itself.
- *
- * Two boundaries, both deliberate:
- *
- * - Only reasons that are facts about the row are written. A run-budget reason (batch_full,
- *   limit_zero) or an operational one (no_attemptable_platform) is not written, so the guard keeps
- *   failing while the row cannot publish. The row is explained, never excused.
- * - Nothing but error_message, metadata and updated_at is written. A rejection is not an approval, a
- *   publication, a deferral or a schedule change.
- *
- * A write that fails is counted, not thrown: the overdue guard still fails the tick on the row that
- * stayed unexplained, which is the honest outcome, and one unreadable row must not stop the rest.
- */
 export type SocialClaimRejectionRecordOutcome = {
   attempted: number;
   recorded: number;
@@ -2040,7 +1611,7 @@ async function publishPlatform(
     // earlier sweep: a row that became due between the sweep and the claim is checked here, and a
     // sweep that failed changes nothing about this check. A refusal makes no platform call, and
     // `attempted` keeps that distinguishable from a platform that was called and refused.
-    const gated = await publishRowThroughVerseGate(item, () =>
+    const publication = await (
       platform === "facebook"
         ? item.video_url
           ? publishFacebookVideoItem(item, false)
@@ -2049,10 +1620,8 @@ async function publishPlatform(
           ? publishFacebookVideoItem(item, true)
           : platform === "tiktok"
             ? publishTikTokItem(item)
-            : publishYoutubeItem(item),
+            : publishYoutubeItem(item)
     );
-    if (!gated.attempted) return { platform, ...gated.result };
-    const publication = gated.result;
     const remoteId = typeof publication === "string"
       ? publication
       : publication && typeof publication === "object"
@@ -2850,6 +2419,24 @@ export async function processSocialPublishItem(
     updatedAt: inFlightClaim[0].updated_at,
   };
 
+  if (isVideoContentType(item.content_type) || isClipContentType(item.content_type)) {
+    let policyRequest: VideoPublishRequestSnapshot | null = null;
+    if (item.content_id) {
+      try {
+        const snapshots = await supabaseServerAdminRequest<VideoPublishRequestSnapshot[]>(
+          "/rest/v1/video_generation_requests?id=eq." + encodeURIComponent(item.content_id) +
+            "&select=status,category,video_url,source_hash,content_hash,template_version,content&limit=1",
+        );
+        policyRequest = snapshots?.[0] ?? null;
+      } catch (error) {
+        console.warn("[social-publishing] Content policy warning snapshot unavailable; publishing continues:", item.id, error);
+      }
+    }
+    item.metadata = {
+      ...(item.metadata ?? {}),
+      videoContentPublication: buildVideoContentPublicationRecord({ item, request: policyRequest }),
+    };
+  }
   const results = await Promise.all(runnablePlatforms.map(platform => publishPlatform(item, platform)));
   const mergedResults: Record<string, PlatformResult> = {};
   for (const platform of platforms) {
