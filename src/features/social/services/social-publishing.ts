@@ -1,3 +1,4 @@
+import { assertApprovedAudioSource } from "@/features/media/services/video-audio-source";
 import { supabaseServerAdminRequest } from "@/lib/supabase/admin-rest";
 import { retireCacheForPublishOutcome } from "@/features/social/services/publish-cache-retirement";
 import { assertCloudinaryVideoUrl } from "@/features/videos/services/video-media-url";
@@ -53,6 +54,7 @@ import { extractFacebookReelsNextAllowedAt, isFacebookReelsCooldownDeferredError
 import { nextQuotaReset } from "@/features/social/services/upload-quota-reserve";
 import { isClipContentType, isVideoContentType, type VideoPublishRequestSnapshot } from "@/features/videos/services/video-publish-approval";
 import { buildVideoContentPublicationRecord } from "@/features/social/services/video-content-publication-policy";
+import { citesScripture } from "@/features/videos/services/recitation-approval";
 import { queueRetirementReason, retiredRowMetadata } from "@/features/social/services/queue-retirement";
 import { deliveredQueueFinalization } from "@/features/social/services/social-queue-finalization";
 import { expandTargetPlatformsForClaim, TARGET_PLATFORMS_DEFAULTED_KEY } from "@/features/social/services/social-target-platform-defaults";
@@ -94,7 +96,9 @@ import { canAttemptSocialPlatform, getEnabledSocialPlatforms, getManualReconcili
 // Content checks stay available for diagnostics but cannot gate social publishing.
 const preflightSlot = (_input: Parameters<typeof preflightSlotContentCheck>[0]): ReturnType<typeof preflightSlotContentCheck> => ({ status: "publish" });
 const repairQuranCredit = (input: Parameters<typeof repairQuranCreditContentCheck>[0]): QuranCreditOutcome => ({ status: "ok", caption: (input.caption ?? "").trim() });
-const guardPublishedVideoGlyphs = async (_input: Parameters<typeof guardPublishedVideoGlyphsContentCheck>[0]) => ({ blocked: false as const });
+const guardPublishedVideoGlyphs = async (
+  _input: Parameters<typeof guardPublishedVideoGlyphsContentCheck>[0],
+): Promise<{ blocked: boolean; reason?: string }> => ({ blocked: false });
 
 export type SocialPlatform = "facebook" | "facebook_reels" | "youtube" | "tiktok";
 export type SocialQueueStatus =
@@ -247,6 +251,34 @@ async function markQueueItem(
     }
   );
   return !expectedLease || (Array.isArray(updated) && updated.length > 0);
+}
+
+/**
+ * Kept for diagnostics and for the tests that pin its behaviour: it answers whether a film's
+ * declared audio comes from an approved recitation source. It no longer gates publishing - the
+ * publish path does not call it - so its verdict is evidence, not a refusal.
+ */
+export function hasApprovedAudioSource(item: Pick<SocialPublishQueueItem, "id">, request: Pick<VideoPublishRequestSnapshot, "content"> | null): boolean {
+  const content = request?.content;
+  if (!content || typeof content !== "object" || Array.isArray(content)) return true;
+  const row = content as Record<string, unknown>;
+  const recitationSourceId = typeof row.recitationSourceId === "string" ? row.recitationSourceId : null;
+  const audioUrl = typeof row.audioUrl === "string" ? row.audioUrl : null;
+  const declaredAudioUrls = Array.isArray(row.recitationAudioUrls)
+    ? row.recitationAudioUrls.filter((value): value is string => typeof value === "string" && value.trim().length > 0)
+    : [];
+  const declaresNothing =
+    !recitationSourceId && !(audioUrl && audioUrl.startsWith("bundled-quran://")) && declaredAudioUrls.length === 0;
+  if (declaresNothing && citesScripture(row) && row.hasRecitation !== false) {
+    console.warn(
+      `[social-publishing] film ${item.id}: the row cites a verse and declares nothing about recitation`,
+    );
+    return false;
+  }
+  if (declaresNothing) return true;
+  const verdict = assertApprovedAudioSource({ sourceId: recitationSourceId, urls: [audioUrl, ...declaredAudioUrls] });
+  if (!verdict.ok) console.warn(`[social-publishing] film ${item.id}: ${verdict.reason}`);
+  return verdict.ok;
 }
 
 async function hasVideoApprovalForQueueItem(item: SocialPublishQueueItem): Promise<boolean> {
