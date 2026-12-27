@@ -179,6 +179,11 @@ async function main() {
   }
   const modes = allTypeModes(process.env.DAILY_VIDEO_PROGRAM === "quran-adhkar-series");
 
+  // The type each slot is scheduled to make, kept beside the plans so the dispatch can name it. The
+  // worker used to make the programme's first position - Quran - for every dispatched slot, because a
+  // dispatch carried an id and a minute and no type; an adhkar slot that had to be dispatched could only
+  // come back as a Quran film. The type is known here already: it is what picks the slot's lead.
+  const slotTypes = new Map<string, string>();
   const plans: PublishSlotPlan[] = slots.map((slot, index) => {
     const base: PublishSlotPlan = {
       slotId: slot.id,
@@ -187,6 +192,7 @@ async function main() {
       enabled: slot.enabled,
     };
     const typeSlug = programmeModeType(modes[index] ?? -1);
+    if (typeSlug) slotTypes.set(slot.id, typeSlug);
     const minutes = typeSlug ? typedMinutes.get(typeSlug) : undefined;
     if (!typeSlug || minutes === undefined) return base;
     const typedMinute = minutes[0];
@@ -245,6 +251,7 @@ async function main() {
         inputs: {
           batch_size: String(Math.max(1, setting("video_automation_batch_size", 3))),
           publish_slot_id: item.slotId,
+          content_type: slotTypes.get(item.slotId) ?? "",
           urgent: "false",
         },
       }),
@@ -259,7 +266,7 @@ async function main() {
       headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
       body: JSON.stringify({ slot_id: item.slotId, slot_date: item.slotDate, lead_minutes: item.leadMinutes }),
     });
-    console.log(`[publish-slot-scheduler] dispatched generation for slot ${item.slotId} on ${item.slotDate}`);
+    console.log(`[publish-slot-scheduler] dispatched generation for slot ${item.slotId} on ${item.slotDate} as ${slotTypes.get(item.slotId) ?? "the programme's first type"}`);
   }
 }
 

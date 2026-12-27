@@ -97,18 +97,10 @@ jobs:
             echo "Manual dry run requested; the scheduler will print decisions without dispatching."
             exit 0
           fi
-          reason=""
-          if [[ "${VIDEO_PUBLISH_SCHEDULER_ENABLED:-}" != "true" ]]; then
-            reason="VIDEO_PUBLISH_SCHEDULER_ENABLED is not true; no slots were checked or dispatched."
-          elif [[ "${SCHEDULER_MODE:-SHADOW}" != "live" ]]; then
+          # SCHEDULER_MODE is what decides. The default in the script is shadow, and shadow only prints
+          # would-dispatch decisions, so a run without the literal below prepares nothing.
+          if [[ "${SCHEDULER_MODE:-SHADOW}" != "live" ]]; then
             reason="SCHEDULER_MODE=${SCHEDULER_MODE:-SHADOW}; shadow mode only prints would-dispatch decisions and sends no generation runs."
-          fi
-          if [[ -n "$reason" ]]; then
-            # A hold, not a failure. Shadow mode and a disabled flag are deliberate states this file
-            # documents above; failing on them every ten minutes made red mean "the scheduler is
-            # still off", which is how a real red stops being read. The run still says what was not
-            # checked and why, on the summary and on the run page. A scheduler that is enabled, live
-            # and still cannot dispatch is not a hold and fails in the step below.
             {
               echo "## Publish Slot Scheduler decision"
               echo
@@ -117,6 +109,12 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
             echo "::notice title=Publish Slot Scheduler held::$reason"
             exit 0
+          fi
+          # The legacy switch. It gates nothing: this is not the dispatch step and the job carries on to
+          # it. Until 2026-12-27 this branch claimed "no slots were checked or dispatched" while the next
+          # step checked and dispatched, which is how a live scheduler came to be read as a shadowed one.
+          if [[ "${VIDEO_PUBLISH_SCHEDULER_ENABLED:-}" == "false" ]]; then
+            echo "::notice title=VIDEO_PUBLISH_SCHEDULER_ENABLED is false::The legacy switch is off, and it does not gate this workflow. SCHEDULER_MODE=${SCHEDULER_MODE} decides, and this run proceeds."
           fi
           echo "Publish Slot Scheduler preflight passed: live dispatch is enabled."
 

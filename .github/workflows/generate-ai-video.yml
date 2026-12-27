@@ -47,6 +47,11 @@ on:
         required: false
         default: ""
         type: string
+      content_type:
+        description: "The studio type this slot is scheduled to make, set by the publish-slot scheduler. Empty means the worker reads the type from the slot's own publish minute."
+        required: false
+        default: ""
+        type: string
       dispatch_origin:
         description: "Who started this run: the cron Worker sets cron-worker, the admin Run Now control sets admin-run-now, a bare API dispatch leaves it empty. Written to the run summary so a person and an automation are distinguishable without inferring from timestamps."
         required: false
@@ -165,6 +170,9 @@ jobs:
       # video_automation_daily_target, and the inventory cap in daily-target.ts stays at 50.
       AUTO_VIDEO_BATCH_SIZE: ${{ inputs.batch_size || '4' }}
       PUBLISH_SLOT_ID: ${{ inputs.publish_slot_id || '' }}
+      # The type the slot was scheduled to make. A dispatched run used to make the programme's first
+      # position whatever slot it was sent for, so an adhkar slot could only come back as a Quran film.
+      SLOT_CONTENT_TYPE: ${{ inputs.content_type || '' }}
       DAILY_VIDEO_TARGET: "50"
       DAILY_VIDEO_PROGRAM: "quran-adhkar-series"
       QURAN_SERIES_START_DATE: "2026-12-04"
