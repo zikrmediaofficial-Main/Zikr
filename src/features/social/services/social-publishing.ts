@@ -1618,7 +1618,9 @@ async function publishPlatform(
       };
     }
     if (!(await hasVideoApprovalForQueueItem(item))) {
-      return { platform, ok: false, approvalBlocked: true, error: "Video held because automated QA, Kids safety, source provenance, or the current media fingerprint is missing, incomplete or stale." };
+      // No content gate here any more (policy 2026-12-27). This only stops a row that has no film to
+      // send: the queue URL is empty, or the source media is known to be missing.
+      return { platform, ok: false, approvalBlocked: true, error: "Video held: this row has no publishable master - the queue URL is empty or its source media is missing." };
     }
     const catalogApproval = await checkVideoCatalogPublication(item);
     if (catalogApproval.status === "blocked") {

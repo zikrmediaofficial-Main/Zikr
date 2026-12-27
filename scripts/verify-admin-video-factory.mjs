@@ -53,8 +53,11 @@ if (!approvalHelper.includes("normalizeVideoAudience(snapshot.audience)") ||
 if (!socialPublishing.includes("source_hash,content_hash,template_version")) {
   failures.push("social publisher must fetch current video source/content/template hashes before sending");
 }
-if (!socialPublishing.includes("hasVideoApprovalForQueueItem(item)")) {
-  failures.push("social publisher must revalidate approval after queue claim and before provider calls");
+// Policy 2026-12-27: the owner removed the content gates from video publishing, so the publish
+// path no longer revalidates QA before provider calls. What must remain is the record that says
+// what the checks found, written as warnings on the queue row.
+if (!socialPublishing.includes("buildVideoContentPublicationRecord")) {
+  failures.push("social publisher must record the content-QA facts as warnings on the queue row");
 }
 
 const generation = read("src/app/api/admin/video-generation/route.ts");
@@ -481,12 +484,12 @@ if (!generationWorkflow.includes('AUTO_VIDEO_PUBLISH_REQUIRES_APPROVAL: "false"'
     !worker.includes("automatedQa.status !== \"passed\"")) {
   failures.push("new video candidates must use a complete automated QA snapshot instead of a manual approval gate");
 }
-if (!socialPublishing.includes("hasVideoApprovalForQueueItem(item)") ||
-    !socialPublishing.includes("Video held because automated QA, Kids safety, source provenance, or the current media fingerprint is missing, incomplete or stale.") ||
-    !socialPublishing.includes("Video approval lookup failed; holding video item") ||
+if (!socialPublishing.includes("buildVideoContentPublicationRecord") ||
+    socialPublishing.includes("Video held because automated QA, Kids safety, source provenance, or the current media fingerprint is missing, incomplete or stale.") ||
+    socialPublishing.includes("Video approval lookup failed; holding video item") ||
     !approvalHelper.includes("inspectVideoQueueItemExternalApproval") ||
     !approvalHelper.includes("isAutomatedKidsVideoApprovalRecorded")) {
-  failures.push("the social worker must fail closed and revalidate source-locked automated QA, Kids safety, and the current media fingerprint before provider calls");
+  failures.push("the social worker publishes without a content gate and records the QA facts as warnings (owner's 2026-12-27 instruction); the approval helper keeps its snapshot inspection");
 }
 if (!worker.includes("!isTemplatePreview &&") || !worker.includes("!boundTemplate &&")) failures.push("pinned template renders must not be handed to external video providers");
 for (const [path, destinations] of [
