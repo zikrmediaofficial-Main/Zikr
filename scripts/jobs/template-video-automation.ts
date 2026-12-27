@@ -107,10 +107,17 @@ import {
   allTypeModes,
   countRequestsByType,
   dayModes,
+  PROGRAMME_MODE_TYPES,
   programmeModeType,
   resolveProgrammeSlotTime,
   typedMinutesForWeekday,
 } from "../../src/features/videos/services/studio-slot-schedule";
+import {
+  describeSlotTypeFallback,
+  intendedModeForPublishMinute,
+  slotTypeFallbackCandidates,
+  type SlotTypeFallback,
+} from "../../src/features/videos/services/slot-type-fallback";
 import { quranPipelineAudioReciter, quranPipelineReciterNameAr, quranReciterArabicNameForCode, quranReciterAttribution, quranReciterAuditTrail, resolveQuranVideoReciter, writableQuranReciterSource, type QuranVideoReciter } from "../../src/features/videos/services/quran-reciter";
 import { BUNDLED_QURAN_RECITER, BUNDLED_QURAN_SURAH_IDS, bundledQuranAudioUrl, bundledQuranAyahCount, bundledQuranCaptionCredit, bundledQuranCardText, bundledQuranDurationSeconds, bundledQuranLocalPath, bundledQuranSurahIdFromAudioUrl } from "../../src/features/videos/services/bundled-quran-audio";
 import { BUNDLED_QURAN_AYAH_RECITER, bundledQuranAyahLocalPath, parseBundledQuranAyahUrl } from "../../src/features/videos/services/bundled-quran-ayah-audio";
@@ -3258,6 +3265,155 @@ async function loadStudioDayPlan(now: Date): Promise<{
   }
 }
 
+/**
+ * The studio type a dispatch declared, when the scheduler sent one.
+ *
+ * The scheduler already knows which type each of the programme's positions makes, because it uses that
+ * to pick the position's generation lead. It now sends the slug with the dispatch, so the worker does not
+ * have to infer the type from a minute and the two cannot disagree about what a slot is for.
+ */
+function declaredSlotContentMode(): number | null {
+  const slug = (process.env.SLOT_CONTENT_TYPE ?? "").trim();
+  if (!slug) return null;
+  for (const [mode, value] of Object.entries(PROGRAMME_MODE_TYPES)) {
+    if (value === slug) return Number(mode);
+  }
+  return null;
+}
+
+/**
+ * The first dhikr in the rotation that can become a film: unfilmed, and long enough after the repetitions
+ * its own text states.
+ *
+ * Shared by the adhkar branch and the supply probe so the two cannot answer differently: a probe that
+ * said "there is a dhikr" while the branch refused every candidate would fill nothing and record nothing.
+ */
+function pickAdhkarCandidate<T>(
+  pool: readonly T[],
+  filmed: ReadonlySet<string>,
+  candidates: readonly number[],
+): { row: T | undefined; repetitions: number; filmedAtHead: number; tooShortForFloor: number } {
+  let filmedAtHead = 0;
+  let tooShortForFloor = 0;
+  for (const candidateIndex of candidates) {
+    const candidate = pool[candidateIndex];
+    if (filmed.has(adhkarCandidateFilmHash(candidate as { id?: unknown; text?: unknown }))) {
+      filmedAtHead += 1;
+      continue;
+    }
+    const repetitions = adhkarRepetitionsToClearFloor({
+      text: String((candidate as { text?: unknown }).text ?? ""),
+      statedCount: Number((candidate as { count?: number }).count ?? 1),
+      floorSeconds: AUTO_FILM_MIN_SECONDS,
+    });
+    if (repetitions === null) {
+      tooShortForFloor += 1;
+      continue;
+    }
+    return { row: candidate, repetitions, filmedAtHead, tooShortForFloor };
+  }
+  return { row: undefined, repetitions: 1, filmedAtHead, tooShortForFloor };
+}
+
+/**
+ * Whether the type a slot is scheduled to make still has anything to film.
+ *
+ * The question is asked before the slot is made, because the branch that answers it also records a skip
+ * and gives the slot up. The reads are the branch's own reads - the next unfilmed chapter, the next
+ * unspoken window, the adhkar pool walked by the same picker - so an answer of "nothing" here is the
+ * answer the branch would have reached one step later.
+ */
+async function slotTypeSupply(input: {
+  mode: number;
+  day: number;
+  slotPosition: number;
+  publishMinuteOfDay: number;
+  signal?: AbortSignal;
+}): Promise<{ available: boolean; reasonAr: string }> {
+  const seriesProgram = process.env.DAILY_VIDEO_PROGRAM === "quran-adhkar-series";
+  if (input.mode === 0) {
+    const fridayProgram = seriesProgram && isCairoFriday(new Date());
+    const seedDayKey = cairoDayKey(programScheduledAtForSlot(input.slotPosition)) ?? cairoDateKeyFor(new Date());
+    const window = !fridayProgram && quranWindowFilmsEnabled()
+      ? await nextBundledQuranWindow(await quranWindowsSpokenFor(seedDayKey, input.signal))
+      : null;
+    const surahId = fridayProgram ? (await getFridayQuranRow()).surah_id : window?.surahId ?? (await nextBundledQuranSurah());
+    if (surahId === null) {
+      return {
+        available: false,
+        reasonAr: `لا توجد سورة متاحة: السور المحفوظة في المستودع (${BUNDLED_QURAN_SURAH_IDS.length}) صُوّرت كلها مرة واحدة`,
+      };
+    }
+    const surahContent = await bundledQuranSurahContent(surahId);
+    if (!surahContent) {
+      return { available: false, reasonAr: `لا توجد تلاوة محفوظة لسورة رقم ${surahId} في المستودع` };
+    }
+    return { available: true, reasonAr: "" };
+  }
+  if (input.mode === 3) {
+    const adhkarType = seriesProgram ? (input.publishMinuteOfDay < 12 * 60 ? "morning" : "evening") : "general";
+    const probeKey = `adhkar-probe:${input.day}:${input.slotPosition}`;
+    const sources = await listVideoSources("adhkar");
+    const curated = sources.length ? null : await narratableCuratedSources("adhkar");
+    const pool: Array<{ id?: unknown; text?: unknown; title?: string; sourceUrl?: string; sourceLabel?: string; grade?: string | null }> =
+      sources.length
+        ? dropEditorialAdhkarSources(sources.map((entry) => resolveAdhkarEntry(entry)), ADHKAR_EDITORIAL_BRIEFS, probeKey)
+        : dropEditorialAdhkarSources(curated!.usable, ADHKAR_EDITORIAL_BRIEFS, probeKey);
+    if (!pool.length) {
+      return {
+        available: false,
+        reasonAr: curated && curated.refused.length
+          ? "كل مصادر الأذكار المتاحة بلا مرجع في المكتبة"
+          : "مكتبة المصادر فارغة لهذا الفرع",
+      };
+    }
+    let candidates: number[];
+    try {
+      candidates = adhkarSlotCandidates(pool as never, input.day, input.slotPosition, adhkarType);
+    } catch {
+      return { available: false, reasonAr: `لا يوجد ذكر في المكتبة صالح لوقت ${adhkarType}` };
+    }
+    const pick = pickAdhkarCandidate(pool, await filmedFilmHashes("adhkar", input.signal), candidates);
+    if (pick.row) return { available: true, reasonAr: "" };
+    return {
+      available: false,
+      reasonAr: pick.tooShortForFloor > 0
+        ? `${pick.tooShortForFloor} ذكر لا يبلغ ${AUTO_FILM_MIN_SECONDS} ثانية من التلاوة ولو بتكراره العدد الذي يذكره نصه`
+        : `كل أذكار هذه الفتحة (${candidates.length}) لها فيلم بالفعل`,
+    };
+  }
+  // A type this worker has no supply probe for keeps the behaviour it had: it is asked to make its film
+  // and says why not on its own card. Guessing here would be worse than not answering.
+  return { available: true, reasonAr: "" };
+}
+
+/**
+ * The type this slot is made as, and the record of the substitution when it is not the one it was for.
+ *
+ * Null means the slot keeps its own type - either because that type has something to film, or because
+ * nothing else does and the branch itself will record the shortage on the slot's card.
+ */
+async function resolveSlotTypeFallback(input: {
+  intendedMode: number;
+  day: number;
+  slotPosition: number;
+  publishMinuteOfDay: number;
+  signal?: AbortSignal;
+}): Promise<SlotTypeFallback | null> {
+  const supply = await slotTypeSupply({ ...input, mode: input.intendedMode });
+  if (supply.available) return null;
+  for (const candidate of slotTypeFallbackCandidates(input.intendedMode)) {
+    const candidateSupply = await slotTypeSupply({ ...input, mode: candidate });
+    if (!candidateSupply.available) continue;
+    return describeSlotTypeFallback({
+      fromMode: input.intendedMode,
+      toMode: candidate,
+      fromReasonAr: supply.reasonAr,
+    });
+  }
+  return null;
+}
+
 export async function seedAutomatedVideoRequests(
   batchSize = BATCH_SIZE,
   options: { allTypes?: boolean; signal?: AbortSignal } = {},
@@ -3405,9 +3561,35 @@ export async function seedAutomatedVideoRequests(
     const programmeMinutes = publishTimes.map(([hour, minute]) => hour * 60 + minute);
     // A global three-video/day ordinal prevents the daily reset from repeating only Quran and Dua.
     // A day the owner swapped keeps its own four types, in the same positions and the same count.
-    const mode = allTypes
+    let mode = allTypes
       ? (fridayProgramEnabled ? ([0, 1, 2, 2] as const)[i] : (runDayModes?.[i] ?? ALL_TYPE_VIDEO_MODES[i]))
       : resolveAutomatedVideoMode(day * 3 + slot);
+    // Which of the programme's positions this slot is. A batch counts its positions; a dispatched run is
+    // one film for one slot, so its position comes from the slot's own publish minute.
+    let slotPosition = publishSlot;
+    // A dispatch names a slot, and a slot has a type. Before this, a dispatched run always made the
+    // programme's first position - Quran - whatever time it was sent for, so an adhkar slot that had to be
+    // dispatched could only ever come back with a Quran film, and nothing said so. The scheduler now sends
+    // the type it scheduled; when it does not, the slot's own minute decides.
+    if (allTypes && dispatchedSlot) {
+      const dispatchMinutes = (fridayProgramEnabled ? FRIDAY_PROGRAM_PUBLISH_SLOTS : PROGRAM_PUBLISH_SLOTS)
+        .map(([hour, minute]) => hour * 60 + minute);
+      const position = dispatchMinutes.indexOf(dispatchedSlot.minuteOfDay);
+      if (position >= 0) slotPosition = position;
+      const declaredMode = declaredSlotContentMode();
+      const intendedMode = declaredMode ?? intendedModeForPublishMinute({
+        minuteOfDay: dispatchedSlot.minuteOfDay,
+        programmeMinutes: dispatchMinutes,
+        modes: fridayProgramEnabled ? ([0, 1, 2, 2] as const) : ALL_TYPE_VIDEO_MODES,
+      });
+      if (intendedMode !== null && intendedMode !== mode) {
+        console.log(
+          `[video-worker] the dispatch is for ${minuteLabel(dispatchedSlot.minuteOfDay)}, which the programme makes as ${programmeModeType(intendedMode) ?? `mode ${intendedMode}`}; ` +
+            `the run makes that type rather than the batch's first position.`,
+        );
+        mode = intendedMode;
+      }
+    }
     // A type with its own publish time publishes at it; a type with none keeps the programme's minute for
     // this position, which is today's behaviour to the minute. A type whose times do not reach this film -
     // the wrong weekday, or more films than times - keeps the programme minute as well, and says so. A type
@@ -3466,6 +3648,36 @@ export async function seedAutomatedVideoRequests(
       continue;
     }
 
+    // No slot goes empty while another type can fill it. The type this slot was scheduled to make is asked
+    // first whether it still has anything to film; only when it does not does the slot take the next type
+    // that does, and the substitution is written on the row it makes and on the slot's card.
+    const slotTypeFallback = allTypes
+      ? await resolveSlotTypeFallback({
+          intendedMode: mode,
+          day,
+          slotPosition,
+          publishMinuteOfDay,
+          signal,
+        })
+      : null;
+    if (slotTypeFallback) {
+      mode = slotTypeFallback.toMode;
+      // Recorded outside the run's skip counter on purpose: this slot still produced a film, and a skip row
+      // counted against the run's arithmetic would make the seeder report more outcomes than slots.
+      await recordBranchSkip({
+        branch: slotTypeFallback.fromType,
+        automationKey: `slot-type-fallback:${cairoDateKeyFor(now)}:${slotPosition}`,
+        cause: "no-content",
+        reasonAr: slotTypeFallback.reasonAr,
+        refusedIds: [],
+        publishSlotId: slotStamp.publish_slot_id ?? null,
+      });
+      console.log(
+        `[video-worker] ${minuteLabel(publishMinuteOfDay)} on ${cairoDateKeyFor(now)}: ${slotTypeFallback.fromType} has nothing left to film, ` +
+          `so the slot is made as ${slotTypeFallback.toType} and the row records why.`,
+      );
+    }
+
     let payload: Record<string, unknown>;
     let key = "";
 
@@ -3477,11 +3689,15 @@ export async function seedAutomatedVideoRequests(
       // Which of the day's two Quran films this is, taken from the position in the batch, not from the
       // drifting quota ordinal: with the ordinal, one earlier row in the Cairo day gave both Quran slots the
       // same ordinal, so the second one collided with the first and was skipped as a duplicate.
-      const quranSlot = seriesProgram ? (publishSlot === 2 ? 1 : 0) : publishSlot;
+      const quranSlot = seriesProgram ? (slotPosition === 2 ? 1 : 0) : slotPosition;
       const quranOrdinal = seriesProgram ? day * 2 + quranSlot : day * 16 + slot;
-      key = fridayProgramEnabled
-        ? `friday-quran:${cairoDateKeyFor(now)}`
-        : seriesProgramEnabled ? `quran-khatmah:${day}:${quranOrdinal}` : `quran:${day}:${slot}`;
+      // A fallback is a third Quran film in a Cairo day, and the day's two ordinals already belong to its
+      // own two slots: the slot's position is the only identity left that is unique to this film.
+      key = slotTypeFallback
+        ? `quran-fallback:${day}:${slotPosition}`
+        : fridayProgramEnabled
+          ? `friday-quran:${cairoDateKeyFor(now)}`
+          : seriesProgramEnabled ? `quran-khatmah:${day}:${quranOrdinal}` : `quran:${day}:${slot}`;
       if (await findByAutomationKey("video_generation_requests", key)) {
         duplicateSlots += 1;
         console.log(`[video-worker] ${key} already has a request for this Cairo day; the slot is skipped rather than duplicated.`);
@@ -3500,7 +3716,7 @@ export async function seedAutomatedVideoRequests(
       // no ayah timings exist for it, and the card names the surah it plays.
       // The switch decides whether this slot asks for a window or a whole chapter, and it is the only
       // place that decision is made: QURAN_WINDOW_FILMS=off puts the slot back on whole chapters.
-      const seedDayKey = cairoDayKey(programScheduledAtForSlot(publishSlot)) ?? cairoDateKeyFor(now);
+      const seedDayKey = cairoDayKey(programScheduledAtForSlot(slotPosition)) ?? cairoDateKeyFor(now);
       const requestedWindow =
         !fridayProgramEnabled && quranWindowFilmsEnabled()
           ? await nextBundledQuranWindow(await quranWindowsSpokenFor(seedDayKey, signal))
@@ -3681,8 +3897,8 @@ export async function seedAutomatedVideoRequests(
           aiProviderHint,
           voiceProfile: "quran_reciter",
           ...(fridayProgramEnabled
-            ? { programScheduledAt: programScheduledAtForSlot(publishSlot, true), fridayProgram: true }
-            : seriesProgram ? { programScheduledAt: programScheduledAtForSlot(publishSlot), seriesOrdinal: quranOrdinal } : {}),
+            ? { programScheduledAt: programScheduledAtForSlot(slotPosition, true), fridayProgram: true }
+            : seriesProgram ? { programScheduledAt: programScheduledAtForSlot(slotPosition), seriesOrdinal: quranOrdinal } : {}),
         },
         duration: TARGET_VIDEO_SECONDS,
         status: "pending",
@@ -3855,7 +4071,9 @@ export async function seedAutomatedVideoRequests(
       // ordinal moves when any earlier row exists in the Cairo day, and one earlier row was enough to put
       // the morning adhkar film in the evening branch and the evening film in the morning one.
       const adhkarType = seriesProgram ? (publishMinuteOfDay < 12 * 60 ? "morning" : "evening") : "general";
-      key = seriesProgram ? `adhkar-${adhkarType}:${day}` : `adhkar:${day}:${slot}`;
+      key = slotTypeFallback
+        ? `adhkar-fallback:${day}:${slotPosition}`
+        : seriesProgram ? `adhkar-${adhkarType}:${day}` : `adhkar:${day}:${slot}`;
       if (await findByAutomationKey("video_generation_requests", key)) {
         duplicateSlots += 1;
         console.log(`[video-worker] ${key} already has a request for this Cairo day; the slot is skipped rather than duplicated.`);
@@ -3915,37 +4133,22 @@ export async function seedAutomatedVideoRequests(
       // the first dhikr with no film, so the slot still gets a film: a different one, not the same one
       // twice. Only when every eligible dhikr has been filmed is the slot left empty, and it says so.
       const filmedAdhkar = await filmedFilmHashes("adhkar", signal);
-      const adhkarCandidates = adhkarSlotCandidates(pool as never, day, publishSlot, adhkarType);
-      let row: (typeof pool)[number] | undefined;
-      let filmedAtHead = 0;
+      const adhkarCandidates = adhkarSlotCandidates(pool as never, day, slotPosition, adhkarType);
       // A dhikr too short to clear the media gate's floor cannot become a film that passes, and the
       // render used to spend a full encode plus three attempts discovering that. On 2026-12-23 both
       // adhkar films came back refused at 12.3s and 10.0s against the 25s floor, and their narration
       // was 11.496s and 3.072s: the film's length is the dhikr's length, so a short dhikr is a film
       // that cannot pass by construction. The walk takes the first dhikr that is both unfilmed and
       // long enough, and says plainly when there is none - which is a content answer, not a render one.
-      let tooShortForFloor = 0;
+      //
+      // The walk itself is pickAdhkarCandidate, shared with the supply probe that decides whether this
+      // slot can be filled by adhkar at all: two copies of it would disagree the first time either moved.
+      const adhkarPick = pickAdhkarCandidate(pool, filmedAdhkar, adhkarCandidates);
+      const row = adhkarPick.row;
+      const filmedAtHead = adhkarPick.filmedAtHead;
+      const tooShortForFloor = adhkarPick.tooShortForFloor;
       // From the dhikr's own stated count; see adhkar-repetition.ts.
-      let adhkarRepetitions = 1;
-      for (const candidateIndex of adhkarCandidates) {
-        const candidate = pool[candidateIndex];
-        if (filmedAdhkar.has(adhkarCandidateFilmHash(candidate as { id?: unknown; text?: unknown }))) {
-          filmedAtHead += 1;
-          continue;
-        }
-        const repetitions = adhkarRepetitionsToClearFloor({
-          text: String((candidate as { text?: unknown }).text ?? ""),
-          statedCount: Number((candidate as { count?: number }).count ?? 1),
-          floorSeconds: AUTO_FILM_MIN_SECONDS,
-        });
-        if (repetitions === null) {
-          tooShortForFloor += 1;
-          continue;
-        }
-        adhkarRepetitions = repetitions;
-        row = candidate;
-        break;
-      }
+      const adhkarRepetitions = adhkarPick.repetitions;
       if (!row) {
         await recordSkip({
           branch: "adhkar",
@@ -3998,7 +4201,7 @@ export async function seedAutomatedVideoRequests(
           aiMode: "source_locked",
           aiProviderHint,
           voiceProfile: "hadith_male_msa",
-          ...(seriesProgram ? { adhkarType, programScheduledAt: programScheduledAtForSlot(publishSlot) } : {}),
+          ...(seriesProgram ? { adhkarType, programScheduledAt: programScheduledAtForSlot(slotPosition) } : {}),
         },
         duration: TARGET_VIDEO_SECONDS,
         status: "pending",
@@ -4481,7 +4684,15 @@ export async function seedAutomatedVideoRequests(
         headers: { Prefer: "return=minimal" },
         body: JSON.stringify({
           ...payload,
-          content: declareRecitationBeforeInsert(payload.content as Record<string, unknown>, String(key || `slot-${i}`)),
+          // The substitution is written on the row itself, after the film hash is taken: the hash is the
+          // film's identity, and a fallback is not a different film - only a different reason for it.
+          content: declareRecitationBeforeInsert(
+            {
+              ...(payload.content as Record<string, unknown>),
+              ...(slotTypeFallback ? { slotTypeFallback } : {}),
+            },
+            String(key || `slot-${i}`),
+          ),
           ...slotStamp,
           content_hash: contentHash,
           source_hash: sourceHashValue,
@@ -8092,6 +8303,11 @@ export async function queueSocialItems(
       publicPath,
       videoFormat: content.videoFormat === "horizontal" ? "horizontal" : "vertical",
       sourceUrl: contentSourceUrl(request),
+      // Why this row exists at a time its own type could not fill: the substitution travels with the film
+      // from the request to the queue, so the row that publishes says it was a fallback and why.
+      ...(content.slotTypeFallback && typeof content.slotTypeFallback === "object"
+        ? { slotTypeFallback: content.slotTypeFallback }
+        : {}),
       ...(queueTargets.some((platform) => platform.startsWith("facebook")) || !facebookSkipReason
         ? {}
         : { singlePlatformReason: facebookSkipReason }),

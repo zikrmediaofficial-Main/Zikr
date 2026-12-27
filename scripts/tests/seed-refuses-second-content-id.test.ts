@@ -35,7 +35,14 @@ assert.match(collisionBranch, /continue;/, "a collided film ends the slot");
 
 // 4. THE ADHKAR BRANCH WALKS THE ROTATION instead of taking its head blindly, so refusing a film
 //    that already exists does not cost the slot: the next dhikr without a film fills it.
-assert.match(WORKER, /adhkarSlotCandidates\(pool as never, day, publishSlot, adhkarType\)/, "the adhkar branch must walk the rotation");
+//
+//    The rotation is indexed by the slot's programme position, which used to be the batch index and is
+//    now slotPosition: equal to it in a batch run, and the dispatched slot's own position in a dispatched
+//    run, where the batch index is always 0 and every dispatched film came out as the first position's
+//    type. The walk itself is pickAdhkarCandidate, shared with the supply probe that decides whether the
+//    slot can be filled by adhkar at all, so the two cannot answer differently.
+assert.match(WORKER, /adhkarSlotCandidates\(pool as never, day, slotPosition, adhkarType\)/, "the adhkar branch must walk the rotation");
+assert.match(WORKER, /pickAdhkarCandidate\(pool, filmedAdhkar, adhkarCandidates\)/, "the walk must be the shared picker, not a second copy");
 assert.match(WORKER, /filmedFilmHashes\("adhkar", signal\)/, "the walk must know which dhikr already have films");
 assert.doesNotMatch(
   WORKER,

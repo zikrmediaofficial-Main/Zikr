@@ -44,6 +44,15 @@ assert.doesNotMatch(health, /- cron: "3,18,33,48/, "the quarter-hour cadence bel
 assert.match(publisher, /workflow_dispatch:/, "the publisher must stay dispatchable");
 assert.match(health, /workflow_dispatch:/, "the health check must stay dispatchable");
 assert.match(publisher, /VIDEO_PUBLISH_SCHEDULER_ENABLED: \$\{\{ vars\.VIDEO_PUBLISH_SCHEDULER_ENABLED \}\}/, "the publishing switch is read from the repository variables");
-assert.match(publisher, /if \[\[ "\$\{VIDEO_PUBLISH_SCHEDULER_ENABLED:-\}" != "true" \]\]/, "the publishing switch stays the gate");
+// What actually decides is SCHEDULER_MODE, and it has to be named here: the script defaults to SHADOW, so
+// a workflow without this line prepares nothing.
+assert.match(publisher, /SCHEDULER_MODE: "live"/, "the workflow is what puts the scheduler in live mode");
+assert.match(publisher, /if \[\[ "\$\{SCHEDULER_MODE:-SHADOW\}" != "live" \]\]/, "SCHEDULER_MODE is the gate the preflight reports on");
+// The legacy switch is reported, not obeyed. Until 2026-12-27 the preflight claimed "no slots were checked
+// or dispatched" while the job carried on to check and dispatch - a step's exit ends the step, not the job -
+// so an unset variable read as a shadowed scheduler. The switch is still read so an explicit "false" is
+// visible on the run page; it gates nothing and must not be described as if it did.
+assert.match(publisher, /if \[\[ "\$\{VIDEO_PUBLISH_SCHEDULER_ENABLED:-\}" == "false" \]\]/, "an explicit false is still reported");
+assert.doesNotMatch(publisher, /no slots were checked or dispatched/, "the preflight must not claim work it goes on to do");
 
 console.log("worker-cron-dispatch: ok (the trigger owns both cadences, GitHub keeps an hourly fallback)");
