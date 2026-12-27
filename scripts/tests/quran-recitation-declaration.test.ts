@@ -84,10 +84,12 @@ assert.match(
 // --- the publish path asks the gate for quran films ---
 
 const publishing = readFileSync("src/features/social/services/social-publishing.ts", "utf8");
-assert.match(
-  publishing,
-  /if \(!isFilmContentType\(item\.content_type\)\) return true;/,
-  "the gate is entered by content type, not by a literal, so a quran film cannot skip it by construction",
+// Policy 2026-12-27: the publish path no longer asks the recitation gate at all, by content type or
+// otherwise. The declaration still reaches the row (pinned above); nothing reads it as a refusal.
+assert.equal(
+  publishing.includes("hasFilmRecitationApproval"),
+  false,
+  "the publish path must not hold a film on its recitation declaration any more (policy 2026-12-27)",
 );
 assert.ok(
   !publishing.includes('item.content_type !== "clay_video"'),

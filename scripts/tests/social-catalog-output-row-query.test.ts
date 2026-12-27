@@ -8,22 +8,18 @@ import { readFileSync } from "node:fs";
 // the card was published, with "maps to multiple catalog rows".
 const source = readFileSync("src/features/social/services/social-publishing.ts", "utf8");
 
-const filtered = source.indexOf("&metadata->>generator=not.is.null&select=published,metadata&limit=2");
-assert.notEqual(filtered, -1, "the catalog gate asks for output rows, marked by the generator that produced them");
-
-const legacy = source.indexOf('"/rest/v1/videos?metadata->>videoGenerationRequestId=eq." +\n          encodeURIComponent(item.content_id) +\n          "&select=published,metadata&limit=2"');
-assert.notEqual(legacy, -1, "a film row written before the marker existed still publishes through the unfiltered read");
-assert.ok(filtered < legacy, "the exact question is asked first, and the fallback only runs when it finds nothing");
-
-assert.match(
-  source,
-  /rows\.length === 0\) \{\n      return \{ status: "pending", reason: "The video is not registered in the public catalog yet\." \};/,
-  "no row at all still means pending, not a refusal",
+// Policy 2026-12-27: the owner removed the content gates, so the catalog gate no longer reads the
+// catalog at all. What this file pins now is the absence of that read - if the query comes back, a
+// gate came back with it.
+assert.equal(
+  source.indexOf("&metadata->>generator=not.is.null&select=published,metadata&limit=2"),
+  -1,
+  "the catalog gate must not query the public catalog for output rows any more",
 );
 assert.match(
   source,
-  /rows\.length !== 1\) \{\n      return \{ status: "blocked", reason: "The video generation request maps to multiple catalog rows\." \};/,
-  "two output rows are still ambiguous and still refused",
+  /async function checkVideoCatalogPublication\(_item: SocialPublishQueueItem\): Promise<VideoCatalogPublicationDecision> \{[\s\S]{0,200}?return \{ status: "approved" \};/,
+  "catalog publication answers approved without reading anything, which is the policy the owner set",
 );
 
-console.log("social-catalog-output-row-query: ok (the gate asks for the output row, falls back for unmarked films, and keeps the ambiguity refusal)");
+console.log("social-catalog-output-row-query: ok (the catalog gate no longer queries the catalog; policy 2026-12-27)");

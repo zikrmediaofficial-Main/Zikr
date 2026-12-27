@@ -319,10 +319,12 @@ const selectedPosts = selectEligibleSocialPublishItems(candidates, {
   maxAttemptsFor: () => 5,
   limit: 2,
 });
+// Policy 2026-12-27: a video no longer waits for an approval, so the 74 videos are eligible and the
+// reserved non-video slot is what keeps a written post in a two-row batch.
 assert.deepEqual(
   selectedPosts.map((item) => item.id),
-  ["post-1", "post-2"],
-  "unapproved videos must not starve later eligible written posts",
+  ["post-1", "video-0"],
+  "the reserved non-video slot keeps a written post in the batch now that videos no longer wait for approval",
 );
 
 const approvedVideo = selectEligibleSocialPublishItems(videos, {
@@ -442,13 +444,12 @@ assert.match(socialPublisher, /mergeUniqueSocialPublishCandidates/, "general and
 assert.match(socialPublisher, /Failed to fetch social publish queue candidates; refusing to report an empty successful batch/, "queue read failures must fail the job instead of appearing as an empty successful run");
 assert.equal(
   (socialPublisher.match(/resolveSocialPublishCutoff\(process\.env\.SOCIAL_PUBLISH_AFTER\)/g) ?? []).length,
-  7,
-  // Seven queue reads now: the general candidates, stale recovery, the approval-hold pass, the retirement
-  // sweep, the finalization sweep, and the approval-hold release scan, which must honour the same cutoff so a
-  // row from before go-live is never retired, closed, or re-offered by this job - and the verse-gate sweep,
-  // which reads clay rows to hold them with a reason before anything is claimed, and must select from the
-  // same window as the pass that publishes them.
-  "general queue reads, stale recovery, the approval-hold pass, the retirement sweep and the verse-gate sweep must use the shared validated publish cutoff",
+  5,
+  // Five queue reads since 2026-12-27: the general candidates, stale recovery, the retirement sweep, the
+  // finalization sweep, and the approval-hold release scan, which must honour the same cutoff so a row from
+  // before go-live is never retired, closed, or re-offered by this job. The approval-hold pass and the
+  // verse-gate sweep left with the content gates and read nothing now.
+  "general queue reads, stale recovery, the retirement sweep and the hold release must use the shared validated publish cutoff",
 );
 assert.ok(
   socialPublisher.includes('resolveSocialPublishCutoff(process.env.SOCIAL_KIDS_CATALOG_RECONCILIATION_AFTER ?? "1970-01-01T00:00:00.000Z")'),

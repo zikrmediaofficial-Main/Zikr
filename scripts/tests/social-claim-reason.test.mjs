@@ -35,7 +35,8 @@ assert.ok(
 for (const reason of [
   "source_media_missing",
   "no_attemptable_platform",
-  "video_not_approved",
+  // "video_not_approved" left this list on 2026-12-27 with the content gates: selection no longer
+  // passes a video over for want of an approval, so it has no reason to report.
   "batch_full",
   "limit_zero",
 ]) {
