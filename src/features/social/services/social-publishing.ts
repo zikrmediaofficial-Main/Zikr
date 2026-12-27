@@ -281,6 +281,35 @@ export function hasApprovedAudioSource(item: Pick<SocialPublishQueueItem, "id">,
   return verdict.ok;
 }
 
+const WRITTEN_POST_SOURCE_POLICY_VERSION = "2026-12-27-no-content-gates-v1";
+
+/**
+ * The written-post source check, recorded instead of enforced.
+ *
+ * On 2026-12-27 the owner removed the content gates from video publishing and then said to treat
+ * written posts the same way. What this check used to decide - is the source article published, is
+ * the kids story live and age-appropriate - is still worth knowing after the post goes out, so the
+ * verdict is written onto the row as a warning. Nothing waits on it and nothing is refused by it.
+ */
+function recordWrittenPostSourcePublication(item: SocialPublishQueueItem, status: WrittenPostSourceApproval): void {
+  if (status === "not_applicable") return;
+  item.metadata = {
+    ...(item.metadata ?? {}),
+    writtenPostSourcePublication: {
+      policyVersion: WRITTEN_POST_SOURCE_POLICY_VERSION,
+      decision: "publish_without_source_gate",
+      decidedBy: "system:zikr-social-publisher",
+      decidedAt: new Date().toISOString(),
+      sourceStatus: status,
+      warning: status === "approved"
+        ? null
+        : status === "blocked"
+          ? "the source article or kids story is not currently publishable; the post goes out anyway"
+          : "the source article or kids story could not be verified; the post goes out anyway",
+    },
+  };
+}
+
 async function hasVideoApprovalForQueueItem(item: SocialPublishQueueItem): Promise<boolean> {
   if (item.metadata?.sourceMediaMissing === true) return false;
   if (!isVideoContentType(item.content_type) && !isClipContentType(item.content_type)) return true;
@@ -1601,22 +1630,7 @@ async function publishPlatform(
   try {
     // The automated QA snapshot is re-read immediately before every channel call.
     // Any source, content, template or media change holds the not-yet-sent target.
-    const sourceApproval = await checkWrittenPostSourceApproval(item);
-    if (sourceApproval === "blocked" || sourceApproval === "unavailable") {
-      const kidsWrittenPost = isKidsWrittenQueueItem(item);
-      return {
-        platform,
-        ok: false,
-        approvalBlocked: true,
-        error: sourceApproval === "blocked"
-          ? kidsWrittenPost
-            ? "Kids source is no longer approved for public publishing."
-            : "Written article is no longer published."
-          : kidsWrittenPost
-            ? "Kids source approval could not be revalidated."
-            : "Written article publication could not be revalidated.",
-      };
-    }
+    recordWrittenPostSourcePublication(item, await checkWrittenPostSourceApproval(item));
     if (!(await hasVideoApprovalForQueueItem(item))) {
       // No content gate here any more (policy 2026-12-27). This only stops a row that has no film to
       // send: the queue URL is empty, or the source media is known to be missing.
@@ -2286,40 +2300,7 @@ export async function processSocialPublishItem(
     return updated ? "approval_blocked" : "deferred";
   }
 
-  const sourceApproval = await checkWrittenPostSourceApproval(item);
-  const kidsWrittenPost = isKidsWrittenQueueItem(item);
-  if (sourceApproval === "blocked") {
-    const updated = await markQueueItem(item.id, "failed", {
-      scheduled_at: null,
-      error_message: kidsWrittenPost
-        ? "Kids source is no longer published, active, and age-appropriate; publishing was held for review."
-        : "Written article is no longer published; social publishing was held for review.",
-      metadata: {
-        ...(item.metadata ?? {}),
-        ...(kidsWrittenPost
-          ? { kidsSourceApprovalBlocked: true, kidsSourceApprovalPending: false }
-          : { writtenArticlePublicationBlocked: true, writtenArticlePublicationPending: false }),
-      },
-    }, claimLease);
-    return updated ? "approval_blocked" : "deferred";
-  }
-  if (sourceApproval === "unavailable") {
-    const nextRetryAt = new Date(Date.now() + 15 * 60_000).toISOString();
-    const updated = await markQueueItem(item.id, "queued", {
-      scheduled_at: nextRetryAt,
-      error_message: kidsWrittenPost
-        ? "Kids source approval could not be verified; publishing remains on hold."
-        : "Written article is not yet public or its publication state could not be verified; social publishing remains on hold.",
-      metadata: {
-        ...(item.metadata ?? {}),
-        ...(kidsWrittenPost
-          ? { kidsSourceApprovalPending: true }
-          : { writtenArticlePublicationPending: true }),
-        nextRetryAt,
-      },
-    }, claimLease);
-    return updated ? "approval_blocked" : "deferred";
-  }
+  recordWrittenPostSourcePublication(item, await checkWrittenPostSourceApproval(item));
 
   const platforms = claimedPlatforms.platforms;
   if (platforms.length === 0) {
