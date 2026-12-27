@@ -111,8 +111,8 @@ jobs:
             exit 0
           fi
           # The legacy switch. It gates nothing: this is not the dispatch step and the job carries on to
-          # it. Until 2026-12-27 this branch claimed "no slots were checked or dispatched" while the next
-          # step checked and dispatched, which is how a live scheduler came to be read as a shadowed one.
+          # it. Until 2026-12-27 this branch announced that nothing had been checked while the next step
+          # checked and dispatched, which is how a live scheduler came to be read as a shadowed one.
           if [[ "${VIDEO_PUBLISH_SCHEDULER_ENABLED:-}" == "false" ]]; then
             echo "::notice title=VIDEO_PUBLISH_SCHEDULER_ENABLED is false::The legacy switch is off, and it does not gate this workflow. SCHEDULER_MODE=${SCHEDULER_MODE} decides, and this run proceeds."
           fi
