@@ -2345,8 +2345,8 @@ async function getSurahName(surahId: number) {
  * publishing gates already use - a completed render that produced a file - so a failed render is a surah
  * that still needs a film rather than one that is finished.
  */
-async function nextBundledQuranSurah(): Promise<number | null> {
-  const window = await nextBundledQuranWindow();
+async function nextBundledQuranSurah(reserved: readonly QuranWindow[] = []): Promise<number | null> {
+  const window = await nextBundledQuranWindow(reserved);
   return window?.surahId ?? null;
 }
 
@@ -3334,10 +3334,11 @@ async function slotTypeSupply(input: {
   if (input.mode === 0) {
     const fridayProgram = seriesProgram && isCairoFriday(new Date());
     const seedDayKey = cairoDayKey(programScheduledAtForSlot(input.slotPosition)) ?? cairoDateKeyFor(new Date());
+    const spokenFor = await quranWindowsSpokenFor(seedDayKey, input.signal);
     const window = !fridayProgram && quranWindowFilmsEnabled()
-      ? await nextBundledQuranWindow(await quranWindowsSpokenFor(seedDayKey, input.signal))
+      ? await nextBundledQuranWindow(spokenFor)
       : null;
-    const surahId = fridayProgram ? (await getFridayQuranRow()).surah_id : window?.surahId ?? (await nextBundledQuranSurah());
+    const surahId = fridayProgram ? (await getFridayQuranRow()).surah_id : window?.surahId ?? (await nextBundledQuranSurah(spokenFor));
     if (surahId === null) {
       return {
         available: false,
@@ -3717,13 +3718,14 @@ export async function seedAutomatedVideoRequests(
       // The switch decides whether this slot asks for a window or a whole chapter, and it is the only
       // place that decision is made: QURAN_WINDOW_FILMS=off puts the slot back on whole chapters.
       const seedDayKey = cairoDayKey(programScheduledAtForSlot(slotPosition)) ?? cairoDateKeyFor(now);
+      const spokenFor = await quranWindowsSpokenFor(seedDayKey, signal);
       const requestedWindow =
         !fridayProgramEnabled && quranWindowFilmsEnabled()
-          ? await nextBundledQuranWindow(await quranWindowsSpokenFor(seedDayKey, signal))
+          ? await nextBundledQuranWindow(spokenFor)
           : null;
       const requestedSurahId = fridayProgramEnabled
         ? (await getFridayQuranRow()).surah_id
-        : requestedWindow?.surahId ?? (await nextBundledQuranSurah());
+        : requestedWindow?.surahId ?? (await nextBundledQuranSurah(spokenFor));
       const surahContent = requestedSurahId === null ? null : await bundledQuranSurahContent(requestedSurahId);
       if (!surahContent || requestedSurahId === null) {
         // A slot with nothing to film is the owner's business, not a log line. The control centre reads
@@ -4472,10 +4474,20 @@ export async function seedAutomatedVideoRequests(
       console.log(
         `[video-worker] quran film ${windowLabel} (${filmSeconds.toFixed(1)}s, ${windowAyahs} ayahs, ${String(payload.title ?? "")}) for ${key}`,
       );
-      const windowDay = cairoDayKey(programScheduledAtForSlot(publishSlot)) ?? cairoDateKeyFor(now);
-      const seeded = seededWindowsByDay.get(windowDay) ?? [];
-      seeded.push({ surahId: Number(content.surahId), fromAyah: Number(content.fromAyah), toAyah: Number(content.toAyah) });
-      seededWindowsByDay.set(windowDay, seeded);
+    }
+    // What this run has already asked for, not only what has been rendered. The inventory counts completed
+    // films, so a second quran slot in the same run was handed the passage the first one had just taken, and
+    // the film-identity guard refused it as a duplicate - the slot stayed empty while the log said "duplicate"
+    // and the day still had unfilmed chapters. On 2026-12-28 that is exactly what happened to the 18:00 slot's
+    // fallback. A whole-chapter plan reserves its chapter as well as a window plan reserves its ayahs.
+    if (String(payload.category) === "quran") {
+      const seededWindow = quranWindowFromContent(content, bundledQuranAyahCount);
+      if (seededWindow) {
+        const windowDay = cairoDayKey(programScheduledAtForSlot(slotPosition)) ?? cairoDateKeyFor(now);
+        const seeded = seededWindowsByDay.get(windowDay) ?? [];
+        seeded.push(seededWindow);
+        seededWindowsByDay.set(windowDay, seeded);
+      }
     }
     // Eleven published adhkar videos narrated a production brief because the source's text field held a
     // description of the video. No branch may narrate a note, so the check sits here, before a row exists.
