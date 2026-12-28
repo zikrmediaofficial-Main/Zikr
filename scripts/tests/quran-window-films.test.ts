@@ -63,15 +63,23 @@ function main() {
 
   // The worker really does feed the day's windows back in, and really does gate it on the switch.
   const worker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
+  // Read once into `spokenFor`, because both paths need the same list: the window a day has taken and the
+  // chapter it has taken are the same reservation, and the whole-chapter path used to ask the inventory
+  // with an empty one - which is how a second Quran film in one run came back as a duplicate.
   assert.match(
     worker,
-    /const requestedWindow =\s*\n\s*!fridayProgramEnabled && quranWindowFilmsEnabled\(\)\s*\n\s*\? await nextBundledQuranWindow\(await quranWindowsSpokenFor\(seedDayKey, signal\)\)/,
+    /const spokenFor = await quranWindowsSpokenFor\(seedDayKey, signal\);/,
+    "the seed reads the day's reservations once",
+  );
+  assert.match(
+    worker,
+    /const requestedWindow =\s*\n\s*!fridayProgramEnabled && quranWindowFilmsEnabled\(\)\s*\n\s*\? await nextBundledQuranWindow\(spokenFor\)/,
     "the seed asks the inventory for a window with the day's windows reserved, behind the switch",
   );
   assert.match(
     worker,
-    /const requestedSurahId = fridayProgramEnabled\s*\n\s*\? \(await getFridayQuranRow\(\)\)\.surah_id\s*\n\s*: requestedWindow\?\.surahId \?\? \(await nextBundledQuranSurah\(\)\);/,
-    "and falls back to the whole-chapter path when there is no window",
+    /const requestedSurahId = fridayProgramEnabled\s*\n\s*\? \(await getFridayQuranRow\(\)\)\.surah_id\s*\n\s*: requestedWindow\?\.surahId \?\? \(await nextBundledQuranSurah\(spokenFor\)\);/,
+    "and falls back to the whole-chapter path with the same reservations, not an empty list",
   );
   assert.match(
     worker,
