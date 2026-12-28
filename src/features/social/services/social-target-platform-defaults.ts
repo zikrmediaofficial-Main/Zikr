@@ -11,6 +11,16 @@ export const DEFAULT_SHORT_TARGET_PLATFORMS: readonly SocialPlatform[] = ["youtu
 
 export const SINGLE_PLATFORM_JUSTIFICATION_KEY = "singlePlatformReason";
 export const TARGET_PLATFORMS_DEFAULTED_KEY = "targetPlatformsDefaulted";
+/**
+ * The platforms this row moved to a sibling row, so the expansion must not add them back.
+ *
+ * It is not `deferredPlatforms`, and the two were the same key until 2026-12-28. The quota budget
+ * wrote "youtube is on a leg, do not re-add it" there, and the publish-result writer wrote "these
+ * platforms failed this attempt" there as well - so one successful attempt replaced the budget's
+ * record with an empty list, the next claim saw a one-platform row with nothing deferred, added
+ * youtube back, and the film went to YouTube from the original as well as from its leg.
+ */
+export const PLATFORMS_MOVED_TO_LEG_KEY = "platformsMovedToLeg";
 const MIN_JUSTIFICATION_LENGTH = 12;
 
 function isShortForm(contentType: string, metadata: Record<string, unknown> | null): boolean {
@@ -51,6 +61,29 @@ export type FilmFormat = "vertical" | "landscape";
  */
 export function readDeferredPlatforms(metadata: Record<string, unknown> | null): string[] {
   const raw = metadata?.deferredPlatforms;
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((value): value is string => typeof value === "string" && value.length > 0);
+}
+
+/**
+ * Record on a row that these platforms are carried by a sibling, in a key the publish path does not own.
+ *
+ * Merging rather than replacing, so a second deferral of the same platform - or a later one - cannot
+ * lose the first. The result is metadata, not a mutation: the caller decides what to write.
+ */
+export function recordPlatformsMovedToLeg(
+  metadata: Record<string, unknown> | null,
+  platforms: readonly string[],
+): Record<string, unknown> {
+  const base = metadata && typeof metadata === "object" && !Array.isArray(metadata) ? metadata : {};
+  const existing = readPlatformsMovedToLeg(base);
+  const merged = [...new Set([...existing, ...platforms.filter((value) => typeof value === "string" && value.length > 0)])];
+  return { ...base, [PLATFORMS_MOVED_TO_LEG_KEY]: merged };
+}
+
+/** The platforms this row has moved to a sibling row, in the order they were recorded. */
+export function readPlatformsMovedToLeg(metadata: Record<string, unknown> | null): string[] {
+  const raw = metadata?.[PLATFORMS_MOVED_TO_LEG_KEY];
   if (!Array.isArray(raw)) return [];
   return raw.filter((value): value is string => typeof value === "string" && value.length > 0);
 }
@@ -142,7 +175,15 @@ export function expandTargetPlatformsForClaim(
   contentType: string,
   metadata: Record<string, unknown> | null,
   stored: readonly SocialPlatform[],
-  options: { format?: FilmFormat | null; formatSource?: "metadata" | "manifest" | null } = {},
+  options: {
+    format?: FilmFormat | null;
+    formatSource?: "metadata" | "manifest" | null;
+    /**
+     * Platforms this row's content has already published on, from any row - the sibling leg is the
+     * usual one. A platform that is already on the platform is not missing, whatever the row says.
+     */
+    alreadyPublished?: ReadonlySet<string>;
+  } = {},
 ): ClaimedTargetPlatforms {
   const justification = readSinglePlatformJustification(metadata);
   const formatSource = options.formatSource ?? null;
@@ -161,7 +202,11 @@ export function expandTargetPlatformsForClaim(
   if (defaults.length === 0) {
     return { platforms: [...stored], defaulted: false, justification: null, added: [], suppressed: [], formatSource };
   }
-  const deferred = readDeferredPlatforms(metadata);
+  const deferred = new Set<string>([
+    ...readDeferredPlatforms(metadata),
+    ...readPlatformsMovedToLeg(metadata),
+    ...(options.alreadyPublished ? [...options.alreadyPublished] : []),
+  ]);
   const merged = [...stored];
   const added: SocialPlatform[] = [];
   const suppressed: SocialPlatform[] = [];
@@ -169,7 +214,7 @@ export function expandTargetPlatformsForClaim(
     if (merged.includes(platform)) continue;
     // A platform this row moved to a sibling is not missing; it is somewhere else. Adding it back
     // is how the same film published to YouTube twice on 21 December.
-    if (deferred.includes(platform)) {
+    if (deferred.has(platform)) {
       suppressed.push(platform);
       continue;
     }

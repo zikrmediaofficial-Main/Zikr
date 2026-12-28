@@ -1,4 +1,5 @@
 import { supabaseServerAdminRequest } from "@/lib/supabase/admin-rest";
+import { recordPlatformsMovedToLeg } from "@/features/social/services/social-target-platform-defaults";
 
 /**
  * How many YouTube uploads this factory will make in one quota day.
@@ -231,6 +232,40 @@ export function youtubeLegAlreadyPublished(row: { metadata?: unknown }): boolean
 }
 
 /**
+ * The content that is already on YouTube, from any row.
+ *
+ * The cap used to ask a row whether *its* YouTube leg had published. A film split across a row and its
+ * leg is two rows sharing one content_id, so the row that had not uploaded itself saw nothing, was
+ * deferred, got a fresh leg, and the film went up a second time. The platform holds the film, not the
+ * row, so the question is asked about the content: on 28 December row 26fff373 was published to YouTube
+ * while its own leg 346b9e99 was already there (TL7lvKgVC1E, then nRqp77Nsnio).
+ *
+ * A read that fails returns nothing and says so: this is a second guard, and the per-row check it
+ * extends still runs.
+ */
+export async function contentIdsWithPublishedYoutube(contentIds: readonly (string | null | undefined)[]): Promise<Set<string>> {
+  const wanted = [...new Set(contentIds.filter((id): id is string => typeof id === "string" && id.length > 0))];
+  if (wanted.length === 0) return new Set();
+  try {
+    const rows = await supabaseServerAdminRequest<Array<{ content_id: string | null; metadata: unknown }>>(
+      "/rest/v1/social_publish_queue?content_id=in.(" + wanted.map((id) => encodeURIComponent(id)).join(",") + ")&select=content_id,metadata&limit=1000",
+    );
+    const published = new Set<string>();
+    for (const row of rows ?? []) {
+      if (!row.content_id) continue;
+      if (youtubeLegAlreadyPublished(row)) published.add(row.content_id);
+    }
+    return published;
+  } catch (error) {
+    console.warn(
+      "[social-worker] could not read which content is already on YouTube; the cap keeps its per-row check only:",
+      error instanceof Error ? error.message : error,
+    );
+    return new Set();
+  }
+}
+
+/**
  * Which backlog rows the cap may split, and which it must leave alone because the leg is spent.
  *
  * Pure, so the rule can be asserted without a database: the negative case (a partial row that still
@@ -238,17 +273,23 @@ export function youtubeLegAlreadyPublished(row: { metadata?: unknown }): boolean
  * (a row that genuinely never published its YouTube leg) must still split - otherwise the fix could be
  * "never split anything", which passes the first assertion and silently breaks the cap.
  */
-export function selectYoutubeDeferralRows<T extends { scheduled_at: string | null; metadata?: unknown }>(
+export function selectYoutubeDeferralRows<T extends { scheduled_at: string | null; metadata?: unknown; content_id?: string | null }>(
   rows: readonly T[],
   now: Date,
   quotaDayEndsAt: Date,
   keepBacklogAtMost?: number,
+  publishedContentIds: ReadonlySet<string> = new Set<string>(),
 ): { deferred: T[]; slots: T[]; skippedPublished: T[] } {
   const partition = partitionYoutubeDeferralCandidates(rows, now, quotaDayEndsAt);
   const skippedPublished: T[] = [];
   const eligible: T[] = [];
   for (const row of partition.backlog) {
-    (youtubeLegAlreadyPublished(row) ? skippedPublished : eligible).push(row);
+    // The row's own result, or its content's result on any other row: a film already on the platform
+    // has nothing to defer, and splitting it uploads it again.
+    const alreadyOnYoutube =
+      youtubeLegAlreadyPublished(row) ||
+      Boolean(typeof row.content_id === "string" && row.content_id && publishedContentIds.has(row.content_id));
+    (alreadyOnYoutube ? skippedPublished : eligible).push(row);
   }
   const keep = Number.isFinite(keepBacklogAtMost)
     ? Math.max(0, Math.floor(Number(keepBacklogAtMost)))
@@ -308,7 +349,8 @@ export async function deferYoutubeLegToNextQuotaDay(input: {
   // A row whose slot is still ahead is a promise the cap does not get to cancel; only the backlog is
   // deferred, and only as far as the backlog budget allows. A row whose YouTube leg already published
   // is not backlog at all: there is nothing to move, and splitting it uploads the film a second time.
-  const selection = selectYoutubeDeferralRows(rows ?? [], now, input.nextDayStart, input.keepBacklogAtMost);
+  const publishedContentIds = await contentIdsWithPublishedYoutube((rows ?? []).map((row) => row.content_id));
+  const selection = selectYoutubeDeferralRows(rows ?? [], now, input.nextDayStart, input.keepBacklogAtMost, publishedContentIds);
   if (selection.skippedPublished.length > 0) {
     console.log(
       `[social-worker] YouTube quota cap: ${selection.skippedPublished.length} row(s) left alone because their YouTube leg already published (nothing to defer, and a split would post the film twice).`,
@@ -323,9 +365,6 @@ export async function deferYoutubeLegToNextQuotaDay(input: {
       : {};
     if (!youtubeOnly) {
       // The rest of the film still goes out today; only the YouTube leg is deferred.
-      const alreadyDeferred = Array.isArray(metadata.deferredPlatforms)
-        ? metadata.deferredPlatforms.filter((value): value is string => typeof value === "string" && value.length > 0)
-        : [];
       await supabaseServerAdminRequest("/rest/v1/social_publish_queue?id=eq." + encodeURIComponent(row.id), {
         method: "PATCH",
         headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
@@ -334,9 +373,14 @@ export async function deferYoutubeLegToNextQuotaDay(input: {
           // Say on the row that YouTube did not disappear, it moved to a leg. Without this the
           // claim-time expansion saw a one-platform row, merged the default pair back in and
           // published the film to YouTube from here as well as from the leg - twice, on 21 Dec.
+          //
+          // It is written under platformsMovedToLeg, not deferredPlatforms. deferredPlatforms belongs
+          // to the publish-result writer, which replaces it on every attempt with the platforms that
+          // failed that attempt; a successful attempt therefore wrote [] over this record and the
+          // expansion put YouTube back - twice again on 28 December (TL7lvKgVC1E from the leg, then
+          // nRqp77Nsnio from the original). Two facts, two keys.
           metadata: {
-            ...metadata,
-            deferredPlatforms: [...new Set([...alreadyDeferred, "youtube"])],
+            ...recordPlatformsMovedToLeg(metadata, ["youtube"]),
             deferredBy: "youtube-quota-cap",
             deferredReason: input.reason,
             deferredAt: now.toISOString(),

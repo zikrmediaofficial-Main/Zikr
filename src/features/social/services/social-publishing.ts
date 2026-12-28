@@ -975,6 +975,47 @@ export async function countApprovalBlockedRows(cap = 500): Promise<number> {
   }
 }
 
+/**
+ * The platforms this row's content has already published on, from any other row.
+ *
+ * The expansion's own records say what a row intended; this says what the platform already holds. A film
+ * split across a row and its YouTube leg is two rows with one content_id, and on 28 December the leg had
+ * published (TL7lvKgVC1E) before the original was claimed, expanded, and uploaded it again
+ * (nRqp77Nsnio). The guard that was supposed to stop that read a metadata key the publish path had
+ * overwritten, so the platform itself is asked here as well.
+ */
+async function platformsAlreadyPublishedForContent(
+  contentId: string | null,
+  rowId: string,
+): Promise<ReadonlySet<string>> {
+  if (!contentId) return new Set<string>();
+  try {
+    const rows = await supabaseServerAdminRequest<Array<{ id: string; metadata: Record<string, unknown> | null }>>(
+      "/rest/v1/social_publish_queue?content_id=eq." + encodeURIComponent(contentId) +
+        "&id=neq." + encodeURIComponent(rowId) +
+        "&select=id,metadata&limit=50",
+    );
+    const published = new Set<string>();
+    for (const row of rows ?? []) {
+      const results = row.metadata?.platformResults;
+      if (!results || typeof results !== "object" || Array.isArray(results)) continue;
+      for (const [platform, value] of Object.entries(results as Record<string, unknown>)) {
+        if (!value || typeof value !== "object" || Array.isArray(value)) continue;
+        const entry = value as { ok?: unknown; remoteId?: unknown };
+        const remoteId = typeof entry.remoteId === "string" ? entry.remoteId.trim() : "";
+        if (entry.ok === true && remoteId) published.add(platform);
+      }
+    }
+    return published;
+  } catch (error) {
+    console.warn(
+      "[social-publishing] could not read what this content already published; the expansion keeps its own records only:",
+      error instanceof Error ? error.message : error,
+    );
+    return new Set<string>();
+  }
+}
+
 export async function claimPendingSocialPublishItems(
   limit = 10,
   enabledPlatforms: readonly SocialPlatform[] = getEnabledSocialPlatforms(process.env),
@@ -2227,9 +2268,15 @@ export async function processSocialPublishItem(
     if (!updated) console.warn("[social-publishing] the refusal for " + item.id + " was not recorded on the row: " + reason);
     return "deferred";
   }
+  // Asked only when the expansion could add something, so a row that already names its platforms costs
+  // no extra read.
+  const alreadyPublishedPlatforms = claimExpansionNeedsFormat(item.content_type, item.metadata ?? null, item.target_platforms ?? [])
+    ? await platformsAlreadyPublishedForContent(item.content_id, item.id)
+    : new Set<string>();
   const claimedPlatforms = expandTargetPlatformsForClaim(item.content_type, item.metadata ?? null, item.target_platforms ?? [], {
     format: filmFormat?.format ?? null,
     formatSource: filmFormat?.source ?? null,
+    alreadyPublished: alreadyPublishedPlatforms,
   });
   // The expansion is the list this run publishes to, whether or not it added a
   // platform. It used to be written into the item and then ignored: the publish
