@@ -12,6 +12,25 @@ const verify = sourceVerify.indexOf("pnpm verify:pr");
 assert.ok(install !== -1, "source-verify must install ffmpeg");
 assert.ok(verify !== -1, "source-verify must run the canonical verification suite");
 assert.ok(install < verify, "ffmpeg must be installed before pnpm verify:pr");
-assert.match(sourceVerify, /sudo apt-get install -y -qq ffmpeg/);
-assert.match(sourceVerify, /ffmpeg -version/);
-console.log("CircleCI source-verify installs ffmpeg before the caption render probe");
+assert.ok(sourceVerify.includes("ffmpeg -version"));
+assert.ok(sourceVerify.includes("sudo apt-get install -y -qq ffmpeg"));
+
+// GitHub Actions owns PR branch validation. Heavy CircleCI jobs are kept on main,
+// while release-only jobs retain their explicit version-tag/Android branch filters.
+const workflowStart = config.indexOf("  build-and-release:");
+const auditStart = config.indexOf("\n  manual-security-audit:", workflowStart);
+assert.notEqual(workflowStart, -1, "build-and-release workflow must exist");
+assert.notEqual(auditStart, -1, "manual workflow boundary must exist");
+const buildWorkflow = config.slice(workflowStart, auditStart);
+function jobBlock(jobName, nextJobName) {
+  const start = buildWorkflow.indexOf("- " + jobName + ":");
+  const end = buildWorkflow.indexOf("- " + nextJobName + ":", start);
+  assert.ok(start !== -1 && end !== -1, "expected CircleCI job blocks");
+  return buildWorkflow.slice(start, end);
+}
+for (const [jobName, nextJobName] of [["source-verify", "application-build-docs"], ["application-build-docs", "android-release-draft"]]) {
+  const block = jobBlock(jobName, nextJobName);
+  assert.ok(block.includes("branches:\n              only:\n                - main"), jobName + " must run only on main");
+  assert.ok(!block.includes("- /^"), jobName + " must not retain legacy branch allowlists");
+}
+console.log("CircleCI heavy verification is main-only and installs ffmpeg before caption rendering");
