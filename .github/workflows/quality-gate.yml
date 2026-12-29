@@ -192,6 +192,14 @@ jobs:
       - name: Type-check src and scripts
         run: pnpm check
 
+      # The corpus quote check compares every «» in a station against the source pages committed
+      # beside it, and it needs nothing but the checkout: no fixture, no network, no database. An
+      # entry with no stored range is reported as skipped rather than passed, so a green line here
+      # cannot imply more coverage than exists. Measured on this branch: 5 entries checked, 69
+      # skipped, 166 quotations, 0 failing.
+      - name: Corpus quotations match their stored source pages
+        run: node scripts/verify-corpus-quotes.mjs
+
       - name: No uploaded file exceeds the host's 25 MiB per-file limit
         run: node scripts/check-upload-asset-sizes.mjs
 
