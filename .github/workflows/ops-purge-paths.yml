@@ -11,6 +11,10 @@ name: Ops - purge cached paths
 on:
   workflow_dispatch:
     inputs:
+      confirmation:
+        description: "Type PURGE_PRODUCTION_CACHE_PATHS to purge the exact paths below."
+        required: true
+        type: string
       paths:
         description: "Comma-separated public paths to purge, e.g. /videos,/en/videos"
         required: true
@@ -21,27 +25,66 @@ permissions:
 
 jobs:
   purge:
+    if: github.ref == 'refs/heads/main' && inputs.confirmation == 'PURGE_PRODUCTION_CACHE_PATHS'
+    environment: production
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - name: Validate bounded path input before any purge
+        id: paths
+        env:
+          PATHS: ${{ inputs.paths }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          const raw = process.env.PATHS ?? "";
+          const paths = raw.split(",").map((value) => value.trim());
+          if (paths.length < 1 || paths.length > 20 || paths.some((value) => !value)) {
+            throw new Error("Provide between 1 and 20 non-empty comma-separated paths.");
+          }
+          if (new Set(paths).size !== paths.length) {
+            throw new Error("Duplicate cache purge paths are not allowed.");
+          }
+          for (const path of paths) {
+            if (!path.startsWith("/") || path.startsWith("//") ||
+                path.includes("\\\\") || path.includes("%") ||
+                path.includes("?") || path.includes("#") ||
+                /[\\u0000-\\u001f\\u007f]/.test(path) ||
+                (path !== "/" && (path.endsWith("/") || path.includes("//")))) {
+              throw new Error("Unsafe or malformed cache purge path: " + path);
+            }
+          }
+          const fs = await import("node:fs");
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, "paths=" + paths.join(",") + "\\n");
+          console.log("Validated " + paths.length + " bounded path(s).");
+          NODE
+
       - name: Purge the named paths
         env:
           CACHE_PURGE_SECRET: ${{ secrets.CACHE_PURGE_SECRET }}
           SITE_URL: ${{ vars.SITE_URL || 'https://zikrmediaofficial.dpdns.org' }}
-          PATHS: ${{ inputs.paths }}
+          PATHS: ${{ steps.paths.outputs.paths }}
         run: |
           set -euo pipefail
-          secret="$(printf '%s' "$CACHE_PURGE_SECRET" | tr -d '\n\r')"
+          secret="$(printf '%s' "$CACHE_PURGE_SECRET" | tr -d '\\n\\r')"
           if [ -z "$secret" ]; then echo "::error::CACHE_PURGE_SECRET is empty"; exit 1; fi
-          body="$(printf '%s' "$PATHS" | tr ',' '\n' | sed '/^$/d' | jq -R . | jq -s '{paths: .}')"
+          body="$(printf '%s' "$PATHS" | tr ',' '\\n' | jq -R . | jq -s '{paths: .}')"
+          expected="$(printf '%s' "$PATHS" | tr ',' '\\n' | wc -l | tr -d ' ')"
           echo "purging $body"
-          code="$(curl -sS -o /tmp/purge.json -w '%{http_code}' -X POST "${SITE_URL%/}/api/internal/cache/purge" \
+          code="$(curl -sS -o /tmp/purge.json -w '%{http_code}' -X POST "${SITE_URL%/}/api/internal/cache/purge" \\
             -H 'content-type: application/json' -H "x-zikr-cache-purge: $secret" -d "$body")"
           echo "HTTP $code"
           cat /tmp/purge.json 2>/dev/null || true
           echo
           if [ "$code" != "200" ]; then echo "::error::the purge route answered HTTP $code"; exit 1; fi
-          echo "WORKER CACHE: deleted $(jq -r '.purged' /tmp/purge.json) of $(jq -r '.requested' /tmp/purge.json) paths at version $(jq -r '.version' /tmp/purge.json)."
+          requested="$(jq -er '.requested | numbers' /tmp/purge.json)"
+          purged="$(jq -er '.purged | numbers' /tmp/purge.json)"
+          if [ "$requested" -ne "$expected" ] || [ "$purged" -ne "$expected" ]; then
+            echo "::error::Worker cache purge was partial: deleted $purged of $requested requested paths; expected $expected. The edge purge will not run."
+            exit 1
+          fi
+          echo "WORKER CACHE: deleted $purged of $requested paths at version $(jq -r '.version' /tmp/purge.json)."
 
       # The Worker's caches.default is one store and Cloudflare's edge is another. A page served
       # from the edge never reaches the Worker at all, which is why its response carries no
@@ -53,7 +96,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ZONE_ID: ${{ secrets.CLOUDFLARE_ZONE_ID || '0911e4e9448d31f2be1a206becf266c6' }}
           SITE_URL: ${{ vars.SITE_URL || 'https://zikrmediaofficial.dpdns.org' }}
-          PATHS: ${{ inputs.paths }}
+          PATHS: ${{ steps.paths.outputs.paths }}
         run: |
           set -euo pipefail
           if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then echo "::error::CLOUDFLARE_API_TOKEN is missing, so the edge cache cannot be purged"; exit 1; fi
