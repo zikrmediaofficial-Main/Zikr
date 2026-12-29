@@ -39,4 +39,20 @@ assert.match(adminProbe, /redirect: "error"/, "all new admin schema probes must 
 assert.doesNotMatch(adminProbe, /method:\s*["'](?:POST|PATCH|DELETE)["']/i,
   "the production health check must not mutate rate-limit rows");
 
+const workflow = readFileSync(".github/workflows/supabase-production-health.yml", "utf8");
+const healthStart = workflow.indexOf("\\n  health:");
+const beatStart = workflow.indexOf("\\n  beat:");
+const contentStart = workflow.indexOf("\\n  content:");
+assert.ok(healthStart >= 0 && beatStart > healthStart && contentStart > beatStart,
+  "the production health workflow must retain separate health, heartbeat and content jobs");
+const healthJob = workflow.slice(healthStart, beatStart);
+const beatJob = workflow.slice(beatStart, contentStart);
+const contentJob = workflow.slice(contentStart);
+assert.ok(healthJob.includes("if: github.event_name != 'workflow_run'"),
+  "a content publish must not launch the redundant Supabase REST health probe");
+assert.ok(beatJob.includes("if: always() && github.event_name != 'workflow_run'"),
+  "a skipped publish-triggered health probe must not create a heartbeat commit");
+assert.ok(contentJob.includes("github.event_name == 'workflow_run'"),
+  "published-content integrity checks must continue to run after a content publish");
+
 console.log("Production Supabase schema health-check timeout contract passed.");
