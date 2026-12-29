@@ -7,6 +7,7 @@ import { requireAdminPermission } from "@/features/admin/services/admin";
 import { supabaseServerAdminRequest } from "@/lib/supabase/server";
 import { createCategoryAction, toggleCategoryVisibilityAction } from "./actions";
 
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 export const dynamic = "force-dynamic";
 
 type CategoryRow = {
@@ -89,14 +90,12 @@ export default async function AdminCategoriesPage() {
 
   return (
     <Container className="space-y-8 py-10 text-right" dir="rtl">
-      <header className="space-y-2">
-        <Link href="/admin/content" className="text-xs text-brand-gold/60 hover:text-brand-gold">← إدارة المحتوى</Link>
-        <p className="mt-4 text-xs tracking-[0.2em] text-ink-faint">CONTENT / TAXONOMY GOVERNANCE</p>
-        <h1 className="text-3xl font-bold text-brand-gold">إدارة التصنيفات</h1>
-        <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">
-          مركز موحد لأربع مجموعات تصنيف مرتبطة بالمحتوى الفعلي. الإنشاء يبدأ كمسودة غير منشورة، والإيقاف أرشفة قابلة للعكس؛ لا يوجد حذف مباشر حتى لا تنكسر علاقات المحتوى.
-        </p>
-      </header>
+      <AdminPageHeader
+      back={{ href: "/admin/content", label: "إدارة المحتوى" }}
+      eyebrow={<>CONTENT / TAXONOMY GOVERNANCE</>}
+  title="إدارة التصنيفات"
+  description={<>مركز موحد لأربع مجموعات تصنيف مرتبطة بالمحتوى الفعلي. الإنشاء يبدأ كمسودة غير منشورة، والإيقاف أرشفة قابلة للعكس؛ لا يوجد حذف مباشر حتى لا تنكسر علاقات المحتوى.</>}
+/>
 
       {readFailures.length > 0 && (
         <div role="alert" className="rounded-2xl border border-red-500/25 bg-red-500/10 p-4 text-sm leading-7 text-brand-cream/60">

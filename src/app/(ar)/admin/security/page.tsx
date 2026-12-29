@@ -7,6 +7,7 @@ import { getAdminSettings } from "@/features/admin/services/platform";
 import { getAdminPermissions, ADMIN_PERMISSIONS, type AdminPermission } from "@/features/admin/services/permissions";
 import { resolveDestructiveMfaRequirement } from "@/features/admin/services/security-policy";
 
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 export const metadata: Metadata = { title: "أمن لوحة الإدارة | الأدمن" };
 
 export default async function AdminSecurityPage() {
@@ -18,11 +19,11 @@ export default async function AdminSecurityPage() {
 
   return (
     <Container className="py-10 space-y-6" dir="rtl">
-      <header>
-        <p className="text-xs tracking-[0.18em] text-ink-faint">الأمن والصلاحيات</p>
-        <h1 className="mt-2 text-3xl font-bold text-brand-gold">أمن لوحة الإدارة</h1>
-        <p className="mt-2 text-sm leading-7 text-ink-soft">مراجعة الدور الحالي، مصفوفة الصلاحيات، وإعداد MFA للعمليات الحساسة.</p>
-      </header>
+      <AdminPageHeader
+      eyebrow={<>الأمن والصلاحيات</>}
+  title="أمن لوحة الإدارة"
+  description={<>مراجعة الدور الحالي، مصفوفة الصلاحيات، وإعداد MFA للعمليات الحساسة.</>}
+/>
 
       <section className="grid gap-4 md:grid-cols-3">
         <div className="rounded-2xl border border-brand-gold/20 bg-paper-raised p-5"><p className="text-xs text-ink-faint">الدور</p><p className="mt-2 text-xl font-bold text-brand-cream">{({ user: "مستخدم", admin: "مدير النظام", super_admin: "مدير نظام رئيسي", content_manager: "مدير المحتوى", editor: "محرر", video_manager: "مدير الفيديو", social_manager: "مدير النشر الاجتماعي", moderator: "مشرف", seo_manager: "مدير SEO", analyst: "محلل", support: "دعم" } as Record<string,string>)[profile?.role ?? "user"] ?? profile?.role ?? "مستخدم"}</p></div>

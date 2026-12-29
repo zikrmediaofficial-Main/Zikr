@@ -6,6 +6,7 @@ import { readAdminRows } from "@/features/admin/services/safe-read";
 import { AdminTable, type AdminColumn } from "@/features/admin/components/ui/admin-table";
 import { createRelationAction, toggleRelationPublishedAction } from "./actions";
 
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 export const dynamic = "force-dynamic";
 
 function relationColumns({
@@ -104,12 +105,10 @@ export default async function AdminRelationsPage({ searchParams }: { searchParam
 
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-8">
-      <header className="mb-6">
-        <h1 className="text-2xl font-bold text-brand-gold">الربط بين المحتوى</h1>
-        <p className="mt-2 text-sm text-brand-cream/60">
-          روابط موجّهة بين عناصر المحتوى (مقال بمقال، مقال بمناسبة، دعاء بقصة). الربط يُنشأ غير منشور، ولا يظهر للزوّار قبل النشر.
-        </p>
-      </header>
+      <AdminPageHeader
+      title="الربط بين المحتوى"
+      description={<>روابط موجّهة بين عناصر المحتوى (مقال بمقال، مقال بمناسبة، دعاء بقصة). الربط يُنشأ غير منشور، ولا يظهر للزوّار قبل النشر.</>}
+/>
 
       {error ? (
         <p role="alert" className="mb-4 rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-brand-cream/60">

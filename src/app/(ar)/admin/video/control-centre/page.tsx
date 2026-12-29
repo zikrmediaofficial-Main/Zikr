@@ -17,6 +17,7 @@ import {
 } from "@/features/videos/services/video-purge-lease";
 import { WriteControls } from "@/features/admin/video-control/write-controls";
 
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 export const dynamic = "force-dynamic";
 
 /**
@@ -99,17 +100,13 @@ export default async function AdminVideoControlCentrePage() {
 
   return (
     <Container className="space-y-8 py-10 text-right" dir="rtl">
-      <header className="space-y-2">
-        <Link href="/admin/video" className="text-xs text-brand-gold/60 hover:text-brand-gold">
-          ← العودة إلى مصنع الفيديو
-        </Link>
-        <p className="mt-4 text-xs tracking-[0.2em] text-ink-faint">PUBLISH CONTROL</p>
-        <h1 className="text-3xl font-bold text-brand-gold">مركز التحكم بالنشر</h1>
-        <p className="max-w-3xl text-sm leading-7 text-brand-cream/55">
-          حال كل وقت نشر، وسبب الحال، والمهلة المشتقة التي يبدأ عندها التوليد، والمفاتيح كما هي في قاعدة
-          البيانات مع آخر تغيير لها.
-        </p>
-      </header>
+      <AdminPageHeader
+      back={{ href: "/admin/video", label: "العودة إلى مصنع الفيديو" }}
+      eyebrow={<>PUBLISH CONTROL</>}
+  title="مركز التحكم بالنشر"
+  description={<>حال كل وقت نشر، وسبب الحال، والمهلة المشتقة التي يبدأ عندها التوليد، والمفاتيح كما هي في قاعدة
+          البيانات مع آخر تغيير لها.</>}
+/>
 
       <section className="space-y-3">
         <h2 className="text-lg font-bold text-brand-cream/85">جدول أوقات النشر</h2>
