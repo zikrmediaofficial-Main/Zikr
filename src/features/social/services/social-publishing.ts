@@ -484,7 +484,7 @@ export async function getPendingSocialPublishItems(
   const statusPriority: SocialQueueStatus[] = ["partial", "queued", "failed"];
   try {
     const select = "id,content_type,content_id,title,body,image_url,video_url,target_platforms,status,scheduled_at,published_at,error_message,metadata,created_at,updated_at";
-    const dueAndRecent = `or=(scheduled_at.is.null,scheduled_at.lte.${now})&created_at=gte.${createdSince}&select=${select}&order=scheduled_at.asc.nullsfirst,created_at.asc,id.asc`;
+    const dueAndRecent = `or=(scheduled_at.is.null,scheduled_at.lte.${now})&created_at=gte.${createdSince}&metadata->>retired=is.null&select=${select}&order=scheduled_at.asc.nullsfirst,created_at.asc,id.asc`;
     const isRunnableCandidate = (item: SocialPublishQueueItem) => {
       const targetValidation = validateStoredSocialTargetPlatforms(item.target_platforms);
       return !targetValidation.ok || targetValidation.platforms.some((platform) =>
@@ -900,23 +900,25 @@ const APPROVAL_HOLD_KEYS = ["approvalBlocked", "approvalBlockedAt", "approvalBlo
  * metadata is preserved - only the hold keys are removed - and the write is a compare-and-set on updated_at,
  * so a row another worker is holding is left alone.
  */
-export async function releaseStaleApprovalHolds(limit = 25): Promise<{ released: number; checked: number }> {
+export async function releaseStaleApprovalHolds(limit = 25): Promise<{ released: number; releasedIds: string[]; checked: number }> {
   const createdSince = encodeURIComponent(resolveSocialPublishCutoff(process.env.SOCIAL_PUBLISH_AFTER));
   const select = "id,content_type,content_id,title,body,image_url,video_url,target_platforms,status,scheduled_at,published_at,error_message,metadata,created_at,updated_at";
   let rows: SocialPublishQueueItem[];
   try {
     rows = (await supabaseServerAdminRequest<SocialPublishQueueItem[]>(
       "/rest/v1/social_publish_queue?status=in.(queued,partial,failed)" +
-        `&created_at=gte.${createdSince}&metadata->>approvalBlocked=not.is.null` +
+        `&created_at=gte.${createdSince}&metadata->>approvalBlocked=not.is.null&metadata->>retired=is.null` +
         `&select=${select}&order=scheduled_at.asc.nullsfirst&limit=` + String(Math.max(1, Math.min(100, limit))),
     )) ?? [];
   } catch (error) {
     console.error("[social-publishing] Approval-hold release scan failed; queue processing continues:", error);
-    return { released: 0, checked: 0 };
+    return { released: 0, releasedIds: [], checked: 0 };
   }
   const candidates = Array.isArray(rows) ? rows : [];
   let released = 0;
+  const releasedIds: string[] = [];
   for (const item of candidates) {
+    if (item.metadata?.retired !== undefined && item.metadata.retired !== null) continue;
     let approved = false;
     try {
       approved = await hasVideoApprovalForQueueItem(item);
@@ -932,7 +934,7 @@ export async function releaseStaleApprovalHolds(limit = 25): Promise<{ released:
     if (!filter) continue;
     try {
       const updated = await supabaseServerAdminRequest<Array<{ id: string }>>(
-        `/rest/v1/social_publish_queue?${filter}`,
+        `/rest/v1/social_publish_queue?${filter}&metadata->>retired=is.null`,
         {
           method: "PATCH",
           headers: { "Content-Type": "application/json", Prefer: "return=representation" },
@@ -941,6 +943,7 @@ export async function releaseStaleApprovalHolds(limit = 25): Promise<{ released:
       );
       if (Array.isArray(updated) && updated.length > 0) {
         released += 1;
+        releasedIds.push(item.id);
         console.info(`[social-publishing] ${item.id} approval hold released: the approval it was waiting for now exists.`);
         if (otherHold && typeof otherHold === "object") {
           const reason = (otherHold as Record<string, unknown>).reason;
@@ -953,7 +956,7 @@ export async function releaseStaleApprovalHolds(limit = 25): Promise<{ released:
       console.error("[social-publishing] Could not release the approval hold for", item.id, error);
     }
   }
-  return { released, checked: candidates.length };
+  return { released, releasedIds, checked: candidates.length };
 }
 
 /**
@@ -1025,14 +1028,14 @@ export async function claimPendingSocialPublishItems(
   await retireUndeliverableQueueRows();
   await recoverStaleSocialPublishItems();
   const released = await releaseStaleApprovalHolds();
-  if (released.released > 0) {
-    console.info(`[social-publishing] Released ${released.released} approval hold(s) of ${released.checked} scanned; those rows are candidates again.`);
-  }
   const stillHidden = await countApprovalBlockedRows();
   if (stillHidden > 0) {
     console.info(`[social-publishing] ${stillHidden} row(s) are held by approvalBlocked and were not candidates for this run.`);
   }
   const normalItems = await getPendingSocialPublishItems(limit, enabledPlatforms, onReject);
+  const releasedIds = new Set(released.releasedIds);
+  const releasedIntoSelection = normalItems.filter((item) => releasedIds.has(item.id)).length;
+  console.info(`[social-publishing] Approval hold release returned ${releasedIntoSelection} row(s) to this run's candidate selection.`);
   // Failed Facebook-auth items are intentionally not auto-retried. An expired
   // page token will otherwise create an unbounded retry loop and repeated provider
   // requests. Admin can manually requeue them after credentials are repaired.
