@@ -10,7 +10,11 @@ import { RamadanPage } from "@/features/ramadan/components/ramadan-page";
 // catalogue, which is read through the admin Supabase client. The build has no
 // service-role key, so prerendering this page baked an empty season and told
 // visitors nothing was scheduled. Read it at request time instead.
-export const dynamic = "force-dynamic";
+// ISR, not a render per request. force-dynamic here meant the build never prerendered this page
+// and every visitor paid for a render: measured 2026-12-29, /en/ramadan and /ramadan answered
+// with no cache header at all and 13 to 38 percent of them died as error 1102 under a burst.
+// The month page counts down like /occasions.
+export const revalidate = 900;
 
 /**
  * The Ramadan section.
