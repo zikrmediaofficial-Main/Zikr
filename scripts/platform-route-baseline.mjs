@@ -41,7 +41,7 @@
 // The newest are the two disconnect confirmation pages - /profile/connections/[provider]/disconnect
 // and its English mirror, added on 2026-12-29 so a reader sees what is about to be deleted before it
 // is - and /kids/characters with its English mirror, the public cast page.
-export const EXPECTED_PLATFORM_PAGES = 252;
+export const EXPECTED_PLATFORM_PAGES = 254;
 // 95 Next.js route handlers. The three newest are the TikTok trio: the webhook
 // receiver the console requires, the connect entry point and the OAuth callback.
 // The last four are the video default rows the studio edits:
