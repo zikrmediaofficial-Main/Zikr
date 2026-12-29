@@ -71,7 +71,7 @@ for (let minuteOfDay = 0; minuteOfDay < 24 * 60; minuteOfDay += 5) {
 }
 assert.equal(counts.get("scheduler-watchdog.yml"), 96, "the 15-minute watchdog cadence must not change");
 assert.equal(counts.get("publish-social.yml"), 96, "the 15-minute social publish cadence must not change");
-assert.equal(counts.get("publish-site-content.yml"), 144, "the 10-minute site publish cadence must not change");
+assert.equal(counts.get("publish-site-content.yml"), 72, "the 20-minute site publish cadence: every second boundary, and no film waits on it because films publish from the slot scheduler");
 assert.equal(counts.get("publish-stall-guard.yml"), 24, "the hourly stall guard cadence must not change");
 
 console.log("Cron-trigger video slot check passed.");

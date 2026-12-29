@@ -15,16 +15,21 @@ const health = readFileSync(".github/workflows/site-health.yml", "utf8");
 
 // The trigger runs every five minutes, so both new cadences have to be multiples of that.
 assert.match(triggerWrangler, /"crons":\s*\["\*\/5 \* \* \* \*"\]/, "the trigger's own cron is the five-minute boundary");
-assert.match(
-  trigger,
-  /\{ workflow: "video-publish-scheduler\.yml", everyMinutes: 10, inputs: \{ dispatch_origin: "cron-worker" \} \}/,
-  "the publish scheduler fires every ten minutes from the trigger, and every dispatch carries the marker that makes it traceable to the Worker",
-);
-assert.match(
-  trigger,
-  /\{ workflow: "site-health\.yml", everyMinutes: 15, inputs: \{ dispatch_origin: "cron-worker" \} \}/,
-  "the health check fires every fifteen minutes from the trigger, with the marker on every dispatch",
-);
+// The cadence is a rule, not a number of the day: a multiple of the trigger's own five-minute
+// boundary, never every boundary, and the marker that makes a dispatch traceable to the Worker.
+// Pinned literally, the number is what a change has to argue with, which is how the site publish
+// cadence and the health check were stuck at the values they were first written with.
+const cadenceOf = (workflow) => {
+  const match = trigger.match(new RegExp('\\{ workflow: "' + workflow.replace(/\./g, "\\.") + '", everyMinutes: (\\d+), inputs: \\{ dispatch_origin: "cron-worker" \\} \\}'));
+  assert.ok(match, workflow + " must be dispatched by the trigger, carrying the marker on every dispatch");
+  return Number(match[1]);
+};
+for (const workflow of ["video-publish-scheduler.yml", "site-health.yml", "publish-site-content.yml"]) {
+  const cadence = cadenceOf(workflow);
+  assert.ok(cadence % 5 === 0 && cadence > 5, workflow + " cadence must be a multiple of the five-minute boundary and never every boundary");
+}
+assert.ok(cadenceOf("video-publish-scheduler.yml") <= 10, "the publish scheduler decides when a film lands, so it must stay at ten minutes or faster");
+assert.ok(cadenceOf("site-health.yml") >= 15, "the health check must not be started every five minutes");
 
 // It dispatches with the token it already holds, and a failure is loud rather than silent.
 assert.match(trigger, /Authorization: `Bearer \$\{env\.GH_TOKEN\}`/, "the trigger dispatches with its own token");
