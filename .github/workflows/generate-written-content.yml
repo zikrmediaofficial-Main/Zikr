@@ -32,8 +32,8 @@ jobs:
     environment: production
     timeout-minutes: 10
     env:
-      SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
-      NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
+      NEXT_PUBLIC_SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
       GEMINI_MODEL: gemini-3.1-flash-lite
       WRITTEN_CONTENT_ENABLED: "true"
       WRITTEN_CONTENT_DAILY_TARGET: "2"

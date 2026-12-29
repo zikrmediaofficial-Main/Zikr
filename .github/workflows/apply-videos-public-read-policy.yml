@@ -25,7 +25,7 @@ jobs:
     environment: production
     timeout-minutes: 15
     env:
-      PROJECT_REF: zqtssvlvmkzeeyqghqfk
+      PROJECT_REF: ntflviervzcsrxndbpuk
       MIGRATION: supabase/migrations/20261212110000_videos_public_read_audience_marker.sql
     steps:
       - uses: actions/checkout@v7

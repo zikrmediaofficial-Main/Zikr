@@ -126,8 +126,8 @@ jobs:
       actions: write
       contents: read
     env:
-      SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
-      NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
+      NEXT_PUBLIC_SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
       NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
       BACKGROUND_JOB_TARGET: "social"
       SOCIAL_PUBLISH_ENABLED: "true"

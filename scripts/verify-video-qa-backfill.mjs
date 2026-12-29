@@ -76,7 +76,7 @@ if (!workflow.includes("workflow_dispatch:") || !workflow.includes("push:") ||
     !workflow.includes("SUPABASE_SERVICE_ROLE_KEY") ||
     !workflow.includes("inputs.apply == true") ||
     !workflow.includes("default: false") ||
-    !workflow.includes("EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk") ||
+    !workflow.includes("EXPECTED_PROJECT_REF: ntflviervzcsrxndbpuk") ||
     !workflow.includes("BACKFILL_CONFIRMATION:") ||
     !workflow.includes("BACKFILL_APPLY") ||
     !workflow.includes("inputs.confirmation == 'APPLY_QA_BACKFILL'") ||

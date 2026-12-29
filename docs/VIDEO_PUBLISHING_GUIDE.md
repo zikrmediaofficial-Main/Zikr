@@ -262,7 +262,7 @@ The live Supabase project has the private `video_likes` table and the `video_lik
 The production Google OAuth web client currently backs both the ZIKR Google sign-in configuration and the YouTube publishing connection. Its **Authorized redirect URIs** must contain both exact values:
 
 - YouTube publishing callback: `https://zikrmediaofficial.dpdns.org/api/admin/social/youtube/callback`
-- Supabase Google provider callback: `https://zqtssvlvmkzeeyqghqfk.supabase.co/auth/v1/callback`
+- Supabase Google provider callback: `https://ntflviervzcsrxndbpuk.supabase.co/auth/v1/callback`
 
 Do not substitute the application's post-login `/auth/callback` route for the Supabase provider callback. Google validates the redirect URI against the specific OAuth client ID used in the request; protocol, hostname, path, and trailing slash must match exactly. The YouTube worker uses the same `YOUTUBE_CLIENT_ID` during authorization and token exchange.
 

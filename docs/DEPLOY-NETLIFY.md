@@ -17,7 +17,7 @@
 2. **Add new site → Import an existing project → GitHub**، واختار `zikrmediaofficiall/Zikr` والفرع `feat/mushaf-604` (أو `main` بعد الدمج).
 3. Netlify هيقرأ `netlify.toml` لوحده. سيب أمر البيلد زي ما هو.
 4. **Site configuration → Environment variables**، ضيف:
-   - `NEXT_PUBLIC_SUPABASE_URL` = `https://zqtssvlvmkzeeyqghqfk.supabase.co`
+   - `NEXT_PUBLIC_SUPABASE_URL` = `https://ntflviervzcsrxndbpuk.supabase.co`
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY` = المفتاح العام (نفس اللي في GitHub variables)
    - أي متغيرات سرية بيحتاجها التطبيق (خدمة البريد، مفاتيح الأدمن) — دي لازم تتنقل من Vercel يدوياً، **متحطهاش في الريبو**.
 5. **Deploy site**. أول بيلد بياخد ٥–١٠ دقايق على بنيتهم.

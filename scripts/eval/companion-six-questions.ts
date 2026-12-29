@@ -8,10 +8,10 @@ import { readFileSync } from 'node:fs';
 import { COMFORT_STATES, detectComfortState } from '../../src/features/spiritual-ai/services/comfort';
 
 const KEY = readFileSync(
-  '/home/sandbox/.vault/supabase-secret-api-key-zikr-project-zqtssvlvmkzeeyqghqfk-24b0c0/password',
+  '/home/sandbox/.vault/supabase-secret-api-key-zikr-project-ntflviervzcsrxndbpuk-24b0c0/password',
   'utf8',
 ).trim();
-const BASE = 'https://zqtssvlvmkzeeyqghqfk.supabase.co/rest/v1';
+const BASE = 'https://ntflviervzcsrxndbpuk.supabase.co/rest/v1';
 
 const QUESTIONS = [
   'أشعر بالحزن والضيق هذه الأيام ولا أعرف ماذا أفعل',

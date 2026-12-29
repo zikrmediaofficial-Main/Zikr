@@ -52,8 +52,8 @@ jobs:
     environment: production
     timeout-minutes: 45
     env:
-      SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
-      NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
+      NEXT_PUBLIC_SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
       NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
       REPAIR_LINK_MODE: ${{ inputs.mode }}
       REPAIR_LINK_QUOTA_UNITS: ${{ inputs.quota_units }}

@@ -38,7 +38,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
     env:
-      PROJECT_REF: zqtssvlvmkzeeyqghqfk
+      PROJECT_REF: ntflviervzcsrxndbpuk
       MIGRATIONS: |
         supabase/migrations/20261215990000_prophet_sections_section_type_widen.sql
         supabase/migrations/20261214153000_search_public_content_reads_mapped_fold.sql

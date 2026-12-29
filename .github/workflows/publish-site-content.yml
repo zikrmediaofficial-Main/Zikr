@@ -37,8 +37,8 @@ jobs:
     environment: production
     timeout-minutes: 10
     env:
-      SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
-      NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
+      NEXT_PUBLIC_SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
       CONTENT_PUBLISH_BATCH_SIZE: "20"
     steps:
       - uses: actions/checkout@v7
@@ -99,7 +99,7 @@ jobs:
       - name: Retire the cache and warm the pages this run changed
         if: always()
         env:
-          SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+          SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
           SITE_URL: https://zikrmediaofficial.dpdns.org
           ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}

@@ -40,10 +40,10 @@ BEGIN
       v_command text;
       v_schedule text;
       v_active boolean;
-      v_target_url constant text := 'https://zqtssvlvmkzeeyqghqfk.supabase.co/functions/v1/source-verified-content-agent';
+      v_target_url constant text := 'https://ntflviervzcsrxndbpuk.supabase.co/functions/v1/source-verified-content-agent';
       v_job_command constant text := $command$
         SELECT net.http_post(
-          url := 'https://zqtssvlvmkzeeyqghqfk.supabase.co/functions/v1/source-verified-content-agent',
+          url := 'https://ntflviervzcsrxndbpuk.supabase.co/functions/v1/source-verified-content-agent',
           headers := jsonb_build_object(
             'Content-Type', 'application/json',
             'Authorization', 'Bearer ' || public.get_push_scheduler_secret()

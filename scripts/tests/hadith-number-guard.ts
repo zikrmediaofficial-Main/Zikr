@@ -19,7 +19,7 @@
  */
 import { readFileSync } from "node:fs";
 
-const SUPABASE_URL = "https://zqtssvlvmkzeeyqghqfk.supabase.co";
+const SUPABASE_URL = "https://ntflviervzcsrxndbpuk.supabase.co";
 const ANON = (() => {
   const cfg = readFileSync("wrangler.jsonc", "utf8");
   const m = cfg.match(/NEXT_PUBLIC_SUPABASE_ANON_KEY"\s*:\s*"(eyJ[^"]+)"/);

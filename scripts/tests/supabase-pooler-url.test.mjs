@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 
 const script = "scripts/supabase-pooler-url.py";
-const ref = "zqtssvlvmkzeeyqghqfk";
+const ref = "ntflviervzcsrxndbpuk";
 
 function run(env) {
   return spawnSync("python3", [script], {

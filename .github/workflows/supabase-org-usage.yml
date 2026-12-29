@@ -100,7 +100,7 @@ jobs:
         run: |
           set -uo pipefail
           slug=$(jq -r '.[0].slug // empty' /tmp/orgs.json)
-          for path in "organizations/$slug/integrations" "organizations/$slug/oauth/apps" "organizations/$slug/addons" "projects/zqtssvlvmkzeeyqghqfk/log-drains" "projects/zqtssvlvmkzeeyqghqfk/analytics/endpoints" "projects/zqtssvlvmkzeeyqghqfk/analytics/endpoints/usage.api-counts" "projects/zqtssvlvmkzeeyqghqfk/analytics/endpoints/usage.api-requests-count" "projects/zqtssvlvmkzeeyqghqfk/analytics/endpoints/usage.api-counts?interval=1day" "projects/zqtssvlvmkzeeyqghqfk/analytics/endpoints/usage.function-invocations" "projects/zqtssvlvmkzeeyqghqfk/analytics/endpoints/usage.functions" "projects/zqtssvlvmkzeeyqghqfk/analytics/endpoints/usage.edge-functions" "projects/zqtssvlvmkzeeyqghqfk/analytics/endpoints/usage.function-counts" "projects/zqtssvlvmkzeeyqghqfk/analytics/endpoints/usage.api-requests-count?interval=1day"; do
+          for path in "organizations/$slug/integrations" "organizations/$slug/oauth/apps" "organizations/$slug/addons" "projects/ntflviervzcsrxndbpuk/log-drains" "projects/ntflviervzcsrxndbpuk/analytics/endpoints" "projects/ntflviervzcsrxndbpuk/analytics/endpoints/usage.api-counts" "projects/ntflviervzcsrxndbpuk/analytics/endpoints/usage.api-requests-count" "projects/ntflviervzcsrxndbpuk/analytics/endpoints/usage.api-counts?interval=1day" "projects/ntflviervzcsrxndbpuk/analytics/endpoints/usage.function-invocations" "projects/ntflviervzcsrxndbpuk/analytics/endpoints/usage.functions" "projects/ntflviervzcsrxndbpuk/analytics/endpoints/usage.edge-functions" "projects/ntflviervzcsrxndbpuk/analytics/endpoints/usage.function-counts" "projects/ntflviervzcsrxndbpuk/analytics/endpoints/usage.api-requests-count?interval=1day"; do
             code=$(curl -sS -o /tmp/probe.json -w '%{http_code}' -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/$path")
             echo "GET /v1/$path -> $code"
             if [ "$code" = "200" ]; then head -c 2000 /tmp/probe.json; echo; fi
@@ -111,7 +111,7 @@ jobs:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
           set -uo pipefail
-          REF=zqtssvlvmkzeeyqghqfk
+          REF=ntflviervzcsrxndbpuk
           code=$(curl -sS -o /tmp/fn.json -w '%{http_code}' \
             -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$REF/functions")
           echo "GET /v1/projects/$REF/functions -> $code"
@@ -133,7 +133,7 @@ jobs:
           MINUTES: ${{ inputs.minutes }}
         run: |
           set -uo pipefail
-          REF=zqtssvlvmkzeeyqghqfk
+          REF=ntflviervzcsrxndbpuk
           end=$(date -u +%Y-%m-%dT%H:%M:%S.000Z)
           start=$(date -u -d "-${MINUTES} minutes" +%Y-%m-%dT%H:%M:%S.000Z)
           echo "window $start .. $end"

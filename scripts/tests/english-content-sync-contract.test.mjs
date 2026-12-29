@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { stripComments, stripSqlComments } from "../lib/source-code.mjs";
-import { assertCanonicalSupabaseProjectUrl } from "../lib/canonical-supabase-project.mjs";
+import { assertCanonicalSupabaseProjectUrl, RETIRED_SUPABASE_PROJECT_REF } from "../lib/canonical-supabase-project.mjs";
 
 const hadithSync = stripComments(readFileSync("scripts/sync-hadith-english.ts", "utf8"));
 const articleSync = stripComments(readFileSync("scripts/translate-published-articles-en.ts", "utf8"));
@@ -11,18 +11,25 @@ const packageJson = JSON.parse(readFileSync("package.json", "utf8"));
 const quranSync = stripComments(readFileSync("scripts/sync-quran-english.ts", "utf8"));
 const quranTranslationMigration = stripSqlComments(readFileSync("supabase/migrations/20261121100000_quran_english_translation_provenance.sql", "utf8"));
 
-const canonicalSupabaseUrl = "https://zqtssvlvmkzeeyqghqfk.supabase.co";
+const canonicalSupabaseUrl = "https://ntflviervzcsrxndbpuk.supabase.co";
 assert.equal(assertCanonicalSupabaseProjectUrl(canonicalSupabaseUrl), canonicalSupabaseUrl);
 assert.equal(assertCanonicalSupabaseProjectUrl(canonicalSupabaseUrl + "/"), canonicalSupabaseUrl);
+// The project this repository moved off on 2026-12-29. The guard must refuse it as firmly as it
+// refused the replacement before the lock moved, so this is an assertion, not a comment.
+assert.throws(
+  () => assertCanonicalSupabaseProjectUrl(`https://${RETIRED_SUPABASE_PROJECT_REF}.supabase.co`),
+  /canonical ZIKR production Supabase project/,
+  "the retired Supabase project must not pass the canonical guard",
+);
 for (const invalidUrl of [
-  "http://zqtssvlvmkzeeyqghqfk.supabase.co",
+  "http://ntflviervzcsrxndbpuk.supabase.co",
   "https://other-project.supabase.co",
-  "https://zqtssvlvmkzeeyqghqfk.supabase.co.attacker.example",
-  "https://user:pass@zqtssvlvmkzeeyqghqfk.supabase.co",
-  "https://zqtssvlvmkzeeyqghqfk.supabase.co:8443",
-  "https://zqtssvlvmkzeeyqghqfk.supabase.co/rest/v1",
-  "https://zqtssvlvmkzeeyqghqfk.supabase.co/?project=other",
-  "https://zqtssvlvmkzeeyqghqfk.supabase.co/#other",
+  "https://ntflviervzcsrxndbpuk.supabase.co.attacker.example",
+  "https://user:pass@ntflviervzcsrxndbpuk.supabase.co",
+  "https://ntflviervzcsrxndbpuk.supabase.co:8443",
+  "https://ntflviervzcsrxndbpuk.supabase.co/rest/v1",
+  "https://ntflviervzcsrxndbpuk.supabase.co/?project=other",
+  "https://ntflviervzcsrxndbpuk.supabase.co/#other",
 ]) {
   assert.throws(() => assertCanonicalSupabaseProjectUrl(invalidUrl), /canonical ZIKR production Supabase project/);
 }

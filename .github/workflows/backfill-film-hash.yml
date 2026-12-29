@@ -63,8 +63,8 @@ jobs:
         env:
           # The canonical URL is public and the factory's workflow sets it the same way; only the key
           # is a secret, and it is read under both names the repository has used.
-          SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
-          NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+          SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
+          NEXT_PUBLIC_SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
           MODE: ${{ github.event_name == 'push' && 'dry_run' || inputs.mode }}
           BATCH: ${{ inputs.batch }}

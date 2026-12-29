@@ -12,7 +12,7 @@ export function classifyBackfillPatchResult(rows: unknown): BackfillPatchResult 
 }
 
 
-export const EXPECTED_VIDEO_QA_BACKFILL_PROJECT_REF = "zqtssvlvmkzeeyqghqfk";
+export const EXPECTED_VIDEO_QA_BACKFILL_PROJECT_REF = "ntflviervzcsrxndbpuk";
 export const VIDEO_QA_BACKFILL_CONFIRMATION = "APPLY_QA_BACKFILL";
 
 /** Restrict this one-off production data repair to the canonical Supabase project. */

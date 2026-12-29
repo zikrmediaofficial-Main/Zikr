@@ -7,7 +7,8 @@ Production configuration is owned by:
 - GitHub repository: `zikrmediaofficiall/Zikr`
 - Branch: `main`
 - Vercel project: `zikr`
-- Supabase production project: `zqtssvlvmkzeeyqghqfk`
+- Supabase production project: `ntflviervzcsrxndbpuk`
+- 2026-12-29: production moved to Supabase project `ntflviervzcsrxndbpuk`. When this document was written on 2026-10-08 the production project was `zqtssvlvmkzeeyqghqfk`; that project was deleted on 2026-12-29 and this line records the move.
 - Production origin: `https://zikrmediaofficial.vercel.app`
 
 The repository must reference only canonical environment variable names. Legacy duplicate names such as `*_2` are forbidden in runtime/configuration source.

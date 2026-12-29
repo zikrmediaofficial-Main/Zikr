@@ -26,7 +26,7 @@ jobs:
     environment: production
     timeout-minutes: 15
     env:
-      PROJECT_REF: zqtssvlvmkzeeyqghqfk
+      PROJECT_REF: ntflviervzcsrxndbpuk
       MIGRATION: supabase/migrations/20261212083000_tiktok_oauth_provider_allowed.sql
     steps:
       - uses: actions/checkout@v7

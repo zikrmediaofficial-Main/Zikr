@@ -37,7 +37,7 @@ test("legacy backfill selects system-approved Kids requests missing Kids-specifi
 test("legacy QA backfill is pinned to the canonical production Supabase project", () => {
   assert.equal(
     assertBackfillTargetProject(
-      "https://zqtssvlvmkzeeyqghqfk.supabase.co",
+      "https://ntflviervzcsrxndbpuk.supabase.co",
       EXPECTED_VIDEO_QA_BACKFILL_PROJECT_REF,
     ),
     EXPECTED_VIDEO_QA_BACKFILL_PROJECT_REF,
@@ -47,15 +47,15 @@ test("legacy QA backfill is pinned to the canonical production Supabase project"
     /unexpected Supabase project URL/,
   );
   assert.throws(
-    () => assertBackfillTargetProject("http://zqtssvlvmkzeeyqghqfk.supabase.co", EXPECTED_VIDEO_QA_BACKFILL_PROJECT_REF),
+    () => assertBackfillTargetProject("http://ntflviervzcsrxndbpuk.supabase.co", EXPECTED_VIDEO_QA_BACKFILL_PROJECT_REF),
     /unexpected Supabase project URL/,
   );
   assert.throws(
-    () => assertBackfillTargetProject("https://zqtssvlvmkzeeyqghqfk.supabase.co/rest/v1", EXPECTED_VIDEO_QA_BACKFILL_PROJECT_REF),
+    () => assertBackfillTargetProject("https://ntflviervzcsrxndbpuk.supabase.co/rest/v1", EXPECTED_VIDEO_QA_BACKFILL_PROJECT_REF),
     /unexpected Supabase project URL/,
   );
   assert.throws(
-    () => assertBackfillTargetProject("https://zqtssvlvmkzeeyqghqfk.supabase.co", "wrong-project-ref"),
+    () => assertBackfillTargetProject("https://ntflviervzcsrxndbpuk.supabase.co", "wrong-project-ref"),
     /canonical EXPECTED_PROJECT_REF/,
   );
 });

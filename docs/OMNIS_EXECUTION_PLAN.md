@@ -25,7 +25,7 @@ OMNIS evolves the existing ZIKR administration surface into one governed operati
 
 - GitHub: `zikrmediaofficiall/Zikr`, default branch `main`.
 - Baseline: `4282a74576d316f60e495f8f178279cab21c34fc`.
-- Supabase: project `Zikrofficial` / ref `zqtssvlvmkzeeyqghqfk`.
+- Supabase: project `Zikrofficial` / ref `ntflviervzcsrxndbpuk`.
 - Vercel: project `zikr` / id `prj_aruq5Q3gsE8DhgV86iIvz2WrVzEj`.
 - Existing admin navigation has ten canonical zones and established permission gates.
 - Supabase baseline has 93 public tables with RLS enabled. Existing security advisor findings are tracked separately; OMNIS does not weaken them.

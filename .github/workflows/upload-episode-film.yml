@@ -87,7 +87,7 @@ jobs:
 
       - name: Require every on-screen verse to be the canonical ayah
         env:
-          SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+          SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
           MANIFEST: ${{ inputs.manifest_path }}
         run: |

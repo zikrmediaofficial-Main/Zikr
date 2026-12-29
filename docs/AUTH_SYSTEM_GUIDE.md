@@ -26,7 +26,7 @@ The browser callback is:
 
 The Google OAuth provider callback is:
 
-`https://zqtssvlvmkzeeyqghqfk.supabase.co/auth/v1/callback`
+`https://ntflviervzcsrxndbpuk.supabase.co/auth/v1/callback`
 
 These are intentionally different.
 

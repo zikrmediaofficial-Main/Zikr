@@ -10,7 +10,7 @@
    ```bash
    git clone https://github.com/zikrofficial-X/Zikr-mirror.git zikr
    ```
-2. **البكت:** مشروع Supabase `zqtssvlvmkzeeyqghqfk`، بكت `zikr-backups` (خاص). كل نسخة تحت مجلد بتاريخها `YYYYMMDDTHHMMSSZ/`، وجواها:
+2. **البكت:** مشروع Supabase `ntflviervzcsrxndbpuk`، بكت `zikr-backups` (خاص). كل نسخة تحت مجلد بتاريخها `YYYYMMDDTHHMMSSZ/`، وجواها:
    - `repo.bundle` — كل الفروع والتاريخ: `git clone repo.bundle zikr`
    - `content.tar.gz` · `public-mushaf.tar.gz` · `public-offline-content.tar.gz` · `supabase-migrations.tar.gz`
    - `db/` — بيانات القاعدة (بدون أي بيانات أشخاص) + `schema.json`

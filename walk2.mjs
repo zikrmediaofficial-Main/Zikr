@@ -9,7 +9,7 @@ const routes=all.slice(START,END);
 const out=[];
 const b=await chromium.launch({ headless:true, args:['--disable-blink-features=AutomationControlled'] });
 const ctx=await b.newContext({ viewport:{width:1280,height:900}, userAgent:UA, locale:'en-US' });
-await ctx.addCookies([{name:'sb-zqtssvlvmkzeeyqghqfk-auth-token',value:val,domain:'zikrmediaofficial.dpdns.org',path:'/',httpOnly:false,secure:true,sameSite:'Lax'}]);
+await ctx.addCookies([{name:'sb-ntflviervzcsrxndbpuk-auth-token',value:val,domain:'zikrmediaofficial.dpdns.org',path:'/',httpOnly:false,secure:true,sameSite:'Lax'}]);
 const p=await ctx.newPage();
 for (let i=START;i<END;i++){
   const route=all[i];

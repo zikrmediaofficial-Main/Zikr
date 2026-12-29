@@ -42,7 +42,7 @@ psql=(docker exec "$CONTAINER_NAME" psql -X -v ON_ERROR_STOP=1 -U postgres -d zi
 UPDATE cron.job
 SET command = $spoof$
 -- net.http_post(
--- url := 'https://zqtssvlvmkzeeyqghqfk.supabase.co/functions/v1/prayer-notification-worker'
+-- url := 'https://ntflviervzcsrxndbpuk.supabase.co/functions/v1/prayer-notification-worker'
 -- headers := jsonb_build_object(
 -- 'Authorization', 'Bearer ' || public.get_push_scheduler_secret()
 -- )
@@ -94,7 +94,7 @@ SQL
 # If pg_cron exposes cron.job but cannot unschedule, the migration must fail
 # instead of silently leaving a job that calls the unavailable pg_net function.
 "${psql[@]}" -c "INSERT INTO cron.job (jobname, schedule, command, active)
-VALUES ('zikr-prayer-push-dispatch', '* * * * *', 'SELECT net.http_post(''https://zqtssvlvmkzeeyqghqfk.supabase.co/functions/v1/prayer-notification-worker''); SELECT public.get_push_scheduler_secret();', true);"
+VALUES ('zikr-prayer-push-dispatch', '* * * * *', 'SELECT net.http_post(''https://ntflviervzcsrxndbpuk.supabase.co/functions/v1/prayer-notification-worker''); SELECT public.get_push_scheduler_secret();', true);"
 "${psql[@]}" -c "DROP FUNCTION cron.unschedule(bigint);"
 guard_failure_log="$(mktemp)"
 if "${psql[@]}" -f /workspace/supabase/migrations/20261117050000_guard_prayer_push_cron_without_pg_net.sql >"$guard_failure_log" 2>&1; then
