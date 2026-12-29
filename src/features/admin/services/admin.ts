@@ -1,6 +1,7 @@
 import { cache } from 'react';
 import { redirect } from 'next/navigation';
 import { headers } from 'next/headers';
+import { cookies } from 'next/headers';
 import { createClient } from '@/lib/supabase/server';
 import { markTiming, timeStep, type RouteTiming } from '@/lib/observability/route-timing';
 import {
@@ -11,6 +12,7 @@ import {
   type AdminRoleUnresolvedReason,
 } from '@/features/admin/services/permissions';
 import { cacheAdminAccess, readCachedAdminAccess } from '@/features/admin/services/admin-access-cache';
+import { carriesSessionCookie, decideAdminAnonymous } from '@/lib/auth/admin-anonymous-destination';
 
 export type AdminProfile = {
   id: string;
@@ -138,6 +140,14 @@ async function requireAuthenticatedAdminProfile(): Promise<AdminProfile> {
   }
   if (access.status === 'anonymous') {
     const nextPath = await requestedAdminPath();
+    // A session cookie this guard could not resolve is the proxy and the page disagreeing, and
+    // carrying `next` back into /admin is what made that disagreement a loop the browser refused.
+    // See admin-anonymous-destination.ts for the measurement and the two cases.
+    const cookieStore = await cookies();
+    const decision = decideAdminAnonymous({
+      carriesSession: carriesSessionCookie(cookieStore.getAll().map((cookie) => cookie.name)),
+    });
+    if (decision === 'login') redirect('/auth/login');
     redirect(`/auth/login?next=${encodeURIComponent(nextPath)}`);
   }
   return access.profile;
