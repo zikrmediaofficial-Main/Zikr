@@ -439,7 +439,35 @@ assert.ok(
     ciMirror.includes("pnpm build") &&
     ciMirror.includes("pnpm ci:build:report") &&
     ciMirror.includes("node scripts/verify-android-release-draft.mjs") &&
-    ciMirror.includes("grep -Eq '^  configuration-guard:[[:space:]]*
+    ciMirror.includes("configuration-guard:") &&
+    ciMirror.includes("grep -Eq"),
+  "the GitHub CI mirror must keep its operational checks but must not repeat the canonical source verification suite",
+);
+assert.ok(!ciMirror.includes("ci/circleci:"), "the GitHub CI mirror must never publish a status under a CircleCI context name");
+assert.ok(
+  qualityGate.includes("      statuses: write") &&
+    qualityGate.includes('STATUS_CONTEXT: "ci/github: source-verify"') &&
+    qualityGate.includes("Publish canonical source-verify release status"),
+  "the canonical Quality Gate must publish source-verify from the result of its one full verification suite",
+);
+for (const contextName of ["config-guard", "application-build-docs", "android-release-draft"]) {
+  assert.ok(
+    ciMirror.includes('STATUS_CONTEXT: "ci/github: ' + contextName + '"'),
+    "the GitHub CI mirror must publish the required operational gate context ci/github: " + contextName,
+  );
+  assert.ok(
+    release.includes("ci/github: " + contextName),
+    "the production release must accept the ci/github: " + contextName + " gate context",
+  );
+}
+assert.ok(
+  release.includes("ci/github: source-verify"),
+  "the production release must accept the canonical Quality Gate source-verify context",
+);
+assert.ok(
+  releaseGate.includes('GITHUB_MIRROR_STATUS_PREFIX + name') && releaseGate.includes('const GITHUB_MIRROR_STATUS_PREFIX = "ci/github: "'),
+  "the release preflight must accept the GitHub status source for required contexts",
+);
 assert.ok(
   release.includes("git rev-parse origin/main") &&
     release.includes("Verify the approved main commit and required CI gates") &&
