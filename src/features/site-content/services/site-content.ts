@@ -7,6 +7,7 @@ import { FALLBACK_COMPETITIONS } from '@/features/competitions/data/fallback';
 import { CATALOG_ITEMS, SECTION_SHELF_HREFS, getCatalogItemKey } from '@/lib/navigation/catalog';
 
 import { withTimeout } from "@/lib/with-timeout";
+import { CONTENT_READ_CACHE_FRESH_SECONDS } from "@/lib/content-read-cache-d1";
 export type SiteSettingValue = {
   title?: string | null;
   body?: string | null;
@@ -124,7 +125,12 @@ const readSettingBatch = cache(
         `/rest/v1/site_settings?select=key,value&key=in.(${filter})`,
         {
           cache: "force-cache",
-          // One tag per key, so an admin save still invalidates exactly the key it saved.
+          // D1 has its own one-hour freshness window. Do not add next.revalidate here:
+          // that would turn the root layout into an on-demand ISR route instead of a
+          // prerendered asset. Section saves and content publishes advance the D1 cache
+          // version, so their new values replace this snapshot on the next request.
+          contentCacheTtlSeconds: CONTENT_READ_CACHE_FRESH_SECONDS,
+          // One tag per key, so Next's data cache still has the same invalidation contract.
           next: { tags: filter.split(",").map((quoted) => `site-setting:${quoted.replace(/"/g, "")}`) },
         },
       );
