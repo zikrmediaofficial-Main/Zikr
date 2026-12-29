@@ -85,6 +85,17 @@ jobs:
         supabase/migrations/20261214000035_ilyas_narrative_corpus.sql
         supabase/migrations/20261214000036_alyasa_narrative_corpus.sql
         supabase/migrations/20261214000037_yunus_narrative_corpus.sql
+        supabase/migrations/20261214000038_yahya_narrative_corpus.sql
+        supabase/migrations/20261214000039_zakariya_narrative_corpus.sql
+        supabase/migrations/20261214000040_dawud_narrative_corpus.sql
+        supabase/migrations/20261214000041_sulayman_narrative_corpus.sql
+        supabase/migrations/20261214000042_isa_narrative_corpus.sql
+        supabase/migrations/20261214000043_yaqub_narrative_corpus.sql
+        supabase/migrations/20261214000044_sulayman_narrative_corpus.sql
+        supabase/migrations/20261214000045_nuh_narrative_corpus.sql
+        supabase/migrations/20261214000046_ismail_narrative_corpus.sql
+        supabase/migrations/20261214000047_salih_narrative_corpus.sql
+        supabase/migrations/20261214000048_adam_narrative_corpus.sql
     steps:
       - uses: actions/checkout@v7
 
