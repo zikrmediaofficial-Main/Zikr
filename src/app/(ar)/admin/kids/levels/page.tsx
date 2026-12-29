@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Card } from "@/components/ui/card";
 import { Container } from "@/components/ui/container";
@@ -24,6 +25,8 @@ type GameRow = { id: string; slug: string; title_ar: string };
 
 const displayNumber = (value: number | null) =>
   value === null ? "غير متاح" : value.toLocaleString("ar-EG-u-nu-latn");
+
+export const metadata: Metadata = { title: "المستويات | الأدمن" };
 
 export default async function KidsLevelsPage() {
   await requireAdminPermission("kids.read");

@@ -5,6 +5,7 @@
 // the generation request that owns the file, which is where the review lives. The metadata block is printed
 // as it is, which is where the bytes go; the declaration is the estimate for a row with a full record, not a
 // promise about the largest one.
+import type { Metadata } from "next";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
@@ -47,6 +48,8 @@ function Field({ label, value }: { label: string; value: string }) {
     </div>
   );
 }
+
+export const metadata: Metadata = { title: "طلب فيديو | الأدمن" };
 
 export default async function AdminVideoDetailPage({ params }: { params: Promise<{ id: string }> }) {
   await requireAdminPermission("video.read");

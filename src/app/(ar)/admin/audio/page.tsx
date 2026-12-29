@@ -1,7 +1,10 @@
+import type { Metadata } from "next";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { AdminSectionHub } from "@/features/admin/components/admin-section-hub";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = { title: "مركز الصوت | الأدمن" };
 
 export default async function AudioDashboardPage() {
   await requireAdminPermission("audio.read");

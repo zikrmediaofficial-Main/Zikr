@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { formatAdminDateTime } from "@/features/admin/lib/format-date";
 import { Container } from "@/components/ui/container";
@@ -137,6 +138,8 @@ async function getReleases(): Promise<{ rows: Release[]; ok: boolean }> {
     return { rows: [], ok: false };
   }
 }
+export const metadata: Metadata = { title: "إصدار أندرويد | الأدمن" };
+
 export default async function AndroidReleaseAdminPage() {
   await requireAdminPermission("android.read");
   const [releasesResult, settingResult, healthResult, assetLinksStatus, pushReadiness] = await Promise.all([

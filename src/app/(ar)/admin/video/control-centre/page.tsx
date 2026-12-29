@@ -5,6 +5,7 @@
 // failure rather than taking the page down with it - a page that answers "I could not read the slots" is more
 // useful than one that answers nothing.
 
+import type { Metadata } from "next";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
@@ -84,6 +85,8 @@ function PurgeLeaseNote({ section }: { section: Section<PurgeLease> }) {
 
 // The label comes from the module so it can be asserted: a switch that renders "off" while it is on is the
 // most dangerous thing this screen could show.
+
+export const metadata: Metadata = { title: "مواعيد النشر | الأدمن" };
 
 export default async function AdminVideoControlCentrePage() {
   // Read, not manage: this page reports state and hosts the switches, and the switches carry their own

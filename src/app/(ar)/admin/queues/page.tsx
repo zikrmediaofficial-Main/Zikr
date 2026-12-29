@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { hasAdminPermission } from "@/features/admin/services/permissions";
 import { readAdminRows } from "@/features/admin/services/safe-read";
@@ -65,6 +66,8 @@ function QueueCard({ queue }: { queue: QueueCard }) {
     </section>
   );
 }
+
+export const metadata: Metadata = { title: "مركز الطوابير | الأدمن" };
 
 export default async function AdminQueuesPage() {
   const admin = await requireAdminPermission("dashboard.view");

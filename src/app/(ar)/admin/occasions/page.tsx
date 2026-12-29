@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { AdminTable } from "@/features/admin/components/ui/admin-table";
 import { requireAdminPermission } from "@/features/admin/services/admin";
@@ -45,6 +46,8 @@ function dateLabel(row: OccasionRow): string {
   if (row.hijri_month) return `شهر ${row.hijri_month} هجري`;
   return row.gregorian_date ?? "—";
 }
+
+export const metadata: Metadata = { title: "المناسبات | الأدمن" };
 
 export default async function AdminOccasionsPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const adminProfile = await requireAdminPermission("content.read");

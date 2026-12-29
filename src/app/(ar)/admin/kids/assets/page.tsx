@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Card } from "@/components/ui/card";
 import { Container } from "@/components/ui/container";
@@ -39,6 +40,8 @@ const sizeLabel = (bytes: number | null) =>
 
 const roleLabel = (asset: AssetRow) =>
   String(asset.metadata?.asset_role ?? asset.metadata?.game_slug ?? asset.metadata?.game_id ?? "غير محدد");
+
+export const metadata: Metadata = { title: "الأصول | الأدمن" };
 
 export default async function KidsAssetsPage() {
   await requireAdminPermission("kids.read");

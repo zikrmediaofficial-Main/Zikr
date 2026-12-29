@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { hasAdminPermission } from "@/features/admin/services/permissions";
@@ -85,6 +86,8 @@ type RelationRow = {
 };
 
 const TYPE_HINTS = "article · dua · dhikr · story · occasion · video · reciter";
+
+export const metadata: Metadata = { title: "الربط بين المحتوى | الأدمن" };
 
 export default async function AdminRelationsPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const adminProfile = await requireAdminPermission("content.read");

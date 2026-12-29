@@ -1,5 +1,6 @@
 export const dynamic = 'force-dynamic';
 
+import type { Metadata } from "next";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from '@/components/ui/container';
 import { Card } from '@/components/ui/card';
@@ -91,6 +92,8 @@ function Field({ name, label, placeholder, defaultValue }: { name: string; label
 }
 
 // ── Page ──────────────────────────────────────────────────────────────────────
+
+export const metadata: Metadata = { title: "الأنبياء | الأدمن" };
 
 export default async function AdminProphetsPage() {
   await requireAdminPermission("prophets.read");

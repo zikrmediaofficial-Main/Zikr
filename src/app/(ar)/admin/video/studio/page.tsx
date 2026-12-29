@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
 import { LocaleLink as Link } from "@/components/layout/locale-link";
@@ -48,6 +49,8 @@ export const dynamic = "force-dynamic";
  * counts the same panels this page renders. `?panel=` still opens any panel directly, and the
  * group holding it opens with it.
  */
+export const metadata: Metadata = { title: "استوديو الفيديو | الأدمن" };
+
 export default async function AdminVideoStudioPage({
   searchParams,
 }: {

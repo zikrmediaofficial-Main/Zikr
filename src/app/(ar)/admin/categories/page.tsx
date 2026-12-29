@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Card } from "@/components/ui/card";
 import { Container } from "@/components/ui/container";
@@ -51,6 +52,8 @@ const groups = [
   { table: "video_categories", title: "تصنيفات الفيديو", contentTable: "videos", route: "/videos" },
   { table: "tawasheeh_categories", title: "تصنيفات التواشيح", contentTable: "tawasheeh", route: "/tawasheeh" },
 ] as const;
+
+export const metadata: Metadata = { title: "التصنيفات | الأدمن" };
 
 export default async function AdminCategoriesPage() {
   await requireAdminPermission("content.read");
