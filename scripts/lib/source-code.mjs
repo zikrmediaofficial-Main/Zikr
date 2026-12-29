@@ -155,6 +155,85 @@ export function stripComments(source) {
  * Postgres block comments nest, so `/* a /* b *\/ c *\/` is one comment; this counts depth rather
  * than looking for the first `*\/`.
  */
+/**
+ * YAML source with its comments removed.
+ *
+ * YAML has exactly one comment form: a `#` that begins a token - the first non-space character of
+ * a line, or a `#` preceded by whitespace outside a quoted scalar. A `#` inside a scalar is
+ * literal, and nothing in YAML starts a comment with `//`.
+ *
+ * This exists because `stripComments` is a JavaScript lexer and YAML is not JavaScript. The
+ * failure that produced this function: a workflow's `SUPABASE_URL: https://...` line survived
+ * stripping or was cut at `//` depending on whether an unrelated line above it left the JS lexer
+ * inside a string. The same line, in two branches, was read two different ways - so a guard that
+ * greps a workflow for a URL or a project ref was measuring the quoting accident above it rather
+ * than the line it named.
+ *
+ * Quoted scalars are tracked because a `#` inside "a # b" is data. Every other character is copied
+ * through, so offsets and line numbers survive as they do in `stripComments`.
+ */
+export function stripYamlComments(source) {
+  let out = "";
+  let quote = null;
+  let atLineStart = true;
+  for (let i = 0; i < source.length; i++) {
+    const char = source[i];
+    if (quote) {
+      if (char === "\\") {
+        out += char + (source[i + 1] ?? "");
+        i++;
+        continue;
+      }
+      if (char === quote) quote = null;
+      out += char;
+      continue;
+    }
+    if (char === "\n") {
+      atLineStart = true;
+      out += char;
+      continue;
+    }
+    if (atLineStart && char !== " " && char !== "\t") {
+      atLineStart = false;
+      if (char === "#") {
+        while (i < source.length && source[i] !== "\n") {
+          out += " ";
+          i++;
+        }
+        if (i < source.length) out += "\n";
+        atLineStart = true;
+        continue;
+      }
+    }
+    if (char === '"' || char === "'") {
+      quote = char;
+      out += char;
+      continue;
+    }
+    out += char;
+  }
+  return out;
+}
+
+/**
+ * Strip comments from a file, choosing the scanner by its extension.
+ *
+ * The extension is required rather than guessed: a scanner that assumes JavaScript reads YAML
+ * wrongly, and it did, silently. An extension this does not know is a loud failure, because the
+ * alternative is a guard that passes on text it did not understand.
+ */
+export function stripCommentsForFile(path, source) {
+  const lower = String(path).toLowerCase();
+  if (/\.(mjs|cjs|js|jsx|ts|tsx)$/.test(lower)) return stripComments(source);
+  if (/\.(yml|yaml)$/.test(lower)) return stripYamlComments(source);
+  if (lower.endsWith(".sql")) return stripSqlComments(source);
+  if (lower.endsWith(".json")) return source;
+  throw new Error(
+    `stripCommentsForFile: no comment scanner for ${path}. Add one rather than assuming a language: ` +
+      `a JavaScript lexer reading YAML is how a URL line survived in one branch and was cut in another.`,
+  );
+}
+
 export function stripSqlComments(source) {
   let out = "";
   let depth = 0;
