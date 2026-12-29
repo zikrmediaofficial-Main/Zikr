@@ -58,6 +58,17 @@ export type ManualEpisodePlacement = {
   /** Null means "the next publisher tick", which is how the queue treats an unscheduled row. */
   scheduledAt?: string | null;
   publicPath?: string | null;
+  /**
+   * Place a film whose bytes are already on the channel.
+   *
+   * The guard is per film, keyed on the file's sha256, so a corrected master - different bytes - is
+   * a different film and needs nothing. This flag exists for the one case the bytes cannot express:
+   * placing the same file again on purpose, after a deletion or a wrong target set. It must carry a
+   * reason, and the reason is recorded on the row, because an override nobody can read afterwards is
+   * indistinguishable from a guard that failed.
+   */
+  allowReupload?: boolean;
+  reuploadReason?: string;
 };
 
 export type ManualEpisodeQueueRow = {
@@ -212,9 +223,18 @@ export function buildManualEpisodeQueueRow(placement: ManualEpisodePlacement): M
     throw new ManualEpisodePlacementError("scheduled_at_invalid", "The scheduled time is not a date.");
   }
 
-  // The key is stable per film and per target set, so placing the same film twice finds the row
-  // the first placement wrote instead of queueing a second upload of it.
-  const automationKey = "manual-episode:" + (requestId ?? fileSha256) + ":" + targets.slice().sort().join("+");
+  // The key is the film and the target set - never the request id.
+  //
+  // It used to be `requestId ?? fileSha256`, and that is how the Ibrahim episode went out twice: the
+  // same file placed under two request ids produced two keys, two rows, two uploads. A request id is
+  // an accident of how the film was placed; the bytes are the film.
+  if (placement.allowReupload === true && !String(placement.reuploadReason ?? "").trim()) {
+    throw new ManualEpisodePlacementError(
+      "reupload_reason_missing",
+      "Placing the same film again needs a reason, because a guard that stops a second upload cannot tell an override from a mistake without one.",
+    );
+  }
+  const automationKey = "manual-episode:" + fileSha256 + ":" + targets.slice().sort().join("+");
 
   return {
     content_type: "clay_video",
@@ -228,6 +248,12 @@ export function buildManualEpisodeQueueRow(placement: ManualEpisodePlacement): M
     metadata: {
       automationKey,
       placement: "manual",
+      // The film, by its bytes. This is the field the placement guard reads: a queue row that does
+      // not carry it cannot be found by the next placement of the same file.
+      fileSha256,
+      ...(placement.allowReupload === true
+        ? { reuploadOverride: { reason: String(placement.reuploadReason ?? "").trim(), at: new Date().toISOString() } }
+        : {}),
       publicPath: placement.publicPath ?? null,
       audience: "general",
       authBlocked: false,
@@ -347,6 +373,31 @@ export async function placeManualEpisodeForPublish(
 ): Promise<ManualEpisodePlacementResult> {
   const row = buildManualEpisodeQueueRow(placement);
 
+  // The film first, then the row.
+  //
+  // The old lookup was by content id when the caller named a request and by media URL when it did
+  // not, so the same bytes reached the queue twice whenever the request id differed - which is
+  // exactly what a re-placement does. The film is its sha256, and a queue row that carries it is the
+  // same film, whatever request id either of them names.
+  const filmSha = String(placement.fileSha256 ?? "").trim().toLowerCase();
+  const filmFilter = "metadata->>fileSha256=eq." + encodeURIComponent(filmSha);
+  const placedFilm = await adminRequest<ExistingRow[]>(
+    "/rest/v1/social_publish_queue?" + filmFilter + "&select=id,status&limit=5",
+  );
+  if (!Array.isArray(placedFilm)) {
+    throw new ManualEpisodePlacementError("queue_lookup_failed", "The social queue could not be read, so nothing was written.");
+  }
+  const liveFilm = placedFilm.find((candidate) => candidate.id && String(candidate.status ?? "") !== "failed");
+  if (liveFilm && placement.allowReupload !== true) {
+    return { status: "already_queued", queueRowId: liveFilm.id, scheduledAt: row.scheduled_at, targets: row.target_platforms };
+  }
+  if (liveFilm && placement.allowReupload === true) {
+    console.log(
+      `[manual-episode] placing ${filmSha.slice(0, 12)} again over queue row ${liveFilm.id} on purpose: ` +
+        `${String(placement.reuploadReason ?? "").trim()}`,
+    );
+  }
+
   const filter = row.content_id
     ? "content_id=eq." + encodeURIComponent(row.content_id)
     : "video_url=eq." + encodeURIComponent(row.video_url);
@@ -366,7 +417,9 @@ export async function placeManualEpisodeForPublish(
   if (!row.content_id) {
     const requestId = await createGenerationRequest(adminRequest, placement, String(placement.fileSha256).trim().toLowerCase());
     row.content_id = requestId;
-    row.automation_key = "manual-episode:" + requestId + ":" + row.target_platforms.slice().sort().join("+");
+    // The request id is written on the row as content_id; the key stays the film, so a second
+    // placement of the same bytes still finds this row.
+    row.automation_key = "manual-episode:" + filmSha + ":" + row.target_platforms.slice().sort().join("+");
     row.metadata.automationKey = row.automation_key;
   }
 
