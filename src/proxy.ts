@@ -6,9 +6,11 @@ import { getCanonicalAuthBaseUrl } from "@/lib/auth-enhanced";
 import { signedInLandingPath } from "@/lib/auth/signed-in-landing";
 import {
   SESSION_RETRY_COOKIE,
+  SESSION_RETRY_MAX_AGE_SECONDS,
   decideAfterRetry,
   decideSessionRecovery,
 } from "@/lib/auth/session-recovery";
+import { sanitizeInternalPath } from "@/lib/safe-redirect";
 import { PRODUCTION_URL } from "@/lib/site";
 import { buildContentSecurityPolicy } from "@/lib/csp";
 import { classifyRequest } from "@/lib/request-class";
