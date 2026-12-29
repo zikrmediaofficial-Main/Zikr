@@ -5,6 +5,7 @@ import {
   classifyMainChecks,
   checkProducer,
   describeMainRedReasons,
+  workflowNamesByRunId,
 } from "../jobs/repo-health-report";
 
 /**
@@ -112,5 +113,27 @@ assert.equal(checkProducer({ name: "Mystery", status: "completed", conclusion: "
 for (const [name, reason] of Object.entries(NON_TREE_CHECK_REASONS)) {
   assert.ok(reason.trim().length > 40, name + " must say why it is excluded, not only that it is");
 }
+
+// 8. The workflow name behind a check comes from the /actions/runs payload, which is an object with
+//    workflow_runs, not an array. Reading it as an array threw "actionsRuns.map is not a function" on
+//    every run from 2026-12-22 and the report said nothing about main at all, so the shape is pinned
+//    in both directions: the documented one resolves, the array shape that broke it is refused with a
+//    sentence rather than a stack trace.
+const actionsPayload = {
+  total_count: 2,
+  workflow_runs: [
+    { id: 52448784179, name: "ZIKR Served Commit Check" },
+    { id: 52448780742, name: "ZIKR Supabase Production Health" },
+  ],
+};
+const byRunId = workflowNamesByRunId(actionsPayload);
+assert.equal(byRunId.get("52448784179"), "ZIKR Served Commit Check");
+assert.equal(byRunId.get("52448780742"), "ZIKR Supabase Production Health");
+assert.throws(
+  () => workflowNamesByRunId([{ id: 1, name: "a bare array" }]),
+  /not with the documented/,
+  "an array is the shape that broke the report, and it must be named as wrong",
+);
+assert.throws(() => workflowNamesByRunId({ total_count: 0 }), /workflow_runs/);
 
 console.log("repo health: the gate is the red, the monitors are named, and neither hides the other");
