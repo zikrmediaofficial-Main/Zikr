@@ -49,8 +49,8 @@ export default async function CharactersPage() {
         </p>
         <p className="max-w-3xl text-sm leading-7 text-ink-faint">
           {t(
-            'شخصية واحدة بس ناقصة بلوك، وده مكتوب عندها. اللي مش مرسوم مالوش كارت هنا، والمسلسل اللي أوراقه لسه بتترسم مكتوب إنها بتترسم.',
-            'One character is missing a block, and its card says so. A character with no art has no card here, and a series whose sheets are still being drawn says that it is.',
+            'اللي مش مرسوم مالوش كارت هنا، والمسلسل اللي مفيش له أوراق في الصفحة بيقول إن مفيش له أوراق. صف الحالات تحت كل اسم هو اللي موجود على القرص فعلًا، والمجموع بيتحسب على البلوكات اللي الشخصية المفروض يكون معاها.',
+            'A character with no art has no card here, and a series with no sheets on the page says so. The state strip under each name is what is on disk, and the count is against the blocks the character is expected to have.',
           )}
         </p>
       </header>
@@ -177,8 +177,8 @@ export default async function CharactersPage() {
             ) : (
               <p className="rounded-2xl border border-dashed border-ink-faint/30 bg-paper-raised p-5 text-sm leading-7 text-ink-soft">
                 {t(
-                  'أوراق شخصيات المسلسل ده لسه بتترسم، وهتلاقي كروتها هنا أول ما تخلص.',
-                  'This series’ character sheets are still being drawn; their cards appear here as soon as they are finished.',
+                  'مفيش أوراق شخصيات لهذا المسلسل في الصفحة دلوقتي، والكروت بتظهر هنا أول ما الأوراق تبقى موجودة.',
+                  'This series has no character sheets on the page yet; cards appear here as soon as the sheets exist.',
                 )}
               </p>
             )}
