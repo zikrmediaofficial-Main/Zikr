@@ -9,7 +9,7 @@
  * الاستعمال: node scripts/verify-corpus-quotes.mjs [--dir content/narrative-corpus] [--json]
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { basename, join, relative } from "node:path";
 
 const ROOT = process.cwd();
 const argDir = process.argv.indexOf("--dir");
@@ -50,25 +50,40 @@ function walk(dir, skipSources) {
   return out;
 }
 
-function storedText(sourcesDir) {
+/**
+ * نطاق الفحص لمدخل واحد.
+ *
+ * مصادر القسم إمّا مشتركة (ملفات بأسماء الأعمال، كما في العلماء) وإمّا مقيّدة بمدخل
+ * (ملفات تبدأ باسم المدخل، كما في الغزوات). والقاعدة:
+ *   - ملفات تبدأ بـ«<slug>-» ⇒ هذا نطاق المدخل وحده، ويُفحص عليها وحدها.
+ *   - لا ملفات في المجلد ⇒ المدخل خارج الفحص، يُعلَن ولا يُمرَّر.
+ *   - ملفات بلا اسم مدخل، ولا ملف في المجلد يحمل اسم مدخل ⇒ نطاق مشترك، يُفحص على الجميع.
+ *   - ملفات بعضها باسم مداخل أخرى ولا شيء باسم هذا المدخل ⇒ يُتخطّى، لأن الفحص على نطاق
+ *     غيره يمرّر اقتباسًا لم يُقرأ في موضعه.
+ */
+function storedText(sourcesDir, slug, entrySlugs) {
   let text = "";
   let files = [];
   try {
     files = walk(sourcesDir, false);
   } catch {
-    return { text, files };
+    return { text, files, scoped: false };
   }
-  for (const file of files) {
+  const own = files.filter((file) => basename(file).startsWith(`${slug}-`));
+  const dirIsScoped = files.some((file) => entrySlugs.some((name) => basename(file).startsWith(`${name}-`)));
+  const chosen = own.length > 0 ? own : dirIsScoped ? [] : files;
+  for (const file of chosen) {
     const parsed = JSON.parse(readFileSync(file, "utf8"));
     for (const page of parsed.pages ?? []) text += ` ${page.text ?? ""}`;
   }
-  return { text: normalise(text), files };
+  return { text: normalise(text), files: chosen, scoped: own.length > 0 };
 }
 
-export function inspectEntryFile(file) {
+export function inspectEntryFile(file, siblingSlugs = []) {
   const entry = JSON.parse(readFileSync(file, "utf8"));
   const dir = join(file, "..");
-  const { text, files } = storedText(join(dir, "sources"));
+  const slug = String(entry.slug ?? basename(file, ".json"));
+  const { text, files } = storedText(join(dir, "sources"), slug, siblingSlugs);
   // لا نص مخزّن ⇒ لا فحص. المدخل الذي لم يُخزَّن له مقطع لا يُعدّ فاشلًا، بل خارج نطاق
   // الفحص حتى يُخزَّن مقطعه؛ والإعلان عن ذلك أصدق من تمرير اقتباس لم يُراجَع.
   if (files.length === 0) return { file: relative(ROOT, file), quotes: 0, failures: [], sourceFiles: 0, skipped: true };
@@ -93,7 +108,19 @@ export function inspectEntryFile(file) {
 }
 
 const files = walk(BASE, true).filter(file => !file.includes(`${join("", "sources")}`));
-const results = files.map(inspectEntryFile);
+const slugsByDir = new Map();
+for (const file of files) {
+  const dir = join(file, "..");
+  let slug = basename(file, ".json");
+  try {
+    slug = String(JSON.parse(readFileSync(file, "utf8")).slug ?? slug);
+  } catch {
+    // مدخل غير صالح يُفشل نفسه في الفحص الآخر؛ هنا يكفي اسم الملف.
+  }
+  if (!slugsByDir.has(dir)) slugsByDir.set(dir, []);
+  slugsByDir.get(dir).push(slug);
+}
+const results = files.map(file => inspectEntryFile(file, slugsByDir.get(join(file, "..")) ?? []));
 const failing = results.filter(result => result.failures.length > 0);
 
 if (asJson) {
