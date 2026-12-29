@@ -90,4 +90,12 @@ const request = (url: string, init?: RequestInit) =>
   assert.equal(await stored.text(), '[{"title":"Hadith"}]');
 }
 
+
+  const workerSource = (await import("node:fs")).readFileSync("worker.ts", "utf8");
+  assert.match(
+    workerSource,
+    /url\.pathname === ["']\/api\/search["']\) return finish\(await servePublicSearchApiWithCache/,
+    "the public API cache policy must be wired into the Worker fetch path",
+  );
+
 console.log("worker API cache: normalized public search keys and safe one-minute JSON caching");
