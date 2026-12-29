@@ -11,6 +11,7 @@ import { getAdminSettingVersionHistory } from "@/features/admin/services/setting
 import { AdminSettingVersionHistoryPanel } from "@/features/admin/components/admin-setting-version-history";
 import { AdminCard, AdminCardGrid } from "@/features/admin/components/ui/admin-card";
 
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 /**
  * A decision, written down so the next person does not undo it out of tidiness: this page fails whole,
  * and it has no per-card "could not read" state on purpose.
@@ -51,13 +52,11 @@ export default async function AdminSettingsPage() {
 
   return (
     <Container className="space-y-8 py-10 text-right" dir="rtl">
-      <header>
-        <p className="text-xs tracking-[0.2em] text-ink-faint">إعدادات الإدارة</p>
-        <h1 className="mt-2 text-3xl font-bold text-brand-gold">إعدادات لوحة الإدارة</h1>
-        <p className="mt-2 max-w-4xl text-sm leading-7 text-brand-cream/50">
-          إعدادات typed بدل إدخال JSON حر. كل تعديل يمر عبر صلاحية settings.manage ويسجل في سجل التدقيق.
-        </p>
-      </header>
+      <AdminPageHeader
+  eyebrow={<>إعدادات الإدارة</>}
+        title="إعدادات لوحة الإدارة"
+        description={<>إعدادات typed بدل إدخال JSON حر. كل تعديل يمر عبر صلاحية settings.manage ويسجل في سجل التدقيق.</>}
+      />
 
       <AdminCardGrid columns={3}>
         {BOOLEAN_SETTINGS.map((definition) => {

@@ -7,6 +7,7 @@ import { announceOccasionDateAction, createOccasionAction, toggleOccasionPublish
 import { createOccasionReminderAction, enableAllOccasionRemindersAction, toggleOccasionReminderAction } from "./reminder-actions";
 import { hasAdminPermission } from "@/features/admin/services/permissions";
 
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 export const dynamic = "force-dynamic";
 
 type OccasionRow = {
@@ -66,12 +67,10 @@ export default async function AdminOccasionsPage({ searchParams }: { searchParam
 
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-8">
-      <header className="mb-6">
-        <h1 className="text-2xl font-bold text-brand-gold">المناسبات</h1>
-        <p className="mt-2 text-sm text-brand-cream/60">
-          المناسبات التي تُربط بها الأذكار والأدعية والمقالات. المناسبة تُنشأ غير منشورة، ولا تظهر للزوّار قبل النشر.
-        </p>
-      </header>
+      <AdminPageHeader
+        title="المناسبات"
+        description={<>المناسبات التي تُربط بها الأذكار والأدعية والمقالات. المناسبة تُنشأ غير منشورة، ولا تظهر للزوّار قبل النشر.</>}
+      />
 
       {error ? (
         <p role="alert" className="mb-4 rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-brand-cream/60">

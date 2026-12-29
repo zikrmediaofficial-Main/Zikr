@@ -11,6 +11,7 @@ import {
 import { masterKeyStatus } from "@/lib/secrets/master-key";
 import { secretStatuses } from "@/features/admin/services/secret-vault";
 import { recentSyncRuns } from "@/lib/secrets/secret-sync";
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 import {
   clearSecretAction,
   resealAction,
@@ -70,15 +71,13 @@ export default async function AdminSecretsPage({
 
   return (
     <Container className="space-y-8 py-10 text-right" dir="rtl">
-      <header className="space-y-3">
-        <p className="text-xs tracking-[0.2em] text-ink-faint">إعدادات الإدارة</p>
-        <h1 className="text-3xl font-bold text-brand-gold">متغيرات التشغيل والأسرار</h1>
-        <p className="max-w-4xl text-sm leading-7 text-brand-cream/60">
-          كل متغير يقرأه التطبيق، في مكان واحد. القيم تُحفظ مشفرة بمفتاح AES-256-GCM، وللمفتاح نفسه نسخة مختومة داخل
+      <AdminPageHeader
+  eyebrow={<>إعدادات الإدارة</>}
+        title="متغيرات التشغيل والأسرار"
+        description={<>كل متغير يقرأه التطبيق، في مكان واحد. القيم تُحفظ مشفرة بمفتاح AES-256-GCM، وللمفتاح نفسه نسخة مختومة داخل
           قاعدة البيانات حتى لا يضيع المخزون عند تغيير الاستضافة. تُقرأ القيم تلقائيًا عند التشغيل، ولا تُعرض مرة أخرى
-          بعد الحفظ، ولا تُكتب في السجلات أو رسائل الخطأ.
-        </p>
-      </header>
+          بعد الحفظ، ولا تُكتب في السجلات أو رسائل الخطأ.</>}
+      />
 
       {notice ? (
         <p
