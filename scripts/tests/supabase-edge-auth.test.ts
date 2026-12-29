@@ -139,10 +139,26 @@ assert.deepEqual(
 );
 const proxySource = stripComments(readFileSync("src/proxy.ts", "utf8"));
 assert.match(proxySource, /redirectToLogin\(request,\s*response\)/, "protected-route redirects must carry the mutable Supabase response");
+// Counting the wrapped redirects was how this was expressed while there were two. It broke the first
+// time one was written across lines, and the count says nothing about the redirects it does not
+// match - a bare `NextResponse.redirect` added tomorrow would leave the count at whatever it was.
+// Naming the exception is the same guard with no arithmetic in it: exactly one redirect may leave
+// this file without the cookies, and it is the canonical-host rewrite, which runs before any session
+// work exists to preserve.
+const bareRedirects = proxySource.match(/return NextResponse\.redirect\([^;]*\);/g) ?? [];
 assert.equal(
-  (proxySource.match(/copyResponseCookies\(\s*response,\s*NextResponse\.redirect/g) ?? []).length,
-  2,
-  "both login and auth-only redirects must preserve refreshed Supabase cookies",
+  bareRedirects.length,
+  1,
+  `only the canonical-host rewrite may return a redirect without copyResponseCookies; found: ${bareRedirects.join(" | ")}`,
+);
+assert.match(
+  bareRedirects[0],
+  /canonicalUrl[^;]*308/,
+  "the one bare redirect is the canonical-host rewrite",
+);
+assert.ok(
+  (proxySource.match(/copyResponseCookies\(\s*response,\s*NextResponse\.redirect/g) ?? []).length >= 3,
+  "the login redirect, the same-URL session retry and the auth-only redirect must each carry the refreshed cookies",
 );
 
 console.log("Supabase Edge authenticated-user and middleware cookie contracts passed.");
