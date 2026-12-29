@@ -62,6 +62,49 @@ function token() {
   return value;
 }
 
+/** Recreate the dedicated heartbeat ref from main if an operator or janitor removed it. */
+export async function ensureHeartbeatBranch({
+  request = fetch,
+  repository = process.env.GITHUB_REPOSITORY,
+  accessToken = process.env.GH_TOKEN || process.env.GITHUB_TOKEN,
+} = {}) {
+  if (!repository) throw new Error("GITHUB_REPOSITORY is not set");
+  if (!accessToken) throw new Error("GH_TOKEN (or GITHUB_TOKEN) is not set");
+
+  const root = `https://api.github.com/repos/${repository}`;
+  const headers = { authorization: `Bearer ${accessToken}`, accept: "application/vnd.github+json" };
+  const branchPath = `/git/ref/heads/${BRANCH}`;
+  const branch = await request(`${root}${branchPath}`, { headers });
+  if (branch.ok) return;
+  if (branch.status !== 404) {
+    throw new Error(`checking the heartbeat branch answered ${branch.status}: ${(await branch.text()).slice(0, 200)}`);
+  }
+
+  const main = await request(`${root}/git/ref/heads/main`, { headers });
+  if (!main.ok) {
+    throw new Error(`reading main to restore the heartbeat branch answered ${main.status}: ${(await main.text()).slice(0, 200)}`);
+  }
+  const { object } = await main.json();
+  if (typeof object?.sha !== "string" || !object.sha) {
+    throw new Error("reading main to restore the heartbeat branch returned no commit SHA");
+  }
+
+  const created = await request(`${root}/git/refs`, {
+    method: "POST",
+    headers: { ...headers, "content-type": "application/json" },
+    body: JSON.stringify({ ref: `refs/heads/${BRANCH}`, sha: object.sha }),
+  });
+  if (created.ok) return;
+
+  // Another writer may have restored the same ref after the first GET. Accept only that exact
+  // race; unrelated API failures remain hard failures and cannot be mistaken for a heartbeat.
+  if (created.status === 422) {
+    const raced = await request(`${root}${branchPath}`, { headers });
+    if (raced.ok) return;
+  }
+  throw new Error(`creating the heartbeat branch answered ${created.status}: ${(await created.text()).slice(0, 200)}`);
+}
+
 async function readFile(name) {
   const response = await fetch(apiUrl(`/contents/${DIR}/${name}.json?ref=${BRANCH}`), {
     headers: { authorization: `Bearer ${token()}`, accept: "application/vnd.github+json" },
@@ -73,6 +116,7 @@ async function readFile(name) {
 }
 
 async function writeFile(name, record) {
+  await ensureHeartbeatBranch();
   const existing = await readFile(name);
   const body = {
     message: `heartbeat: ${name} ran at ${record.lastRunAt}`,
