@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
 import { AdminCard, AdminCardGrid } from "@/features/admin/components/ui/admin-card";
@@ -6,6 +7,8 @@ import { readAdminRows } from "@/features/admin/services/safe-read";
 import { supabaseServerAdminCount } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = { title: "تلاوات القرآن | الأدمن" };
 
 export default async function AudioQuranPage() {
   await requireAdminPermission("audio.read");

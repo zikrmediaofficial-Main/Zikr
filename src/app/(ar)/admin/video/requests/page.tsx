@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Container } from "@/components/ui/container";
 import AdminVideoRequestsClient from "@/features/admin/video-requests/components/admin-video-requests-client";
 import { requireAdminPermission } from "@/features/admin/services/admin";
@@ -14,6 +15,8 @@ function parseFilter(value: string | string[] | undefined): QueueFilterParam {
   const raw = Array.isArray(value) ? value[0] : value;
   return QUEUE_FILTERS.includes((raw ?? "") as QueueFilterParam) ? (raw as QueueFilterParam) : "all";
 }
+
+export const metadata: Metadata = { title: "طلبات الفيديو والطابور | الأدمن" };
 
 export default async function AdminVideoRequestsPage({
   searchParams,

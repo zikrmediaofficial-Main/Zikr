@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { countLabel } from "@/lib/i18n/arabic-count";
 import { formatAdminDate, formatAdminDateTime } from "@/features/admin/lib/format-date";
@@ -26,6 +27,8 @@ async function exactCount(filter?: { column: string; value?: string }): Promise<
     return null;
   }
 }
+
+export const metadata: Metadata = { title: "التذكيرات | الأدمن" };
 
 export default async function AdminRemindersPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   await requireAdminPermission("notifications.read");

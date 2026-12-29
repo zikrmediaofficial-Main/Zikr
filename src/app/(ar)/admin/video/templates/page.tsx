@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
@@ -7,6 +8,8 @@ import { getRequestLocale } from "@/lib/i18n/server";
 import TemplateStudioClient from "@/features/admin/video-templates/components/template-studio-client";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = { title: "استوديو القوالب | الأدمن" };
 
 export default async function VideoFactoryTemplatesPage() {
   const admin = await requireAdminPermission("video.read");

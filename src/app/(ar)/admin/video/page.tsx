@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { formatAdminDate, formatAdminDateTime } from "@/features/admin/lib/format-date";
 import { Container } from "@/components/ui/container";
@@ -63,6 +64,8 @@ const MODULE_LINKS = [
     detail: "الإعدادات",
   },
 ] as const;
+
+export const metadata: Metadata = { title: "مركز الفيديو والإنتاج | الأدمن" };
 
 export default async function VideoFactoryDashboardPage() {
   await requireAdminPermission("video.read");

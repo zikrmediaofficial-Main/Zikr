@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import type { Metadata } from "next";
 import { Card } from "@/components/ui/card";
 import { formatAdminDateTime } from "@/features/admin/lib/format-date";
 import { Container } from "@/components/ui/container";
@@ -81,6 +82,8 @@ async function getTotalUsers(): Promise<number | null> {
     return null;
   }
 }
+
+export const metadata: Metadata = { title: "المستخدمون والأدوار | الأدمن" };
 
 export default async function AdminUsersPage() {
   const currentAdmin = await requireAdminPermission("users.read");

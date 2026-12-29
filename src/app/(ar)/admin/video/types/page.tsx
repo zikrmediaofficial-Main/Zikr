@@ -4,6 +4,7 @@
 // their plan and surah embedded in each row. The plan's progress and its next units are counted from that one
 // unit read rather than asked for separately. 40,000 bytes is a bound above what those rows can return, not a
 // measured figure - the panel is eight rows and the units are 114.
+import type { Metadata } from "next";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
 import { hasAdminPermission } from "@/features/admin/services/permissions";
@@ -26,6 +27,8 @@ export const dynamic = "force-dynamic";
  */
 
 const NUMBER_AR = new Intl.NumberFormat("ar-EG");
+
+export const metadata: Metadata = { title: "أنواع الفيديو | الأدمن" };
 
 export default async function AdminVideoTypesPage() {
   const admin = await requireAdminPermission("video.read");

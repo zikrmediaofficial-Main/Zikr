@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { formatAdminDateTime } from "@/features/admin/lib/format-date";
 import { Container } from "@/components/ui/container";
@@ -16,6 +17,8 @@ type AdhanRow = {
   is_primary: boolean;
   updated_at: string | null;
 };
+
+export const metadata: Metadata = { title: "الأذان | الأدمن" };
 
 export default async function AudioAdhanPage() {
   await requireAdminPermission("audio.read");

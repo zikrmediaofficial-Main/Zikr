@@ -1,6 +1,7 @@
 // resource-gate: cost requests=2 bytes=60000
 export const dynamic = 'force-dynamic';
 
+import type { Metadata } from "next";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from '@/components/ui/container';
 import { Card } from '@/components/ui/card';
@@ -16,6 +17,8 @@ import { SEERAH_ERAS, SEERAH_SOURCE, SEERAH_STAGES } from '@/features/seerah/dat
  * وتُظهر ما ليس مرتبطًا من الجهتين، حتى لا تبقى غزوة منشورة بلا مرحلة ولا مرحلة
  * بلا غزوة. القراءة فقط: لا تُنشئ ولا تُعدّل شيئًا.
  */
+export const metadata: Metadata = { title: "السيرة النبوية | الأدمن" };
+
 export default async function AdminSeerahPage() {
   await requireAdminPermission("knowledge.read");
 
