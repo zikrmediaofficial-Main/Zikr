@@ -346,7 +346,15 @@ async function restRequest<T>(
   }
   if (method === "GET") {
     const scope = cacheableReadScope(path, init, apiKey);
-    if (scope) return cachedContentRead<T>(path, init as RestRequestInit, apiKey, scope);
+    if (scope) {
+      // A production build prerenders many routes that ask for the same public dataset.
+      // React cache only dedupes within one render; buildScopedFetch shares this exact,
+      // role-scoped request across the build process and is inert at runtime.
+      return buildScopedFetch(
+        `public-content ${scope} ${path}`,
+        () => cachedContentRead<T>(path, init as RestRequestInit, apiKey, scope),
+      );
+    }
   }
   return restRequestUncached<T>(path, init, apiKey);
 }
