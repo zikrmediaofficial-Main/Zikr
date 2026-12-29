@@ -14,9 +14,9 @@
  * So this is deliberately narrow:
  *   - it is inert unless `NEXT_PHASE` says a production build is running, so production code
  *     paths get exactly the behaviour they had before;
- *   - it caches resolved values, never promises: a module-scope promise cache is exactly what
- *     scripts/verify-static-shell.mjs forbids, because a Worker isolate outlives the request that
- *     created the promise. A value has no such owner;
+ *   - it keeps an in-flight request only until that request settles, then removes it. This
+ *     collapses simultaneous prerender reads without retaining a promise across requests or
+ *     changing Worker isolate lifetime;
  *   - ordinary failed reads are not stored, so a transient failure can be retried;
  *   - the one exception is Supabase REST HTTP 402: it is a non-retryable quota refusal,
  *     so the same key is remembered as a refusal for this build only. The error is still
@@ -33,6 +33,9 @@ function isBuilding(): boolean {
 }
 
 const store = new Map<string, unknown>();
+// In-flight promises exist only during an active production build and are removed
+// as soon as their load settles. The runtime path never reads or writes this map.
+const inFlight = new Map<string, Promise<unknown>>();
 // A quota denial is stable for the remainder of one build. Remember only its message,
 // not a promise or a data value, so every matching route fails closed without re-hitting
 // Supabase. This map is never consulted outside phase-production-build.
@@ -113,9 +116,17 @@ export async function buildScopedFetch<T>(key: string, load: () => Promise<T>): 
     throw new Error(quotaRefusal);
   }
 
+  const existing = inFlight.get(key);
+  if (existing) {
+    noteShape(key, true);
+    return existing as Promise<T>;
+  }
+
   noteShape(key, false);
+  const request = Promise.resolve().then(load);
+  inFlight.set(key, request);
   try {
-    const value = await load();
+    const value = await request;
     // Only a resolved read is remembered as data.
     store.set(key, value);
     return value;
@@ -127,6 +138,10 @@ export async function buildScopedFetch<T>(key: string, load: () => Promise<T>): 
       quotaRefusals.set(key, error.message);
     }
     throw error;
+  } finally {
+    // A promise is never retained beyond its own request. A resolved value or
+    // the narrow 402 refusal above is what subsequent reads observe.
+    if (inFlight.get(key) === request) inFlight.delete(key);
   }
 }
 
@@ -144,6 +159,7 @@ export function isPerItemRead(path: string): boolean {
 /** Test seam only: forget everything memoised and everything counted. */
 export function resetBuildScopedCacheForTests(): void {
   store.clear();
+  inFlight.clear();
   quotaRefusals.clear();
   shapes.clear();
 }
