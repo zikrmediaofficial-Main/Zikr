@@ -8,6 +8,7 @@ import { requireAdminPermission } from "@/features/admin/services/admin";
 import { getAdminHealth } from "@/features/admin/services/platform";
 import { supabaseServerAdminRequest } from "@/lib/supabase/server";
 import { getLatestStableAndroidRelease } from "@/features/releases/services/github-android-release";
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 import {
   getAndroidReleaseProgress,
   getAndroidReleaseSigningPreflightStatus,
@@ -132,15 +133,13 @@ export default async function AdminReleasePage({
 
   return (
     <Container className="py-10 space-y-6" dir="rtl">
-      <header>
-        <p className="text-xs tracking-[0.18em] text-ink-faint">إدارة الإصدار</p>
-        <h1 className="mt-2 text-3xl font-bold text-brand-gold">مركز الإصدار</h1>
-        <p className="mt-2 max-w-4xl text-sm leading-7 text-brand-cream/50">
-          لوحة متابعة للإصدار المستقر ومتطلبات إطلاق Android. إنشاء إصدار جديد
+      <AdminPageHeader
+  eyebrow={<>إدارة الإصدار</>}
+        title="مركز الإصدار"
+        description={<>لوحة متابعة للإصدار المستقر ومتطلبات إطلاق Android. إنشاء إصدار جديد
           متوقف حتى يتوفر مسار محمي يوقّع Git tag تشفيريًا وتتحقق CI من التوقيع
-          والهوية قبل تجهيز الإصدار.
-        </p>
-      </header>
+          والهوية قبل تجهيز الإصدار.</>}
+      />
 
       {operationUnavailable ? (
         <section role="alert" className="rounded-2xl border border-amber-400/25 bg-amber-400/5 p-4 text-sm leading-7 text-brand-cream/60">
