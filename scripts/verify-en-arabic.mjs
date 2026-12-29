@@ -32,6 +32,7 @@ import { appendStepSummary } from "./lib/guard-step-summary.mjs";
 import { existsSync, readFileSync, writeFileSync, readdirSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { shardRoutes } from "./lib/en-route-sharding.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const enDir = join(root, "src", "app", "en");
@@ -62,16 +63,38 @@ function walk(dir, out = []) {
   return out;
 }
 
-// `--only /a /b` narrows the run to those routes, which is what a review or a test wants.
-const ONLY = process.argv
-  .slice(2)
-  .filter((arg, index, all) => !arg.startsWith("--") && all[index - 1] !== "--base");
-const routes = (ONLY.length
+// `--only /a /b` narrows the run to selected routes; shard flags spread the full
+// production audit over seven days without changing its source of truth.
+const args = process.argv.slice(2);
+const optionValue = (name, fallback) => {
+  const index = args.indexOf(name);
+  if (index < 0) return fallback;
+  const raw = args[index + 1];
+  if (!raw || raw.startsWith("--")) throw new Error(`${name} requires a value`);
+  const value = Number(raw);
+  if (!Number.isSafeInteger(value)) throw new Error(`${name} must be an integer`);
+  return value;
+};
+const ONLY = [];
+for (let index = 0; index < args.length; index += 1) {
+  const arg = args[index];
+  if (["--base", "--shard-index", "--shard-count"].includes(arg)) {
+    index += 1;
+    continue;
+  }
+  if (arg === "--only" || arg.startsWith("--")) continue;
+  ONLY.push(arg);
+}
+const allRoutes = (ONLY.length
   ? ONLY.map((route) => route.replace(/^\//, ""))
   : walk(enDir)
       .map((file) => relative(enDir, file).split(sep).join("/").replace(/\/?page\.tsx$/, ""))
       .filter((route) => !route.includes("["))
 ).sort();
+const shardIndex = optionValue("--shard-index", 0);
+const shardCount = optionValue("--shard-count", 1);
+const routes = shardRoutes(allRoutes, { index: shardIndex, count: shardCount });
+console.log(`[Arabic audit] shard ${shardIndex + 1}/${shardCount}: checking ${routes.length} of ${allRoutes.length} English routes`);
 
 function arabicStrings(html) {
   const withoutCode = html.replace(/<(script|style|noscript)\b[\s\S]*?<\/\1>/gi, " ");
