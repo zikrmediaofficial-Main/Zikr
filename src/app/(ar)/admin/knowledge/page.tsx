@@ -7,6 +7,7 @@ import { requireAdminPermission } from '@/features/admin/services/admin';
 import { getKnowledgeAdminData } from '@/features/admin/services/knowledge';
 import { saveCompanionAction, saveHadithAction, saveScholarAction, saveSurahAction } from './actions';
 
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'إدارة المعرفة الإسلامية | الأدمن', robots: { index: false, follow: false } };
 
@@ -53,7 +54,11 @@ export default async function KnowledgeAdminPage({
     data.errors.books && `كتب الأحاديث: ${data.errors.books.slice(0, 220)}`,
   ].filter(Boolean) as string[];
   return <Container className="space-y-10 py-8 text-right" dir="rtl">
-    <header className="space-y-2"><Link href="/admin" className="text-xs text-brand-gold/60 hover:text-brand-gold">← العودة إلى لوحة التحكم</Link><h1 className="text-3xl font-bold text-brand-gold">إدارة المعرفة الإسلامية</h1><p className="max-w-3xl text-sm leading-7 text-brand-cream/55">نماذج موحّدة لإضافة وتحرير الصحابة والعلماء والسور والأحاديث. لا تُنشئ نصوصًا دينية تلقائيًا؛ تُحفظ السجلات الجديدة كمسودات افتراضيًا، ويلزم إدخال النص العربي والمصدر قبل أول نشر. السجلات القديمة المنشورة لا تُعدّل تلقائيًا.</p></header>
+    <AdminPageHeader
+      back={{ href: "/admin", label: "العودة إلى لوحة التحكم" }}
+      title="إدارة المعرفة الإسلامية"
+      description={<>نماذج موحّدة لإضافة وتحرير الصحابة والعلماء والسور والأحاديث. لا تُنشئ نصوصًا دينية تلقائيًا؛ تُحفظ السجلات الجديدة كمسودات افتراضيًا، ويلزم إدخال النص العربي والمصدر قبل أول نشر. السجلات القديمة المنشورة لا تُعدّل تلقائيًا.</>}
+/>
     {legacyMissingSources > 0 && (
       <div role="status" className="rounded-2xl border border-amber-400/20 bg-amber-400/5 p-4 text-sm leading-7 text-brand-cream/60">
         يوجد {legacyMissingSources} سجل منشور قديم بلا مصدر مسجل. لم يتم تعديل هذه السجلات تلقائيًا؛ راجع مراجعها يدويًا. ستتطلب أي عملية نشر أولى مستقبلية إدخال المصدر.

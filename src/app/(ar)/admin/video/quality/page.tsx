@@ -14,6 +14,7 @@ import { requireAdminPermission } from "@/features/admin/services/admin";
 import { VideoQualityPanel } from "@/features/admin/components/video-quality-panel";
 import { VideoPerformancePanel } from "@/features/admin/components/video-performance-panel";
 
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 export const metadata: Metadata = { title: "الجودة والأداء | الأدمن" };
 
 type TabKey = "checks" | "performance";
@@ -40,16 +41,12 @@ export default async function VideoQualityPage({
 
   return (
     <Container className="space-y-6 py-8 text-right" dir="rtl">
-      <header className="space-y-2">
-        <Link href="/admin/video" className="text-xs text-brand-gold/60 hover:text-brand-gold">
-          ← العودة إلى مصنع الفيديو
-        </Link>
-        <p className="mt-2 text-xs tracking-[0.2em] text-ink-faint">VIDEO QUALITY AND PERFORMANCE</p>
-        <h1 className="text-3xl font-bold text-brand-gold">الجودة والأداء</h1>
-        <p className="max-w-3xl text-sm leading-7 text-brand-cream/55">
-          ما يمر به كل فيديو قبل اعتباره مكتملًا، وما تقيسه المشاهدات بعد النشر: الفحوص ونوع الافتتاحية في مكان واحد.
-        </p>
-      </header>
+      <AdminPageHeader
+      back={{ href: "/admin/video", label: "العودة إلى مصنع الفيديو" }}
+      eyebrow={<>VIDEO QUALITY AND PERFORMANCE</>}
+  title="الجودة والأداء"
+  description={<>ما يمر به كل فيديو قبل اعتباره مكتملًا، وما تقيسه المشاهدات بعد النشر: الفحوص ونوع الافتتاحية في مكان واحد.</>}
+/>
 
       <nav aria-label="تبويبات الجودة والأداء" className="flex flex-wrap gap-2">
         {TABS.map((tab) => {

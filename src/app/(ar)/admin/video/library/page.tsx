@@ -14,6 +14,7 @@ import { VideoLibraryPanel } from "@/features/admin/components/video-library-pan
 import { VideoClipsPanel } from "@/features/admin/components/video-clips-panel";
 import { VideoCuratedPanel } from "@/features/admin/components/video-curated-panel";
 
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 export const metadata: Metadata = { title: "مكتبات الفيديو | الأدمن" };
 
 type TabKey = "library" | "clips" | "curated";
@@ -42,13 +43,11 @@ export default async function VideoLibraryPage({
 
   return (
     <Container className="space-y-6 py-8 text-right" dir="rtl">
-      <header className="space-y-2">
-        <p className="text-xs tracking-[0.2em] text-ink-faint">VIDEO LIBRARIES</p>
-        <h1 className="text-3xl font-bold text-brand-gold">مكتبات الفيديو</h1>
-        <p className="max-w-3xl text-sm leading-7 text-brand-cream/55">
-          كل مادة الفيديو في مكان واحد: الأفلام والحلقات، والمقاطع الجاهزة بحقوقها، والنصوص الموثقة بمصادرها.
-        </p>
-      </header>
+      <AdminPageHeader
+      eyebrow={<>VIDEO LIBRARIES</>}
+  title="مكتبات الفيديو"
+  description={<>كل مادة الفيديو في مكان واحد: الأفلام والحلقات، والمقاطع الجاهزة بحقوقها، والنصوص الموثقة بمصادرها.</>}
+/>
 
       <nav aria-label="تبويبات مكتبات الفيديو" className="flex flex-wrap gap-2">
         {TABS.map((tab) => {

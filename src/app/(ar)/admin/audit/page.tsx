@@ -8,6 +8,7 @@ import { supabaseServerAdminRequest } from "@/lib/supabase/server";
 import type { AdminAuditRow } from "@/features/admin/services/platform";
 import { AdminTable } from "@/features/admin/components/ui/admin-table";
 
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 export const metadata: Metadata = { title: "سجل الإدارة | الأدمن" };
 
 function outcomeClass(outcome: AdminAuditRow["outcome"]) {
@@ -55,13 +56,11 @@ export default async function AdminAuditPage({
 
   return (
     <Container className="space-y-6 py-10" dir="rtl">
-      <header>
-        <p className="text-xs tracking-[0.18em] text-ink-faint">الأمن والتدقيق</p>
-        <h1 className="mt-2 text-3xl font-bold text-brand-gold">سجل الإدارة المركزي</h1>
-        <p className="mt-2 text-sm leading-7 text-ink-soft">
-          سجل append-only للعمليات الإدارية مع البحث والتصفية ومعاينة metadata دون تعديل السجل الأصلي.
-        </p>
-      </header>
+      <AdminPageHeader
+      eyebrow={<>الأمن والتدقيق</>}
+  title="سجل الإدارة المركزي"
+  description={<>سجل append-only للعمليات الإدارية مع البحث والتصفية ومعاينة metadata دون تعديل السجل الأصلي.</>}
+/>
 
       <form method="get" className="grid gap-3 md:grid-cols-[1fr_auto_auto]">
         <input

@@ -34,6 +34,7 @@ import { hasAdminPermission } from "@/features/admin/services/permissions";
 import { ReadOnlyNote } from "@/features/admin/video-control/read-only-note";
 import { resolveVideoDailyCap } from "@/features/videos/services/video-daily-cap";
 
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 export const dynamic = "force-dynamic";
 
 /**
@@ -181,13 +182,11 @@ export default async function AdminVideoStudioPage({
 
   return (
     <Container className="space-y-6 py-8 text-right" dir="rtl">
-      <header className="space-y-2">
-        <p className="text-xs tracking-[0.22em] text-ink-faint">ZIKR VIDEO STUDIO</p>
-        <h1 className="text-3xl font-bold text-brand-gold">استوديو الفيديو</h1>
-        <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">
-          ثلاث مجموعات: التوليد، المكتبة، الضبط. اختر المجموعة أولاً، ثم اللوحة التي تريدها.
-        </p>
-      </header>
+      <AdminPageHeader
+      eyebrow={<>ZIKR VIDEO STUDIO</>}
+  title="استوديو الفيديو"
+  description={<>ثلاث مجموعات: التوليد، المكتبة، الضبط. اختر المجموعة أولاً، ثم اللوحة التي تريدها.</>}
+/>
       <StudioPanelTabs
         initial={typeof params.panel === "string" ? params.panel : undefined}
         groups={groups}

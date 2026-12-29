@@ -14,6 +14,7 @@ import TypeRowsClient from "@/features/admin/video-types/type-rows-client";
 import { khatmahUnitLabelAr, khatmahUnitRefusalAr } from "@/features/videos/services/quran-khatmah-plan";
 import type { ProgrammeDay } from "@/features/admin/video-types/load-type-panel";
 
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 export const dynamic = "force-dynamic";
 
 /**
@@ -44,17 +45,13 @@ export default async function AdminVideoTypesPage() {
 
   return (
     <Container className="space-y-8 py-10 text-right" dir="rtl">
-      <header className="space-y-2">
-        <Link href="/admin/video" className="text-xs text-brand-gold/60 hover:text-brand-gold">
-          ← العودة إلى مصنع الفيديو
-        </Link>
-        <p className="mt-4 text-xs tracking-[0.2em] text-ink-faint">VIDEO TYPES</p>
-        <h1 className="text-3xl font-bold text-brand-gold">أنواع الفيديو</h1>
-        <p className="max-w-3xl text-sm leading-7 text-brand-cream/55">
-          كل نوع صف: خطته، وقالبه، وخلفيته، ومهلة توليده، وأوقات نشره. ما يقرأه المصنع الآن مكتوب بجانب كل
-          خانة، وما هو محفوظ ولم يُقرأ بعد مكتوب كذلك — لا خانة تُوهم بأنها تعمل.
-        </p>
-      </header>
+      <AdminPageHeader
+      back={{ href: "/admin/video", label: "العودة إلى مصنع الفيديو" }}
+      eyebrow={<>VIDEO TYPES</>}
+  title="أنواع الفيديو"
+  description={<>كل نوع صف: خطته، وقالبه، وخلفيته، ومهلة توليده، وأوقات نشره. ما يقرأه المصنع الآن مكتوب بجانب كل
+          خانة، وما هو محفوظ ولم يُقرأ بعد مكتوب كذلك — لا خانة تُوهم بأنها تعمل.</>}
+/>
 
       <section className="space-y-3">
         <h2 className="text-lg font-bold text-brand-cream/85">برنامج اليوم</h2>
