@@ -5,6 +5,8 @@ const read = (path) => readFileSync(path, "utf8");
 const parseJsonc = (source) => JSON.parse(source.replace(/^\s*\/\/.*$/gm, ""));
 const main = parseJsonc(read("wrangler.jsonc"));
 const gateway = parseJsonc(read("workers/queue-gateway/wrangler.jsonc"));
+const admin = parseJsonc(read("wrangler.admin.jsonc"));
+const allowedRouteWorkers = new Set([main.name, admin.name]);
 
 assert.equal(main.d1_databases?.length, 1, "public Worker declares one D1 binding");
 assert.equal(main.d1_databases[0].binding, "DB");
@@ -61,7 +63,7 @@ for (const route of routes) {
   const key = route.pattern + "::" + route.script;
   assert.ok(!routeKeys.has(key), "duplicate Cloudflare route: " + key);
   routeKeys.add(key);
-  assert.ok(["zikr", "zikr-admin"].includes(route.script), "unexpected route target: " + route.script);
+  assert.ok(allowedRouteWorkers.has(route.script), "unexpected route target: " + route.script);
 }
 for (const broad of routes) {
   const hostEnd = broad.pattern.indexOf("/");
