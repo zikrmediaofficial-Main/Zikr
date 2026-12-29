@@ -12,12 +12,19 @@ name: D1 snapshot of the admin's tables (throwaway)
 
 on:
   workflow_dispatch:
+    inputs:
+      confirmation:
+        description: "Type SNAPSHOT_SUPABASE_TABLES_TO_D1 to authorize copying production rows into the remote D1 queue database."
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 jobs:
   snapshot:
+    if: github.ref == 'refs/heads/main' && inputs.confirmation == 'SNAPSHOT_SUPABASE_TABLES_TO_D1'
+    environment: production
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
