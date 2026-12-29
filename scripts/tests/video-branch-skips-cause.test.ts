@@ -31,7 +31,10 @@ const root = process.cwd();
 const read = (relative: string) => readFileSync(path.join(root, relative), "utf8");
 
 // ---- 1. one vocabulary, two places, asserted to agree ---------------------------------------
-const migration = read("supabase/migrations/20261223100000_video_branch_skips_cause.sql");
+// The live project recorded this migration as 20261229073801; the 20261223100000 copy that came
+// from the old project is kept in supabase/migrations_archive for its history. Read the one the
+// database actually has, so this test fails if the applied SQL and the vocabulary drift apart.
+const migration = read("supabase/migrations/20261229073801_video_branch_skips_cause.sql");
 const declaredInSql = [...migration.matchAll(/'([a-z-]+)'/gu)].map((m) => m[1]);
 const causeValuesInSql = new Set(declaredInSql.filter((v) => (SKIP_CAUSES as readonly string[]).includes(v)));
 assert.deepEqual(
