@@ -3,7 +3,8 @@
 import { timingSafeEqual } from "node:crypto";
 import { getServerEnv } from "@/lib/env";
 import { PRODUCTION_URL } from "@/lib/site";
-import { readSignedOAuthState } from "@/features/social/services/oauth-state";
+import { creatorOAuthStateCookieName, readSignedOAuthState } from "@/features/social/services/oauth-state";
+import { OAUTH_REDIRECT_PATHS, OAUTH_REDIRECT_URIS } from "@/features/social/services/oauth-redirect-uris";
 import { oauthResultPage } from "@/features/social/services/oauth-result-page";
 import {
   findFacebookPageAcrossPages,
@@ -21,18 +22,14 @@ export const dynamic = "force-dynamic";
 type RouteContext = { params: Promise<{ provider: string }> };
 
 const REDIRECT_PATHS = {
-  youtube: "/api/social/publish/youtube/callback",
-  facebook: "/api/social/publish/facebook/callback",
+  youtube: OAUTH_REDIRECT_PATHS.youtubeCreator,
+  facebook: OAUTH_REDIRECT_PATHS.facebookCreator,
 } as const;
 
 type CreatorProvider = keyof typeof REDIRECT_PATHS;
 
 function isCreatorProvider(value: string): value is CreatorProvider {
   return value === "youtube" || value === "facebook";
-}
-
-function stateCookieName(provider: CreatorProvider) {
-  return `zikr-${provider}-creator-oauth-state`;
 }
 
 function matchesState(expected: string, actual: string) {
@@ -45,11 +42,13 @@ function matchesState(expected: string, actual: string) {
  * Clear the state cookie on the way out. The cookie is what binds this browser to
  * the flow it started; leaving it behind would let a stale one be replayed.
  */
-function withClearedStateCookie(response: Response, provider: CreatorProvider): Response {
+function withClearedStateCookie(response: Response, provider: CreatorProvider, state: string): Response {
+  const cookieName = creatorOAuthStateCookieName(provider, state);
+  if (!cookieName) return response;
   const secure = PRODUCTION_URL.startsWith("https://") ? "; Secure" : "";
   response.headers.append(
     "Set-Cookie",
-    `${stateCookieName(provider)}=; Path=${REDIRECT_PATHS[provider]}; Max-Age=0; HttpOnly; SameSite=Lax${secure}`,
+    `${cookieName}=; Path=${REDIRECT_PATHS[provider]}; Max-Age=0; HttpOnly; SameSite=Lax${secure}`,
   );
   return response;
 }
@@ -108,9 +107,10 @@ export async function GET(request: Request, context: RouteContext) {
   const platformName = provider === "youtube" ? "YouTube" : "Facebook";
 
   const url = new URL(request.url);
-  const cookieState = readCookie(request, stateCookieName(provider));
   const state = url.searchParams.get("state") ?? "";
-  if (!state || !cookieState || !matchesState(cookieState, state)) {
+  const cookieName = creatorOAuthStateCookieName(provider, state);
+  const cookieState = cookieName ? readCookie(request, cookieName) : "";
+  if (!state || !cookieName || !cookieState || !matchesState(cookieState, state)) {
     return withClearedStateCookie(
       oauthResultPage({
         platform: platformName,
@@ -119,6 +119,7 @@ export async function GET(request: Request, context: RouteContext) {
         lines: ["حالة الطلب لا تطابق ما بدأناه هنا، لذلك لم يُحفظ شيء.", "ابدأ الربط من زر البطاقة في صفحتك الشخصية."],
       }),
       provider,
+      state,
     );
   }
   const signed = readSignedOAuthState(state, provider);
@@ -131,6 +132,7 @@ export async function GET(request: Request, context: RouteContext) {
         lines: ["انتهت صلاحية الطلب أو أن توقيعه غير صحيح، لذلك لم يُحفظ شيء.", "أعد المحاولة من الزر نفسه."],
       }),
       provider,
+      state,
     );
   }
 
@@ -149,6 +151,7 @@ export async function GET(request: Request, context: RouteContext) {
         ],
       }),
       provider,
+      state,
     );
   }
 
@@ -162,6 +165,7 @@ export async function GET(request: Request, context: RouteContext) {
         lines: [`لم يصل رمز التفويض من ${platformName}.`],
       }),
       provider,
+      state,
     );
   }
 
@@ -178,8 +182,9 @@ export async function GET(request: Request, context: RouteContext) {
             title: "YouTube غير مهيأ",
             lines: ["YOUTUBE_CLIENT_ID أو YOUTUBE_CLIENT_SECRET غير مضبوط على العامل."],
           }),
-          provider,
-        );
+      provider,
+      state,
+    );
       }
 
       const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
@@ -189,7 +194,7 @@ export async function GET(request: Request, context: RouteContext) {
           code,
           client_id: clientId,
           client_secret: clientSecret,
-          redirect_uri: PRODUCTION_URL + REDIRECT_PATHS.youtube,
+          redirect_uri: OAUTH_REDIRECT_URIS.googleYouTubeCreator,
           grant_type: "authorization_code",
         }).toString(),
         signal: AbortSignal.timeout(20_000),
@@ -205,8 +210,9 @@ export async function GET(request: Request, context: RouteContext) {
               tokens.error_description || tokens.error || "لم يُرجع Google رمز تجديد، فلا يمكن النشر لاحقًا بلا حضورك.",
             ],
           }),
-          provider,
-        );
+      provider,
+      state,
+    );
       }
       const grantedScopes = (tokens.scope ?? "").split(/\s+/).filter(Boolean);
 
@@ -249,8 +255,9 @@ export async function GET(request: Request, context: RouteContext) {
               lookup.error ? `سبب من Google: ${lookup.error.reason ?? lookup.error.status}` : "",
             ],
           }),
-          provider,
-        );
+      provider,
+      state,
+    );
       }
 
       await saveCreatorPublishCredential(signed.profileId, "youtube", {
@@ -271,8 +278,9 @@ export async function GET(request: Request, context: RouteContext) {
             "القناة مربوطة بحسابك أنت وحده، ولا يراها أو ينشر عليها أحد غيرك.",
           ],
         }),
-        provider,
-      );
+      provider,
+      state,
+    );
     }
 
     const appId = env.FACEBOOK_APP_ID?.trim();
@@ -285,11 +293,12 @@ export async function GET(request: Request, context: RouteContext) {
           title: "Facebook غير مهيأ",
           lines: ["FACEBOOK_APP_ID أو FACEBOOK_APP_SECRET غير مضبوط على العامل."],
         }),
-        provider,
-      );
+      provider,
+      state,
+    );
     }
     const base = "https://graph.facebook.com/" + ((env.FACEBOOK_GRAPH_API_VERSION || "v26.0").trim());
-    const redirectUri = PRODUCTION_URL + REDIRECT_PATHS.facebook;
+    const redirectUri = OAUTH_REDIRECT_URIS.facebookCreator;
 
     const shortTokenUrl = new URL(base + "/oauth/access_token");
     shortTokenUrl.searchParams.set("client_id", appId);
@@ -309,8 +318,9 @@ export async function GET(request: Request, context: RouteContext) {
           title: "فشل تبادل الرمز",
           lines: [shortToken.error?.message ?? "رفض Meta رمز التفويض."],
         }),
-        provider,
-      );
+      provider,
+      state,
+    );
     }
 
     const longTokenUrl = new URL(base + "/oauth/access_token");
@@ -331,8 +341,9 @@ export async function GET(request: Request, context: RouteContext) {
           title: "فشل تمديد الرمز",
           lines: [longToken.error?.message ?? "لم يُرجع Meta رمزًا طويل الأجل."],
         }),
-        provider,
-      );
+      provider,
+      state,
+    );
     }
     const userToken = longToken.access_token;
 
@@ -351,8 +362,9 @@ export async function GET(request: Request, context: RouteContext) {
           title: "لم نقرأ الصلاحيات",
           lines: ["رفض Meta قراءة الصلاحيات الممنوحة، فلا شيء حُفظ."],
         }),
-        provider,
-      );
+      provider,
+      state,
+    );
     }
     const grantedScopes = (permissions.data ?? [])
       .filter((item) => item.status === "granted" && typeof item.permission === "string")
@@ -393,8 +405,9 @@ export async function GET(request: Request, context: RouteContext) {
             "اختيار الصفحة عند تعددها لم يُبنَ بعد؛ سيُضاف كخطوة اختيار صريحة.",
           ],
         }),
-        provider,
-      );
+      provider,
+      state,
+    );
     }
 
     if (!pageLookup.page.access_token) {
@@ -405,8 +418,9 @@ export async function GET(request: Request, context: RouteContext) {
           title: "الصفحة بلا رمز نشر",
           lines: ["أعاد Meta الصفحة بلا رمز وصول، فلا يمكن النشر عليها. لم يُحفظ شيء."],
         }),
-        provider,
-      );
+      provider,
+      state,
+    );
     }
 
     await saveCreatorPublishCredential(signed.profileId, "facebook", {
@@ -430,6 +444,7 @@ export async function GET(request: Request, context: RouteContext) {
         ],
       }),
       provider,
+      state,
     );
   } catch (error) {
     return withClearedStateCookie(
@@ -440,6 +455,7 @@ export async function GET(request: Request, context: RouteContext) {
         lines: [error instanceof Error ? error.message : "خطأ غير معروف أثناء الربط."],
       }),
       provider,
+      state,
     );
   }
 }

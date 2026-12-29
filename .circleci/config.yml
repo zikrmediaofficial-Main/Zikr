@@ -106,6 +106,16 @@ jobs:
             test -x node_modules/.bin/tsx || { echo "tsx was not installed correctly" >&2; exit 1; }
             node -e "import('@supabase/supabase-js').then(() => console.log('Supabase SDK dependency: OK'))"
       - run:
+          name: Install ffmpeg for the caption render probe
+          shell: /bin/bash
+          command: |
+            set -euo pipefail
+            if ! command -v ffmpeg >/dev/null 2>&1; then
+              sudo apt-get update -qq
+              sudo apt-get install -y -qq ffmpeg
+            fi
+            ffmpeg -version | head -n 1
+      - run:
           name: Generate the content bundles
           shell: /bin/bash
           command: |
@@ -850,33 +860,12 @@ workflows:
             branches:
               only:
                 - main
-                - /^feat\/.*$/
-                - /^audit\/zikr-.*$/
-                - /^fix\/facebook-profile-metrics-refresh-20261110$/
-                - /^feat\/kids-written-social-posts-20261110$/
-                - /^android-release-v[0-9]+\.[0-9]+\.[0-9]+$/
-                - /^feat\/autonomous-video-qa-publishing-20261107$/
-                - /^fix\/video-worker-partial-success-and-kids-validation-20261107$/
-                - /^fix\/worker-audit-run-now-release-docs-20261107$/
-                - /^fix\/quran-tafsir-backfill-release-preflight-20261107$/
-                - /^fix\/quality-gate-full-main-scope-20261107$/
                 - /^codex\/zikr-comprehensive-repair-safety-20261110$/
-                - /^codex\/zikr-video-factory-admin-improvements-20261121$/
                 - /^automation\/offline-content-snapshot$/
-                - /^fix\/offline-snapshot-pr-permission-mainline-20261110$/
-                - /^fix\/android-release-draft-immutable-tag-mainline-5-20261110$/
-                - /^fix\/android-release-draft-single-owner-20261110$/
-                - /^fix\/mobile-ads-native-adsbygoogle-mainline-20261110$/
                 - /^fix\/production-web-release-optional-aasa-20261120$/
                 - /^fix\/android-release-signed-tag-gate-20261121$/
-                - /^fix\/offline-snapshot-git-identity-mainline-2-20261110$/
-                - /^fix\/preserve-quran-audio-cache-mainline-4-20261110$/
-                - /^fix\/search-console-contract-mainline-3-20261110$/
-                - /^fix\/content-integrity-scan-mainline-2-20261110$/
-                - /^fix\/preview-facebook-feed-optional-config-mainline-20261110$/
-                - /^fix\/video-catalog-purge-provenance-recovery-20261110$/
-                - /^fix\/sync-youtube-oauth-supabase-types-20261110$/
-                - /^fix\/sync-admin-supabase-function-types-20261110$/
+                - /^fix\/android-release-draft-single-owner-20261110$/
+                - /^android-release-v[0-9]+\.[0-9]+\.[0-9]+$/
             tags:
               only: /^v[0-9]+\.[0-9]+\.[0-9]+$/
       - application-build-docs:
@@ -884,32 +873,11 @@ workflows:
             branches:
               only:
                 - main
-                - /^feat\/.*$/
-                - /^audit\/zikr-.*$/
-                - /^fix\/facebook-profile-metrics-refresh-20261110$/
-                - /^feat\/kids-written-social-posts-20261110$/
-                - /^feat\/autonomous-video-qa-publishing-20261107$/
-                - /^fix\/video-worker-partial-success-and-kids-validation-20261107$/
-                - /^fix\/worker-audit-run-now-release-docs-20261107$/
-                - /^fix\/quran-tafsir-backfill-release-preflight-20261107$/
-                - /^fix\/quality-gate-full-main-scope-20261107$/
                 - /^codex\/zikr-comprehensive-repair-safety-20261110$/
-                - /^codex\/zikr-video-factory-admin-improvements-20261121$/
                 - /^automation\/offline-content-snapshot$/
-                - /^fix\/offline-snapshot-pr-permission-mainline-20261110$/
-                - /^fix\/android-release-draft-immutable-tag-mainline-5-20261110$/
-                - /^fix\/android-release-draft-single-owner-20261110$/
-                - /^fix\/mobile-ads-native-adsbygoogle-mainline-20261110$/
                 - /^fix\/production-web-release-optional-aasa-20261120$/
                 - /^fix\/android-release-signed-tag-gate-20261121$/
-                - /^fix\/offline-snapshot-git-identity-mainline-2-20261110$/
-                - /^fix\/preserve-quran-audio-cache-mainline-4-20261110$/
-                - /^fix\/search-console-contract-mainline-3-20261110$/
-                - /^fix\/content-integrity-scan-mainline-2-20261110$/
-                - /^fix\/preview-facebook-feed-optional-config-mainline-20261110$/
-                - /^fix\/video-catalog-purge-provenance-recovery-20261110$/
-                - /^fix\/sync-youtube-oauth-supabase-types-20261110$/
-                - /^fix\/sync-admin-supabase-function-types-20261110$/
+                - /^fix\/android-release-draft-single-owner-20261110$/
             tags:
               ignore: /.*/
       - android-release-draft:
