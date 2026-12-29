@@ -28,7 +28,9 @@
     "/en/platform",
     "/en/knowledge",
     "/en/adhkar",
-    "/en/audio"
+    "/en/audio",
+    "/kids/characters",
+    "/en/kids/characters"
   ],
   "prefixes": [
     "/mushaf/",

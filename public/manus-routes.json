@@ -364,6 +364,9 @@
       "path": "/en/kids/audio"
     },
     {
+      "path": "/en/kids/characters"
+    },
+    {
       "path": "/en/kids/games"
     },
     {
@@ -566,6 +569,9 @@
     },
     {
       "path": "/kids/audio"
+    },
+    {
+      "path": "/kids/characters"
     },
     {
       "path": "/kids/games"
