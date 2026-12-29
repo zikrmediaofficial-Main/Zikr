@@ -18,8 +18,8 @@
   // helper returns null and the runtime follows its explicit fallback path; never invent a token or
   // add another writer for the same cache-version event.
   //
-  // Queue, ledger, content-cache and cache-version writes are separated by table/module
-  // contracts. Do not create another binding name for this same D1 resource.
+  // Queue, ledger, content-cache, cache-version and prayer rate-limit writes are separated by
+  // table/module contracts. Do not create another binding name for this same D1 resource.
   "preview_urls": false,
   "assets": {
     "directory": ".open-next/assets",
