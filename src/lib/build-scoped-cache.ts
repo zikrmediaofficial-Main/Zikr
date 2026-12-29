@@ -17,7 +17,10 @@
  *   - it caches resolved values, never promises: a module-scope promise cache is exactly what
  *     scripts/verify-static-shell.mjs forbids, because a Worker isolate outlives the request that
  *     created the promise. A value has no such owner;
- *   - a rejected read is not stored, so one failure cannot poison the rest of the build.
+ *   - ordinary failed reads are not stored, so a transient failure can be retried;
+ *   - the one exception is Supabase REST HTTP 402: it is a non-retryable quota refusal,
+ *     so the same key is remembered as a refusal for this build only. The error is still
+ *     thrown to every caller; no fallback data is invented and no later build is affected.
  *
  * It is not a general-purpose cache and must not become one. If something needs a value to
  * survive the build, that is a different change with different questions.
@@ -30,6 +33,10 @@ function isBuilding(): boolean {
 }
 
 const store = new Map<string, unknown>();
+// A quota denial is stable for the remainder of one build. Remember only its message,
+// not a promise or a data value, so every matching route fails closed without re-hitting
+// Supabase. This map is never consulted outside phase-production-build.
+const quotaRefusals = new Map<string, string>();
 
 /**
  * One entry per request shape, with the slug value masked, so 104 videos report as one line
@@ -100,11 +107,27 @@ export async function buildScopedFetch<T>(key: string, load: () => Promise<T>): 
     return store.get(key) as T;
   }
 
+  const quotaRefusal = quotaRefusals.get(key);
+  if (quotaRefusal) {
+    noteShape(key, true);
+    throw new Error(quotaRefusal);
+  }
+
   noteShape(key, false);
-  const value = await load();
-  // Only a resolved read is remembered: a failure is not a fact about the item.
-  store.set(key, value);
-  return value;
+  try {
+    const value = await load();
+    // Only a resolved read is remembered as data.
+    store.set(key, value);
+    return value;
+  } catch (error) {
+    // Supabase returns HTTP 402 when a project quota is exhausted. Retrying that
+    // same public read for every prerendered route cannot succeed and compounds
+    // the incident. Remember the rejection only for this build process.
+    if (error instanceof Error && /^Supabase REST 402:/.test(error.message)) {
+      quotaRefusals.set(key, error.message);
+    }
+    throw error;
+  }
 }
 
 /**
@@ -121,5 +144,6 @@ export function isPerItemRead(path: string): boolean {
 /** Test seam only: forget everything memoised and everything counted. */
 export function resetBuildScopedCacheForTests(): void {
   store.clear();
+  quotaRefusals.clear();
   shapes.clear();
 }
