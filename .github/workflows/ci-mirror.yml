@@ -194,14 +194,50 @@ jobs:
     timeout-minutes: 45
     env:
       NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
-      NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
-      NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpxdHNzdmx2bWt6ZWV5cWdocWZrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM5OTAzNDEsImV4cCI6MjEwOTU2NjM0MX0.jux_q16W3CL3lUFT3P4DvqmnjTYWXTlIF86g2j_AKhw
+      # THIS BUILD IS DELIBERATELY POINTED AT A DEAD HOST, 2026-12-29.
+      #
+      # What the "ci/github: application-build-docs" status proves, said plainly so a green one is
+      # not read as more than it is: the application compiles and prerenders with no database. It
+      # does not prove the build works against the live gateway. The deploy builds the same commit
+      # against the real project, and that is where the live-read proof lives.
+      #
+      # Why it changed: this job was the third build of every push to main - the quality gate's
+      # static-pages job and the deploy are the other two - and one gate build measured 2,511
+      # Supabase REST reads, about 590 of them in the build alone. The project is over its
+      # free-plan egress allowance and answers 402 to every request, so those reads bought nothing
+      # while the quota they spent is what keeps the site's video pages and the admin sign-in down.
+      #
+      # It is also the guard the owner asked for: a change that only works with a live read cannot
+      # build here, so it fails this job instead of going green. The first step below fails if the
+      # host ever answers, because a build against a reachable database would prove nothing about
+      # the restricted case this status is meant to cover.
+      SUPABASE_URL: https://dead-supabase.invalid
+      NEXT_PUBLIC_SUPABASE_URL: https://dead-supabase.invalid
+      SUPABASE_ANON_KEY: dead-anon-key-restriction-test
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: dead-anon-key-restriction-test
+      SUPABASE_SERVICE_ROLE_KEY: dead-service-role-restriction-test
       AUTH_CALLBACK_URL: https://zikrmediaofficial.dpdns.org/auth/callback
     steps:
       - name: Checkout
         uses: actions/checkout@v7
         with:
           persist-credentials: false
+
+      - name: The dead host must really be dead
+        # The status this job publishes is honest only while the host cannot answer. If someone
+        # later points these variables back at the project, the build would go green while proving
+        # the wrong thing, so that is a failure here rather than a silent change of meaning.
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The bare host, not a PostgREST path: a workflow that names the PostgREST path is
+          # refused by scripts/verify-workflow-supabase-rest.mjs, and this check is about the host
+          # answering, not about which route answers.
+          if curl -fsS -o /dev/null -m 10 "${SUPABASE_URL}/"; then
+            echo "::error::${SUPABASE_URL} answered, so this build would prove nothing about a restricted database. Point it at a host that cannot answer, or change what this status claims."
+            exit 1
+          fi
+          echo "${SUPABASE_URL} does not answer, which is what this build needs."
 
       - name: Validate application build environment
         shell: bash
