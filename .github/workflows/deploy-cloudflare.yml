@@ -1818,7 +1818,7 @@ jobs:
       # ZIKR_SECRETS_KEY while its sibling carried the whole set. Provisioned here, the way
       # the assistant key is provisioned on zikr below, so a rebuilt Worker cannot come back
       # without it.
-      - name: Provision the admin Worker's service-role key
+      - name: Validate and provision the canonical service-role key on both Workers
         if: ${{ steps.ordering.outputs.state == 'admitted' }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -1832,35 +1832,54 @@ jobs:
             exit 1
           fi
           if [ -z "${SUPABASE_SERVICE_ROLE_KEY:-}" ]; then
-            echo "::error::SUPABASE_SERVICE_ROLE_KEY is not set, so every admin page would fail its reads."
+            echo "::error::SUPABASE_SERVICE_ROLE_KEY is missing; production Workers cannot read protected Supabase data."
             exit 1
           fi
-          secret_name="SUPABASE_SERVICE_ROLE_KEY"
-          jq -n --arg name "$secret_name" --arg v "$SUPABASE_SERVICE_ROLE_KEY" \
-            '{name:$name,text:$v,type:"secret_text"}' > /tmp/admin-service-role.json
-          curl -sS -X PUT "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/zikr-admin/secrets" \
-            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-            -H "Content-Type: application/json" \
-            --data @/tmp/admin-service-role.json > /tmp/admin-service-role-response.json
-          rm -f /tmp/admin-service-role.json
-          if ! jq -e '.success == true' /tmp/admin-service-role-response.json > /dev/null; then
-            echo "::error::the admin Worker did not accept the service-role key."
-            jq -r '.errors[]?.message' /tmp/admin-service-role-response.json
-            exit 1
-          fi
-          echo "SUPABASE_SERVICE_ROLE_KEY is set on the zikr-admin worker."
-          # The probe's own secret, ADMIN_HEALTH_TOKEN, provisioned onto the admin Worker
-          # under the same name the step and the route read. It is not an edge bypass and
-          # has no Cloudflare rule behind it: it exists only so the deploy can call
-          # /api/admin/data-health and require a 200. Rotate it by setting a new repository
-          # secret of that name; this step re-provisions the Worker with the new value on
-          # the next deploy, and nothing else needs changing.
+          # Validate the project and role claims before writing this secret to either Worker.
+          # The secret itself is never printed.
+          node --input-type=module - "$SUPABASE_SERVICE_ROLE_KEY" <<'NODE'
+          const token = process.argv[2] ?? "";
+          const parts = token.split(".");
+          if (parts.length !== 3) {
+            console.error("::error::SUPABASE_SERVICE_ROLE_KEY is not a three-part JWT; replace it with the canonical project's service-role key.");
+            process.exit(1);
+          }
+          let claims;
+          try {
+            claims = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8"));
+          } catch {
+            console.error("::error::SUPABASE_SERVICE_ROLE_KEY has an unreadable JWT payload.");
+            process.exit(1);
+          }
+          if (claims.ref !== "ntflviervzcsrxndbpuk" || claims.role !== "service_role") {
+            console.error("::error::SUPABASE_SERVICE_ROLE_KEY does not belong to canonical project ntflviervzcsrxndbpuk with role service_role.");
+            process.exit(1);
+          }
+          console.log("The service-role JWT belongs to the canonical Supabase project.");
+          NODE
+          for script in zikr zikr-admin; do
+            jq -n --arg name "SUPABASE_SERVICE_ROLE_KEY" --arg v "$SUPABASE_SERVICE_ROLE_KEY" \
+              '{name:$name,text:$v,type:"secret_text"}' > "/tmp/${script}-service-role.json"
+            curl -sS -X PUT "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$script/secrets" \
+              -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+              -H "Content-Type: application/json" \
+              --data @"/tmp/${script}-service-role.json" > "/tmp/${script}-service-role-response.json"
+            rm -f "/tmp/${script}-service-role.json"
+            if ! jq -e '.success == true' "/tmp/${script}-service-role-response.json" > /dev/null; then
+              echo "::error::Cloudflare did not accept the canonical service-role key for $script."
+              jq -r '.errors[]?.message' "/tmp/${script}-service-role-response.json"
+              exit 1
+            fi
+            rm -f "/tmp/${script}-service-role-response.json"
+            echo "Canonical SUPABASE_SERVICE_ROLE_KEY is set on $script."
+          done
+          # The probe's own secret, ADMIN_HEALTH_TOKEN, belongs only on the admin Worker.
           if [ -z "${ADMIN_HEALTH_TOKEN:-}" ]; then
             echo "::error::ADMIN_HEALTH_TOKEN is not set, so the admin data probe has no shared secret."
             exit 1
           fi
-          secret_name="ADMIN_HEALTH_TOKEN"
-          jq -n --arg name "$secret_name" --arg v "$ADMIN_HEALTH_TOKEN" '{name:$name,text:$v,type:"secret_text"}' > /tmp/admin-health-token.json
+          jq -n --arg name "ADMIN_HEALTH_TOKEN" --arg v "$ADMIN_HEALTH_TOKEN" \
+            '{name:$name,text:$v,type:"secret_text"}' > /tmp/admin-health-token.json
           curl -sS -X PUT "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/zikr-admin/secrets" \
             -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
             -H "Content-Type: application/json" \
