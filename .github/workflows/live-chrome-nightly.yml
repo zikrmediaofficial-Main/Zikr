@@ -44,14 +44,17 @@ jobs:
           LIVE_BASE_URL: https://zikrmediaofficial.dpdns.org
           ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
         run: node scripts/verify-live-chrome.mjs
-      # Arabic on an English route is a reviewed decision. The budget per route lives in
-      # scripts/en-arabic-baseline.json with a reason, and it only ratchets down: a page that
-      # gains Arabic fails here, and a page that loses Arabic reports its budget so the fix
-      # can lower it in the same pull request.
-      - name: Arabic on English routes
+      # The audit reads live database-backed content, so it must stay against production.
+      # A full sweep in one run made the public Worker CPU-limit during the 2026-12-29 audit.
+      # Split the sorted route list into seven deterministic UTC-weekday shards: every route
+      # is still measured once each week, while the four small live visual canaries above stay daily.
+      - name: Arabic on English routes (daily shard)
         env:
           ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
-        run: node scripts/verify-en-arabic.mjs
+        run: |
+          shard_index=$(( $(date -u +%u) - 1 ))
+          echo "Auditing production English-route shard $((shard_index + 1))/7"
+          node scripts/verify-en-arabic.mjs --shard-index "$shard_index" --shard-count 7
       - name: Save the Arabic-route verdict
         if: always()
         uses: actions/upload-artifact@v7
