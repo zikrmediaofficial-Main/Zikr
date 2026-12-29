@@ -7,6 +7,7 @@ import { requireAdminPermission } from "@/features/admin/services/admin";
 import { supabaseServerAdminRequest } from "@/lib/supabase/server";
 import { savePublicSiteSettingAction } from "./actions";
 
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 export const metadata: Metadata = { title: "SEO وبيانات الموقع | الأدمن" };
 
 type Setting = { key: string; value: Record<string, unknown> };
@@ -92,14 +93,12 @@ export default async function AdminSeoPage({
 
   return (
     <Container className="space-y-8 py-10" dir="rtl">
-      <header>
-        <p className="text-xs tracking-[0.2em] text-ink-faint">إدارة الموقع والظهور العام</p>
-        <h1 className="mt-2 text-3xl font-bold text-brand-gold">SEO والصفحة الرئيسية والبيانات الاجتماعية</h1>
-        <p className="mt-2 max-w-4xl text-sm leading-7 text-brand-cream/55">
-          هذه النماذج تحفظ الإعدادات العامة في site_settings، وتستخدمها الصفحة الرئيسية وبيانات Open Graph وTwitter.
-          يتم التحقق من الروابط وتسجيل كل تعديل في سجل التدقيق. القيم الافتراضية تساعدك على البدء؛ لا تصبح مخزنة إلا بعد الضغط على حفظ.
-        </p>
-      </header>
+      <AdminPageHeader
+  eyebrow={<>إدارة الموقع والظهور العام</>}
+        title="SEO والصفحة الرئيسية والبيانات الاجتماعية"
+        description={<>هذه النماذج تحفظ الإعدادات العامة في site_settings، وتستخدمها الصفحة الرئيسية وبيانات Open Graph وTwitter.
+          يتم التحقق من الروابط وتسجيل كل تعديل في سجل التدقيق. القيم الافتراضية تساعدك على البدء؛ لا تصبح مخزنة إلا بعد الضغط على حفظ.</>}
+      />
 
       {savedSection && savedLabels[savedSection] ? (
         <div role="status" className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-4 text-sm text-brand-cream/60">

@@ -13,6 +13,7 @@ import { loadVideoDetail, type ApprovalState, type SourceReviewState } from "@/f
 import { VideoApprovalPanel } from "@/features/admin/video-requests/components/video-approval-panel";
 import { HadyApprovalRecordCard } from "@/features/admin/video-detail/hady-approval-record";
 
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 export const dynamic = "force-dynamic";
 
 /**
@@ -74,16 +75,12 @@ export default async function AdminVideoDetailPage({ params }: { params: Promise
 
   return (
     <Container className="space-y-8 py-10 text-right" dir="rtl">
-      <header className="space-y-3">
-        <Link href="/admin/video/requests" className="text-xs text-brand-gold/60 hover:text-brand-gold">
-          ← العودة إلى طلبات الفيديو
-        </Link>
-        <p className="text-xs tracking-[0.2em] text-ink-faint">VIDEO RECORD</p>
-        <h1 className="text-3xl font-bold text-brand-gold">{detail.title}</h1>
-        <p className="text-xs text-ink-faint" dir="ltr">
-          {detail.id}
-        </p>
-      </header>
+      <AdminPageHeader
+        back={{ href: "/admin/video/requests", label: "العودة إلى طلبات الفيديو" }}
+  eyebrow={<>VIDEO RECORD</>}
+        title={detail.title}
+        description={<>{detail.id}</>}
+      />
 
       <section className="space-y-3">
         <h2 className="text-lg font-bold text-brand-cream/85">حالة مراجعة الملف</h2>
