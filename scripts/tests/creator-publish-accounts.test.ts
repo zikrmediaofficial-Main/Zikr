@@ -74,6 +74,8 @@ for (const [name, source] of [["connect", connect], ["disconnect", disconnect]] 
 assert.match(stateModule, /createHash\("sha256"\)/);
 assert.match(connect, /creatorOAuthStateCookieName\("youtube", state\)/);
 assert.match(connect, /creatorOAuthStateCookieName\("facebook", state\)/);
+assert.match(connect, /OAUTH_REDIRECT_URIS\.googleYouTubeCreator/, "the YouTube authorization request must use the canonical creator redirect URI");
+assert.match(connect, /OAUTH_REDIRECT_URIS\.facebookCreator/, "the Facebook authorization request must use the canonical creator redirect URI");
 assert.match(callback, /creatorOAuthStateCookieName\(provider, state\)/);
 assert.match(callback, /OAUTH_REDIRECT_URIS\.googleYouTubeCreator/);
 assert.match(callback, /OAUTH_REDIRECT_URIS\.facebookCreator/);
