@@ -6,7 +6,7 @@ assert.equal(labels.ar.israiliyyat, "الإسرائيليات");
 assert.equal(labels.en.israiliyyat, "Isra'iliyyat");
 
 const migration = readFileSync(
-  "supabase/migrations/20261216000018_prophet_sections_israiliyyat_type.sql",
+  "supabase/migrations/20261229110000_prophet_sections_israiliyyat_type.sql",
   "utf8",
 );
 assert.match(migration, /drop constraint if exists prophet_sections_section_type_check/i);
