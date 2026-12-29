@@ -203,6 +203,13 @@ jobs:
       - name: Corpus quotations match their stored source pages
         run: node scripts/verify-corpus-quotes.mjs
 
+      # The quotation check proves the words are somewhere in the entry's stored pages; this one
+      # proves they are on the page the citation names. A quotation on the page next to the cited
+      # one is a failure here, not a pass. Measured on this branch: 1055 citations by page,
+      # 22 by hadith number (not yet page-checkable), 0 failing.
+      - name: Corpus citations point at the page that holds the words
+        run: node scripts/verify-corpus-citations.mjs
+
       - name: No uploaded file exceeds the host's 25 MiB per-file limit
         run: node scripts/check-upload-asset-sizes.mjs
 
