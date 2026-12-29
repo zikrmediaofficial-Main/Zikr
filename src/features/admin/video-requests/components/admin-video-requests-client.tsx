@@ -17,6 +17,7 @@ import { prepareGeneratedVideoContentForDeletion } from "@/features/videos/servi
 import { parseTechnicalQaRejection } from "@/features/videos/services/video-technical-qa-report";
 import { hadyRefusedByGate, HADY_REFUSAL_LABEL } from "@/features/admin/video-requests/refusal-label";
 
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 type Status = "pending" | "processing" | "retry_wait" | "completed" | "failed" | "cancelled" | "needs_source" | "needs_replacement";
 type QueueFilter = "all" | "review" | Status;
 type ApprovalCheckKey = "sourceVerified" | "audioReviewed" | "visualsReviewed" | "captionsReviewed" | "rightsReviewed";
@@ -774,12 +775,11 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
           <Link href="/admin/automation" className="rounded-xl border border-brand-gold/10 px-4 py-2 text-sm text-brand-cream/65 hover:border-brand-gold/25 hover:text-brand-gold">التشغيل الآلي</Link>
         </div>
       </nav>
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-xs tracking-[0.2em] text-ink-faint">{reviewOnly ? "مراجعة الفيديو" : "طابور الفيديو"}</p>
-          <h1 className="mt-2 text-3xl font-bold text-brand-gold">{reviewOnly ? "مراجعة الفيديوهات المتوقفة والجاهزة للنشر" : "طابور توليد الفيديو"}</h1>
-          <p className="mt-2 text-sm leading-7 text-brand-cream/50">تابع طلبات التوليد وافتح الفيديو لمراجعته. يمكنك حذف نسخة ZIKR الداخلية في أي مرحلة مع الاحتفاظ بمنشورات YouTube وFacebook وسجلاتها الخارجية، كما يمكنك تحديد عدة فيديوهات جاهزة واعتمادها جماعيًا عبر الفحوص الرسمية.</p>
-        </div>
+      <AdminPageHeader
+        eyebrow={reviewOnly ? "مراجعة الفيديو" : "طابور الفيديو"}
+        title={reviewOnly ? "مراجعة الفيديوهات المتوقفة والجاهزة للنشر" : "طابور توليد الفيديو"}
+        description="تابع طلبات التوليد وافتح الفيديو لمراجعته. يمكنك حذف نسخة ZIKR الداخلية في أي مرحلة مع الاحتفاظ بمنشورات YouTube وFacebook وسجلاتها الخارجية، كما يمكنك تحديد عدة فيديوهات جاهزة واعتمادها جماعيًا عبر الفحوص الرسمية."
+        actions={
         <div className="flex flex-wrap gap-2">
           <Link href="/admin/video/studio" className="rounded-xl border border-brand-gold/25 bg-brand-gold/10 px-4 py-2 text-sm font-semibold text-brand-gold hover:bg-brand-gold/20">استوديو إنشاء الفيديو</Link>
           <Link href="/admin/social" className="rounded-xl border border-emerald-400/20 px-4 py-2 text-sm font-semibold text-brand-cream/85 hover:bg-emerald-400/10">مركز النشر</Link>
@@ -796,7 +796,8 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
           </button>
           <Button variant="outline" onClick={() => void load()} disabled={loading}>تحديث</Button>
         </div>
-      </header>
+      }
+      />
 
       <section aria-label="تصفح الصفحات" className="flex flex-wrap items-center gap-3 text-xs text-brand-cream/50">
         <span>صفحة {page + 1} · يُعرض أحدث {requests.length} طلب{total !== null ? ` من أصل ${total}` : ""} · الترشيح أدناه يعمل داخل الصفحة الحالية.</span>
