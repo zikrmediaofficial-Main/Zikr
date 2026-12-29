@@ -862,34 +862,6 @@ workflows:
             branches:
               only:
                 - main
-                - main
-                - /^feat\/.*$/
-                - /^audit\/zikr-.*$/
-                - /^fix\/facebook-profile-metrics-refresh-20261110$/
-                - /^feat\/kids-written-social-posts-20261110$/
-                - /^android-release-v[0-9]+\.[0-9]+\.[0-9]+$/
-                - /^feat\/autonomous-video-qa-publishing-20261107$/
-                - /^fix\/video-worker-partial-success-and-kids-validation-20261107$/
-                - /^fix\/worker-audit-run-now-release-docs-20261107$/
-                - /^fix\/quran-tafsir-backfill-release-preflight-20261107$/
-                - /^fix\/quality-gate-full-main-scope-20261107$/
-                - /^codex\/zikr-comprehensive-repair-safety-20261110$/
-                - /^codex\/zikr-video-factory-admin-improvements-20261121$/
-                - /^automation\/offline-content-snapshot$/
-                - /^fix\/offline-snapshot-pr-permission-mainline-20261110$/
-                - /^fix\/android-release-draft-immutable-tag-mainline-5-20261110$/
-                - /^fix\/android-release-draft-single-owner-20261110$/
-                - /^fix\/mobile-ads-native-adsbygoogle-mainline-20261110$/
-                - /^fix\/production-web-release-optional-aasa-20261120$/
-                - /^fix\/android-release-signed-tag-gate-20261121$/
-                - /^fix\/offline-snapshot-git-identity-mainline-2-20261110$/
-                - /^fix\/preserve-quran-audio-cache-mainline-4-20261110$/
-                - /^fix\/search-console-contract-mainline-3-20261110$/
-                - /^fix\/content-integrity-scan-mainline-2-20261110$/
-                - /^fix\/preview-facebook-feed-optional-config-mainline-20261110$/
-                - /^fix\/video-catalog-purge-provenance-recovery-20261110$/
-                - /^fix\/sync-youtube-oauth-supabase-types-20261110$/
-                - /^fix\/sync-admin-supabase-function-types-20261110$/
             tags:
               only: /^v[0-9]+\.[0-9]+\.[0-9]+$/
       - application-build-docs:
@@ -897,33 +869,6 @@ workflows:
             branches:
               only:
                 - main
-                - main
-                - /^feat\/.*$/
-                - /^audit\/zikr-.*$/
-                - /^fix\/facebook-profile-metrics-refresh-20261110$/
-                - /^feat\/kids-written-social-posts-20261110$/
-                - /^feat\/autonomous-video-qa-publishing-20261107$/
-                - /^fix\/video-worker-partial-success-and-kids-validation-20261107$/
-                - /^fix\/worker-audit-run-now-release-docs-20261107$/
-                - /^fix\/quran-tafsir-backfill-release-preflight-20261107$/
-                - /^fix\/quality-gate-full-main-scope-20261107$/
-                - /^codex\/zikr-comprehensive-repair-safety-20261110$/
-                - /^codex\/zikr-video-factory-admin-improvements-20261121$/
-                - /^automation\/offline-content-snapshot$/
-                - /^fix\/offline-snapshot-pr-permission-mainline-20261110$/
-                - /^fix\/android-release-draft-immutable-tag-mainline-5-20261110$/
-                - /^fix\/android-release-draft-single-owner-20261110$/
-                - /^fix\/mobile-ads-native-adsbygoogle-mainline-20261110$/
-                - /^fix\/production-web-release-optional-aasa-20261120$/
-                - /^fix\/android-release-signed-tag-gate-20261121$/
-                - /^fix\/offline-snapshot-git-identity-mainline-2-20261110$/
-                - /^fix\/preserve-quran-audio-cache-mainline-4-20261110$/
-                - /^fix\/search-console-contract-mainline-3-20261110$/
-                - /^fix\/content-integrity-scan-mainline-2-20261110$/
-                - /^fix\/preview-facebook-feed-optional-config-mainline-20261110$/
-                - /^fix\/video-catalog-purge-provenance-recovery-20261110$/
-                - /^fix\/sync-youtube-oauth-supabase-types-20261110$/
-                - /^fix\/sync-admin-supabase-function-types-20261110$/
             tags:
               ignore: /.*/
       - android-release-draft:
