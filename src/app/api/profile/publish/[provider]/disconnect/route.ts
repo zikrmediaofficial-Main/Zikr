@@ -50,9 +50,13 @@ export async function POST(request: Request, context: RouteContext) {
     const clientKey = process.env.TIKTOK_CLIENT_KEY?.trim();
     const clientSecret = process.env.TIKTOK_CLIENT_SECRET?.trim();
     const refreshToken = await readCreatorTikTokRefreshToken(user.id);
-    revoked = Boolean(clientKey && clientSecret && refreshToken)
-      ? await revokeTikTokAccess({ clientKey, clientSecret, refreshToken })
-      : false;
+    // An explicit branch, not a ternary on Boolean(...): TypeScript does not narrow the three
+    // values through that, and revokeTikTokAccess takes three non-optional strings.
+    if (clientKey && clientSecret && refreshToken) {
+      revoked = await revokeTikTokAccess({ clientKey, clientSecret, refreshToken });
+    } else {
+      revoked = false;
+    }
   }
 
   await deleteCreatorPublishAccount(user.id, provider);
