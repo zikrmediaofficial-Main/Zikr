@@ -711,7 +711,12 @@ assert.match(writtenFactory, /kidsContentId !== source\.id/);
 assert.match(writtenFactory, /sourceMetadata\.id !== source\.id/);
 assert.match(kidsApi, /buildPublicKidsWrittenPost/);
 assert.match(kidsApi, /order=published_at\.desc&limit=60/, "the public Kids feed must fetch extra candidates before filtering stale sources");
-assert.match(kidsApi, /items\.slice\(0, 12\)/, "the public Kids feed must return up to twelve currently eligible posts after source filtering");
+// The route used to build every candidate - up to sixty - and slice twelve off the end. It now stops
+// at the twelfth, which is four fifths of that route's work gone. The property the old match was
+// standing in for is "the feed returns twelve", so the assertion names the limit and the stop rather
+// than the expression that used to produce it.
+assert.match(kidsApi, /const PUBLIC_FEED_LIMIT = 12;/, "the public Kids feed returns twelve posts, and the number is one constant");
+assert.match(kidsApi, /items\.length >= PUBLIC_FEED_LIMIT\) break;/, "the feed loop must stop once it has twelve, not build sixty and slice");
 assert.match(kidsApi, /getServerEnv\(\)\.SUPABASE_SERVICE_ROLE_KEY/);
 assert.match(kidsApi, /return NextResponse\.json\(\[\],/);
 assert.match(kidsApi, /\/rest\/v1\/kids_content\?id=in\.\(/);
