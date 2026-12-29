@@ -35,8 +35,8 @@ jobs:
     environment: production
     timeout-minutes: 25
     env:
-      SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
-      EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk
+      SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
+      EXPECTED_PROJECT_REF: ntflviervzcsrxndbpuk
     steps:
       - name: Checkout canonical main
         uses: actions/checkout@v7
@@ -82,7 +82,7 @@ jobs:
         run: |
           set -euo pipefail
           test -n "${SUPABASE_URL:-}" || { echo "::error::Missing SUPABASE_URL" >&2; exit 1; }
-          test "${EXPECTED_PROJECT_REF:-}" = "zqtssvlvmkzeeyqghqfk" || { echo "::error::Unexpected EXPECTED_PROJECT_REF" >&2; exit 1; }
+          test "${EXPECTED_PROJECT_REF:-}" = "ntflviervzcsrxndbpuk" || { echo "::error::Unexpected EXPECTED_PROJECT_REF" >&2; exit 1; }
           test -n "${SUPABASE_SERVICE_ROLE_KEY:-}" || { echo "::error::Missing protected SUPABASE_SERVICE_ROLE_KEY" >&2; exit 1; }
           test -n "${CLOUDINARY_CLOUD_NAME:-}" || { echo "::error::Missing CLOUDINARY_CLOUD_NAME" >&2; exit 1; }
           test -n "${GITHUB_TOKEN:-}" || { echo "::error::Missing GitHub release read token" >&2; exit 1; }
