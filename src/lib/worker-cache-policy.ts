@@ -148,6 +148,10 @@ export const CACHEABLE_HUBS: readonly string[] = [
   // The page a restricted database sends a reader to. A constant notice, and it was being rendered
   // per request and killed under load - the worst moment for it to be missing.
   "/access-unavailable", "/en/access-unavailable",
+  // The AI page in both languages. The Arabic one already answers s-maxage=31536000, which is the
+  // app saying the page is shareable, while the English one answers "private, no-store" and renders
+  // for every visitor: the same mirror mismatch as the seven above.
+  "/spiritual-ai", "/en/spiritual-ai",
   // The month page counts down at render time exactly like /occasions, so it gets the same minutes
   // (see cacheTtlSeconds). It was force-dynamic and answered every visitor with a fresh render.
   "/ramadan", "/en/ramadan",

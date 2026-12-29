@@ -57,6 +57,8 @@ for (const path of [
   "/access-unavailable",
   "/ramadan",
   "/en/ramadan",
+  "/spiritual-ai",
+  "/en/spiritual-ai",
 ]) {
   assert.equal(cacheablePublicPath(path), true, `${path} is public and must be cacheable`);
 }
