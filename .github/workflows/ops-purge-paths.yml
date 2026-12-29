@@ -51,6 +51,7 @@ jobs:
                 path.includes("\\") || path.includes("%") ||
                 path.includes("?") || path.includes("#") ||
                 /[\u0000-\u001f\u007f]/.test(path) ||
+                path.split("/").some((segment) => segment === "." || segment === "..") ||
                 (path !== "/" && (path.endsWith("/") || path.includes("//")))) {
               throw new Error("Unsafe or malformed cache purge path: " + path);
             }
