@@ -629,7 +629,15 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
       const data = await response.json().catch(() => ({}));
       if (!response.ok && data.error === "step_up_required" && redirectToAdminStepUp(data.nextPath)) return;
       if (!response.ok) throw new Error(data.error || "تعذر الحذف الإجباري.");
-      setMessage(`تم الحذف الإجباري: ${data.removedQueueRows ?? 0} صف طابور و${data.removedCatalogRows ?? 0} سجل مكتبة، والنسخة الاحتياطية محفوظة في سجل الإدارة.`);
+      // A receipt is a claim about what happened. When the server does not report a count, the
+      // receipt says that rather than printing zero rows removed.
+      const removedQueueRows = Number.isFinite(data.removedQueueRows) ? data.removedQueueRows : null;
+      const removedCatalogRows = Number.isFinite(data.removedCatalogRows) ? data.removedCatalogRows : null;
+      setMessage(
+        removedQueueRows === null || removedCatalogRows === null
+          ? "تم الحذف الإجباري، والنسخة الاحتياطية محفوظة في سجل الإدارة. لم يُبلّغ الخادم بعدد الصفوف المحذوفة، فلا يُعرض صفر مكانه."
+          : `تم الحذف الإجباري: ${removedQueueRows} صف طابور و${removedCatalogRows} سجل مكتبة، والنسخة الاحتياطية محفوظة في سجل الإدارة.`,
+      );
       await load();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "تعذر الحذف الإجباري.");
