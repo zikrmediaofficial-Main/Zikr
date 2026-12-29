@@ -82,6 +82,7 @@ jobs:
         supabase/migrations/20261214000032_quran-reflection-wife-pharaoh_story_corpus.sql
         supabase/migrations/20261214000033_quran-reflection-zakariya-hope_story_corpus.sql
         supabase/migrations/20261214000034_quran-reflection-people-trench_story_corpus.sql
+        supabase/migrations/20261214000035_prophet-ilyas_corpus.sql
     steps:
       - uses: actions/checkout@v7
 
