@@ -8,6 +8,7 @@ import { createOccasionReminderAction, enableAllOccasionRemindersAction, toggleO
 import { hasAdminPermission } from "@/features/admin/services/permissions";
 
 import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
+import { Container } from "@/components/ui/container";
 export const dynamic = "force-dynamic";
 
 type OccasionRow = {
@@ -66,7 +67,7 @@ export default async function AdminOccasionsPage({ searchParams }: { searchParam
   );
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-4 py-8">
+    <Container className="max-w-5xl py-8" dir="rtl">
       <AdminPageHeader
         title="المناسبات"
         description={<>المناسبات التي تُربط بها الأذكار والأدعية والمقالات. المناسبة تُنشأ غير منشورة، ولا تظهر للزوّار قبل النشر.</>}
@@ -294,6 +295,6 @@ export default async function AdminOccasionsPage({ searchParams }: { searchParam
       <p className="mt-6 text-xs text-brand-cream/40">
         العودة إلى <Link className="text-brand-gold" href="/admin">لوحة التحكم</Link>
       </p>
-    </main>
+    </Container>
   );
 }

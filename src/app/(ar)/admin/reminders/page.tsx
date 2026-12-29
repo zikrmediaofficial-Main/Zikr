@@ -9,6 +9,7 @@ import { supabaseServerAdminCount } from "@/lib/supabase/server";
 import { toggleReminderAction } from "./actions";
 
 import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
+import { Container } from "@/components/ui/container";
 export const dynamic = "force-dynamic";
 
 type ReminderRow = { id: string; type: string | null; enabled: boolean | null; created_at: string | null; updated_at: string | null };
@@ -56,7 +57,7 @@ export default async function AdminRemindersPage({ searchParams }: { searchParam
   ];
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-4 py-8">
+    <Container className="max-w-5xl py-8" dir="rtl">
       <AdminPageHeader
       title="التذكيرات"
       description={<>جدول التذكيرات يحمل جدول كل مستخدم على حدة، فهذه الشاشة تعرض الأعداد والنوع وتفعّل أو توقف التذكير فقط، ولا تعرض أو تعدّل مواعيد أحد.</>}
@@ -139,6 +140,6 @@ export default async function AdminRemindersPage({ searchParams }: { searchParam
       <p className="mt-6 text-xs text-brand-cream/40">
         العودة إلى <Link className="text-brand-gold" href="/admin">لوحة التحكم</Link>
       </p>
-    </main>
+    </Container>
   );
 }
