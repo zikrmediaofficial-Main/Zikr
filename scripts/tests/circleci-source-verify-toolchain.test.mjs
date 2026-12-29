@@ -15,8 +15,9 @@ assert.ok(install < verify, "ffmpeg must be installed before pnpm verify:pr");
 assert.ok(sourceVerify.includes("ffmpeg -version"));
 assert.ok(sourceVerify.includes("sudo apt-get install -y -qq ffmpeg"));
 
-// GitHub Actions owns ordinary PR validation. CircleCI's heavy checks run on main,
-// the two explicitly controlled release-preflight branches, and Android release refs.
+// GitHub Actions owns ordinary feature/audit PR validation. CircleCI retains the
+// explicit Phase 0 safety-remediation and generated offline snapshot refs, controlled
+// release-preflight refs, main, and Android release refs.
 const workflowStart = config.indexOf("  build-and-release:");
 const auditStart = config.indexOf("\n  manual-security-audit:", workflowStart);
 assert.notEqual(workflowStart, -1, "build-and-release workflow must exist");
@@ -34,6 +35,8 @@ for (const ref of [
   "- /^android-release-v",
   "/^fix\\/production-web-release-optional-aasa-20261120$/",
   "/^fix\\/android-release-signed-tag-gate-20261121$/",
+  "/^codex\\/zikr-comprehensive-repair-safety-20261110$/",
+  "/^automation\\/offline-content-snapshot$/",
 ]) {
   assert.ok(sourceJob.includes(ref), "source-verify must retain required branch filter: " + ref);
 }
@@ -43,6 +46,8 @@ const docsJob = jobBlock("application-build-docs", "android-release-draft");
 assert.ok(docsJob.includes("                - main"), "application-build-docs must run on main");
 assert.ok(docsJob.includes("/^fix\\/production-web-release-optional-aasa-20261120$/"), "application-build-docs must validate the controlled web release branch");
 assert.ok(docsJob.includes("/^fix\\/android-release-signed-tag-gate-20261121$/"), "application-build-docs must validate the controlled Android release branch");
+assert.ok(docsJob.includes("/^codex\\/zikr-comprehensive-repair-safety-20261110$/"), "application-build-docs must validate the Phase 0 safety-remediation branch");
+assert.ok(docsJob.includes("/^automation\\/offline-content-snapshot$/"), "application-build-docs must validate the generated offline snapshot branch");
 assert.ok(!docsJob.includes("- /^feat"), "application-build-docs must not retain broad feature branch allowlists");
 assert.ok(!docsJob.includes("- /^audit"), "application-build-docs must not retain broad audit branch allowlists");
 console.log("CircleCI heavy jobs keep main and controlled release refs only, and source-verify installs ffmpeg");
