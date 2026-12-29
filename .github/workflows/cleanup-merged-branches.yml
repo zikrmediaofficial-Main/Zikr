@@ -1,0 +1,72 @@
+name: Cleanup merged branches
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cleanup-merged-branches
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    name: Delete branches already contained in main
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Remove only fully merged branch refs
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const branches = await github.paginate(
+              github.rest.repos.listBranches,
+              { owner, repo, per_page: 100 },
+            );
+
+            let deleted = 0;
+            let retained = 0;
+
+            for (const branch of branches) {
+              if (branch.name === 'main') {
+                retained++;
+                continue;
+              }
+
+              try {
+                const { data: comparison } = await github.rest.repos.compareCommits({
+                  owner,
+                  repo,
+                  base: branch.name,
+                  head: 'main',
+                });
+
+                // Delete only when the branch tip is an ancestor of main.
+                // Any branch with commits not present in main is retained.
+                const fullyMerged =
+                  comparison.behind_by === 0 &&
+                  (comparison.status === 'ahead' || comparison.status === 'identical');
+
+                if (!fullyMerged) {
+                  retained++;
+                  continue;
+                }
+
+                await github.rest.git.deleteRef({
+                  owner,
+                  repo,
+                  ref: `heads/${branch.name}`,
+                });
+                deleted++;
+                core.info(`Deleted merged branch: ${branch.name}`);
+              } catch (error) {
+                retained++;
+                core.warning(`Could not evaluate or delete ${branch.name}: ${error.message}`);
+              }
+            }
+
+            core.notice(`Merged branch cleanup finished. Deleted: ${deleted}; retained: ${retained}.`);
