@@ -25,19 +25,16 @@ The browser callback is:
 `https://zikrmediaofficial.dpdns.org/auth/callback`
 
 The Google OAuth provider callback is:
- 
+
 `https://ntflviervzcsrxndbpuk.supabase.co/auth/v1/callback`
 
 The GitHub OAuth provider callback (only if GitHub is enabled under Supabase Authentication providers) must use the same canonical project callback:
 
 `https://ntflviervzcsrxndbpuk.supabase.co/auth/v1/callback`
 
-**GitHub sign-in status:** the current ZIKR application does not implement a GitHub sign-in button or a GitHub OAuth start/callback route. The database currently has no GitHub Auth identities. Do not configure a retired Supabase project callback for a future GitHub provider; this project callback is the sole Supabase provider callback.
+**GitHub sign-in status (audited 2026-12-29):** the ZIKR application does not implement a GitHub sign-in button or a GitHub OAuth start/callback route, and the database has no GitHub Auth identities. If GitHub is enabled as a Supabase provider later, use the canonical callback above; never configure a retired project callback.
 
-
-`https://ntflviervzcsrxndbpuk.supabase.co/auth/v1/callback`
-
-These are intentionally different.
+The browser redirect target and the Supabase provider callback are intentionally different.
 
 Supabase's Google provider configuration uses the project callback URL at `/auth/v1/callback`; the application's `redirectTo` is controlled by the Supabase Auth Redirect URLs allowlist.
 
