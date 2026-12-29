@@ -67,6 +67,7 @@ jobs:
         supabase/migrations/20261216000010_shuayb_narrative_corpus.sql
         supabase/migrations/20261216000011_ayyub_narrative_corpus.sql
         supabase/migrations/20261216000012_prophets_series_order.sql
+        supabase/migrations/20261214000020_buwat_narrative_corpus.sql
     steps:
       - uses: actions/checkout@v7
 
