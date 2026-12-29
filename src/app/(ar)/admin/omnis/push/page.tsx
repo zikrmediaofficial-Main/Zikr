@@ -9,6 +9,7 @@ import { requireAdminPermission } from "@/features/admin/services/admin";
 import { audienceSizes, listCampaigns, type PushCampaign } from "@/features/notifications/services/push-campaign-store";
 import { createCampaignAction, transitionCampaignAction } from "./actions";
 
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 export const metadata: Metadata = { title: "حملات الإشعارات | ZIKR OMNIS" };
 
 const input = "w-full rounded-lg border border-brand-gold/15 bg-black/30 px-3 py-2 text-sm";
@@ -27,14 +28,12 @@ export default async function OmnisPushPage({ searchParams }: { searchParams: Pr
   }
   return (
     <Container className="space-y-7 py-8 md:py-10" dir="rtl">
-      <header className="space-y-3">
-        <Link href="/admin/android" className="text-xs text-brand-gold/70 hover:text-brand-gold">← تطبيق Android</Link>
-        <h1 className="text-3xl font-bold text-brand-gold">حملات الإشعارات</h1>
-        <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">
-          مسودات حملات إشعارات للمستخدمين مع اعتماد مشرف ثانٍ (لا يعتمد المنشئ حملته) وحد يومي. هذه الصفحة تسجّل وتعتمد فقط: <strong>لا يوجد مرسِل متصل بها ولا يُرسل أي إشعار</strong>. الإرسال الفعلي لجمهور التطبيق قرار للمالك ويحتاج مرسِلًا يُبنى ويُعتمد لاحقًا.
-          {sizes ? ` المشتركون النشطون حاليًا: ${sizes.total} (${Object.entries(sizes.byPlatform).map(([k, v]) => `${k}: ${v}`).join("، ") || "لا توزيع"}).` : ""}
-        </p>
-      </header>
+      <AdminPageHeader
+      back={{ href: "/admin/android", label: "تطبيق Android" }}
+      title="حملات الإشعارات"
+      description={<>مسودات حملات إشعارات للمستخدمين مع اعتماد مشرف ثانٍ (لا يعتمد المنشئ حملته) وحد يومي. هذه الصفحة تسجّل وتعتمد فقط: <strong>لا يوجد مرسِل متصل بها ولا يُرسل أي إشعار</strong>. الإرسال الفعلي لجمهور التطبيق قرار للمالك ويحتاج مرسِلًا يُبنى ويُعتمد لاحقًا.
+          {sizes ? ` المشتركون النشطون حاليًا: ${sizes.total} (${Object.entries(sizes.byPlatform).map(([k, v]) => `${k}: ${v}`).join("، ") || "لا توزيع"}).` : ""}</>}
+/>
       {ok ? <p role="status" className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3 text-sm text-brand-cream/60">{ok}</p> : null}
       {error || loadError ? <p role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-sm text-brand-cream/60">{error ?? loadError}</p> : null}
       <AdminCard title="حملة جديدة (مسودة)">

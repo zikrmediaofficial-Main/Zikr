@@ -8,6 +8,7 @@ import { buildCloudServiceChecks, buildDatabaseConnectionCheck, isSupabaseConfig
 import { assertSupabaseConnection } from "@/lib/supabase/server";
 import { AdminCard, AdminCardGrid } from "@/features/admin/components/ui/admin-card";
 
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 export const metadata: Metadata = { title: "مركز الخدمات السحابية | ZIKR OMNIS" };
 
 const STATUS_LABEL: Record<ServiceStatus, string> = {
@@ -43,13 +44,11 @@ export default async function OmnisCloudPage() {
 
   return (
     <Container className="space-y-7 py-8 md:py-10" dir="rtl">
-      <header className="space-y-3">
-        <Link href="/admin/omnis" className="text-xs text-brand-gold/70 hover:text-brand-gold">← OMNIS</Link>
-        <h1 className="text-3xl font-bold text-brand-gold">مركز الخدمات السحابية</h1>
-        <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">
-          حالة تشغيل المنصة على Cloudflare Workers وSupabase والتخزين، للقراءة فقط. تُعرض حالة الإعداد ومعرّفات غير سرية فقط، ولا تُعرض أي قيم سرية. «ناقص» تعني أن الإعداد غير موجود، و«قيمة غير صالحة» تعني أنه موجود لكن لا يُقرأ، و«تعذّرت القراءة» تعني أن الفحص نفسه لم يكتمل. لا تغييرات من هنا. حالة GitHub وسير العمل في صفحة الصحة، والفروع وطلبات الدمج في مركز تطوير الكود.
-        </p>
-      </header>
+      <AdminPageHeader
+      back={{ href: "/admin/omnis", label: "OMNIS" }}
+      title="مركز الخدمات السحابية"
+      description={<>حالة تشغيل المنصة على Cloudflare Workers وSupabase والتخزين، للقراءة فقط. تُعرض حالة الإعداد ومعرّفات غير سرية فقط، ولا تُعرض أي قيم سرية. «ناقص» تعني أن الإعداد غير موجود، و«قيمة غير صالحة» تعني أنه موجود لكن لا يُقرأ، و«تعذّرت القراءة» تعني أن الفحص نفسه لم يكتمل. لا تغييرات من هنا. حالة GitHub وسير العمل في صفحة الصحة، والفروع وطلبات الدمج في مركز تطوير الكود.</>}
+/>
       <AdminCardGrid columns={2}>
         {rows.map((check) => (
           <AdminCard key={check.key} title={check.label} description={<span dir="auto">{check.detail}</span>}>

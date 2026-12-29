@@ -9,6 +9,7 @@ import { requireAdminPermission } from "@/features/admin/services/admin";
 import { PageBlocksView } from "@/features/site-content/components/page-blocks-view";
 import { blocksToText, isCustomPagesEnabled } from "@/features/site-content/pages/page-blocks";
 import { getCustomPage, getPageVersionBlocks, listCustomPages, listPageVersions, type CustomPage, type CustomPageVersionMeta } from "@/features/site-content/pages/page-store";
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 import {
   createCustomPageAction,
   publishCustomPageVersionAction,
@@ -50,13 +51,11 @@ export default async function OmnisPagesPage({ searchParams }: { searchParams: P
 
   return (
     <Container className="space-y-7 py-8 md:py-10" dir="rtl">
-      <header className="space-y-3">
-        <Link href="/admin/omnis/studio" className="text-xs text-brand-gold/70 hover:text-brand-gold">← استوديو الموقع والتطبيق</Link>
-        <h1 className="text-3xl font-bold text-brand-gold">منشئ الصفحات والمكونات</h1>
-        <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">
-          صفحات من مكوّنات محددة (عنوان، فقرة، ملاحظة، قائمة روابط، صورة Cloudinary، زر). لا يوجد HTML خام. كل حفظ ينشئ نسخة جديدة، والنشر والتراجع يختاران نسخة موجودة. الصفحات العامة على /p/الرابط ({isCustomPagesEnabled() ? "مفعّلة" : "متوقفة حتى يُضبط CUSTOM_PAGES_ENABLED"}).
-        </p>
-      </header>
+      <AdminPageHeader
+      back={{ href: "/admin/omnis/studio", label: "استوديو الموقع والتطبيق" }}
+      title="منشئ الصفحات والمكونات"
+      description={<>صفحات من مكوّنات محددة (عنوان، فقرة، ملاحظة، قائمة روابط، صورة Cloudinary، زر). لا يوجد HTML خام. كل حفظ ينشئ نسخة جديدة، والنشر والتراجع يختاران نسخة موجودة. الصفحات العامة على /p/الرابط ({isCustomPagesEnabled() ? "مفعّلة" : "متوقفة حتى يُضبط CUSTOM_PAGES_ENABLED"}).</>}
+/>
 
       {ok ? <p role="status" className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3 text-sm text-brand-cream/60">{ok}</p> : null}
       {error ? <p role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-sm text-brand-cream/60">{error}</p> : null}

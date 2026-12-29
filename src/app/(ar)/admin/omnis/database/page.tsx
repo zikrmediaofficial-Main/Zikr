@@ -9,6 +9,7 @@ import { BreakableValue } from "@/features/admin/components/ui/breakable-value";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import inventory from "@/features/admin/omnis/db-inventory.generated.json";
 
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 export const metadata: Metadata = { title: "استوديو قاعدة البيانات والـ API | ZIKR OMNIS" };
 
 export default async function OmnisDatabaseStudioPage() {
@@ -28,14 +29,12 @@ export default async function OmnisDatabaseStudioPage() {
   ];
   return (
     <Container className="space-y-7 py-8 md:py-10" dir="rtl">
-      <header className="space-y-3">
-        <Link href="/admin/omnis" className="text-xs text-brand-gold/70 hover:text-brand-gold">← OMNIS</Link>
-        <h1 className="text-3xl font-bold text-brand-gold">استوديو قاعدة البيانات والـ API</h1>
-        <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">
-          جرد ثابت مولَّد من ملفات الترحيل ومسارات API في المستودع (للقراءة فقط، لا اتصال بقاعدة البيانات الحية). {inventory.migrationCount} ترحيلًا، آخرها {inventory.latestMigration}.
-          الجرد يعكس الملفات وليس حالة التطبيق الحية؛ ملفات OMNIS الجديدة قد لا تكون مطبّقة بعد. التحديث: node scripts/generate-db-inventory.mjs.
-        </p>
-      </header>
+      <AdminPageHeader
+      back={{ href: "/admin/omnis", label: "OMNIS" }}
+      title="استوديو قاعدة البيانات والـ API"
+      description={<>جرد ثابت مولَّد من ملفات الترحيل ومسارات API في المستودع (للقراءة فقط، لا اتصال بقاعدة البيانات الحية). {inventory.migrationCount} ترحيلًا، آخرها {inventory.latestMigration}.
+          الجرد يعكس الملفات وليس حالة التطبيق الحية؛ ملفات OMNIS الجديدة قد لا تكون مطبّقة بعد. التحديث: node scripts/generate-db-inventory.mjs.</>}
+/>
       <AdminCard
         padded={false}
         title={`الجداول (${inventory.tables.length})`}
