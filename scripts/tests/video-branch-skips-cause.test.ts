@@ -31,7 +31,7 @@ const root = process.cwd();
 const read = (relative: string) => readFileSync(path.join(root, relative), "utf8");
 
 // ---- 1. one vocabulary, two places, asserted to agree ---------------------------------------
-const migration = read("supabase/migrations/20261223100000_video_branch_skips_cause.sql");
+const migration = read("supabase/migrations_archive/20261223100000_video_branch_skips_cause.sql");
 const declaredInSql = [...migration.matchAll(/'([a-z-]+)'/gu)].map((m) => m[1]);
 const causeValuesInSql = new Set(declaredInSql.filter((v) => (SKIP_CAUSES as readonly string[]).includes(v)));
 assert.deepEqual(
