@@ -54,6 +54,8 @@ export type StudioEpisodeRow = {
   episode_number: number;
   status: string;
   scenario_id: string | null;
+  /** The film this episode is, once one is attached. Null while the episode has no film. */
+  video_id?: string | null;
 };
 
 export type CharacterReadinessRow = {

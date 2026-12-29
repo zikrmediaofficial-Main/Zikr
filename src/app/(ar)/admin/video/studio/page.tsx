@@ -51,7 +51,13 @@ export const dynamic = "force-dynamic";
 export default async function AdminVideoStudioPage({
   searchParams,
 }: {
-  searchParams?: Promise<{ panel?: string; spaceError?: string; studioError?: string; studioQueued?: string }>;
+  searchParams?: Promise<{
+    panel?: string;
+    spaceError?: string;
+    studioError?: string;
+    studioQueued?: string;
+    studioPublished?: string;
+  }>;
 }) {
   const admin = await requireAdminPermission("video.read");
   // Viewing the studio is a read. Destroying generated media is not: the purge control is the one
@@ -144,6 +150,10 @@ export default async function AdminVideoStudioPage({
       <SeriesLibraryPanel
         error={typeof params.studioError === "string" ? params.studioError : undefined}
         queued={typeof params.studioQueued === "string" ? params.studioQueued : undefined}
+        published={typeof params.studioPublished === "string" ? params.studioPublished : undefined}
+        // Publishing to a channel is a second permission: managing the studio is not the same as
+        // spending a channel's quota, so the button is offered only to an account that holds both.
+        canPublish={hasAdminPermission(admin.role, "social.publish")}
       />,
     ),
     libraries,

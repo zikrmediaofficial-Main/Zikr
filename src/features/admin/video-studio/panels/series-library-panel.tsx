@@ -1,21 +1,35 @@
-import { generateSeriesEpisodeAction } from "@/app/(ar)/admin/studio-actions";
+import { generateSeriesEpisodeAction, publishStudioEpisodeAction } from "@/app/(ar)/admin/studio-actions";
+import PublishEpisodeButton from "@/features/admin/video-studio/components/publish-episode-button";
 import { readSeriesLibrary } from "@/features/studio/services/series-library-read";
-import { episodeLabel, planNextEpisode } from "@/features/studio/services/series-library";
+import { readStudioEpisodePublishing } from "@/features/studio/services/studio-episode-publishing-read";
+import { episodeLabel, planNextEpisode, type StudioEpisodeRow } from "@/features/studio/services/series-library";
 
 /**
- * «المسلسلات» — the shelf, and the one button that makes an episode.
+ * «المسلسلات» — the shelf, the one button that makes an episode, and the one that publishes it.
  *
- * The rule this panel exists to keep: it shows what the press will generate before the press, and it
- * refuses in words when it will not. So every series card carries either the next episode it would
- * film, with the opening of its script, or the reason there is none. A disabled button with no reason
- * beside it is the thing the brief called worse than no button at all.
+ * The rule this panel exists to keep: it shows what a press will do before the press, and it refuses
+ * in words when it will not. So every series card carries either the next episode it would film,
+ * with the opening of its script, or the reason there is none; and every finished episode carries
+ * either a publish button, or the state that explains why there is not one - already queued, no
+ * film attached, not ready, or an account without the publishing permission. A disabled button with
+ * no reason beside it is the thing the brief called worse than no button at all.
  *
- * The refusal is computed by planNextEpisode, the same function the action runs after a fresh read,
- * so the sentence on screen and the sentence a stale press would get are the same sentence.
+ * The publish button places the episode on the publish queue. It does not publish: the row waits
+ * for the publisher to claim it at the slot the schedule gives it, and the panel says that in the
+ * same breath as the button so the press cannot be mistaken for an upload.
  */
 
 const card = "rounded-2xl border border-brand-gold/15 bg-black/15 p-4";
 const quiet = "text-xs leading-6 text-brand-cream/50";
+
+const ARABIC_DIGITS = ["٠", "١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩"];
+
+function digits(value: number): string {
+  return String(value)
+    .split("")
+    .map((character) => ARABIC_DIGITS[Number(character)] ?? character)
+    .join("");
+}
 
 function formatLabel(format: string | null): string {
   switch (format) {
@@ -28,14 +42,57 @@ function formatLabel(format: string | null): string {
   }
 }
 
+function episodeStatusLabel(status: string): string {
+  switch (status) {
+    case "scenario_ready": return "سيناريو جاهز";
+    case "queued": return "في طابور التوليد";
+    case "generating": return "بيتولّد";
+    case "ready": return "جاهزة";
+    case "published": return "منشورة";
+    case "failed": return "فشلت";
+    default: return status;
+  }
+}
+
+function cairoMoment(iso: string | null): string | null {
+  if (!iso) return null;
+  try {
+    return new Intl.DateTimeFormat("ar-EG", {
+      timeZone: "Africa/Cairo",
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(new Date(iso));
+  } catch {
+    return iso;
+  }
+}
+
+function durationLabel(seconds: number | null): string {
+  if (!seconds) return "";
+  const minutes = Math.floor(seconds / 60);
+  const rest = seconds % 60;
+  return minutes > 0 ? `${digits(minutes)}:${String(rest).padStart(2, "0")}` : `${digits(rest)} ث`;
+}
+
 export default async function SeriesLibraryPanel({
   error,
   queued,
+  published,
+  canPublish,
 }: {
   error?: string;
   queued?: string;
+  published?: string;
+  canPublish: boolean;
 }) {
   const read = await readSeriesLibrary();
+  const videoIds = read.ok
+    ? read.library.episodes.map((episode) => episode.video_id).filter((id): id is string => typeof id === "string" && Boolean(id))
+    : [];
+  const publishing = read.ok ? await readStudioEpisodePublishing(videoIds) : null;
 
   return (
     <div className="space-y-5 text-right" dir="rtl">
@@ -46,6 +103,10 @@ export default async function SeriesLibraryPanel({
           كل مسلسل هنا له سيناريو مكتوب في المكتبة، والحلقة الأولى متسجلة بجزئها ورقمها وشخصياتها.
           الزرار بيولّد الحلقة الجاية اللي سيناريوها معتمد — وبيقف ويقول السبب لو مفيش سيناريو معتمد
           أو لو الشخصيات مش كاملة. مفيش زرار بيعمل حاجة في السر.
+        </p>
+        <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">
+          وتحت كل مسلسل حلقاته: اللي خلص منها فيلمها معاه زرار «انشر الآن». الزرار بيحط الحلقة في
+          طابور النشر بميعادها من جدول النشر — مش بينشر بنفسه. النشر بيحصل لما الطابور ياخدها.
         </p>
       </header>
 
@@ -58,6 +119,12 @@ export default async function SeriesLibraryPanel({
       {queued ? (
         <p className="rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-4 py-3 text-sm text-emerald-200">
           اتحطت في الطابور: {queued}. هتلاقيها في طابور التوليد بحالتها، ومش هتتحسب جاهزة غير لما الفيلم يخلص.
+        </p>
+      ) : null}
+
+      {published ? (
+        <p className="rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-4 py-3 text-sm text-emerald-200">
+          {published}
         </p>
       ) : null}
 
@@ -91,6 +158,17 @@ node scripts/studio/seed-series-library.mjs --apply  # يكتب`}
             const approved = ownScenarios.filter((row) => row.status === "approved").length;
             const ownEpisodes = read.library.episodes.filter((row) => row.series_id === series.id);
             const linked = Array.isArray(series.character_ids) ? series.character_ids.length : 0;
+            const sortedEpisodes = [...ownEpisodes].sort(
+              (left, right) => left.part_number - right.part_number || left.episode_number - right.episode_number,
+            );
+            const publishable = sortedEpisodes.filter((episode) =>
+              episode.status === "ready" &&
+              Boolean(episode.video_id) &&
+              !(publishing?.ok ? publishing.value.placements[episode.id] : undefined),
+            ).length;
+            const inQueue = sortedEpisodes.filter((episode) =>
+              publishing?.ok ? Boolean(publishing.value.placements[episode.id]) : false,
+            ).length;
 
             return (
               <article key={series.id} className={card}>
@@ -153,6 +231,32 @@ node scripts/studio/seed-series-library.mjs --apply  # يكتب`}
                     مش هيتولد: {plan.reason}
                   </p>
                 )}
+
+                {sortedEpisodes.length > 0 ? (
+                  <details className="mt-3 rounded-xl border border-brand-gold/15 bg-black/20 p-3">
+                    <summary className="cursor-pointer text-xs font-semibold text-brand-gold/90">
+                      حلقات المسلسل ({digits(sortedEpisodes.length)}) — {digits(publishable)} جاهزة للنشر،{" "}
+                      {digits(inQueue)} في طابور النشر
+                    </summary>
+                    <ul className="mt-3 space-y-2">
+                      {sortedEpisodes.map((episode) => (
+                        <EpisodeRow
+                          key={episode.id}
+                          episode={episode}
+                          film={publishing?.ok && episode.video_id ? publishing.value.films[episode.video_id] : undefined}
+                          placement={publishing?.ok ? publishing.value.placements[episode.id] : undefined}
+                          publishingKnown={Boolean(publishing?.ok)}
+                          canPublish={canPublish}
+                        />
+                      ))}
+                    </ul>
+                    {publishing && !publishing.ok ? (
+                      <p className="mt-2 rounded-lg border border-amber-400/25 bg-amber-400/5 px-3 py-2 text-[11px] leading-5 text-amber-200/90">
+                        {publishing.error}
+                      </p>
+                    ) : null}
+                  </details>
+                ) : null}
               </article>
             );
           })}
@@ -161,8 +265,76 @@ node scripts/studio/seed-series-library.mjs --apply  # يكتب`}
 
       <p className={quiet}>
         الحلقة اللي بتتولد بتتحط في طابور التوليد بحالة «في الانتظار»، وبتتحول لـ«جاهزة» لما الفيلم يخلص.
-        المكتبة بتقول الحقيقة دلوقتي، مش الوعد: المسودة مسودة، والمولّد مولّد.
+        المكتبة بتقول الحقيقة دلوقتي، مش الوعد: المسودة مسودة، والمولّد مولّد، واللي في طابور النشر
+        مكتوب عليها ميعادها.
       </p>
     </div>
+  );
+}
+
+function EpisodeRow({
+  episode,
+  film,
+  placement,
+  publishingKnown,
+  canPublish,
+}: {
+  episode: StudioEpisodeRow;
+  film: { title: string; durationSeconds: number | null; published: boolean } | undefined;
+  placement: { status: string; scheduledAt: string | null; errorMessage: string | null } | undefined;
+  publishingKnown: boolean;
+  canPublish: boolean;
+}) {
+  const label = episodeLabel(episode.part_number, episode.episode_number);
+  const when = placement ? cairoMoment(placement.scheduledAt) : null;
+  const ready = episode.status === "ready" && Boolean(episode.video_id);
+
+  return (
+    <li className="rounded-lg bg-black/25 px-3 py-2">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-semibold text-brand-cream/85">{label}</span>
+        <span className="text-[11px] text-brand-cream/45">{episodeStatusLabel(episode.status)}</span>
+      </div>
+      {film ? (
+        <p className="mt-0.5 line-clamp-1 text-[11px] text-brand-cream/50">
+          {film.title}
+          {film.durationSeconds ? ` · ${durationLabel(film.durationSeconds)}` : ""}
+          {film.published ? " · منشورة على الموقع" : ""}
+        </p>
+      ) : null}
+
+      {placement ? (
+        <p className="mt-1 rounded-lg border border-emerald-400/20 bg-emerald-400/5 px-2 py-1 text-[11px] leading-5 text-emerald-200/90">
+          {placement.status === "queued"
+            ? `في طابور النشر${when ? ` — ${when}` : ""}، ومش هتتنشر غير لما الطابور ياخدها.`
+            : placement.status === "published"
+              ? `اتنشرت${when ? ` — ${when}` : ""}.`
+              : placement.status === "failed"
+                ? `فشلت في النشر${placement.errorMessage ? `: ${placement.errorMessage}` : ""}.`
+                : `في الطابور بحالة «${placement.status}»${when ? ` — ${when}` : ""}.`}
+        </p>
+      ) : !publishingKnown ? (
+        <p className="mt-1 text-[11px] leading-5 text-amber-200/80">
+          حالة النشر مش مقروءة دلوقتي، فالزرار مش هيظهر لحد ما القراءة ترجع.
+        </p>
+      ) : !ready ? (
+        <p className="mt-1 text-[11px] leading-5 text-brand-cream/40">
+          {episode.status !== "ready"
+            ? "مفيش زرار نشر: الحلقة لسه ما وصلتش لـ«جاهزة»."
+            : "مفيش زرار نشر: مفيش فيلم متصل بالحلقة."}
+        </p>
+      ) : !canPublish ? (
+        <p className="mt-1 text-[11px] leading-5 text-brand-cream/40">
+          مفيش زرار نشر: الحساب ده مش معاه صلاحية النشر الاجتماعي (social.publish).
+        </p>
+      ) : (
+        <PublishEpisodeButton
+          action={publishStudioEpisodeAction}
+          episodeId={episode.id}
+          label={label}
+          slotHint="هتحتاج ضغطة تانية. الحلقة هتاخد أول ميعاد فاضي في جدول النشر اللي في مركز التحكم — مش هتتنشر دلوقتي."
+        />
+      )}
+    </li>
   );
 }
