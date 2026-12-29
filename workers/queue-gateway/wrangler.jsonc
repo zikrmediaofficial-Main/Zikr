@@ -11,5 +11,6 @@
       "database_id": "148404f8-686e-49b0-bdf1-f885377c1e41"
     }
   ],
-  "observability": { "enabled": true }
+  "observability": { "enabled": true,
+    "redact_query_string": true }
 }
