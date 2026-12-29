@@ -56,7 +56,8 @@ async function cacheDb(): Promise<D1Binding | null> {
   try {
     const { getCloudflareContext } = await import("@opennextjs/cloudflare");
     const { env } = await getCloudflareContext({ async: true });
-    const binding = (env as { CACHE_DB?: D1Binding }).CACHE_DB;
+    // PR #2060 consolidated the public Worker's former CACHE_DB alias into the canonical DB binding.
+    const binding = (env as { DB?: D1Binding }).DB;
     return binding && typeof binding.prepare === "function" ? binding : null;
   } catch {
     return null;
