@@ -84,6 +84,7 @@ jobs:
         supabase/migrations/20261214000034_quran-reflection-people-trench_story_corpus.sql
         supabase/migrations/20261214000035_ilyas_narrative_corpus.sql
         supabase/migrations/20261214000036_alyasa_narrative_corpus.sql
+        supabase/migrations/20261214000037_yunus_narrative_corpus.sql
     steps:
       - uses: actions/checkout@v7
 
