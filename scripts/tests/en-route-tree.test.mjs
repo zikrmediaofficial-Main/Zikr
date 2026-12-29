@@ -38,14 +38,28 @@ const publicPages = walk(arDir)
 assert.ok(publicPages.length > 50, "expected a substantial public route surface");
 
 const nextConfigSource = readFileSync(join(root, "next.config.ts"), "utf8");
-// An English URL served by a static redirect rule in next.config.ts needs no page file: the edge
-// answers the 308 before any rendering happens, which is cheaper and correct where a page that
-// only redirects is neither.
+const edgeRedirectSource = readFileSync(join(root, "public", "_redirects"), "utf8");
+
+// The rules the edge answers, as patterns. A source with a splat covers everything under it, which
+// is how /en/lessons/* stands in for /en/lessons/:track/:slug.
+const edgeRulePatterns = edgeRedirectSource
+  .split("\n")
+  .map((line) => line.trim())
+  .filter((line) => line && !line.startsWith("#"))
+  .map((line) => line.split(/\s+/)[0])
+  .map((source) => new RegExp("^" + source.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\\\*/g, ".*") + "$"));
+
+// An English URL served by a static redirect rule needs no page file: the edge answers the 308
+// before any rendering happens, which is cheaper and correct where a page that only redirects is
+// neither. The rule can live in next.config.ts or in the generated public/_redirects - since
+// 2026-12-29 the second is preferred, because a next.config rule costs one Worker invocation per
+// redirect and the edge file costs none. Either place counts; a page file plus a rule does not.
 function declaredAsConfigRedirect(rel) {
   const englishPath = "/en/" + rel
     .replace(/\/page\.tsx$/, "")
     .replace(/\[([^\]]+)\]/g, ":$1");
-  return nextConfigSource.includes(`source: '${englishPath}'`);
+  if (nextConfigSource.includes(`source: '${englishPath}'`)) return true;
+  return edgeRulePatterns.some((pattern) => pattern.test(englishPath));
 }
 
 for (const rel of publicPages) {

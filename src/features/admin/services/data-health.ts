@@ -1,6 +1,13 @@
 import "server-only";
 
-import { supabaseServerAdminRequest } from "@/lib/supabase/server";
+// admin-rest, not supabase/server. Both export supabaseServerAdminRequest, but server.ts
+// evaluates @supabase/ssr, next/headers and the cache-version reader when it loads, and this
+// probe is the deploy's own health check: on a cold isolate that graph is the request's CPU
+// budget, which is why /api/admin/data-health was terminated for CPU on 84 of 101 requests.
+// admin-rest is the same REST helper with no Supabase client behind it (its own header says it
+// exists for workers that cannot import next/headers or @supabase/ssr), and it reads uncached,
+// which is what a probe wants: it has to prove the key works now, not that a cached row did.
+import { supabaseServerAdminRequest } from "@/lib/supabase/admin-rest";
 
 export type AdminDataReadProbe = {
   ok: boolean;

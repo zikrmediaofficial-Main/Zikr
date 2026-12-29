@@ -148,5 +148,100 @@
       "feather_frac": 0.03,
       "face_dx_frac": -0.014
     }
+  },
+  "omsayed": {
+    "cells": 5,
+    "open": 0,
+    "half": 1,
+    "closed": 3,
+    "extras": [
+      2,
+      4
+    ],
+    "note": "Five blink frames in the top row and three turn heads in the bottom row; the generator reads the first band only, so cells is 5. Head width 266 px in the open cell. The anchor was found by searching the gate's own sclera coverage, not by eye: a naive anchor centred on the iris pulls his white hair and moustache into the 1.6*ry window, because the sclera predicate (bright, low saturation) also matches white hair.",
+    "anchor": {
+      "dx_frac": 0.16,
+      "dy_frac": 0.66,
+      "rx_frac": 0.12,
+      "ry_frac": 0.1,
+      "feather_frac": 0.22,
+      "face_dx_frac": 0.0
+    }
+  },
+  "maryam": {
+    "cells": 5,
+    "open": 0,
+    "half": 1,
+    "closed": 3,
+    "extras": [
+      2,
+      4
+    ],
+    "note": "Measured off the drawn sheet: five blink frames in one row, cells separated by magenta gutters. Head width 287 px in the registered open cell; eye centres and ellipse radii measured from the sclera blobs in that cell, then checked against the gate's own sclera coverage.",
+    "anchor": {
+      "dx_frac": 0.216,
+      "dy_frac": 0.677,
+      "rx_frac": 0.098,
+      "ry_frac": 0.078,
+      "feather_frac": 0.22,
+      "face_dx_frac": -0.008
+    }
+  },
+  "yusuf": {
+    "cells": 5,
+    "open": 0,
+    "half": 1,
+    "closed": 3,
+    "extras": [
+      2,
+      4
+    ],
+    "note": "Measured off the drawn sheet: five blink frames in one row, cells separated by magenta gutters. Head width 309 px in the registered open cell; eye centres and ellipse radii measured from the sclera blobs in that cell, then checked against the gate's own sclera coverage.",
+    "anchor": {
+      "dx_frac": 0.206,
+      "dy_frac": 0.719,
+      "rx_frac": 0.095,
+      "ry_frac": 0.097,
+      "feather_frac": 0.22,
+      "face_dx_frac": 0.001
+    }
+  },
+  "salma": {
+    "cells": 5,
+    "open": 0,
+    "half": 1,
+    "closed": 3,
+    "extras": [
+      2,
+      4
+    ],
+    "note": "Measured off the drawn sheet: five blink frames in one row, cells registered to one head width (341 px in the open cell) because the drawn heads differ by more than the 2% the generator accepts. Eye centres and radii measured from the sclera blobs, then checked against the gate's own coverage.",
+    "anchor": {
+      "dx_frac": 0.171,
+      "dy_frac": 0.759,
+      "rx_frac": 0.076,
+      "ry_frac": 0.064,
+      "feather_frac": 0.22,
+      "face_dx_frac": -0.015
+    }
+  },
+  "karim": {
+    "cells": 5,
+    "open": 0,
+    "half": 1,
+    "closed": 3,
+    "extras": [
+      2,
+      4
+    ],
+    "note": "Measured off the drawn sheet: five blink frames in one row, cells registered to one head width (372 px in the open cell) because the drawn heads differ by more than the 2% the generator accepts. Eye centres and radii measured from the sclera blobs, then checked against the gate's own coverage.",
+    "anchor": {
+      "dx_frac": 0.185,
+      "dy_frac": 0.683,
+      "rx_frac": 0.087,
+      "ry_frac": 0.076,
+      "feather_frac": 0.22,
+      "face_dx_frac": -0.005
+    }
   }
 }

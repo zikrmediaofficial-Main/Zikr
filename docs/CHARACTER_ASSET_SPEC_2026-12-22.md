@@ -64,6 +64,22 @@ A presenter shot is a seated medium: mid-thigh up, chair back behind, seat rail 
 
 The cast is flat 2D cel. ليل alone is 3D caricature, because he is the presenter and the only one who has to carry a moving face in close-up on camera. When the client said "do everything we did on ليل to all the characters", he meant the METHOD - six mouths, eight expressions, three blinks, keyed on a colour absent from the costume, named in a manifest, aligned by whoever composites - not the rendering style. Do not redraw the cast in 3D. Do not redraw ليل in 2D.
 
+## A gutter between cells, drawn in (29 December)
+
+Every grid sheet, which is expressions, mouths and blink rows, carries a drawn gutter between cells and
+between rows: at least 40 px at 1536 px of sheet width, scaled with the sheet, on the same key colour as
+the background. It is part of the drawing, not whitespace to be trimmed off.
+
+The splitter finds cells at empty columns. A sheet drawn cell to cell gives it nothing to find, and the
+failure is silent in the one place that matters: the sheet looks right to a person and the pipeline sees
+one cell. Three blocks in the 29 December cast were delivered that way, with a one or two pixel seam and a
+neighbouring head's hair strands reaching across it, and all three looked finished.
+
+Two rules follow. A sheet is checked by running `scripts/characters/gatecast.py`, not by looking at it.
+And a sheet that arrives without a gutter is not redrawn: `scripts/characters/respacegrid.py` cuts the
+same cells, drops the sliver of the neighbouring cell that the cut leaves behind, and recomposites them on
+a real gutter, tops on one line. It moves the drawings; it does not change them.
+
 ## If a colour test is the only way to separate two things, it will fail
 
 Three failures in one night, all the same shape: cream shawl against cream background, wood against a dark thobe, skin against a warm chair. The rule: if two things in frame share a value range, separate them by a measured silhouette or by generating on a key colour - never by thresholding what is already drawn.

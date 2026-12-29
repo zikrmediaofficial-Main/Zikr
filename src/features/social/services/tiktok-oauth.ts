@@ -1,5 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
+import { refreshTikTokAccessToken } from "./tiktok-publish";
+
 /**
  * TikTok's Login Kit: the browser is sent to the authorize page, TikTok returns
  * a code to our callback, and the code is exchanged server-side. The app secret
@@ -100,5 +102,49 @@ export async function fetchTikTokDisplayName(accessToken: string, fetchImpl: typ
     return parsed?.data?.user?.display_name ?? parsed?.data?.user?.username ?? null;
   } catch {
     return null;
+  }
+}
+
+export const TIKTOK_REVOKE_URL = "https://open.tiktokapis.com/v2/oauth/revoke/";
+
+/**
+ * Tell TikTok the grant is over, before we forget the token that proves it.
+ *
+ * Deleting the row drops our only copy of the credential, which ends our access
+ * but leaves the app sitting in the user's authorised apps on TikTok. The revoke
+ * endpoint takes an access token and we store only the refresh token, so we mint
+ * one first; TikTok rotates the refresh token on that call, which does not matter
+ * here because the row is deleted immediately afterwards either way.
+ *
+ * Returns false when TikTok could not be told (no token, an expired grant, a
+ * network failure). The caller deletes the row regardless: the reader asked to
+ * disconnect, and our record of the grant is not worth keeping to prove a point.
+ */
+export async function revokeTikTokAccess(input: {
+  clientKey: string;
+  clientSecret: string;
+  refreshToken: string;
+  fetchImpl?: typeof fetch;
+}): Promise<boolean> {
+  const minted = await refreshTikTokAccessToken({
+    clientKey: input.clientKey,
+    clientSecret: input.clientSecret,
+    refreshToken: input.refreshToken,
+    fetchImpl: input.fetchImpl,
+  });
+  if (!minted.ok) return false;
+  try {
+    const response = await (input.fetchImpl ?? fetch)(TIKTOK_REVOKE_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded", "Cache-Control": "no-cache" },
+      body: new URLSearchParams({
+        client_key: input.clientKey,
+        client_secret: input.clientSecret,
+        token: minted.accessToken,
+      }).toString(),
+    });
+    return response.ok;
+  } catch {
+    return false;
   }
 }

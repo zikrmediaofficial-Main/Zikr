@@ -1,6 +1,5 @@
 import "server-only";
 
-import { createAdminClient } from "@/lib/supabase/server";
 import { getContactRateLimitActorId } from "@/features/contact/rate-limit-identity";
 import { isWorkerRuntime } from "@/lib/content-read-cache-d1";
 import {
@@ -12,23 +11,47 @@ const RATE_LIMIT_BUCKET = "public_prayer_times_lookup";
 const RATE_LIMIT_MAX_REQUESTS = 30;
 const RATE_LIMIT_WINDOW_SECONDS = 60;
 
+/**
+ * The D1 binding, resolved once per isolate instead of once per request.
+ *
+ * Bindings do not change for the life of an isolate, so holding the resolved database is not a
+ * cache of data and cannot go stale: there is no moment at which this handle points at a database
+ * the Worker no longer has. What it removes is the per-request `import()` of
+ * @opennextjs/cloudflare and the getCloudflareContext() call that every prayer-times request used
+ * to pay before it had looked at a single prayer time.
+ *
+ * A failed lookup is deliberately not remembered. Memoising null would pin an isolate to the
+ * Supabase branch below for its whole life after one transient context error, and that branch is
+ * the one expected to be unavailable on Cloudflare; retrying costs one import on the next request.
+ */
+let workerRateLimitDatabase: Promise<PrayerRateLimitD1Database | null> | null = null;
+
+function resolveWorkerRateLimitDatabase(): Promise<PrayerRateLimitD1Database | null> {
+  return (async () => {
+    try {
+      const { getCloudflareContext } = await import("@opennextjs/cloudflare");
+      const { env } = await getCloudflareContext({ async: true });
+      const database = (env as unknown as Record<string, unknown>).DB as
+        | PrayerRateLimitD1Database
+        | undefined;
+      return database && typeof database.prepare === "function" ? database : null;
+    } catch (error) {
+      console.error(
+        "[prayer-times rate limit] Cloudflare context unavailable",
+        error instanceof Error ? error.message : String(error),
+      );
+      return null;
+    }
+  })();
+}
+
 async function getWorkerRateLimitDatabase(): Promise<PrayerRateLimitD1Database | null> {
   if (!isWorkerRuntime()) return null;
 
-  try {
-    const { getCloudflareContext } = await import("@opennextjs/cloudflare");
-    const { env } = await getCloudflareContext({ async: true });
-    const database = (env as unknown as Record<string, unknown>).DB as
-      | PrayerRateLimitD1Database
-      | undefined;
-    return database && typeof database.prepare === "function" ? database : null;
-  } catch (error) {
-    console.error(
-      "[prayer-times rate limit] Cloudflare context unavailable",
-      error instanceof Error ? error.message : String(error),
-    );
-    return null;
-  }
+  if (!workerRateLimitDatabase) workerRateLimitDatabase = resolveWorkerRateLimitDatabase();
+  const database = await workerRateLimitDatabase;
+  if (!database) workerRateLimitDatabase = null;
+  return database;
 }
 
 /**
@@ -67,6 +90,14 @@ export async function consumePrayerTimesRateLimit(clientIdentifier: string): Pro
   }
 
   // Node/preview and deployments without the D1 binding preserve the established RPC contract.
+  //
+  // Imported here rather than at the top of the file. @/lib/supabase/server evaluates
+  // @supabase/ssr, next/headers and the cache-version reader as it loads, and on Cloudflare this
+  // branch cannot run: the D1 binding above either answered or threw. A static import made every
+  // prayer-times request on the Worker evaluate a client it never calls, inside the same CPU
+  // budget that terminated 947 of 1,040 of them. The branch itself stays, so a runtime without D1
+  // still has a limiter rather than silently losing one.
+  const { createAdminClient } = await import("@/lib/supabase/server");
   const supabase = createAdminClient();
   const { data, error } = await supabase.rpc("consume_admin_rate_limit", {
     p_actor: actorId,

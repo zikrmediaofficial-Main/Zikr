@@ -227,6 +227,10 @@ export function selectEligibleSocialPublishItems<T extends SocialQueueSelectionC
 
   const eligible: T[] = [];
   for (const item of candidates) {
+    if (item.metadata?.retired !== undefined && item.metadata.retired !== null) {
+      reject({ id: item.id, reason: "retired", detail: "the row carries retirement metadata" });
+      continue;
+    }
     const targetValidation = validateStoredSocialTargetPlatforms(item.target_platforms);
     if (!targetValidation.ok) {
       const validationMetadata = item.metadata?.targetPlatformsValidation;
