@@ -138,6 +138,21 @@ await withPhase("phase-production-build", async () => {
   assert.equal(attempts, 1, "a repeated quota refusal must not hit Supabase again during this build");
 });
 
+// ── The public-content opt-in is the build memo boundary ──────────────────────
+// The wrapper is explicit: only public corpus reads carry contentCache=public.
+// It covers public tables outside the Worker's persistent D1 allowlist without
+// widening that D1 cache or touching user/admin reads.
+const publicContentMarkerSource = readFileSync("src/lib/supabase/server.ts", "utf8");
+assert.ok(
+  publicContentMarkerSource.includes('init?.contentCache === "public"') &&
+    publicContentMarkerSource.includes(`public-content ${roleScope} ${path}`),
+  "only explicitly marked public GET reads must enter the build-scoped memo",
+);
+assert.ok(
+  publicContentMarkerSource.includes("const roleScope = serviceKey && apiKey === serviceKey ? \"service\" : \"anon\""),
+  "the build memo must separate anon and service-role reads by exact key identity",
+);
+
 // ── The shape it is allowed to touch ─────────────────────────────────────────
 assert.equal(
   isPerItemRead("/rest/v1/videos?select=title,description&slug=eq.x&published=eq.true&limit=1"),
