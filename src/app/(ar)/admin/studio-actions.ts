@@ -5,9 +5,22 @@ import { redirect } from "next/navigation";
 
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { recordAdminAuditEvent } from "@/features/admin/services/audit";
+import { hasAdminPermission } from "@/features/admin/services/permissions";
 import { readSeriesLibrary } from "@/features/studio/services/series-library-read";
 import { episodeLabel, episodeWriteFor, planNextEpisode } from "@/features/studio/services/series-library";
+import {
+  placeStudioEpisodeForPublish,
+  resolveStudioEpisodeSlot,
+  studioEpisodeTargets,
+  StudioEpisodePlacementError,
+  STUDIO_EPISODE_PLACEMENT_KEY,
+  STUDIO_EPISODE_TEMPLATE_VERSION,
+  type AdminRequestFn,
+  type StudioEpisodeFilm,
+  type StudioEpisodePlacement,
+} from "@/features/studio/services/studio-episode-placement";
 import { createVideoGenerationRequest } from "@/features/videos/services/video-automation";
+import { resolveVideoMediaUrl } from "@/features/videos/services/video-media-contract";
 import { supabaseServerAdminRequest } from "@/lib/supabase/server";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -164,4 +177,243 @@ export async function generateSeriesEpisodeAction(formData: FormData) {
 
   revalidatePath("/admin/video/studio");
   redirect(`${STUDIO_PATH}&studioQueued=${encodeURIComponent(`${plan.seriesNameAr} — ${scenario.title}`)}`);
+}
+
+/** The permissions a placement needs: managing the studio is not the same as publishing to a channel. */
+const STUDIO_PUBLISH_PERMISSION = "social.publish";
+
+type StudioEpisodeReadRow = {
+  id: string;
+  series_id: string;
+  scenario_id: string | null;
+  part_number: number;
+  episode_number: number;
+  status: string;
+  request_id: string | null;
+  video_id: string | null;
+};
+
+type StudioSeriesReadRow = { id: string; slug: string; name_ar: string };
+type StudioScenarioReadRow = { id: string; title: string; scenario_body: string | null };
+type StudioFilmReadRow = {
+  id: string;
+  title: string | null;
+  duration: number | null;
+  published: boolean | null;
+  metadata: Record<string, unknown> | null;
+};
+
+function cairoSlotLabel(iso: string): string {
+  try {
+    return new Intl.DateTimeFormat("ar-EG", {
+      timeZone: "Africa/Cairo",
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(new Date(iso));
+  } catch {
+    return iso;
+  }
+}
+
+/**
+ * The publish-now button, for one episode.
+ *
+ * What it does: takes one episode that is at `ready` with a film attached, and places it on the
+ * social queue with its own film, title, caption and sources, on the first free publish slot the
+ * schedule offers. What it does not do: publish. Nothing here uploads, and nothing here touches a
+ * channel - the publisher claims the row at its slot, so quota, rate limits, the purge lock, media
+ * validation and the retry accounting all stay in the one place they already live.
+ *
+ * The order is the design, and it is the same order the generate button uses:
+ *   1. check the permission, so a reader cannot spend a channel's quota;
+ *   2. re-read the episode, its series, its scenario and its film, because the page may be minutes
+ *      old and the episode may have moved;
+ *   3. refuse by name, in words, instead of failing after the press;
+ *   4. only then create the generation request the row must point at, and insert the row.
+ *
+ * A second press is not a second film: the row is keyed on the episode, so the press that loses
+ * finds the row the first one wrote and says so.
+ */
+export async function publishStudioEpisodeAction(formData: FormData) {
+  const admin = await requireAdminPermission("video.manage");
+  if (!hasAdminPermission(admin.role, STUDIO_PUBLISH_PERMISSION)) {
+    back("الحساب ده معاه إدارة الفيديو، والنشر الاجتماعي صلاحية تانية (social.publish). الحلقة متلمستش.");
+  }
+
+  const episodeId = String(formData.get("episodeId") ?? "").trim();
+  if (!UUID.test(episodeId)) back("معرّف الحلقة غير صالح.");
+
+  const adminRequest: AdminRequestFn = async <T,>(path: string, init?: RequestInit): Promise<T | null> =>
+    supabaseServerAdminRequest<T>(path, init as Parameters<typeof supabaseServerAdminRequest>[1]);
+
+  const episodes = await supabaseServerAdminRequest<StudioEpisodeReadRow[]>(
+    `/rest/v1/studio_episodes?id=eq.${encodeURIComponent(episodeId)}&select=id,series_id,scenario_id,part_number,episode_number,status,request_id,video_id&limit=1`,
+  );
+  const episode = Array.isArray(episodes) ? episodes[0] : undefined;
+  if (!episode) back("الحلقة دي مش موجودة، يمكن اتحذفت من شاشة تانية.");
+
+  const seriesRows = await supabaseServerAdminRequest<StudioSeriesReadRow[]>(
+    `/rest/v1/studio_series?id=eq.${encodeURIComponent(episode!.series_id)}&select=id,slug,name_ar&limit=1`,
+  );
+  const series = Array.isArray(seriesRows) ? seriesRows[0] : undefined;
+  if (!series) back("المسلسل بتاع الحلقة مش موجود، فالحلقة مش هتتنشر من غير سلسلة.");
+
+  let scenario: StudioScenarioReadRow | null = null;
+  if (episode!.scenario_id) {
+    const rows = await supabaseServerAdminRequest<StudioScenarioReadRow[]>(
+      `/rest/v1/studio_scenarios?id=eq.${encodeURIComponent(episode!.scenario_id)}&select=id,title,scenario_body&limit=1`,
+    );
+    scenario = Array.isArray(rows) ? rows[0] ?? null : null;
+  }
+
+  let film: StudioFilmReadRow | null = null;
+  if (episode!.video_id) {
+    const rows = await supabaseServerAdminRequest<StudioFilmReadRow[]>(
+      `/rest/v1/videos?id=eq.${encodeURIComponent(episode!.video_id)}&select=id,title,duration,published,metadata&limit=1`,
+    );
+    film = Array.isArray(rows) ? rows[0] ?? null : null;
+  }
+
+  const metadata = film?.metadata ?? {};
+  const filmForPlacement: StudioEpisodeFilm | null = film
+    ? {
+        id: film.id,
+        title: film.title ?? scenario?.title ?? "",
+        videoUrl: resolveVideoMediaUrl({ ...film, metadata }),
+        durationSeconds: Number.isFinite(Number(film.duration)) && Number(film.duration) > 0
+          ? Number(film.duration)
+          : Number.isFinite(Number(metadata.durationSeconds))
+            ? Number(metadata.durationSeconds)
+            : null,
+        sha256: typeof metadata.mediaSha256 === "string" ? metadata.mediaSha256 : null,
+        sourceCitation: typeof metadata.sourceCitation === "string" ? metadata.sourceCitation : null,
+        hashtags: typeof metadata.hashtags === "string" ? metadata.hashtags : null,
+        published: film.published === true,
+      }
+    : null;
+
+  const placedBy = String(admin.display_name ?? "").trim() || String(admin.email ?? "").trim() || admin.id;
+  const placement: StudioEpisodePlacement = {
+    episode: {
+      id: episode!.id,
+      partNumber: episode!.part_number,
+      episodeNumber: episode!.episode_number,
+      status: episode!.status,
+      scenarioId: episode!.scenario_id,
+      videoId: episode!.video_id,
+      requestId: episode!.request_id,
+    },
+    series: { id: series!.id, slug: series!.slug, nameAr: series!.name_ar },
+    scenario: scenario ? { id: scenario.id, title: scenario.title, body: scenario.scenario_body } : null,
+    film: filmForPlacement,
+    placedBy,
+    placedAt: new Date().toISOString(),
+    requestId: episode!.request_id,
+    targets: studioEpisodeTargets(),
+  };
+
+  let result: Awaited<ReturnType<typeof placeStudioEpisodeForPublish>>;
+  try {
+    result = await placeStudioEpisodeForPublish(
+      placement,
+      adminRequest,
+      async (placing, row) => {
+        const record = (row.metadata[STUDIO_EPISODE_PLACEMENT_KEY] ?? {}) as Record<string, unknown>;
+        const durationSeconds = Number(record.durationSeconds);
+        const created = await createVideoGenerationRequest({
+          title: row.title,
+          description: `الحلقة ${placing.episode.episodeNumber} من ${placing.series.nameAr}`,
+          category: "other",
+          content: {
+            placement: "studio-episode",
+            // The film's own bytes are its identity, exactly as they are for a handmade film: no
+            // template rendered these words, so nothing here claims a render.
+            filmSha256: record.filmSha256,
+            templateVersion: STUDIO_EPISODE_TEMPLATE_VERSION,
+            durationSeconds,
+            studioEpisodeId: placing.episode.id,
+            seriesId: placing.series.id,
+            seriesSlug: placing.series.slug,
+            partNumber: placing.episode.partNumber,
+            episodeNumber: placing.episode.episodeNumber,
+            scenarioId: placing.scenario?.id ?? null,
+            videoId: placing.episode.videoId,
+            audience: "general",
+            sourceCitation: record.sourceCitation ?? null,
+            sourceLinks: record.sourceLinks ?? [],
+            placedBy: placing.placedBy,
+            record:
+              "Records a finished studio episode placed on the publish queue from the studio library. " +
+              "Not produced by the video pipeline: no template version, render timing or source hash is claimed.",
+          },
+          options: {
+            status: "completed",
+            videoUrl: row.video_url,
+            provider: "studio-episode-manual",
+            deriveMeasurements: false,
+            automationKey: "studio-episode:" + placing.episode.id,
+            durationSeconds,
+            request: adminRequest,
+          },
+        });
+        const requestId = created?.id ?? null;
+        if (requestId) {
+          // The episode now names the request that describes its film. Best effort: the queue row is
+          // the placement, and a failed link must not read as a failed placement.
+          try {
+            await adminRequest(`/rest/v1/studio_episodes?id=eq.${encodeURIComponent(placing.episode.id)}`, {
+              method: "PATCH",
+              headers: { Prefer: "return=minimal" },
+              body: JSON.stringify({ request_id: requestId }),
+            });
+          } catch (error) {
+            console.error("[studio] episode request link failed after a placed episode:", error);
+          }
+        }
+        return requestId;
+      },
+      (row) => resolveStudioEpisodeSlot({ targets: row.target_platforms, request: adminRequest }),
+    );
+  } catch (error) {
+    if (error instanceof StudioEpisodePlacementError) back(error.message);
+    throw error;
+  }
+
+  const label = episodeLabel(episode!.part_number, episode!.episode_number);
+  try {
+    await recordAdminAuditEvent({
+      action: "studio.publish_episode",
+      permission: STUDIO_PUBLISH_PERMISSION,
+      resourceType: "social_publish_queue",
+      resourceId: result.queueRowId ?? undefined,
+      metadata: {
+        status: result.status,
+        episodeId: episode!.id,
+        seriesSlug: series!.slug,
+        partNumber: episode!.part_number,
+        episodeNumber: episode!.episode_number,
+        videoId: episode!.video_id,
+        targets: result.targets,
+        scheduledAt: result.scheduledAt,
+        requestCreated: result.requestCreated,
+      },
+    });
+  } catch (error) {
+    // The row is written and the publisher will act on it; a failed audit record must not read as
+    // a failed placement.
+    console.error("[studio] audit event failed after a placed episode:", error);
+  }
+
+  revalidatePath("/admin/video/studio");
+  const when = result.scheduledAt ? cairoSlotLabel(result.scheduledAt) : null;
+  redirect(
+    `${STUDIO_PATH}&studioPublished=${encodeURIComponent(
+      result.status === "already_queued"
+        ? `${label}: كانت متحطة في طابور النشر بالفعل${when ? ` — ${when}` : ""}. مفيش نسخة تانية اتضافت.`
+        : `${label}: اتحطت في طابور النشر${when ? ` — ${when}` : ""}. مش هتتنشر غير لما الطابور ياخدها في ميعادها.`,
+    )}`,
+  );
 }
