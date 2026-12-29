@@ -55,4 +55,11 @@ assert.ok(beatJob.includes("if: always() && github.event_name != 'workflow_run'"
 assert.ok(contentJob.includes("github.event_name == 'workflow_run'"),
   "published-content integrity checks must continue to run after a content publish");
 
+assert.ok(contentJob.includes('check_status=$?') &&
+  contentJob.includes('if [ "$check_status" -gt 1 ] || [ -s english-check-error.txt ]; then') &&
+  contentJob.includes("Published articles without an English body: NOT CHECKED"),
+  "an unavailable Supabase catalogue must be reported as not checked, never as zero missing articles");
+assert.ok(contentJob.includes("Existing findings are left untouched"),
+  "a failed catalogue read must not close an existing translation issue");
+
 console.log("Production Supabase schema health-check timeout contract passed.");
