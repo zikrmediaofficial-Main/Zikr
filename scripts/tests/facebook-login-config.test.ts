@@ -41,6 +41,8 @@ const blank = buildFacebookLoginDialogUrl({
 assert.equal(blank.searchParams.get("config_id"), null, "a blank configuration id behaves as unset");
 assert.ok((blank.searchParams.get("scope") ?? "").length > 0, "a blank configuration id keeps the scope path");
 
+const envExample = readFileSync(".env.example", "utf8");
+assert.match(envExample, /^FACEBOOK_LOGIN_CONFIG_ID=/m, "the Meta Business Login configuration ID must be documented as a runtime variable");
 const route = readFileSync("src/app/api/admin/social/facebook/connect/route.ts", "utf8");
 const creatorRoute = readFileSync("src/app/api/profile/publish/[provider]/connect/route.ts", "utf8");
 assert.ok(creatorRoute.includes("buildFacebookLoginDialogUrl("), "profile creator link must use the shared Meta dialog builder");
