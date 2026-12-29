@@ -32,7 +32,7 @@ const requiredFiles = [
   'next.config.ts',
   'src/proxy.ts',
   'src/app/(ar)/layout.tsx',
-  'src/app/manifest.ts',
+  'public/manifest.webmanifest',
   'public/sw.js',
   'public/offline.html',
   'public/offline-content/v1/manifest.json',
@@ -309,7 +309,7 @@ requireText('public/sw.js', [
   'serviceWorkerLocation.origin === "https://zikrmediaofficial.vercel.app"',
 ]);
 requireText('src/components/layout/root-document.tsx', ['OfflineNavigationGuard']);
-requireText('src/app/manifest.ts', ['short_name', 'icons']);
+requireText('public/manifest.webmanifest', ['short_name', 'icons']);
 
 const mobileBridge = read('src/components/layout/native-capacitor-bridge.tsx');
 for (const token of [
