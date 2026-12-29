@@ -13,16 +13,6 @@ export const dynamic = "force-dynamic";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
-// The feed is the same bytes for every reader: published rows only, no per-reader input, no
-// cookie, no authorization. It was served `private, no-store` and rebuilt on every request,
-// which on the Free plan meant a cold isolate paid this route's module graph and two database
-// reads inside a CPU budget that terminated 123 of 124 requests. The Worker stores it for the
-// s-maxage below (src/lib/worker-api-cache.ts), keyed by the cache token, so a deploy or a
-// content-version bump retires it; without a bump, a publish or an unpublish shows up within
-// five minutes, which is the staleness this feed accepts in exchange for not being rebuilt.
-const PUBLIC_FEED_CACHE_CONTROL =
-  "public, max-age=60, s-maxage=300, stale-while-revalidate=600";
-
 // The feed has always answered with twelve posts. Keeping the number in one place is what lets the
 // build loop stop at twelve instead of building every queued row and slicing the result.
 const PUBLIC_FEED_LIMIT = 12;
@@ -58,10 +48,8 @@ export async function GET() {
         .filter((id): id is string => typeof id === "string" && UUID_PATTERN.test(id)),
     )];
     if (candidateIds.length === 0) {
-      // An empty feed is still the feed's answer, and caching it is what stops a burst of
-      // readers asking a cold isolate for the same nothing.
       return NextResponse.json([], {
-        headers: { "Cache-Control": PUBLIC_FEED_CACHE_CONTROL },
+        headers: { "Cache-Control": "private, no-store" },
       });
     }
 
@@ -92,7 +80,7 @@ export async function GET() {
     }
 
     return NextResponse.json(items, {
-      headers: { "Cache-Control": PUBLIC_FEED_CACHE_CONTROL },
+      headers: { "Cache-Control": "private, no-store" },
     });
   } catch (error) {
     console.error("[api/kids/social-posts] GET error:", error);
