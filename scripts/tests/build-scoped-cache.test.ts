@@ -80,6 +80,46 @@ await withPhase("phase-production-build", async () => {
   assert.equal(attempts, 2);
 });
 
+// ── Shared public datasets are read once across prerendered pages ─────────────
+// The four chrome settings are identical on every route. A production build used to
+// read that same site_settings query again for each static page because the D1 cache
+// is Worker-only and React cache is render-scoped. The request wrapper now routes
+// allowlisted public reads through this build-only memo.
+await withPhase("phase-production-build", async () => {
+  resetBuildScopedCacheForTests();
+  let loads = 0;
+  const settingsPath = '/rest/v1/site_settings?select=key,value&key=in.("seo","social","site_experience","section_visibility")';
+  const serviceKey = `public-content public-service ${settingsPath}`;
+  const readSettings = () => buildScopedFetch(serviceKey, async () => {
+    loads += 1;
+    return { seo: { title: "ZIKR" }, social: null, site_experience: null, section_visibility: null };
+  });
+
+  for (let page = 0; page < 40; page += 1) {
+    const settings = await readSettings();
+    assert.equal(settings.seo?.title, "ZIKR", "each prerendered page receives the same public settings");
+  }
+  assert.equal(loads, 1, "the shared site_settings query is read once for the build process");
+
+  // Roles remain isolated even when the URL is identical.
+  const anonKey = `public-content public-anon ${settingsPath}`;
+  await buildScopedFetch(anonKey, async () => {
+    loads += 1;
+    return { seo: { title: "anon" } };
+  });
+  assert.equal(loads, 2, "an anon read never receives the service-scoped cached body");
+});
+
+// The request wrapper must apply the build memo only after the public cache allowlist
+// and role scope have been established. This source contract prevents the helper test
+// above from passing while production reads bypass it.
+const supabaseServerSource = readFileSync("src/lib/supabase/server.ts", "utf8");
+assert.ok(
+  supabaseServerSource.includes("public-content ${scope} ${path}") &&
+    supabaseServerSource.includes("() => cachedContentRead<T>("),
+  "allowlisted public Supabase reads must pass through buildScopedFetch",
+);
+
 // ── The shape it is allowed to touch ─────────────────────────────────────────
 assert.equal(
   isPerItemRead("/rest/v1/videos?select=title,description&slug=eq.x&published=eq.true&limit=1"),
