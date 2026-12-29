@@ -98,8 +98,6 @@ export const CACHEABLE_HUBS: readonly string[] = [
   // reader cookie is refused before this list is consulted.
   "/search", "/en/search",
   "/competitions", "/en/competitions",
-  // The index rebuilds the sitemap catalogue and its newest lastmod; its route already opts into 15-minute public caching.
-  "/sitemap-index.xml",
   // /occasions counts down to each date ("In 3 days") at render time and /search answers from
   // the index, so both are stored for minutes rather than the day the rest of the cache uses.
   // See cacheTtlSeconds.
@@ -170,6 +168,8 @@ export function normalisePath(pathname: string): string {
  */
 export function cacheablePublicPath(pathname: string): boolean {
   const path = normalisePath(pathname);
+  // The sitemap index is a public XML endpoint, not one of the fixed HTML hub pages.
+  if (path === "/sitemap-index.xml") return true;
   if (CACHEABLE_HUBS.includes(path)) return true;
   for (const { root, maxDepth, allowedSlugs } of CACHEABLE_DETAIL_ROOTS) {
     if (!pathname.startsWith(root)) continue;
