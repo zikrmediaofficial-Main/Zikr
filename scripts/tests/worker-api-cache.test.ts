@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 import {
   PUBLIC_SEARCH_CACHE_TTL_SECONDS,
@@ -91,7 +92,7 @@ const request = (url: string, init?: RequestInit) =>
 }
 
 
-  const workerSource = (await import("node:fs")).readFileSync("worker.ts", "utf8");
+  const workerSource = readFileSync("worker.ts", "utf8");
   assert.match(
     workerSource,
     /url\.pathname === ["']\/api\/search["']\) return finish\(await servePublicSearchApiWithCache/,
