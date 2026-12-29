@@ -29,39 +29,75 @@
   "stations": [
     {
       "order": 1,
-      "title": "رديف النبي ﷺ على حمارٍ يقال له عُفير",
-      "title_en": "Riding Behind the Prophet",
-      "type": "التعليم",
-      "en": "The Prophet asked him about the right of Allah over His servants, then told him not to spread it.",
-      "body": "قال معاذ: «كنت رِدف النبي ﷺ على حمارٍ يقال له عُفير»، فقال: «يا معاذ، هل تدري حقّ الله على عباده وما حقّ العباد على الله؟» قال: قلت: الله ورسوله أعلم. قال: «فإن حقّ الله على العباد أن يعبدوه ولا يشركوا به شيئًا، وحقّ العباد على الله أن لا يعذّب من لا يشرك به شيئًا». فقلت: يا رسول الله، أفلا أبشّر به الناس؟ قال: «لا تبشّرهم فيتّكلوا» (صحيح البخاري، حديث ٢٨٥٦). ففي الحديث تعليمٌ على مركوبٍ في طريق، وأمانةٌ في كتمان ما لو شاع لاتُّكِل عليه.",
-      "event_type": "knowledge"
+      "title": "النسب والسابقة: بدريّ وهو ابن إحدى وعشرين",
+      "title_en": "Lineage and precedence: at Badr at twenty-one",
+      "type": "lineage",
+      "event_type": "lineage",
+      "body": "معاذ بن جبل بن عمرو بن أوس، من بني سلمة من الخزرج، أبو عبد الرحمن. ذكر ابن حجر أنه «شهد بدرا وهو ابن إحدى وعشرين سنة، وأمّره النبي صلّى اللَّه عليه وآله وسلم على اليمن» (الإصابة، ج٦ ص١٠٨). فالمحطة تجمع ثلاثة أمور في رجل واحد: أنه من الأنصار لا من المهاجرين، وأنه شهد بدراً شاباً، وأن النبي ﷺ ولاّه على اليمن. وروى عنه ابن عباس وابن عمر وابن أبي أوفى وعبد الرحمن بن سمرة وجابر بن أنس وآخرون من كبار التابعين (الإصابة، ج٦ ص١٠٨)، فهو ممن تُؤخذ عنه الرواية لا ممن يُروى عنه وحده. ومن هذه الجهة تُقرأ بقية سيرته: لم يكن عالماً في زاوية ولا قائداً في ميدان فقط، بل جمع بين العلم والولاية، وهو ما جعل عمر يستعين به في تعليم الناس.",
+      "en": "Muadh ibn Jabal ibn Amr ibn Aws, of the Banu Salamah of the Khazraj, Abu Abd al-Rahman. Ibn Hajar records that he witnessed Badr at the age of twenty-one, and that the Prophet appointed him over Yemen (al-Isaba 6/108). The station joins three things in one man: that he was of the Helpers, not the emigrants; that he witnessed Badr young; and that the Prophet placed him over Yemen. Ibn Abbas, Ibn Umar, Ibn Abi Awfa, Abd al-Rahman ibn Samurah, Jabir ibn Anas and others of the senior successors reported from him (al-Isaba 6/108), so he is one the report is taken from, not one it is only taken about. The rest of his life is read from there: he was not a scholar in a corner nor a commander in a field only, but joined knowledge to authority, which is why Umar used him to teach the people."
     },
     {
       "order": 2,
-      "title": "إلى اليمن: «يسّرا ولا تعسّرا»",
-      "title_en": "To Yemen",
-      "type": "البعث",
-      "en": "Sent with Abu Musa to Yemen, each over a district, with the instruction of ease and good tidings.",
-      "body": "بعث رسول الله ﷺ أبا موسى ومعاذ بن جبل إلى اليمن، وبعث كل واحد منهما على مِخْلاف، وقال: «يسّرا ولا تعسّرا، وبشّرا ولا تنفّرا» (صحيح البخاري، حديث ٤٣٤١). وكان كل واحد منهما إذا سار في أرضه قريبًا من صاحبه أحدث به عهدًا وسلّم عليه، فجاء معاذ يسير على بغلته حتى انتهى إلى أبي موسى وهو جالس وقد اجتمع إليه الناس. فالحديث يثبت البعث، ويثبت أن الأمر بالقبول والتيسير كان مقرونًا بالسلطة لا منفصلًا عنها.",
-      "event_type": "governance"
+      "title": "رديف النبي ﷺ على حمار يقال له عُفير",
+      "title_en": "Riding behind the Prophet on a donkey called Ufayr",
+      "type": "knowledge",
+      "event_type": "knowledge",
+      "body": "قال معاذ: «كنت رِدف النبي ﷺ على حمارٍ يقال له عُفير»، فقال: «يا معاذ، هل تدري حقّ الله على عباده وما حقّ العباد على الله؟» قال: قلت: الله ورسوله أعلم. قال: «فإن حقّ الله على العباد أن يعبدوه ولا يشركوا به شيئًا، وحقّ العباد على الله أن لا يعذّب من لا يشرك به شيئًا». فقلت: يا رسول الله، أفلا أبشّر به الناس؟ قال: «لا تبشّرهم فيتّكلوا» (صحيح البخاري، حديث ٢٨٥٦). ففي الحديث تعليمٌ على مركوب في طريق، وأمانةٌ في كتمان ما لو شاع لاتُّكِل عليه، وسؤالٌ منه ﷺ قبل الجواب ليعلم ما عند الرجل.",
+      "en": "Muadh said: I was riding behind the Prophet on a donkey called Ufayr, and he said: Muadh, do you know what God's right over His servants is, and what the servants' right over God is? I said: God and His messenger know best. He said: God's right over the servants is that they worship Him and associate nothing with Him, and the servants' right over God is that He not punish one who associates nothing with Him. I said: messenger of God, shall I not give the people good tidings of it? He said: do not, lest they rely on it (al-Bukhari 2856). The report carries teaching on a mount on the road, a trust in withholding what would, if spread, lead people to rely on it, and a question before the answer so he would know what the man had."
     },
     {
       "order": 3,
-      "title": "أحد الأربعة الذين يُستقرأ منهم القرآن",
-      "title_en": "One of the Four Reciters",
-      "type": "المنقبة",
-      "en": "The Prophet named him among four from whom the Qur'an should be taken.",
-      "body": "قال عبد الله بن عمرو: سمعت رسول الله ﷺ يقول: «استقرئوا القرآن من أربعة: من عبد الله بن مسعود» فبدأ به، «وسالم مولى أبي حذيفة، وأُبَيّ بن كعب، ومعاذ بن جبل». قال: لا أدري بدأ بأُبَيّ أو بمعاذ (صحيح البخاري، حديث ٣٧٥٨). والحديث يضع معاذًا في أربعةٍ بأعيانهم تُؤخذ عنهم القراءة، وهو أعلى ما يُقال في رجلٍ في هذا الباب.",
-      "event_type": "knowledge"
+      "title": "إلى اليمن: «يسّرا ولا تعسّرا»",
+      "title_en": "To Yemen: 'make easy, do not make hard'",
+      "type": "governance",
+      "event_type": "governance",
+      "body": "بعث رسول الله ﷺ أبا موسى ومعاذ بن جبل إلى اليمن، وبعث كل واحد منهما على مِخْلاف، وقال لهما: «يَسِّرَا وَلَا تُعَسِّرَا، وَبَشِّرَا وَلَا تُنَفِّرَا، وَتَطَاوَعَا وَلَا تَخْتَلِفَا» (صحيح البخاري، ج٣ ص١١٠٤). وكان كل واحد منهما إذا سار في أرضه قريباً من صاحبه أحدث به عهداً وسلّم عليه. فالحديث يثبت البعث، ويثبت أن الأمر بالتيسير كان مقروناً بالسلطة لا منفصلاً عنها: يُرسَل العالِم ليعلّم وييسّر، لا ليُعسّر على الناس باسم الدين. وفي «تطاوعا ولا تختلفا» فقه العمل المشترك: قائدان في أرض واحدة أُمرا بالتوافق قبل أن يُتركا لاجتهادهما.",
+      "en": "The Prophet sent Abu Musa and Muadh ibn Jabal to Yemen, each over a district, and said to them: make easy and do not make hard; give good tidings and do not repel; agree together and do not differ (al-Bukhari 3/1104). Each of them, when he travelled his land near his companion, would renew the meeting and greet him. The report establishes the sending, and that the command to ease was tied to authority, not separate from it: a scholar is sent to teach and ease, not to make religion hard on people. In «agree together and do not differ» lies the law of shared work: two leaders in one land were commanded to agree before being left to their own judgement."
     },
     {
       "order": 4,
+      "title": "«استقرئوا القرآن من أربعة»",
+      "title_en": "'Take the Quran from four'",
+      "type": "transmission",
+      "event_type": "transmission",
+      "body": "قال عبد الله بن عمرو: سمعت رسول الله ﷺ يقول: «استقرئوا القرآن من أربعة: من عبد الله بن مسعود» فبدأ به، «وسالم مولى أبي حذيفة، وأُبَيّ بن كعب، ومعاذ بن جبل». قال: لا أدري بدأ بأُبَيّ أو بمعاذ (صحيح البخاري، ج٣ ص١٣٧٢). والحديث يضع معاذاً في أربعة بأعيانهم تُؤخذ عنهم القراءة، وهو أعلى ما يُقال في رجل في هذا الباب. وبه يُقرأ ما روي عن النبي ﷺ: «وأعلمهم بالحلال والحرام معاذ» (الإصابة، ج٦ ص١٠٩)، فيجتمع له في العلم وجهان: القرآن والفتوى، وهما أصل ما بُعث به إلى اليمن.",
+      "en": "Abdullah ibn Amr said: I heard the Prophet say: take the Quran from four: from Abdullah ibn Masud, beginning with him, and Salim the freedman of Abu Hudhayfah, and Ubayy ibn Kab, and Muadh ibn Jabal; he said he did not know whether he began with Ubayy or Muadh (al-Bukhari 3/1372). The report places Muadh among four named men the reading is taken from, the highest thing said of a man in this field. With it is read what is reported from the Prophet: the one who knows most of them of the lawful and the unlawful is Muadh (al-Isaba 6/109), so two faces of knowledge meet in him, the Quran and legal judgement, which are the core of what he was sent to Yemen with."
+    },
+    {
+      "order": 5,
+      "title": "وصية الوداع: «حفظك الله من بين يديك»",
+      "title_en": "The parting prayer: 'may God guard you'",
+      "type": "knowledge",
+      "event_type": "knowledge",
+      "body": "ذكر ابن حجر أن النبي ﷺ قال لمعاذ لما ودّعه: «حفظك اللَّه من بين يديك ومن خلفك، وعن يمينك وعن شمالك، ومن فوقك ومن تحتك» (الإصابة، ج٦ ص١٠٨)، وقال له حين بعثه: «إنّي قد عرفت بلاءك في الدّين، والّذي قد ركبك من الدين، وقد طيّبت لك الهديّة، فإن أهدي لك شيء فاقبل» (الإصابة، ج٦ ص١٠٨). ففي الوصية الأولى دعاءٌ بالحفظ من الجهات كلها، وفي الثانية إذنٌ في قبول الهدية مع بيان علّته: أن الهدية طُيّبت له لا لأنها مال يُجمع، بل لأنه عاملٌ في أرض لم يعرفها، ولئلا يظنّ الناس أن قبول الهدية على العمل عيب في الدين. وفي الدعاء أيضاً أدب العامل: يُوصى بالحفظ قبل أن يُوصى بالعمل، لأن من حُفظ في طريقه بلغ ما أُرسل به.",
+      "en": "Ibn Hajar reports that the Prophet said to Muadh at parting: may God guard you before you and behind you, on your right and on your left, above you and below you (al-Isaba 6/108), and said to him when sending him: I have known your effort in the religion, and what has settled in you of it, and I have made gifts lawful for you, so if anything is given to you, accept it (6/108). The first is a prayer for guarding from every direction; the second permits accepting a gift with its reason given: gifts were made lawful for him not as wealth to gather, but because he worked in a land he did not know, and so people would not think accepting a gift for work a fault in religion. The prayer also teaches the manners of one sent: he is given a prayer for guarding before he is given the work, for he who is guarded on his road delivers what he was sent with."
+    },
+    {
+      "order": 6,
+      "title": "مكانته في العلم والآخرة",
+      "title_en": "His standing in knowledge and in the hereafter",
+      "type": "memory",
+      "event_type": "memory",
+      "body": "جاء في حديث أنس عند الترمذي وغيره في ذكر بعض الصحابة مرفوعاً: «وأعلمهم بالحلال والحرام معاذ» (الإصابة، ج٦ ص١٠٩)، وفي مرسل أبي عون الثقفي: «يأتي معاذ يوم القيامة أمام النّاس برتوة» (الإصابة، ج٦ ص١٠٩)، والرَّتوة خطوة أو رمية سهم. وفي طبقات ابن سعد من طريق منقطع أن النبي ﷺ كتب إلى أهل اليمن لما بعث معاذاً: «إنّي بعثت لكم خير أهلي» (الإصابة، ج٦ ص١٠٩). فالمحطة تجمع ثلاث روايات في فضله، اثنتان منها مرفوعتان بإسناد فيه كلام والأخرى مرسلة، فتُذكر كما هي ولا يُبنى عليها حكم، ويبقى أصلها في الصحيح: أنه من الأربعة الذين تُؤخذ عنهم القراءة.",
+      "en": "In Anas's report through al-Tirmidhi and others, raised: the one who knows most of them of the lawful and the unlawful is Muadh (al-Isaba 6/109); in Abu Awn al-Thaqafi's mursal report: Muadh will come on the Day of Rising a step ahead of the people (6/109), the rutwah being a step or a bowshot. And in Ibn Sa'd's classes, by a broken chain, the Prophet wrote to the people of Yemen when he sent Muadh: I have sent you the best of my family (6/109). The station joins three reports on his merit, two raised with chains that have been discussed and one mursal, so they are given as they are and no ruling is built on them, while what stands in the authentic collection remains: he is one of the four the reading is taken from."
+    },
+    {
+      "order": 7,
+      "title": "وفاته بالطاعون",
+      "title_en": "His death in the plague",
+      "type": "death",
+      "event_type": "death",
+      "body": "قال ابن حجر: «وقدم من اليمن في خلافة أبي بكر، وكانت وفاته بالطاعون في الشام سنة سبع عشرة أو التي بعدها، وهو قول الأكثر. وعاش أربعا وثلاثين سنة. وقيل غير ذلك» (الإصابة، ج٦ ص١٠٩). فمات في طاعون عمواس الذي أخذ من الصحابة عدداً، ولم يبلغ الخامسة والثلاثين. وفي هذا العمر القصير اجتمع له: بدر، واليمن، وتعليم الناس، والفتوى، ورواية القرآن. وكان قد قدم من اليمن في خلافة أبي بكر، أي أنه لم يمكث بعد النبي ﷺ إلا قليلاً حتى خرج من الدنيا. وفي موته بالطاعون معنى يُقرأ مع بعثه إلى اليمن: رجل عاش في الأسفار والوباء لا في المسجد وحده، ولم يمنعه ذلك من العلم.",
+      "en": "Ibn Hajar says: he came from Yemen in Abu Bakr's caliphate, and his death was in the plague in Syria in the year seventeen or the one after, which is the view of most, and he lived thirty-four years; others say otherwise (al-Isaba 6/109). He died in the plague of Amwas, which took many of the companions, not yet thirty-five. In that short life he had Badr, Yemen, teaching the people, legal judgement and transmitting the Quran. He had come from Yemen in Abu Bakr's caliphate, so he stayed in the world only a little after the Prophet before leaving it. His death in the plague is read beside his sending to Yemen: a man who lived in travel and epidemic, not in the mosque alone, and that did not keep him from knowledge."
+    },
+    {
+      "order": 8,
       "title": "الدروس: العلم أمانة ومسؤولية",
-      "title_en": "Lessons",
-      "type": "الدروس",
-      "en": "What his life teaches about teaching on the move, about ease in authority, and about restraint in spreading knowledge.",
-      "body": "تُقرأ سيرة معاذ على ثلاثة أوجه: أن التعليم لا يحتاج منبرًا، فقد وقع على حمارٍ في طريق. وأن من أُعطي سلطةً أُمر بالتيسير قبل التبشير، فالعسف يُنفّر والناس لا تُقاد بالتشديد. وأن بعض العلم يُكتم عن العامة لا بخسًّا لهم، بل لأن في إذاعته مفسدةً في العمل؛ قال ﷺ: «لا تبشّرهم فيتّكلوا». وهذه الفقرة قراءة تحريرية لا خبرًا تاريخيًا.",
-      "event_type": "lessons"
+      "title_en": "Lessons: knowledge is a trust and a responsibility",
+      "type": "lessons",
+      "event_type": "lessons",
+      "body": "تُقرأ سيرة معاذ على ثلاثة أوجه. الأول أن التعليم لا يحتاج منبراً، فقد وقع على حمارٍ في طريق. والثاني أن من أُعطي سلطةً أُمر بالتيسير قبل التبشير، فالعسف يُنفّر والناس لا تُقاد بالتشديد. والثالث أن بعض العلم يُكتم عن العامة لا بخسّاً لهم، بل لأن في إذاعته مفسدةً في العمل؛ قال ﷺ: «لا تبشّرهم فيتّكلوا». وفيها رابع: أن الفتوى والقراءة لا تتعارضان، وأن العالم يُبتلى بالعمل كما يُبتلى بالسؤال، فقد جُمع لمعاذ أن يُقرأ عنه القرآن وأن يُسأل عن الحلال والحرام. وهذه الفقرة قراءة تحريرية لا خبراً تاريخياً.",
+      "en": "Muadh's life is read on three faces. First, teaching needs no pulpit: it happened on a donkey on the road. Second, one given authority is commanded to ease before giving tidings, for harshness repels and people are not led by severity. Third, some knowledge is withheld from the people not out of contempt but because spreading it corrupts action: do not tell them, lest they rely on it. And a fourth: legal judgement and the reading do not conflict, and the scholar is tried by practice as he is tried by questions, for Muadh was given both, the Quran reported from him and the lawful and unlawful asked of him. This paragraph is an editorial reading, not a historical report."
     }
   ],
   "reviewed_against_range": [
@@ -76,8 +112,30 @@
   "sources": [
     {
       "work": "صحيح البخاري",
-      "locator": "أحاديث ٢٨٥٦، ٣٧٥٨، ٤٣٤١",
+      "author": "محمد بن إسماعيل البخاري (ت ٢٥٦هـ)",
+      "edition": "دار طوق النجاة، مصورة السلطانية",
+      "locator": "حديث ٢٨٥٦ (ج٣ ص١٠٤٩)؛ حديث يسرا ولا تعسرا (ج٣ ص١١٠٤، وهو ٤٣٤١ بترقيم سنّة.كوم)؛ حديث استقرئوا القرآن من أربعة (ج٣ ص١٣٧٢، وهو ٣٧٥٨)",
       "url": "https://sunnah.com/bukhari:2856"
+    },
+    {
+      "work": "الإصابة في تمييز الصحابة",
+      "author": "ابن حجر العسقلاني (ت ٨٥٢هـ)",
+      "edition": "دار الكتب العلمية، بيروت",
+      "locator": "ج٦ ص١٠٧-١١٣، ترجمة معاذ بن جبل (رقم ٨٠٥٥)، والمادة في ص١٠٨-١٠٩",
+      "url": "https://shamela.ws/book/9767/3071"
     }
-  ]
+  ],
+  "contested": [
+    {
+      "claim": "سنة وفاة معاذ وعمره",
+      "positions": "قال ابن حجر: وفاته بالطاعون في الشام سنة سبع عشرة أو التي بعدها، وهو قول الأكثر، وعاش أربعاً وثلاثين سنة، وقيل غير ذلك.",
+      "resolution": "المشهور ما ذكره ابن حجر، ويُذكر القول الآخر ولا يُجزم به."
+    }
+  ],
+  "not_recorded": [
+    "أخبار معاذ في اليمن وتعليمه للناس هناك مفصّلة: لم تُقرأ صفحاتها في هذه الدفعة.",
+    "وصيته عند الموت وخبر مرضه في طاعون عمواس: لم تُقرأ.",
+    "روايته للحديث وأسانيدها وأسماء من روى عنه مفصّلة: اقتُصر على ما في الترجمة."
+  ],
+  "editorial_notes": "المدخل مبنيّ على ترجمة الإصابة (رقم ٨٠٥٥) وأحاديث البخاري، ولا يُبنى على ما لم يُقرأ. وأرقام الأحاديث في المتن بترقيم سنّة.كوم، وأرقام المطبوعة المخزّنة مثبتة في سطر المصادر."
 }
