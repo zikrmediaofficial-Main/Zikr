@@ -95,8 +95,9 @@ async function pruneExpiredPrayerRateLimitRows(
 
   try {
     const statement = database.prepare(PRUNE_PRAYER_RATE_LIMIT_SQL);
-    if (typeof statement.run !== "function") return;
-    await statement.bind(nowSeconds - PRUNE_AFTER_SECONDS).run();
+    const bound = statement.bind(nowSeconds - PRUNE_AFTER_SECONDS);
+    if (typeof bound.run !== "function") return;
+    await bound.run();
   } catch (error) {
     lastPruneHour = hour - 1;
     console.warn(
