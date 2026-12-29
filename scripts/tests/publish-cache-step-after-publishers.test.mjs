@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { stripComments } from "../lib/source-code.mjs";
+import { stripComments, stripCommentsForFile } from "../lib/source-code.mjs";
 
 /**
  * The cache step must run AFTER the publishers, and must not read a missing input as an empty one.
@@ -18,7 +18,7 @@ import { stripComments } from "../lib/source-code.mjs";
  * published" and "there is no input". The second is the one that hid this.
  */
 
-const workflow = stripComments(readFileSync(".github/workflows/publish-social.yml", "utf8"));
+const workflow = stripCommentsForFile(".github/workflows/publish-social.yml", readFileSync(".github/workflows/publish-social.yml", "utf8"));
 const worker = stripComments(readFileSync("scripts/jobs/social-publishing.ts", "utf8"));
 
 const socialAt = workflow.indexOf("- name: Run automated-QA social queue");

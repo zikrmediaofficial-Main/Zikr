@@ -18,9 +18,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { stripComments } from "../lib/source-code.mjs";
+import { stripComments, stripCommentsForFile } from "../lib/source-code.mjs";
 
-const workflow = stripComments(readFileSync(".github/workflows/quality-gate.yml", "utf8"));
+const workflow = stripCommentsForFile(".github/workflows/quality-gate.yml", readFileSync(".github/workflows/quality-gate.yml", "utf8"));
 
 const stepStart = workflow.indexOf("- name: Test the merge result, not the branch head");
 const stepEnd = workflow.indexOf("- name: Validate all GitHub Actions workflows");

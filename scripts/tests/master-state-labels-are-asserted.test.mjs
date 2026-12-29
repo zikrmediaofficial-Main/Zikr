@@ -8,9 +8,9 @@
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { stripComments } from "../lib/source-code.mjs";
+import { stripComments, stripCommentsForFile } from "../lib/source-code.mjs";
 
-const workflow = stripComments(readFileSync(".github/workflows/video-master-retention.yml", "utf8"));
+const workflow = stripCommentsForFile(".github/workflows/video-master-retention.yml", readFileSync(".github/workflows/video-master-retention.yml", "utf8"));
 assert.match(workflow, /node scripts\/jobs\/assert-master-state-labels\.mjs/, "the retention workflow must run the label assertion");
 assert.ok(
   workflow.indexOf("purge-generated-video-masters.mjs") < workflow.indexOf("assert-master-state-labels.mjs"),
