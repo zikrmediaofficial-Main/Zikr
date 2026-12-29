@@ -67,6 +67,10 @@ export const CACHEABLE_DETAIL_ROOTS: ReadonlyArray<{ root: string; maxDepth: num
   // any list, so /stories was a Worker render for every visitor with nothing stored behind it.
   { root: "/stories/", maxDepth: 1 },
   { root: "/en/stories/", maxDepth: 1 },
+  // The reciter page. The hub is in CACHEABLE_HUBS and this is its detail; without it every reciter
+  // page rendered on the Worker for each visitor, the same gap /stories had on 2026-12-22.
+  { root: "/reciters/", maxDepth: 1 },
+  { root: "/en/reciters/", maxDepth: 1 },
 ];
 
 /**
@@ -117,6 +121,42 @@ export const CACHEABLE_HUBS: readonly string[] = [
   // navigation, and that is retired through the version token instead
   // (src/app/api/admin/sections/route.ts calls the bump).
   "/sections", "/en/sections",
+  // The pages still rendering on the Worker for every visitor on 2026-12-29, measured from the
+  // served headers rather than from this file: each answered "cache-control: private, no-cache,
+  // no-store" with no cf-cache-status, at 300 to 500 ms alone and about 1400 ms under a 16-way
+  // burst, against 76 ms for a hit on /hadith/<book>. In the same burst 13 to 38 percent of them
+  // died as error 1102 - the Free plan's 10 ms CPU ceiling killing the render, not a quota.
+  //
+  // Seven of them are the English mirror of an Arabic page the asset layer already serves to every
+  // reader from the same prerendered file (/en/qibla, /en/prayer-times, /en/tasbeeh, /en/reciters,
+  // /en/tawasheeh, /en/faq, /en/contact). That is the safety argument, and it is the whole of it:
+  // the Arabic twin is already shared with strangers, so the English one cannot be holding
+  // anything a reader would mind sharing.
+  "/qibla", "/en/qibla",
+  "/prayer-times", "/en/prayer-times",
+  "/tasbeeh", "/en/tasbeeh",
+  "/reciters", "/en/reciters",
+  "/tawasheeh", "/en/tawasheeh",
+  "/tawasheeh/poetry", "/en/tawasheeh/poetry",
+  "/faq", "/en/faq",
+  "/contact", "/en/contact",
+  // The kids hub in English and the kids video hub in both. /kids/videos is a catalogue of
+  // published videos: it reads no cookie, no header and no per-child row, and getRequestLocale is
+  // locale-stable by design, so one stored copy is right for every reader. The screens that do
+  // render a child's own state - /kids/progress, /kids/achievements, the parent dashboard - stay
+  // refused by the contract test, and no deeper /kids/videos/<slug> route is admitted here.
+  "/en/kids",
+  "/kids/videos", "/en/kids/videos",
+  // The page a restricted database sends a reader to. A constant notice, and it was being rendered
+  // per request and killed under load - the worst moment for it to be missing.
+  "/access-unavailable", "/en/access-unavailable",
+  // The AI page in both languages. The Arabic one already answers s-maxage=31536000, which is the
+  // app saying the page is shareable, while the English one answers "private, no-store" and renders
+  // for every visitor: the same mirror mismatch as the seven above.
+  "/spiritual-ai", "/en/spiritual-ai",
+  // The month page counts down at render time exactly like /occasions, so it gets the same minutes
+  // (see cacheTtlSeconds). It was force-dynamic and answered every visitor with a fresh render.
+  "/ramadan", "/en/ramadan",
 ];
 
 /**
@@ -138,6 +178,8 @@ export function cacheTtlSeconds(pathname: string): number {
   if (path === "/search" || path === "/en/search") return 900;
   if (path === "/sitemap-index.xml" || path === "/manifest.webmanifest") return 900;
   if (path === "/occasions" || path === "/en/occasions") return 900;
+  // The month page renders the same countdown from the same rows, so it gets the same minutes.
+  if (path === "/ramadan" || path === "/en/ramadan") return 900;
   // The families this cache gained on 2026-12-22, each with its own number rather than the default.
   //
   // A story page keeps the day: its rows change only when something publishes, and a publish
@@ -165,6 +207,14 @@ export function normalisePath(pathname: string): string {
  * The route allowlist. A path is cached only when it is one of the public hubs or sits
  * under one of the detail roots at an allowed depth. Everything else — /admin, /api, /auth,
  * /profile, /wishlist, any server action, any POST — is never considered.
+ *
+ * WHAT STAYS OUT, AND WHY, said once so it does not have to be argued again: /auth/login,
+ * /auth/register, /profile, /settings, /wird/plan, /onboarding and every /admin screen render from
+ * the reader's own session, and /auth/login also renders the `next` parameter it was handed. Two of
+ * them do die as 1102 under load, and the answer is not to cache them - a shared copy of a sign-in
+ * page is a page that can send one reader into another reader's account, and a cached admin screen
+ * is a screen shown to someone who is not an admin. Their fix is a cheaper render (the login form
+ * is a client component and the route only needs searchParams), not an entry in this list.
  */
 export function cacheablePublicPath(pathname: string): boolean {
   const path = normalisePath(pathname);
