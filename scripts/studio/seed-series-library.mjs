@@ -72,7 +72,19 @@ const DRAWN_SHEETS = {
   "هدى": "huda",
   "فلفل": "filfil",
   "الحاج سليمان": "soliman",
+  "مريم": "maryam",
+  "يوسف": "yusuf",
+  "سلمى": "salma",
+  "كريم": "karim",
+  "عم سيد": "om-sayed",
 };
+
+// ORDERING, for whoever lands art next: a row here whose directory does not exist yet is SAFE. The
+// seeder writes six 'missing' rows for it and the next run flips them to present, because the upsert
+// is DO UPDATE and not DO NOTHING. A directory of art with no row here is the loud failure instead:
+// drawnSheetDirs() puts it in `unnamed` and the run prints
+// "-- ERROR: <dir> has a directory of art but no Arabic name in the table in this script".
+// So rows may land before files. Files must never land before rows.
 
 // A character with art is seeded because the art exists, not because somebody remembered to add a line.
 // The directory under public/video/shows/characters/ is the authority; the table above is only the
