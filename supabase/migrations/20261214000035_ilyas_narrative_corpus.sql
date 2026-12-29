@@ -3,6 +3,28 @@
 -- 994 words in 10 stations, quoted against the stored range
 -- ص٢٤٠-٢٤٦ and checked by scripts/verify-corpus-quotes.mjs.
 
+-- This entry carries an israiliyyat station. The table's check constraint did not allow that
+-- type when this file was written, and a CHECK violation aborts the statement and the whole
+-- transaction - which is exactly how it failed the replay on 2026-12-29. Widen it here, in the
+-- migration that needs it; 20261215990000 recreates the same list later and names these too.
+do $$
+declare con_name text;
+begin
+  for con_name in
+    select c.conname from pg_constraint c
+    join pg_class t on t.oid = c.conrelid
+    join pg_namespace n on n.oid = t.relnamespace
+    where n.nspname = 'public' and t.relname = 'prophet_sections'
+      and c.contype = 'c' and pg_get_constraintdef(c.oid) ilike '%section_type%'
+  loop
+    execute format('alter table public.prophet_sections drop constraint %I', con_name);
+  end loop;
+end $$;
+
+alter table public.prophet_sections
+  add constraint prophet_sections_section_type_check
+  check (section_type in ('biography','miracles','teachings','stories','legacy','death','virtues','weak_reports','contested','israiliyyat','events'));
+
 begin;
 
 delete from prophet_sections
