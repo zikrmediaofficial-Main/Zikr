@@ -1,12 +1,10 @@
 {
   "pagesWithoutHeader": [
     "src/app/(ar)/admin/android/page.tsx",
-    "src/app/(ar)/admin/audio/page.tsx",
     "src/app/(ar)/admin/battles/page.tsx",
     "src/app/(ar)/admin/content/page.tsx",
     "src/app/(ar)/admin/free-tier/page.tsx",
     "src/app/(ar)/admin/kids/page.tsx",
-    "src/app/(ar)/admin/memory/page.tsx",
     "src/app/(ar)/admin/notifications/page.tsx",
     "src/app/(ar)/admin/omnis/experience/page.tsx",
     "src/app/(ar)/admin/omnis/project/page.tsx",
@@ -39,7 +37,6 @@
     "src/app/(ar)/admin/battles/page.tsx - an inline <h1> element",
     "src/app/(ar)/admin/content/page.tsx - an inline <h1> element",
     "src/app/(ar)/admin/free-tier/page.tsx - an inline <h1> element",
-    "src/app/(ar)/admin/media/media-client.tsx - an inline <h1> element",
     "src/app/(ar)/admin/notifications/page.tsx - an inline <h1> element",
     "src/app/(ar)/admin/omnis/experience/page.tsx - an inline <h1> element",
     "src/app/(ar)/admin/omnis/project/page.tsx - an inline <h1> element",
@@ -55,10 +52,8 @@
     "src/app/(ar)/admin/users/page.tsx - an inline <h1> element",
     "src/app/(ar)/admin/video/requests/[id]/page.tsx - an inline <h1> element",
     "src/features/admin/components/admin-platform-command-center.tsx - an inline <h1> element",
-    "src/features/admin/components/admin-section-hub.tsx - an inline <h1> element",
     "src/features/admin/components/kids-content-manager.tsx - an inline <h1> element",
     "src/features/admin/video-requests/components/admin-video-requests-client.tsx - an inline <h1> element",
-    "src/features/admin/video-studio/components/admin-video-clips-client.tsx - an inline <h1> element",
     "src/features/admin/video-studio/components/admin-video-studio-client.tsx - an inline <h1> element",
     "src/features/admin/video-templates/components/template-studio-client.tsx - an inline <h1> element"
   ]
