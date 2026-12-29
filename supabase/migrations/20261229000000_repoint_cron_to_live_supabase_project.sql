@@ -13,7 +13,15 @@ DECLARE
   v_job record;
   v_changed integer := 0;
 BEGIN
-  IF to_regclass('cron.job') IS NOT NULL THEN
+  -- A database without pg_cron has no cron.job at all. A database with a cron.job that has no
+  -- command column is a replay stub, not a scheduler: there is nothing to repoint and the loop
+  -- below would fail on the missing column rather than on anything real.
+  IF to_regclass('cron.job') IS NOT NULL
+     AND EXISTS (
+       SELECT 1 FROM information_schema.columns
+       WHERE table_schema = 'cron' AND table_name = 'job' AND column_name = 'command'
+     )
+  THEN
     FOR v_job IN
       SELECT jobid, command
       FROM cron.job
