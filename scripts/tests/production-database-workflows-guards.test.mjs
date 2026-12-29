@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+const retiredSupabaseProjectRef = ["zqtssvlv", "mkzeeyqghqfk"].join("");
+
 const policies = [
   [".github/workflows/db-explain-companion-search.yml", "explain", "RUN_READ_ONLY_COMPANION_SEARCH_DIAGNOSTICS"],
   [".github/workflows/db-hadiths-index-choice.yml", "choose", "CREATE_HADITHS_FULL_GIN_INDEX"],
@@ -30,6 +32,6 @@ for (const [path, job, token] of policies) {
 
 for (const [path] of policies) {
   const source = readFileSync(path, "utf8");
-  assert.doesNotMatch(source, /zqtssvlvmkzeeyqghqfk/, path + ": retired Supabase project reference must not return");
+  assert.doesNotMatch(source, new RegExp(retiredSupabaseProjectRef), path + ": retired Supabase project reference must not return");
 }
 console.log("production database workflow guards: all five operations require main, typed confirmation, and production environment");
