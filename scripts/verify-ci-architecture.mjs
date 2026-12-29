@@ -430,31 +430,272 @@ assert.ok(
   "Production release must verify the exact commit's required CircleCI contexts and GitHub Quality Gate",
 );
 const ciMirror = read(".github/workflows/ci-mirror.yml");
+const qualityGate = read(".github/workflows/quality-gate.yml");
 const releaseGate = read("scripts/verify-release-gates.mjs");
-assert.ok(ciMirror.includes("statuses: write"), "the GitHub CI mirror must be allowed to publish commit statuses");
+assert.ok(ciMirror.includes("statuses: write"), "the GitHub CI mirror must be allowed to publish its operational commit statuses");
 assert.ok(
-  ciMirror.includes("pnpm verify:pr") &&
+  !ciMirror.includes("pnpm verify:pr") &&
+    !/^  source-verify:/m.test(ciMirror) &&
     ciMirror.includes("pnpm build") &&
     ciMirror.includes("pnpm ci:build:report") &&
     ciMirror.includes("node scripts/verify-android-release-draft.mjs") &&
-    ciMirror.includes("grep -Eq '^  configuration-guard:[[:space:]]*$' .circleci/config.yml"),
-  "the GitHub CI mirror must run the same config guard, verification suite, application build and Android draft checks as CircleCI",
+    ciMirror.includes("grep -Eq '^  configuration-guard:[[:space:]]*
+assert.ok(
+  release.includes("git rev-parse origin/main") &&
+    release.includes("Verify the approved main commit and required CI gates") &&
+    release.includes("Recheck approved main SHA immediately before production deployment"),
+  "Production release must reject stale queued commits and recheck main before deploying",
+);
+assert.ok(!release.includes("\n  push:"), "Production release must not be enqueued on ordinary source pushes");
+assert.ok(release.includes("github.event_name == 'workflow_dispatch' && inputs.confirmation == 'RELEASE'"), "Manual production deployment must retain explicit RELEASE confirmation");
+assert.ok(release.includes("Missing Cloudflare deployment credential"), "Controlled release must fail before any production change when the Cloudflare deployment credential is missing");
+assert.ok(release.includes("python3 scripts/verify-supabase-db-url.py"), "Controlled release must validate the effective Supabase URL user before connecting");
+const reconciliationWorkflow = read(".github/workflows/reconcile-supabase-migration-history.yml");
+assert.ok(reconciliationWorkflow.includes("python3 scripts/verify-supabase-db-url.py"), "Migration-history reconciliation must validate the effective Supabase URL user before connecting");
+assert.ok(reconciliationWorkflow.includes("PGSSLMODE: require"), "Migration-history reconciliation must require TLS for PostgreSQL connections");
+const dbUrlValidator = read("scripts/verify-supabase-db-url.py");
+assert.ok(
+  dbUrlValidator.includes('effective_user not in {"postgres", f"postgres.{expected_ref}"}') &&
+    dbUrlValidator.includes('effective_user != f"postgres.{expected_ref}"') &&
+    dbUrlValidator.includes("ssl_mode is None") &&
+    dbUrlValidator.includes('not in {"require", "verify-ca", "verify-full"}'),
+  "Supabase connection validation must allow only the expected postgres roles and require TLS, thereby rejecting the retired role and weak TLS settings",
+);
+assert.ok(release.indexOf("Fail fast on missing or unsafe production credentials") < release.indexOf("Install dependencies"), "Production credential checks must run before dependency installation");
+assert.ok(!release.includes("\n  push:"), "The release workflow must not enqueue guarded skipped jobs on ordinary pushes");
+assert.ok(release.includes("bash scripts/reconcile-supabase-migration-history.sh"), "Production release must audit and reconcile Supabase migration history against the checked schema baseline and again after applying pending SQL");
+const reconciliation = read("scripts/reconcile-supabase-migration-history.sh");
+assert.ok(reconciliation.includes("SUPABASE_DB_URL") && reconciliation.includes("EXPECTED_PROJECT_REF"), "Migration reconciliation must require and verify an explicit production project target");
+assert.ok(reconciliation.indexOf("supabase db diff") >= 0 && reconciliation.indexOf("supabase db diff") < reconciliation.indexOf("supabase migration repair"), "Migration history must not be repaired before schema-diff verification");
+assert.ok(reconciliation.includes("--use-pg-delta") && reconciliation.includes("--strict-coverage"), "Migration reconciliation must use strict schema diff coverage rather than the legacy diff engine");
+assert.ok(reconciliation.includes("consumes role:zikr_seed_loader") && reconciliation.includes("--use-migra") && reconciliation.includes("role_exists"), "Legacy migra fallback must be limited to the retired-role dependency and require the role to be absent on the live target");
+assert.ok(reconciliation.includes("env -u PGSSLMODE supabase db diff"), "Schema diff must not leak the remote TLS requirement into the local shadow database");
+assert.ok(reconciliation.includes("SCHEMA DRIFT DETECTED") && reconciliation.includes("public.quran_ayahs"), "Migration repair must fail closed on schema drift and check canonical Quran data");
+assert.ok(reconciliation.includes("SUPABASE_MIGRATION_HISTORY_RECONCILED"), "Migration reconciliation must verify the final local/remote version count");
+const tafsirRestore = read("scripts/restore-quran-tafsir.sh");
+const tafsirVerifier = read("scripts/verify-quran-tafsir-backfill.mjs");
+assert.ok(tafsirRestore.includes("--single-transaction"), "Quran tafsir source chunks must be restored atomically");
+assert.ok(tafsirRestore.includes("التفسير الميسر") && tafsirRestore.includes("6236"), "Quran tafsir restore must target only the verified 6,236-row Muyassar corpus");
+assert.ok(release.includes("TAFSIR_EXPECTED_COUNT=0,6236"), "Baseline release verification must accept an absent or complete corpus, not partial data");
+const tafsirCorpusCheck = release.indexOf("Verify the source-verified Quran tafsir corpus is intact");
+assert.ok(tafsirCorpusCheck >= 0, "Production release must verify the canonical source-verified tafsir corpus after the migration-coverage proof");
+assert.ok(tafsirCorpusCheck > migrationApplyIndex && tafsirCorpusCheck < release.indexOf('TAFSIR_EXPECTED_COUNT: "6236"'), "Tafsir corpus verification must run after the migration-coverage proof and before strict production verification");
+assert.ok(release.includes("bash scripts/restore-quran-tafsir.sh") === false || release.includes("supabase-restore-seed-data"), "The release must not restore the corpus with a database credential it cannot authenticate; the guarded manual workflow keeps that path");
+assert.ok(reconciliationWorkflow.includes('TAFSIR_EXPECTED_COUNT: "0,6236"'), "History-only reconciliation must allow only the current absent or complete tafsir state");
+assert.ok(tafsirVerifier.includes("6236") && tafsirVerifier.includes("114"), "CI must verify all 6,236 source rows across 114 Quran surahs");
+
+assert.ok(smoke.includes("name: Controlled production release"), "The manual production smoke must live in the controlled release workflow");
+assert.ok(smoke.includes("pnpm production:smoke"), "The release must use the canonical production smoke script");
+assert.ok(smoke.includes("workflow_dispatch:"), "Live production smoke must remain manually available");
+assert.ok(!smoke.includes("\n  push:"), "Live production smoke must not be enqueued on ordinary source pushes");
+assert.ok(!smoke.includes("vercel deploy"), "The release must never call the retired Vercel deployer");
+assert.ok(smoke.includes("github.event_name == 'workflow_dispatch' && inputs.confirmation == 'RELEASE'"), "Manual live production smoke must retain explicit confirmation");
+
+assert.ok(androidPublish.includes("github.ref_type == 'tag'"), "Android publishing must support release tags");
+assert.ok(androidPublish.includes("docs/finalization/RELEASE_RETRY.flag"), "Android publishing must require explicit release state for non-tag recovery");
+
+assert.ok(!circle.includes("main-source-verification:"), "CircleCI must not duplicate main source verification");
+assert.ok(!circle.includes("android-release-on-build-tag:"), "CircleCI must not retain the redundant Android build-tag workflow");
+const androidReleaseManager = read("src/features/releases/services/github-release-manager.ts");
+const androidSigningPreflight = read(".github/workflows/android-release-signing-preflight.yml");
+const androidTagSigning = read(".github/workflows/sign-android-release-tag.yml");
+assert.ok(androidReleaseManager.includes("getAndroidReleaseSigningPreflightStatus"), "Admin Android release manager must check protected GPG signing readiness");
+assert.ok(androidReleaseManager.includes("dispatchPreparedAndroidReleaseTagSigning"), "Admin Android release manager must dispatch signing for the exact prepared release commit");
+assert.ok(androidReleaseManager.includes("sign-android-release-tag.yml"), "Admin Android release manager must hand tag creation to the protected signing workflow");
+assert.ok(androidReleaseManager.includes("createAtomicMainCommit"), "Admin Android release metadata must be committed atomically to main");
+assert.ok(!androidReleaseManager.includes('"/git/tags"') && !androidReleaseManager.includes('"/git/refs"'), "Admin Android release manager must never create an unsigned tag through the REST API");
+assert.ok(
+  androidSigningPreflight.includes("android-release-signing") &&
+    androidTagSigning.includes("android-release-signing"),
+  "Android signing readiness and tag signing must target the protected GitHub Environment",
+);
+assert.ok(androidSigningPreflight.includes("ANDROID_RELEASE_TAG_GPG_PRIVATE_KEY") && androidSigningPreflight.includes("ANDROID_RELEASE_TAG_GPG_FINGERPRINT"), "Android signing preflight must validate owner-managed key material and fingerprint");
+assert.ok(androidTagSigning.includes("git tag -s -u") && androidTagSigning.includes("git verify-tag --raw"), "Protected Android signer must create and locally verify a GPG-signed annotated tag");
+assert.ok(androidTagSigning.includes("NF >= 12 ? $NF : $3"), "Protected Android signer must extract the primary GPG fingerprint safely from VALIDSIG output");
+assert.ok(androidTagSigning.includes(".verification.verified") && androidTagSigning.includes("reason"), "Protected Android signer must require GitHub's cryptographic signature verification");
+assert.ok(androidTagSigning.includes("Create the draft release only after GitHub tag verification"), "Android Draft Release must be created only after GitHub verifies the tag");
+assert.ok(androidPublish.includes("GitHub cryptographic tag signature and exact commit target"), "Android asset publisher must independently verify the signed tag before upload");
+assert.ok(!androidReleaseManager.includes("buildTag"), "Admin Android release manager must not create a redundant -build tag");
+assert.ok(circle.includes("  source-verify:"), "CircleCI source verification job name must be explicit");
+assert.ok(circle.includes("  application-build-docs:"), "CircleCI must own the application build/documentation artifact job");
+assert.ok(circle.includes("NEXT_PUBLIC_SUPABASE_ANON_KEY:"), "CircleCI application builds must receive the canonical public Supabase key");
+assert.ok(circle.includes("pnpm ci:build:report"), "CircleCI must use the canonical application build report command");
+const pkg = JSON.parse(read("package.json"));
+assert.ok(pkg.scripts["ci:build:report"], "package.json must register the canonical application build report command");
+assert.ok(!circle.includes("  background-jobs:"), "CircleCI must not own the production video/social worker");
+assert.ok(ownership.includes("GitHub Actions is the only production scheduler"), "automation ownership map must declare single video/social scheduler ownership");
+assert.ok(ownership.includes("CircleCI must never execute `scripts/run-background-jobs.ts`"), "automation ownership map must prohibit CircleCI video/social execution");
+for (const fn of ["health", "spiritual-ai", "prayer-notification-worker", "source-verified-content-agent"]) {
+  assert.ok(supabaseConfig.includes(`[functions.${fn}]`), `Supabase config must declare active Edge Function: ${fn}`);
+}
+assert.ok(!supabaseConfig.includes("[functions.sync-youtube-facebook]"), "retired social sync Edge Function must not be reintroduced");
+
+for (const file of [
+  ".github/workflows/generate-ai-video.yml",
+  ".github/workflows/publish-social.yml",
+  ".github/workflows/english-content-sync.yml",
+  ".github/workflows/release-finalization.yml",
+]) {
+  const content = read(file);
+  assert.ok(
+    content.includes("environment: production") || content.includes("environment:\n      name: production"),
+    file + " must bind the production environment",
+  );
+}
+
+
+assert.ok(!quality.includes("paths-ignore:"), "Markdown/content-only changes must not bypass the canonical quality gate");
+
+for (const route of [
+  "/",
+  "/about",
+  "/contact",
+  "/editorial-policy",
+  "/faq",
+  "/privacy",
+  "/terms",
+  "/quran",
+  "/hadith",
+  "/adhkar",
+  "/dua",
+  "/duas",
+  "/stories",
+  "/prophets",
+  "/companions",
+  "/scholars",
+  "/battles",
+  "/battles/conquests",
+  "/library/knowledge",
+  "/videos",
+  "/audio",
+  "/radio",
+  "/reciters",
+  "/tawasheeh/poetry",
+  "/wird/memorization",
+  "/kids",
+  "/prayer-times",
+  "/qibla",
+  "/spiritual-ai",
+  "/tafsir",
+  "/tasbeeh",
+  "/tawasheeh",
+  "/wird",
+  "/zakat",
+  "/youtube",
+  "/search",
+  "/sections",
+  "/knowledge",
+  "/library",
+  "/robots.txt",
+  "/sitemap.xml",
+  "/sitemap-index.xml",
+]) {
+  assert.ok(
+    productionSmoke.includes(`"${route}"`),
+    `Production smoke must cover ${route}`,
+  );
+}
+
+const duaPage = read("src/app/(ar)/dua/page.tsx");
+assert.ok(duaPage.includes('{isEnglish ? "Islamic Duas" : "الأدعية الإسلامية"}'), "Dua hero heading must respect the selected language");
+const articlesPage = read("src/app/(ar)/library/page.tsx");
+assert.ok(articlesPage.includes('{isEnglish ? "Islamic Articles" : "المقالات الإسلامية"}'), "Articles hero heading must respect the selected language");
+assert.ok(productionSmoke.includes("sort((left, right) => right.length - left.length)"), "Production smoke must select substantive content over a streamed loading fallback");
+assert.ok(productionSmoke.includes("return extractText(withoutNonContent);"), "Production smoke must account for streamed content emitted outside the first main block");
+assert.ok(
+  productionSmoke.includes("const renderedMainTexts = mainTexts.filter((text) => text.length >= 35 && !isLoadingShell(text));") &&
+    productionSmoke.includes("if (renderedMainTexts.length)"),
+  "Production smoke must ignore short/loading main fallbacks and use full document text when no substantive main content is rendered",
+);
+assert.ok(productionSmoke.includes("expectedMain: /نتعلم|الأطفال|الاطفال/i"), "Kids smoke check must accept the actual localized page title");
+const backfillSafetyWorkflow = read(".github/workflows/backfill-legacy-video-qa.yml");
+assert.ok(
+  backfillSafetyWorkflow.includes("inputs.confirmation == 'APPLY_QA_BACKFILL'") &&
+    !backfillSafetyWorkflow.includes("[apply-legacy-kids-qa]") &&
+    !backfillSafetyWorkflow.includes("github.event.head_commit.message"),
+  "Production legacy QA backfill must require manual typed confirmation and never use a commit-message apply trigger",
+);
+const storageSafetyWorkflow = read(".github/workflows/storage-retention.yml");
+assert.ok(
+  storageSafetyWorkflow.includes("if: github.ref == 'refs/heads/main'") &&
+    storageSafetyWorkflow.includes("ref: main"),
+  "Storage retention must run only from canonical main and check out that exact branch before reading production credentials",
+);
+assert.ok(
+  storageSafetyWorkflow.includes("inputs.confirmation == 'DELETE_STAGING_COPIES_AFTER_REFERENCE_FREEZE'") &&
+    storageSafetyWorkflow.includes("inputs.reference_writes_paused == true") &&
+    storageSafetyWorkflow.includes("github.event_name == 'workflow_dispatch' && inputs.apply == true") &&
+    !storageSafetyWorkflow.includes("github.event_name == 'schedule' ||"),
+  "Scheduled storage retention must remain dry-run and deletion must require typed manual confirmation",
+);
+const offlineSafetyWorkflow = read(".github/workflows/refresh-offline-content.yml");
+assert.ok(
+  offlineSafetyWorkflow.includes("if: github.ref == 'refs/heads/main'") &&
+  offlineSafetyWorkflow.includes("pull-requests: write") &&
+    offlineSafetyWorkflow.includes("automation/offline-content-snapshot") &&
+    offlineSafetyWorkflow.includes("gh pr create") &&
+    offlineSafetyWorkflow.includes("gh workflow run quality-gate.yml") &&
+    !offlineSafetyWorkflow.includes("git push origin HEAD:main"),
+  "Offline snapshot automation must publish through a reviewable PR, never directly to main",
+);
+const circleSafetyBranches = read(".circleci/config.yml");
+assert.ok(
+  circleSafetyBranches.includes("comprehensive-repair-safety-20261110") &&
+    circleSafetyBranches.includes("offline-content-snapshot"),
+  "CircleCI source and application build gates must cover the safety remediation and generated offline snapshot branches",
+);
+
+const circleWorkflow = circleSafetyBranches.split("\nworkflows:\n")[1] ?? "";
+const circleSourceFilter =
+  circleWorkflow.split("      - source-verify:")[1]?.split("      - application-build-docs:")[0] ?? "";
+const circleBuildFilter =
+  circleWorkflow.split("      - application-build-docs:")[1]?.split("\n      - ")[0] ?? "";
+const auditBranchPattern = String.raw`- /^audit\/zikr-.*$/`;
+assert.ok(
+  circleSourceFilter.includes(auditBranchPattern) &&
+    circleBuildFilter.includes(auditBranchPattern),
+  "CircleCI source verification and application build must cover cumulative audit repair branches",
+);
+const featureBranchPattern = String.raw`- /^feat\/.*$/`;
+assert.ok(
+  circleSourceFilter.includes(featureBranchPattern) &&
+    circleBuildFilter.includes(featureBranchPattern),
+  "CircleCI source verification and application build must run for feature branches",
+);
+assert.ok(
+  release.includes("version: v3.2.0") && !release.includes("version: latest"),
+  "Controlled release must use a pinned Supabase CLI version",
+);
+
+console.log("✅ CI/CD architecture checks passed");
+ .circleci/config.yml"),
+  "the GitHub CI mirror must keep its operational checks but must not repeat the canonical source verification suite",
 );
 assert.ok(!ciMirror.includes("ci/circleci:"), "the GitHub CI mirror must never publish a status under a CircleCI context name");
-for (const contextName of ["config-guard", "source-verify", "application-build-docs", "android-release-draft"]) {
+assert.ok(
+  qualityGate.includes("      statuses: write") &&
+    qualityGate.includes('STATUS_CONTEXT: "ci/github: source-verify"') &&
+    qualityGate.includes("Publish canonical source-verify release status"),
+  "the canonical Quality Gate must publish source-verify from the result of its one full verification suite",
+);
+for (const contextName of ["config-guard", "application-build-docs", "android-release-draft"]) {
   assert.ok(
-    ciMirror.includes('"ci/github: ' + contextName + '"'),
-    "the GitHub CI mirror must publish the required gate context ci/github: " + contextName,
+    ciMirror.includes('STATUS_CONTEXT: "ci/github: ' + contextName + '"'),
+    "the GitHub CI mirror must publish the required operational gate context ci/github: " + contextName,
   );
   assert.ok(
     release.includes("ci/github: " + contextName),
     "the production release must accept the ci/github: " + contextName + " gate context",
   );
-  assert.ok(
-    releaseGate.includes('GITHUB_MIRROR_STATUS_PREFIX + name') && releaseGate.includes('const GITHUB_MIRROR_STATUS_PREFIX = "ci/github: "'),
-    "the release preflight must accept the CI mirror as a source for every required context",
-  );
 }
+assert.ok(
+  release.includes("ci/github: source-verify"),
+  "the production release must accept the canonical Quality Gate source-verify context",
+);
+assert.ok(
+  releaseGate.includes('GITHUB_MIRROR_STATUS_PREFIX + name') && releaseGate.includes('const GITHUB_MIRROR_STATUS_PREFIX = "ci/github: "'),
+  "the release preflight must accept the GitHub status source for required contexts",
+);
 assert.ok(
   release.includes("git rev-parse origin/main") &&
     release.includes("Verify the approved main commit and required CI gates") &&
