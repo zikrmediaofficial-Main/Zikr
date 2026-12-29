@@ -139,10 +139,37 @@ assert.deepEqual(
 );
 const proxySource = stripComments(readFileSync("src/proxy.ts", "utf8"));
 assert.match(proxySource, /redirectToLogin\(request,\s*response\)/, "protected-route redirects must carry the mutable Supabase response");
+// Counting the wrapped redirects was how this was expressed while there were two. It broke the first
+// time one was written across lines, and the count says nothing about the redirects it does not
+// match - a bare `NextResponse.redirect` added tomorrow would leave the count at whatever it was.
+// Naming the exception is the same guard with no arithmetic in it: exactly one redirect may leave
+// this file without the cookies, and it is the canonical-host rewrite, which runs before any session
+// work exists to preserve.
+const bareRedirects = proxySource.match(/return NextResponse\.redirect\([^;]*\);/g) ?? [];
 assert.equal(
-  (proxySource.match(/copyResponseCookies\(\s*response,\s*NextResponse\.redirect/g) ?? []).length,
-  2,
-  "both login and auth-only redirects must preserve refreshed Supabase cookies",
+  bareRedirects.length,
+  1,
+  `only the canonical-host rewrite may return a redirect without copyResponseCookies; found: ${bareRedirects.join(" | ")}`,
+);
+assert.match(
+  bareRedirects[0],
+  /canonicalUrl[^;]*308/,
+  "the one bare redirect is the canonical-host rewrite",
+);
+// The exception is safe because of WHERE it runs, so the position is asserted and not assumed. The
+// canonical rewrite happens before the session client exists, so there are no refreshed cookies for it
+// to drop. Moved after the session work, the same line becomes a bare redirect that throws them away.
+const bareIndex = proxySource.indexOf(bareRedirects[0]);
+const sessionIndex = proxySource.indexOf("createMiddlewareClient(");
+assert.ok(sessionIndex > 0, "the proxy still builds a session client");
+assert.ok(
+  bareIndex >= 0 && bareIndex < sessionIndex,
+  "the canonical-host rewrite must run before the session client is created; after it, the same redirect would drop refreshed cookies",
+);
+
+assert.ok(
+  (proxySource.match(/copyResponseCookies\(\s*response,\s*NextResponse\.redirect/g) ?? []).length >= 3,
+  "the login redirect, the same-URL session retry and the auth-only redirect must each carry the refreshed cookies",
 );
 
 console.log("Supabase Edge authenticated-user and middleware cookie contracts passed.");
