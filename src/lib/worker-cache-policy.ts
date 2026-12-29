@@ -98,6 +98,8 @@ export const CACHEABLE_HUBS: readonly string[] = [
   // reader cookie is refused before this list is consulted.
   "/search", "/en/search",
   "/competitions", "/en/competitions",
+  // The index rebuilds the sitemap catalogue and its newest lastmod; its route already opts into 15-minute public caching.
+  "/sitemap-index.xml",
   // /occasions counts down to each date ("In 3 days") at render time and /search answers from
   // the index, so both are stored for minutes rather than the day the rest of the cache uses.
   // See cacheTtlSeconds.
@@ -136,6 +138,7 @@ export const CACHEABLE_HUBS: readonly string[] = [
 export function cacheTtlSeconds(pathname: string): number {
   const path = normalisePath(pathname);
   if (path === "/search" || path === "/en/search") return 900;
+  if (path === "/sitemap-index.xml") return 900;
   if (path === "/occasions" || path === "/en/occasions") return 900;
   // The families this cache gained on 2026-12-22, each with its own number rather than the default.
   //
