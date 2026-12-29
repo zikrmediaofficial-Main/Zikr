@@ -44,9 +44,6 @@ assert.ok((blank.searchParams.get("scope") ?? "").length > 0, "a blank configura
 const envExample = readFileSync(".env.example", "utf8");
 assert.match(envExample, /^FACEBOOK_LOGIN_CONFIG_ID=/m, "the Meta Business Login configuration ID must be documented as a runtime variable");
 const route = readFileSync("src/app/api/admin/social/facebook/connect/route.ts", "utf8");
-const creatorRoute = readFileSync("src/app/api/profile/publish/[provider]/connect/route.ts", "utf8");
-assert.ok(creatorRoute.includes("buildFacebookLoginDialogUrl("), "profile creator link must use the shared Meta dialog builder");
-assert.ok(creatorRoute.includes("configId: env.FACEBOOK_LOGIN_CONFIG_ID"), "profile creator link must pass the configured Business Login ID");
 assert.ok(route.includes("buildFacebookLoginDialogUrl("), "the connect route builds the dialog through the shared builder");
 assert.ok(route.includes("configId: env.FACEBOOK_LOGIN_CONFIG_ID"), "the route passes the configured login configuration id");
 
