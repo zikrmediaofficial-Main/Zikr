@@ -120,6 +120,24 @@ assert.ok(
   "allowlisted public Supabase reads must pass through buildScopedFetch",
 );
 
+// ── A Supabase quota refusal is not retried for every prerendered route ────────
+// A 402 is a stable plan/quota denial for this build. Repeating the same request
+// cannot recover it and only adds more traffic and log volume. Ordinary transient
+// failures remain retryable (the test above covers that contract).
+await withPhase("phase-production-build", async () => {
+  resetBuildScopedCacheForTests();
+  let attempts = 0;
+  const read = () => buildScopedFetch("public-service /rest/v1/site_settings?select=key,value", async () => {
+    attempts += 1;
+    throw new Error('Supabase REST 402: {"message":"project quota exceeded"}');
+  });
+
+  await assert.rejects(read, /Supabase REST 402/);
+  await assert.rejects(read, /Supabase REST 402/);
+  await assert.rejects(read, /Supabase REST 402/);
+  assert.equal(attempts, 1, "a repeated quota refusal must not hit Supabase again during this build");
+});
+
 // ── The shape it is allowed to touch ─────────────────────────────────────────
 assert.equal(
   isPerItemRead("/rest/v1/videos?select=title,description&slug=eq.x&published=eq.true&limit=1"),
