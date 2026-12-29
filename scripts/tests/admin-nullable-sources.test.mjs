@@ -58,10 +58,9 @@ const SOURCES = [
   },
 ];
 
-// Admin surfaces only. src/features/videos carries one instance of the same defect that is fixed in
-// its own patch; that patch adds the root here, so the scan grows with the fix instead of starting
-// red on a tree that has not had it yet.
-const ROOTS = ["src/app/(ar)/admin", "src/features/admin"];
+// The admin surfaces, plus the one videos surface that carried the same defect. The root was added
+// by the patch that fixed that line, so the scan grew with the fix instead of starting red.
+const ROOTS = ["src/app/(ar)/admin", "src/features/admin", "src/features/videos"];
 const files = [];
 function walk(dir) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
