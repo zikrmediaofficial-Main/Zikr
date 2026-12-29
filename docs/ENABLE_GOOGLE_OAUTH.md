@@ -63,6 +63,23 @@ The callback returns to `com.zikr.app://auth/callback`, where `NativeGoogleOAuth
 
 If Credential Manager fails on a newer binary, offer the browser PKCE flow as a user-selectable fallback rather than reporting that Supabase is necessarily misconfigured.
 
+## Separate OAuth client used by YouTube publishing
+
+YouTube publishing does **not** use the Supabase Google sign-in callback. It
+uses the Web OAuth client configured in the Cloudflare Worker as
+`YOUTUBE_CLIENT_ID` and `YOUTUBE_CLIENT_SECRET`. In that exact OAuth client,
+add these Authorized redirect URIs:
+
+```
+https://zikrmediaofficial.dpdns.org/api/social/publish/youtube/callback
+https://zikrmediaofficial.dpdns.org/api/admin/social/youtube/callback
+```
+
+The first URI is for the profile's **الحسابات المتصلة** card; the second is
+for Admin → Social. Keep the Supabase provider callback below on the separate
+Google client configured in Supabase Auth. Google compares the redirect URI
+character-for-character, including scheme, hostname, path and trailing slash.
+
 ## Supabase configuration
 
 Production Site URL:

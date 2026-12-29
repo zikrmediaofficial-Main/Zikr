@@ -365,7 +365,7 @@ export default async function VideosPage() {
                       <div className="flex h-full items-center justify-center text-4xl text-brand-gold/40">▶</div>
                     )}
                     {removed ? null : (
-                      <span className="on-dark media-badge-scrim absolute bottom-3 left-3 rounded-full px-3 py-1 text-xs text-brand-gold">{t(locale, "videos.page.on-zikr")}</span>
+                      <span className="on-dark media-badge-scrim absolute bottom-3 left-3 rounded-full px-3 py-1 text-xs text-brand-gold" style={{ backgroundColor: "#000" }}>{t(locale, "videos.page.on-zikr")}</span>
                     )}
                   </div>
                   <div className="space-y-2 p-4">

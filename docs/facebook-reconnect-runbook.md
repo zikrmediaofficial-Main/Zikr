@@ -75,6 +75,31 @@ Do not add `zikrmediaofficial.vercel.app`. That project was deleted on
 2026-12-09 and the host answers `404 DEPLOYMENT_NOT_FOUND`, so a round trip
 through it never reaches the app.
 
+## Profile creator-link OAuth (separate callback)
+
+The profile page's **الحسابات المتصلة** cards use the creator OAuth routes,
+not the admin routes. The creator callback is a second redirect URI and
+must also be allowlisted in Meta:
+
+```
+https://zikrmediaofficial.dpdns.org/api/social/publish/facebook/callback
+```
+
+Keep the existing admin callback URI as well:
+
+```
+https://zikrmediaofficial.dpdns.org/api/admin/social/facebook/callback
+```
+
+The profile route is served by the `zikr` Worker. A Business-type Meta app
+also needs `FACEBOOK_LOGIN_CONFIG_ID` on this Worker so the shared login
+builder sends `config_id` rather than a classic ad-hoc `scope`. The
+configuration ID is available in Meta's Login Configuration settings; it is
+not the app ID or app secret. Set it as a Cloudflare secret binding on `zikr`.
+Do not copy a blank value: if the app uses classic Facebook Login, leave it
+unset and the code requests approved Page scopes instead.
+
+
 ## The order
 
 1. **Values first.** Set the four Worker secrets above and let the deploy settle.
