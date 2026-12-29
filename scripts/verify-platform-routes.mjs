@@ -83,7 +83,8 @@ const requiredRoutes = [
   'src/app/(ar)/competitions/page.tsx',
   'src/app/sitemap.ts',
   'src/app/robots.ts',
-  'src/app/manifest.ts',
+  // The public PWA manifest is a static asset, not a Next metadata route that invokes the Worker.
+  'public/manifest.webmanifest',
   'public/sw.js',
   'public/offline.html',
   'public/icons/icon-192.svg',
