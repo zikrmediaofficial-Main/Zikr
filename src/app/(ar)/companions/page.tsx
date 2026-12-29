@@ -16,7 +16,11 @@ export const metadata: Metadata = pageMetadata({
 });
 
 // This route checks live publication visibility with no-store Supabase requests.
-export const dynamic = "force-dynamic";
+// ISR, not a render per request. force-dynamic here meant the build never prerendered this page
+// and every visitor paid for a render: measured 2026-12-29, /en/ramadan and /ramadan answered
+// with no cache header at all and 13 to 38 percent of them died as error 1102 under a burst.
+// The companion hub. Same rows as /scholars and /battles, which revalidate hourly.
+export const revalidate = 3600;
 
 /**
  * The stored biographies are Arabic. The English tree therefore says so on each card
