@@ -4,6 +4,7 @@ import {
 } from "@/features/stories/services/stories";
 import { storyCategoryLabel } from "@/features/stories/types/stories";
 import { DetailShell } from "@/features/sections/components/detail-shell";
+import { StoryBody } from "@/features/stories/components/story-body";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { pageMetadata } from "@/lib/site";
@@ -92,9 +93,7 @@ export default async function StoryPage({ params }: StoryPageProps) {
           </div>
         )}
 
-        <div className="prose prose-lg max-w-none whitespace-pre-wrap leading-9 text-brand-emeraldDeep/85">
-          {story.content}
-        </div>
+        <StoryBody content={story.content ?? ""} title={story.title} />
 
         {story.primarySources && story.primarySources.length > 0 && (
           <section aria-labelledby="story-sources" className="rounded-2xl border border-brand-gold/25 bg-white/70 p-5 shadow-[0_10px_28px_rgba(14,75,69,0.07)] sm:p-6">

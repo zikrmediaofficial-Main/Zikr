@@ -38,7 +38,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
     env:
-      PROJECT_REF: zqtssvlvmkzeeyqghqfk
+      PROJECT_REF: ntflviervzcsrxndbpuk
       MIGRATIONS: |
         supabase/migrations/20261215990000_prophet_sections_section_type_widen.sql
         supabase/migrations/20261214153000_search_public_content_reads_mapped_fold.sql
@@ -67,6 +67,24 @@ jobs:
         supabase/migrations/20261216000010_shuayb_narrative_corpus.sql
         supabase/migrations/20261216000011_ayyub_narrative_corpus.sql
         supabase/migrations/20261216000012_prophets_series_order.sql
+        supabase/migrations/20261214000020_buwat_narrative_corpus.sql
+        supabase/migrations/20261214000021_qarqarat-kudr_narrative_corpus.sql
+        supabase/migrations/20261214000022_dumat-al-jandal_narrative_corpus.sql
+        supabase/migrations/20261214000023_quran-reflection-ashab-al-kahf_story_corpus.sql
+        supabase/migrations/20261214000024_quran-reflection-two-gardens_story_corpus.sql
+        supabase/migrations/20261214000025_quran-reflection-believer-pharaoh_story_corpus.sql
+        supabase/migrations/20261214000026_quran-reflection-dhul-qarnayn_story_corpus.sql
+        supabase/migrations/20261214000027_quran-reflection-luqman-wisdom_story_corpus.sql
+        supabase/migrations/20261214000028_quran-reflection-maryam-palm_story_corpus.sql
+        supabase/migrations/20261214000029_quran-reflection-qarun-wealth_story_corpus.sql
+        supabase/migrations/20261214000030_quran-reflection-sabbath-exam_story_corpus.sql
+        supabase/migrations/20261214000031_quran-reflection-talut-jalut_story_corpus.sql
+        supabase/migrations/20261214000032_quran-reflection-wife-pharaoh_story_corpus.sql
+        supabase/migrations/20261214000033_quran-reflection-zakariya-hope_story_corpus.sql
+        supabase/migrations/20261214000034_quran-reflection-people-trench_story_corpus.sql
+        supabase/migrations/20261214000035_ilyas_narrative_corpus.sql
+        supabase/migrations/20261214000036_alyasa_narrative_corpus.sql
+        supabase/migrations/20261214000037_yunus_narrative_corpus.sql
     steps:
       - uses: actions/checkout@v7
 
