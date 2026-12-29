@@ -7,6 +7,7 @@ import { FALLBACK_COMPETITIONS } from '@/features/competitions/data/fallback';
 import { CATALOG_ITEMS, SECTION_SHELF_HREFS, getCatalogItemKey } from '@/lib/navigation/catalog';
 
 import { withTimeout } from "@/lib/with-timeout";
+import { CONTENT_READ_CACHE_FRESH_SECONDS } from "@/lib/content-read-cache-d1";
 export type SiteSettingValue = {
   title?: string | null;
   body?: string | null;
@@ -124,6 +125,8 @@ const readSettingBatch = cache(
         `/rest/v1/site_settings?select=key,value&key=in.(${filter})`,
         {
           cache: "force-cache",
+          // D1 owns freshness; do not set Next revalidate or turn prerendered routes into ISR.
+          contentCacheTtlSeconds: CONTENT_READ_CACHE_FRESH_SECONDS,
           // One tag per key, so an admin save still invalidates exactly the key it saved.
           next: { tags: filter.split(",").map((quoted) => `site-setting:${quoted.replace(/"/g, "")}`) },
         },
