@@ -62,7 +62,7 @@ export async function consumePrayerTimesRateLimit(clientIdentifier: string): Pro
         "[prayer-times rate limit] D1 limiter failed",
         error instanceof Error ? error.message : String(error),
       );
-      throw new Error("Cloudflare D1 prayer-times rate limit is unavailable", { cause: error });
+      throw new Error("Cloudflare D1 prayer-times rate limit is unavailable");
     }
   }
 
