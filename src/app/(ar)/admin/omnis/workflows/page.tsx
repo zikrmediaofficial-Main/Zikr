@@ -10,6 +10,7 @@ import { AUTOMATION_ACTION_TYPES, APPROVAL_REQUIRED_ACTIONS, isAutomationEngineE
 import { getWorkflowDefinition, isKillSwitchOn, listDeadLetters, listRuns, listWorkflows, type StoredDeadLetter, type StoredRun, type StoredWorkflowSummary } from "@/features/automation/workflow-store";
 import { approveRunAction, runWorkflowAction, saveWorkflowAction, toggleWorkflowAction } from "./actions";
 
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 export const metadata: Metadata = { title: "مصمم سير العمل | ZIKR OMNIS" };
 
 const input = "w-full rounded-lg border border-brand-gold/15 bg-black/30 px-3 py-2 text-sm";
@@ -34,14 +35,12 @@ export default async function WorkflowDesignerPage({ searchParams }: { searchPar
 
   return (
     <Container className="space-y-7 py-8 md:py-10" dir="rtl">
-      <header className="space-y-3">
-        <Link href="/admin/omnis" className="text-xs text-brand-gold/70 hover:text-brand-gold">← OMNIS</Link>
-        <h1 className="text-3xl font-bold text-brand-gold">مصمم سير العمل</h1>
-        <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">
-          المحرك {isAutomationEngineEnabled() ? "مفعّل" : "متوقف (AUTOMATION_ENGINE_ENABLED)"} · مفتاح الإيقاف العام {isKillSwitchOn() ? "مفعّل: لا تشغيل" : "غير مفعّل"}.
-          التشغيل التجريبي هو الافتراضي. الإجراءات التي تغيّر الحالة ({APPROVAL_REQUIRED_ACTIONS.join("، ")}) تحتاج موافقة مشرف آخر. المنفَّذ حاليًا: notify_admin وrevalidate_path؛ بقية الإجراءات تُسجَّل في الرسائل الفاشلة ولا تُنفَّذ. التشغيل بالجدولة غير موصول بعد: التشغيل يدوي فقط.
-        </p>
-      </header>
+      <AdminPageHeader
+      back={{ href: "/admin/omnis", label: "OMNIS" }}
+      title="مصمم سير العمل"
+      description={<>المحرك {isAutomationEngineEnabled() ? "مفعّل" : "متوقف (AUTOMATION_ENGINE_ENABLED)"} · مفتاح الإيقاف العام {isKillSwitchOn() ? "مفعّل: لا تشغيل" : "غير مفعّل"}.
+          التشغيل التجريبي هو الافتراضي. الإجراءات التي تغيّر الحالة ({APPROVAL_REQUIRED_ACTIONS.join("، ")}) تحتاج موافقة مشرف آخر. المنفَّذ حاليًا: notify_admin وrevalidate_path؛ بقية الإجراءات تُسجَّل في الرسائل الفاشلة ولا تُنفَّذ. التشغيل بالجدولة غير موصول بعد: التشغيل يدوي فقط.</>}
+/>
       {ok ? <p role="status" className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3 text-sm text-brand-cream/60">{ok}</p> : null}
       {error || loadError ? <p role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-sm text-brand-cream/60">{error ?? loadError}</p> : null}
 
