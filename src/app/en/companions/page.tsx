@@ -5,10 +5,6 @@ import ArabicPage from "@/app/(ar)/companions/page";
 import { englishRouteMetadata, withEnglishLocale } from "@/lib/i18n/en-route";
 
 export default withEnglishLocale(ArabicPage);
-// ISR, not a render per request. force-dynamic here meant the build never prerendered this page
-// and every visitor paid for a render: measured 2026-12-29, /en/ramadan and /ramadan answered
-// with no cache header at all and 13 to 38 percent of them died as error 1102 under a burst.
-// The English mirror of the companion hub.
 export const revalidate = 3600;
 
 export const generateMetadata = englishRouteMetadata(arabicPage, "/companions");
