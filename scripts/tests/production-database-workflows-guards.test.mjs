@@ -12,12 +12,23 @@ const policies = [
 for (const [path, job, token] of policies) {
   const source = readFileSync(path, "utf8");
   assert.match(source, /^  workflow_dispatch:\n    inputs:\n      confirmation:/m, path + ": typed confirmation input is required");
-  const block = source.match(new RegExp("^  " + job + ":[\\s\\S]*?(?=^  [a-zA-Z0-9_-]+:|^\\n)", "m"))?.[0];
-  assert.ok(block, path + ": target job must exist");
+
+  // Extract a top-level GitHub Actions job through the next top-level job.
+  // Do not stop at blank/comment lines inside steps.
+  const lines = source.split("\n");
+  const jobStart = lines.findIndex((line) => line === "  " + job + ":");
+  assert.notEqual(jobStart, -1, path + ": target job must exist");
+  let jobEnd = lines.findIndex((line, index) =>
+    index > jobStart && /^  [a-zA-Z0-9_-]+:$/.test(line)
+  );
+  if (jobEnd === -1) jobEnd = lines.length;
+  const block = lines.slice(jobStart, jobEnd).join("\n");
+
   assert.match(block, new RegExp("^    if: github\\.ref == 'refs/heads/main' && inputs\\.confirmation == '" + token + "'$", "m"), path + ": main-only typed confirmation is required");
   assert.match(block, /^    environment: production$/m, path + ": protected production environment is required");
 }
-for (const path of policies.map(([path]) => path)) {
+
+for (const [path] of policies) {
   const source = readFileSync(path, "utf8");
   assert.doesNotMatch(source, /zqtssvlvmkzeeyqghqfk/, path + ": retired Supabase project reference must not return");
 }
