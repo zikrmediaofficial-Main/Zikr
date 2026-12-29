@@ -76,7 +76,6 @@ export const ADMIN_NAVIGATION: readonly AdminNavigationGroup[] = [
       // are panels there now, so they are not separate entries here.
       { href: "/admin/video/templates", label: "استوديو القوالب", permission: "video.read", icon: "layout-template" },
       { href: "/admin/video/quality", label: "الجودة والأداء", permission: "video.read", icon: "shield-check" },
-      { href: "/admin/omnis/video-pipeline", label: "خط إنتاج الفيديو", permission: "system.read", icon: "clapperboard" },
       { href: "/admin/audio", label: "مركز الصوت", permission: "audio.read", icon: "volume-2" },
       { href: "/admin/audio/quran", label: "تلاوات القرآن", permission: "audio.read", icon: "headphones" },
       { href: "/admin/audio/tts", label: "تحويل النص إلى صوت", permission: "audio.read", icon: "mic-2" },
@@ -93,7 +92,6 @@ export const ADMIN_NAVIGATION: readonly AdminNavigationGroup[] = [
       { href: "/admin/social/written-studio", label: "مصنع المنشورات المكتوبة", permission: "social.read", icon: "file-text" },
       { href: "/admin/video/control-centre", label: "مواعيد النشر", permission: "video.read", icon: "gauge" },
       { href: "/admin/omnis/push", label: "حملات الإشعارات", permission: "system.read", icon: "megaphone" },
-      { href: "/admin/analytics", label: "تحليلات المنصة", permission: "analytics.read", icon: "bar-chart-3" },
       { href: "/admin/seo", label: "تحسين الظهور", permission: "site.metadata.read", icon: "search-check" },
     ],
   },
@@ -122,7 +120,8 @@ export const ADMIN_NAVIGATION: readonly AdminNavigationGroup[] = [
       { href: "/admin/reminders", label: "التذكيرات", permission: "notifications.read", icon: "bell" },
       { href: "/admin/automation", label: "التشغيل الآلي", permission: "system.read", icon: "refresh-cw" },
       { href: "/admin/omnis/cloud", label: "مركز الخدمات السحابية", permission: "system.read", icon: "cloud" },
-      { href: "/admin/free-tier", label: "حدود الخطط المجانية", permission: "system.read", icon: "heart-pulse" },
+      // التحليلات قراءة حالة لا فعل نشر: مكانها مع ما يُراقب، لا مع ما يُنشر.
+      { href: "/admin/analytics", label: "تحليلات المنصة", permission: "analytics.read", icon: "bar-chart-3" },
     ],
   },
   {
@@ -136,7 +135,11 @@ export const ADMIN_NAVIGATION: readonly AdminNavigationGroup[] = [
       { href: "/admin/users", label: "المستخدمون والأدوار", permission: "users.read", icon: "users-round" },
       { href: "/admin/security", label: "أمن لوحة الإدارة", permission: "security.read", icon: "shield-check" },
       { href: "/admin/settings", label: "إعدادات الإدارة", permission: "settings.read", icon: "settings-2" },
+      // سياسة الخطط ليست عملية تشغيل يومية، ومكانها مع الإعدادات التي تحكمها.
+      { href: "/admin/free-tier", label: "حدود الخطط المجانية", permission: "system.read", icon: "heart-pulse" },
       { href: "/admin/secrets", label: "متغيرات التشغيل والأسرار", permission: "settings.read", icon: "key-round" },
+      // الثيمات والتسميات إعداد هوية، لا أداة بناء.
+      { href: "/admin/omnis/experience", label: "تجربة الموقع", permission: "system.read", icon: "globe" },
     ],
   },
   {
@@ -152,7 +155,6 @@ export const ADMIN_NAVIGATION: readonly AdminNavigationGroup[] = [
       { href: "/admin/omnis/database", label: "استوديو قاعدة البيانات", permission: "system.read", icon: "database" },
       { href: "/admin/omnis/agents", label: "وكلاء أومنيس", permission: "system.read", icon: "bot" },
       { href: "/admin/omnis/code", label: "مركز تطوير الكود", permission: "system.read", icon: "code" },
-      { href: "/admin/omnis/experience", label: "تجربة الموقع", permission: "system.read", icon: "globe" },
     ],
   },
 ] as const;

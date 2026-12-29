@@ -66,7 +66,6 @@
 | `/admin/video/library` | مكتبات الفيديو (المكتبة · المقاطع · المحتوى الموثق) | `video.read` للعرض؛ التعديل `video.manage` |
 | `/admin/video/templates` | استوديو القوالب | `video.read` للعرض؛ الإصدارات `video.manage` |
 | `/admin/video/quality` | الجودة والأداء | `video.read` للعرض؛ الإجراءات `video.manage` |
-| `/admin/omnis/video-pipeline` | خط إنتاج الفيديو | `system.read` |
 | `/admin/audio` | مركز الصوت | `audio.read` |
 | `/admin/audio/quran` | تلاوات القرآن | `audio.read` |
 | `/admin/audio/tts` | تحويل النص إلى صوت | `audio.read` |
@@ -83,7 +82,6 @@
 | `/admin/social/written-studio` | مصنع المنشورات المكتوبة | `social.read` |
 | `/admin/video/control-centre` | مواعيد النشر | `video.read` للعرض؛ التغييرات `video.manage` |
 | `/admin/omnis/push` | حملات الإشعارات | `system.read` |
-| `/admin/analytics` | تحليلات المنصة | `analytics.read` |
 | `/admin/seo` | تحسين الظهور | `site.metadata.read` |
 
 ### عالم الأطفال
@@ -110,7 +108,7 @@
 | `/admin/reminders` | التذكيرات | `notifications.read` |
 | `/admin/automation` | التشغيل الآلي | `system.read` |
 | `/admin/omnis/cloud` | مركز الخدمات السحابية | `system.read` |
-| `/admin/free-tier` | حدود الخطط المجانية | `system.read` |
+| `/admin/analytics` | تحليلات المنصة | `analytics.read` |
 
 ### النظام
 
@@ -124,7 +122,9 @@
 | `/admin/users` | المستخدمون والأدوار | `users.read` |
 | `/admin/security` | أمن لوحة الإدارة | `security.read` |
 | `/admin/settings` | إعدادات الإدارة | `settings.read` |
+| `/admin/free-tier` | حدود الخطط المجانية | `system.read` |
 | `/admin/secrets` | متغيرات التشغيل والأسرار | `settings.read` |
+| `/admin/omnis/experience` | تجربة الموقع | `system.read` |
 
 ### أدوات البناء
 
@@ -140,7 +140,6 @@
 | `/admin/omnis/database` | استوديو قاعدة البيانات | `system.read` |
 | `/admin/omnis/agents` | وكلاء أومنيس | `system.read` |
 | `/admin/omnis/code` | مركز تطوير الكود | `system.read` |
-| `/admin/omnis/experience` | تجربة الموقع | `system.read` |
 
 ## 2. نطاق الأدوار
 

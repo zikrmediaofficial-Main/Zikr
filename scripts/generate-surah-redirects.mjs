@@ -83,6 +83,7 @@ const ADMIN_RETIRED = [
   ["/admin/kids/analytics", "/admin/analytics?tab=kids"],
   ["/admin/library", "/admin/content?tab=library"],
   ["/admin/omnis/growth", "/admin/analytics?tab=growth"],
+  ["/admin/omnis/video-pipeline", "/admin/video"],
   ["/admin/video/clips", "/admin/video/library?tab=clips"],
   ["/admin/video/performance", "/admin/video/quality?tab=performance"],
   ["/admin/video/qa", "/admin/video/quality?tab=checks"],

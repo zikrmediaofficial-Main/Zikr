@@ -44,7 +44,6 @@ const CANONICAL_ARCHITECTURE = {
     ["/admin/video/library", "مكتبات الفيديو", "video.read"],
     ["/admin/video/templates", "استوديو القوالب", "video.read"],
     ["/admin/video/quality", "الجودة والأداء", "video.read"],
-    ["/admin/omnis/video-pipeline", "خط إنتاج الفيديو", "system.read"],
     ["/admin/audio", "مركز الصوت", "audio.read"],
     ["/admin/audio/quran", "تلاوات القرآن", "audio.read"],
     ["/admin/audio/tts", "تحويل النص إلى صوت", "audio.read"],
@@ -56,7 +55,6 @@ const CANONICAL_ARCHITECTURE = {
     ["/admin/social/written-studio", "مصنع المنشورات المكتوبة", "social.read"],
     ["/admin/video/control-centre", "مواعيد النشر", "video.read"],
     ["/admin/omnis/push", "حملات الإشعارات", "system.read"],
-    ["/admin/analytics", "تحليلات المنصة", "analytics.read"],
     ["/admin/seo", "تحسين الظهور", "site.metadata.read"],
   ],
   "عالم الأطفال": [
@@ -73,7 +71,7 @@ const CANONICAL_ARCHITECTURE = {
     ["/admin/reminders", "التذكيرات", "notifications.read"],
     ["/admin/automation", "التشغيل الآلي", "system.read"],
     ["/admin/omnis/cloud", "مركز الخدمات السحابية", "system.read"],
-    ["/admin/free-tier", "حدود الخطط المجانية", "system.read"],
+    ["/admin/analytics", "تحليلات المنصة", "analytics.read"],
   ],
   "النظام": [
     ["/admin/audit", "سجل التدقيق", "audit.read"],
@@ -82,6 +80,7 @@ const CANONICAL_ARCHITECTURE = {
     ["/admin/users", "المستخدمون والأدوار", "users.read"],
     ["/admin/security", "أمن لوحة الإدارة", "security.read"],
     ["/admin/settings", "إعدادات الإدارة", "settings.read"],
+    ["/admin/free-tier", "حدود الخطط المجانية", "system.read"],
     ["/admin/secrets", "متغيرات التشغيل والأسرار", "settings.read"],
   ],
   "أدوات البناء": [

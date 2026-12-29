@@ -79,7 +79,6 @@ export const ADMIN_SIDEBAR_LAYOUT: readonly AdminSidebarSection[] = [
       "/admin/video/library",
       "/admin/video/templates",
       "/admin/video/quality",
-      "/admin/omnis/video-pipeline",
       "/admin/audio",
       "/admin/audio/quran",
       "/admin/audio/tts",
@@ -101,13 +100,11 @@ export const ADMIN_SIDEBAR_LAYOUT: readonly AdminSidebarSection[] = [
       "/admin/social/written-studio",
       "/admin/video/control-centre",
       "/admin/omnis/push",
-      "/admin/analytics",
       "/admin/seo",
     ],
     captions: [
       { before: "/admin/social", label: "النشر" },
       { before: "/admin/video/control-centre", label: "المواعيد والحملات" },
-      { before: "/admin/analytics", label: "القياس" },
     ],
   },
   {
@@ -127,12 +124,13 @@ export const ADMIN_SIDEBAR_LAYOUT: readonly AdminSidebarSection[] = [
       "/admin/reminders",
       "/admin/automation",
       "/admin/omnis/cloud",
-      "/admin/free-tier",
+      "/admin/analytics",
     ],
     captions: [
       { before: "/admin/queues", label: "الطوابير والصحة" },
       { before: "/admin/notifications", label: "التنبيهات" },
       { before: "/admin/automation", label: "البنية والتكلفة" },
+      { before: "/admin/analytics", label: "القياس" },
     ],
   },
   {
@@ -146,12 +144,15 @@ export const ADMIN_SIDEBAR_LAYOUT: readonly AdminSidebarSection[] = [
       "/admin/users",
       "/admin/security",
       "/admin/settings",
+      "/admin/free-tier",
       "/admin/secrets",
+      "/admin/omnis/experience",
     ],
     captions: [
       { before: "/admin/audit", label: "السجل والوصول" },
       { before: "/admin/release", label: "الإصدارات" },
       { before: "/admin/settings", label: "الإعدادات" },
+      { before: "/admin/omnis/experience", label: "التجربة" },
     ],
   },
   {
@@ -167,11 +168,9 @@ export const ADMIN_SIDEBAR_LAYOUT: readonly AdminSidebarSection[] = [
       "/admin/omnis/database",
       "/admin/omnis/agents",
       "/admin/omnis/code",
-      "/admin/omnis/experience",
     ],
     captions: [
       { before: "/admin/omnis", label: "أومنيس" },
-      { before: "/admin/omnis/experience", label: "التجربة" },
     ],
   },
 ];

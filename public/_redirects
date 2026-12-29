@@ -19,6 +19,7 @@
 /admin/kids/analytics /admin/analytics?tab=kids 301
 /admin/library /admin/content?tab=library 301
 /admin/omnis/growth /admin/analytics?tab=growth 301
+/admin/omnis/video-pipeline /admin/video 301
 /admin/video/clips /admin/video/library?tab=clips 301
 /admin/video/performance /admin/video/quality?tab=performance 301
 /admin/video/qa /admin/video/quality?tab=checks 301
