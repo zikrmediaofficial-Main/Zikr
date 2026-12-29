@@ -1878,7 +1878,8 @@ jobs:
             echo "::error::ADMIN_HEALTH_TOKEN is not set, so the admin data probe has no shared secret."
             exit 1
           fi
-          jq -n --arg name "ADMIN_HEALTH_TOKEN" --arg v "$ADMIN_HEALTH_TOKEN" \
+          secret_name="ADMIN_HEALTH_TOKEN"
+          jq -n --arg name "$secret_name" --arg v "$ADMIN_HEALTH_TOKEN" \
             '{name:$name,text:$v,type:"secret_text"}' > /tmp/admin-health-token.json
           curl -sS -X PUT "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/zikr-admin/secrets" \
             -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
