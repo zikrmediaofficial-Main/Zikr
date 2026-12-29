@@ -8,3 +8,5 @@
  */
 export function stripComments(source: string): string;
 export function stripSqlComments(source: string): string;
+export function stripYamlComments(source: string): string;
+export function stripCommentsForFile(path: string, source: string): string;
