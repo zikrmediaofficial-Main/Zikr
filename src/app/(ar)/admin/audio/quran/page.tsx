@@ -6,6 +6,7 @@ import { requireAdminPermission } from "@/features/admin/services/admin";
 import { readAdminRows } from "@/features/admin/services/safe-read";
 import { supabaseServerAdminCount } from "@/lib/supabase/server";
 
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = { title: "تلاوات القرآن | الأدمن" };
@@ -25,14 +26,12 @@ export default async function AudioQuranPage() {
 
   return (
     <Container className="space-y-8 py-10 text-right" dir="rtl">
-      <header className="space-y-2">
-        <Link href="/admin/audio" className="text-xs text-brand-gold/60 hover:text-brand-gold">← العودة إلى مركز الصوت</Link>
-        <p className="mt-4 text-xs tracking-[0.2em] text-ink-faint">QURAN AUDIO CATALOG</p>
-        <h1 className="text-3xl font-bold text-brand-gold">صوت القرآن</h1>
-        <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">
-          الكتالوج الصوتي القرآني هو مصدر التلاوة البشرية. مصنع الفيديو يستخدم quran_audio للتحقق من وجود تلاوة للّقارئ المختار ثم يستخدم رابط الآية الدقيق؛ لا يتم تمرير القرآن إلى TTS.
-        </p>
-      </header>
+      <AdminPageHeader
+      back={{ href: "/admin/audio", label: "العودة إلى مركز الصوت" }}
+      eyebrow={<>QURAN AUDIO CATALOG</>}
+  title="صوت القرآن"
+  description={<>الكتالوج الصوتي القرآني هو مصدر التلاوة البشرية. مصنع الفيديو يستخدم quran_audio للتحقق من وجود تلاوة للّقارئ المختار ثم يستخدم رابط الآية الدقيق؛ لا يتم تمرير القرآن إلى TTS.</>}
+/>
 
       <AdminCardGrid columns={3}>
         <AdminCard>

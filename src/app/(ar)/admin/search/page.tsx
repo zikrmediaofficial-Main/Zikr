@@ -9,6 +9,7 @@ import { requireAnyAdminPermission } from "@/features/admin/services/admin";
 import { ADMIN_SEARCH_ACCESS_PERMISSIONS, getAdminSearchResultHref } from "@/features/admin/services/admin-search-visibility";
 import { searchAdminContent } from "@/features/admin/services/platform";
 
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 export const metadata: Metadata = { title: "بحث الإدارة | الأدمن" };
 
 export default async function AdminSearchPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
@@ -27,11 +28,11 @@ export default async function AdminSearchPage({ searchParams }: { searchParams: 
 
   return (
     <Container className="py-10 space-y-6" dir="rtl">
-      <header>
-        <p className="text-xs tracking-[0.2em] text-ink-faint">GLOBAL SEARCH</p>
-        <h1 className="mt-2 text-3xl font-bold text-brand-gold">البحث المركزي</h1>
-        <p className="mt-2 text-sm leading-7 text-brand-cream/50">بحث موحد داخل مصادر المحتوى المسموح بها حسب صلاحيات حسابك.</p>
-      </header>
+      <AdminPageHeader
+      eyebrow={<>GLOBAL SEARCH</>}
+  title="البحث المركزي"
+  description={<>بحث موحد داخل مصادر المحتوى المسموح بها حسب صلاحيات حسابك.</>}
+/>
 
       <form className="flex gap-2" method="get">
         <input name="q" defaultValue={query} placeholder="ابحث بالعنوان أو المحتوى…" className="min-w-0 flex-1 rounded-xl border border-brand-gold/15 bg-black/20 px-4 py-3 text-sm text-brand-cream outline-none focus:border-brand-gold/40" />

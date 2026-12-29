@@ -5,6 +5,7 @@ import { AdminCard, AdminCardGrid } from "@/features/admin/components/ui/admin-c
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { VIDEO_VOICE_PROFILES } from "@/features/videos/services/voice-profiles";
 
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = { title: "تحويل النص إلى صوت | الأدمن" };
@@ -14,14 +15,12 @@ export default async function AudioTtsAdminPage() {
 
   return (
     <Container className="space-y-8 py-10 text-right" dir="rtl">
-      <header className="space-y-2">
-        <Link href="/admin/audio" className="text-xs text-brand-gold/60 hover:text-brand-gold">← العودة إلى مركز الصوت</Link>
-        <p className="mt-4 text-xs tracking-[0.2em] text-ink-faint">ARABIC TTS</p>
-        <h1 className="text-3xl font-bold text-brand-gold">تحويل النص العربي إلى صوت</h1>
-        <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">
-          هذا المسار للإنتاج المراقب وليس لاستبدال النصوص الدينية. النصوص الحديثية تبقى مقفلة بالمصدر، ويدخل الصوت مرحلة فحص للمدة والسرعة والصمت قبل الرندر النهائي.
-        </p>
-      </header>
+      <AdminPageHeader
+      back={{ href: "/admin/audio", label: "العودة إلى مركز الصوت" }}
+      eyebrow={<>ARABIC TTS</>}
+  title="تحويل النص العربي إلى صوت"
+  description={<>هذا المسار للإنتاج المراقب وليس لاستبدال النصوص الدينية. النصوص الحديثية تبقى مقفلة بالمصدر، ويدخل الصوت مرحلة فحص للمدة والسرعة والصمت قبل الرندر النهائي.</>}
+/>
 
       <AdminCardGrid columns={4}>
         {VIDEO_VOICE_PROFILES.filter((profile) => profile.mode === "tts").map((profile) => (

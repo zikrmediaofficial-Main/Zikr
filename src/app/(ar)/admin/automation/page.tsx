@@ -13,6 +13,7 @@ import { VideoWorkerHealthBanner } from "@/features/admin/components/video-worke
 import { AdminSettingVersionHistoryPanel } from "@/features/admin/components/admin-setting-version-history";
 import { AdminCard } from "@/features/admin/components/ui/admin-card";
 
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 export const metadata: Metadata = { title: "الأتمتة والمهام | الأدمن" };
 
 const JOB_TABLES = [
@@ -115,13 +116,11 @@ export default async function AdminAutomationPage() {
   return (
     <Container className="space-y-8 py-10" dir="rtl">
       <VideoWorkerHealthBanner />
-      <header>
-        <p className="text-xs tracking-[0.2em] text-ink-faint">مركز التشغيل الآلي</p>
-        <h1 className="mt-2 text-3xl font-bold text-brand-gold">الأتمتة والتشغيل</h1>
-        <p className="mt-2 max-w-4xl text-sm leading-7 text-brand-cream/50">
-          مركز مراقبة للوظائف الموجودة فعليًا في الإنتاج. القيم غير المتاحة تظهر كـ«غير متاح» ولا تتحول إلى أصفار.
-        </p>
-      </header>
+      <AdminPageHeader
+      eyebrow={<>مركز التشغيل الآلي</>}
+  title="الأتمتة والتشغيل"
+  description={<>مركز مراقبة للوظائف الموجودة فعليًا في الإنتاج. القيم غير المتاحة تظهر كـ«غير متاح» ولا تتحول إلى أصفار.</>}
+/>
 
       {unavailable.length > 0 ? (
         <div role="alert" className="rounded-2xl border border-red-500/25 bg-red-500/10 p-4 text-sm leading-7 text-brand-cream/60">

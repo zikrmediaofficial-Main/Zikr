@@ -6,6 +6,7 @@ import { requireAdminPermission } from "@/features/admin/services/admin";
 import { getAdminSnapshot } from "@/features/admin/services/platform";
 import { studioPanelCounts } from "@/features/admin/video-studio/config/studio-groups";
 import { createAdminClient } from "@/lib/supabase/server";
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 import {
   AUTOMATION_SWITCH_KEY,
   AUTOMATION_SWITCH_LABEL,
@@ -105,13 +106,11 @@ export default async function VideoFactoryDashboardPage() {
 
   return (
     <Container className="space-y-8 py-10 text-right" dir="rtl">
-      <header className="space-y-3">
-        <p className="text-xs tracking-[0.22em] text-ink-faint">ZIKR VIDEO OPERATIONS</p>
-        <h1 className="text-3xl font-bold text-brand-gold md:text-4xl">مركز الفيديو والإنتاج</h1>
-        <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">
-          لوحة إنتاج موحدة تربط المصدر الموثق بالنص والصوت والمشهد والرندر وضبط الجودة والحفظ داخل ZIKR، بدون مسارات متنافسة أو جدولة مكررة.
-        </p>
-      </header>
+      <AdminPageHeader
+      eyebrow={<>ZIKR VIDEO OPERATIONS</>}
+  title="مركز الفيديو والإنتاج"
+  description={<>لوحة إنتاج موحدة تربط المصدر الموثق بالنص والصوت والمشهد والرندر وضبط الجودة والحفظ داخل ZIKR، بدون مسارات متنافسة أو جدولة مكررة.</>}
+/>
 
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {[

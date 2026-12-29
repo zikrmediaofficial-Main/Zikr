@@ -10,6 +10,7 @@ import { requireAdminPermission } from "@/features/admin/services/admin";
 import { supabaseServerAdminRequest } from "@/lib/supabase/server";
 import { setSourceVerifiedAction } from "./actions";
 
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 export const metadata: Metadata = { title: "مصادر المحتوى | الأدمن" };
 
 type Source = {
@@ -111,13 +112,11 @@ export default async function AdminSourcesPage() {
 
   return (
     <Container className="py-10 space-y-6" dir="rtl">
-      <header>
-        <p className="text-xs tracking-[0.2em] text-ink-faint">SOURCE GOVERNANCE</p>
-        <h1 className="mt-2 text-3xl font-bold text-brand-gold">مصادر المحتوى</h1>
-        <p className="mt-2 text-sm leading-7 text-brand-cream/50">
-          جرد المصادر والحقوق ودرجة السلطة قبل اعتماد المحتوى للنشر.
-        </p>
-      </header>
+      <AdminPageHeader
+      eyebrow={<>SOURCE GOVERNANCE</>}
+  title="مصادر المحتوى"
+  description={<>جرد المصادر والحقوق ودرجة السلطة قبل اعتماد المحتوى للنشر.</>}
+/>
 
       {sourcesUnavailable ? (
         <section role="alert" className="rounded-2xl border border-amber-400/25 bg-amber-400/5 p-4 text-sm leading-7 text-ink">

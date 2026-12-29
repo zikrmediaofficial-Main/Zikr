@@ -10,6 +10,7 @@ import { probeAdminDataRead } from "@/features/admin/services/data-health";
 import { statusSurface } from "@/components/ui/status-surface";
 import { AdminCard } from "@/features/admin/components/ui/admin-card";
 
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 export const metadata: Metadata = { title: "صحة النظام | لوحة الإدارة" };
 
 function readBooleanSetting(value: unknown): boolean | null {
@@ -57,11 +58,11 @@ export default async function AdminHealthPage() {
 
   return (
     <Container className="py-10 space-y-6" dir="rtl">
-      <header>
-        <p className="text-xs tracking-[0.18em] text-ink-faint">صحة النظام</p>
-        <h1 className="mt-2 text-3xl font-bold text-brand-gold">صحة وتشغيل النظام</h1>
-        <p className="mt-2 text-sm leading-7 text-brand-cream/50">فحص قاعدة البيانات والجداول وتوليد الفيديو ومهام النشر داخل الموقع وخارجه. تُنشأ مهام النشر بعد فحوص الجودة؛ التنفيذ الخارجي يعتمد أيضًا على إعداد GitHub واتصال القنوات وحدود المنصات.</p>
-      </header>
+      <AdminPageHeader
+      eyebrow={<>صحة النظام</>}
+  title="صحة وتشغيل النظام"
+  description={<>فحص قاعدة البيانات والجداول وتوليد الفيديو ومهام النشر داخل الموقع وخارجه. تُنشأ مهام النشر بعد فحوص الجودة؛ التنفيذ الخارجي يعتمد أيضًا على إعداد GitHub واتصال القنوات وحدود المنصات.</>}
+/>
 
       {/* The read every admin screen depends on, checked against a real row. Without the
           service-role key this fails while every panel below it renders «غير متاح», which is
