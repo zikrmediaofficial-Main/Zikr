@@ -4,6 +4,11 @@ import { copyResponseCookies } from "@/lib/supabase/copy-response-cookies";
 import { carriesSupabaseSession, withRefreshedCookies } from "@/lib/supabase/forward-refreshed-cookies";
 import { getCanonicalAuthBaseUrl } from "@/lib/auth-enhanced";
 import { signedInLandingPath } from "@/lib/auth/signed-in-landing";
+import {
+  SESSION_RETRY_COOKIE,
+  decideAfterRetry,
+  decideSessionRecovery,
+} from "@/lib/auth/session-recovery";
 import { PRODUCTION_URL } from "@/lib/site";
 import { buildContentSecurityPolicy } from "@/lib/csp";
 import { classifyRequest } from "@/lib/request-class";
