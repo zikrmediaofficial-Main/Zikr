@@ -249,33 +249,46 @@ export async function publishStudioEpisodeAction(formData: FormData) {
   const adminRequest: AdminRequestFn = async <T,>(path: string, init?: RequestInit): Promise<T | null> =>
     supabaseServerAdminRequest<T>(path, init as Parameters<typeof supabaseServerAdminRequest>[1]);
 
-  const episodes = await supabaseServerAdminRequest<StudioEpisodeReadRow[]>(
-    `/rest/v1/studio_episodes?id=eq.${encodeURIComponent(episodeId)}&select=id,series_id,scenario_id,part_number,episode_number,status,request_id,video_id&limit=1`,
-  );
-  const episode = Array.isArray(episodes) ? episodes[0] : undefined;
+  // The reads are one try, and the refusals are after it, so a database that is answering with an
+  // error is reported as that and not as "the episode does not exist". A press that cannot read is a
+  // press that must not write: nothing below runs, and the person is told which of the two happened.
+  let episodeRows: StudioEpisodeReadRow[] | null = null;
+  let seriesRows: StudioSeriesReadRow[] | null = null;
+  let scenarioRows: StudioScenarioReadRow[] | null = null;
+  let filmRows: StudioFilmReadRow[] | null = null;
+  try {
+    episodeRows = await supabaseServerAdminRequest<StudioEpisodeReadRow[]>(
+      `/rest/v1/studio_episodes?id=eq.${encodeURIComponent(episodeId)}&select=id,series_id,scenario_id,part_number,episode_number,status,request_id,video_id&limit=1`,
+    );
+    const found = Array.isArray(episodeRows) ? episodeRows[0] : undefined;
+    if (found) {
+      seriesRows = await supabaseServerAdminRequest<StudioSeriesReadRow[]>(
+        `/rest/v1/studio_series?id=eq.${encodeURIComponent(found.series_id)}&select=id,slug,name_ar&limit=1`,
+      );
+      if (found.scenario_id) {
+        scenarioRows = await supabaseServerAdminRequest<StudioScenarioReadRow[]>(
+          `/rest/v1/studio_scenarios?id=eq.${encodeURIComponent(found.scenario_id)}&select=id,title,scenario_body&limit=1`,
+        );
+      }
+      if (found.video_id) {
+        filmRows = await supabaseServerAdminRequest<StudioFilmReadRow[]>(
+          `/rest/v1/videos?id=eq.${encodeURIComponent(found.video_id)}&select=id,title,duration,published,metadata&limit=1`,
+        );
+      }
+    }
+  } catch (error) {
+    console.error("[studio] publish read failed:", error);
+    back("تعذر قراءة الحلقة من قاعدة البيانات، فمفيش حاجة اتحطت في الطابور. جرّب تاني بعد شوية.");
+  }
+
+  const episode = Array.isArray(episodeRows) ? episodeRows[0] : undefined;
   if (!episode) back("الحلقة دي مش موجودة، يمكن اتحذفت من شاشة تانية.");
 
-  const seriesRows = await supabaseServerAdminRequest<StudioSeriesReadRow[]>(
-    `/rest/v1/studio_series?id=eq.${encodeURIComponent(episode!.series_id)}&select=id,slug,name_ar&limit=1`,
-  );
   const series = Array.isArray(seriesRows) ? seriesRows[0] : undefined;
   if (!series) back("المسلسل بتاع الحلقة مش موجود، فالحلقة مش هتتنشر من غير سلسلة.");
 
-  let scenario: StudioScenarioReadRow | null = null;
-  if (episode!.scenario_id) {
-    const rows = await supabaseServerAdminRequest<StudioScenarioReadRow[]>(
-      `/rest/v1/studio_scenarios?id=eq.${encodeURIComponent(episode!.scenario_id)}&select=id,title,scenario_body&limit=1`,
-    );
-    scenario = Array.isArray(rows) ? rows[0] ?? null : null;
-  }
-
-  let film: StudioFilmReadRow | null = null;
-  if (episode!.video_id) {
-    const rows = await supabaseServerAdminRequest<StudioFilmReadRow[]>(
-      `/rest/v1/videos?id=eq.${encodeURIComponent(episode!.video_id)}&select=id,title,duration,published,metadata&limit=1`,
-    );
-    film = Array.isArray(rows) ? rows[0] ?? null : null;
-  }
+  const scenario: StudioScenarioReadRow | null = Array.isArray(scenarioRows) ? scenarioRows[0] ?? null : null;
+  const film: StudioFilmReadRow | null = Array.isArray(filmRows) ? filmRows[0] ?? null : null;
 
   const metadata = film?.metadata ?? {};
   const filmForPlacement: StudioEpisodeFilm | null = film
@@ -379,7 +392,12 @@ export async function publishStudioEpisodeAction(formData: FormData) {
     );
   } catch (error) {
     if (error instanceof StudioEpisodePlacementError) back(error.message);
-    throw error;
+    // Anything else is the database or the network, not the episode: say what is and is not known
+    // rather than showing an error page. A row may have been written before the failure, so the
+    // sentence points at the queue instead of promising nothing was recorded - and the press is
+    // idempotent, so a second one cannot put the film on the channel twice.
+    console.error("[studio] publish placement failed:", error);
+    back("حصل خطأ قبل ما نتأكد إن الحلقة اتسجلت في طابور النشر. راجع الطابور قبل ما تضغط تاني — الضغط التاني مش هيزوّد نسخة.");
   }
 
   const label = episodeLabel(episode!.part_number, episode!.episode_number);
