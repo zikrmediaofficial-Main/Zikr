@@ -34,7 +34,11 @@ assert.equal(once, again, "two evaluations of the same content agree");
 // And the route must not stamp the clock. This is the defect itself, asserted where it was made.
 const route = readFileSync("src/app/(ar)/sitemap-index.xml/route.ts", "utf8");
 assert.doesNotMatch(route, /const lastMod = new Date\(\)\.toISOString\(\)/, "the index no longer stamps the clock into lastmod");
-assert.match(route, /getSitemapLastModified\(\)/, "it asks the content when it last changed");
+assert.match(route, /const entries = await getSitemapEntries\(\)/, "the route reads the six-hour cached sitemap entry set once");
+assert.match(route, /getSitemapShardCountForEntryCount\(entries\.length\)/, "the same entry set determines the shard count");
+assert.match(route, /getSitemapLastModified\(entries\)/, "the same cached entry set determines lastmod");
+assert.doesNotMatch(route, /getSitemapLastModified\(\)/, "the route must not trigger a second uncached sitemap build");
+assert.doesNotMatch(route, /getSitemapShardCount\(\)/, "the route must not read the cached entries again just for the count");
 assert.match(route, /lastMod \? `<lastmod>/, "and omits the element entirely when there is no honest answer");
 
 console.log("sitemap-lastmod: ok — newest content date, nothing invented, and the clock is gone from the route");

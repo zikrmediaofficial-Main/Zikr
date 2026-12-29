@@ -57,7 +57,7 @@ assert.match(sitemapSource, /getSitemapShard\(await getSitemapEntries\(\), 0\)/)
 assert.doesNotMatch(sitemapSource, /SITEMAP_URL_LIMIT|slice\(0,\s*50_000\)/);
 assert.match(shardRouteSource, /getSitemapShard\(allEntries, id\)/);
 assert.doesNotMatch(shardRouteSource, /SITEMAP_PAGE_SIZE\s*=/);
-assert.match(indexRouteSource, /getSitemapShardCount\(\)/);
+assert.match(indexRouteSource, /getSitemapShardCountForEntryCount\(entries\.length\)/);
 assert.match(indexRouteSource, /sitemap-content\/\$\{id\}\.xml/);
 const storiesServiceSource = stripComments(readFileSync("src/features/stories/services/stories.ts", "utf8"));
 assert.match(storiesServiceSource, /new Map<number, \{ data: Story\[\]; timestamp: number \}>/);
