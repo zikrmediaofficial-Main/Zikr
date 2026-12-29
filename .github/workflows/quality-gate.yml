@@ -559,11 +559,29 @@ jobs:
       # Remove with the patch that reads its output; it does nothing unless this is set.
       ZIKR_FETCH_CACHE_PROBE: "1"
       NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
-      NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      # THE BUILD IN THIS JOB IS DELIBERATELY POINTED AT A DEAD HOST, 2026-12-29.
+      #
+      # What this job proves, said plainly: the application compiles, prerenders what it can with
+      # no database, and the static route list matches the build's own output. What it does not
+      # prove, and did not prove before this change either: that prerendering succeeds against
+      # live published data. Every read has answered 402 since 21 December, prerender-safety skips
+      # those pages rather than baking fallback data, and the build went green having fetched
+      # nothing - a check claiming a proof it was not making.
+      #
+      # The live read is proven in one place now: the `live-database` job, once per pull request,
+      # still non-blocking. This job spent about 1,200 PostgREST requests per build walking every
+      # content table, which is the largest single consumer left after the mirror's build moved off
+      # the gateway, and it bought a proof the 402 had already taken away.
+      #
+      # It is also the guard the owner asked for: a change that only works with a live read cannot
+      # build here, so it fails this job rather than going green, and the step below fails if the
+      # host ever answers, because a build against a reachable database would prove the wrong thing.
+      NEXT_PUBLIC_SUPABASE_URL: https://dead-supabase.invalid
+      SUPABASE_URL: https://dead-supabase.invalid
       # Same as the gate job: a build serves the committed catalogue, and the refresh workflow is
       # the only thing that reads the database for it.
       ARTICLE_CATALOGUE_SOURCE: committed
-      NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpxdHNzdmx2bWt6ZWV5cWdocWZrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM5OTAzNDEsImV4cCI6MjEwOTU2NjM0MX0.jux_q16W3CL3lUFT3P4DvqmnjTYWXTlIF86g2j_AKhw
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: dead-anon-key-restriction-test
       NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID: 224706285284-fubdladk24v49v2lnq4p5jrk5ht1uqk8.apps.googleusercontent.com
       AUTH_CALLBACK_URL: https://zikrmediaofficial.dpdns.org/auth/callback
     steps:
@@ -625,7 +643,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ -n "${SUPABASE_SERVICE_ROLE_KEY:-}" ]; then
-            echo "Server-admin Supabase: enabled - the service-role key is present in this job, so build-time reads run with it, as the module intends."
+            echo "Server-admin Supabase: the service-role key is present, and this build points at a dead host on purpose, so it is carried and never used. That is the mode this job reports on now: a build with no database, not a degraded build against the live one."
             exit 0
           fi
           if [ "${HEAD_REPO}" != "${GITHUB_REPOSITORY}" ]; then
@@ -634,6 +652,22 @@ jobs:
           fi
           echo "::error::Server-admin Supabase: DEGRADED to the anon key on a branch of this repository. The service-role key is a repository secret and this job passes it, so its absence means the secret is gone or renamed. Refusing to report a green build that ran as a preview: fix the secret, or say in the workflow why this job should build without it."
           exit 1
+
+      - name: The dead host must really be dead
+        shell: bash
+        # The two things this job claims rest on the host not answering: that the build needs no
+        # database, and that a change which needs one fails here. If someone later points these
+        # variables back at the project, both claims would be false while the job stayed green, so
+        # that is a failure rather than a silent change of meaning. The bare host, not a PostgREST
+        # path, because scripts/verify-workflow-supabase-rest.mjs refuses an unallowlisted path in
+        # a workflow file and this check is about the host, not the route.
+        run: |
+          set -euo pipefail
+          if curl -fsS -o /dev/null -m 10 "${SUPABASE_URL}/"; then
+            echo "::error::${SUPABASE_URL} answered, so this build would prove nothing about a build with no database. Point it at a host that cannot answer, or change what this job claims."
+            exit 1
+          fi
+          echo "${SUPABASE_URL} does not answer, which is what this build needs."
 
       - name: Build the application
         shell: bash
