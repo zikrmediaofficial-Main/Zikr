@@ -420,6 +420,8 @@ export type ContentCacheInit = {
   contentCache?: "public";
   cache?: string;
   next?: { revalidate?: number };
+  /** D1-only freshness window; deliberately independent of Next's route/ISR revalidate. */
+  contentCacheTtlSeconds?: number;
   headers?: unknown;
 };
 
@@ -430,8 +432,8 @@ export function contentCacheScope(
 ): "public-service" | "public-anon" | null {
   if (!init || init.contentCache !== "public") return null;
   if (init.cache !== "force-cache") return null;
-  const ttl = init.next?.revalidate;
-  if (typeof ttl !== "number" || !(ttl > 0)) return null;
+  const ttl = init.contentCacheTtlSeconds ?? init.next?.revalidate;
+  if (typeof ttl !== "number" || !Number.isFinite(ttl) || !(ttl > 0)) return null;
   if (init.headers !== undefined && init.headers !== null) return null;
   if (!apiKey) return null;
   if (keys.serviceKey && apiKey === keys.serviceKey) return "public-service";
