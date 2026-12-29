@@ -35,9 +35,9 @@ export async function readD1CacheVersion(
 ): Promise<string | null> {
   // The bump hands this function the same env it was given, and a Worker without the binding is a
   // runtime this module must describe rather than one it may assume away. A missing env has no
-  // CACHE_DB, so it takes the no-binding path below and returns null, which is what the caller
+  // DB, so it takes the no-binding path below and returns null, which is what the caller
   // already does when D1 cannot answer.
-  const binding = env?.CACHE_DB as D1LikeBinding | undefined;
+  const binding = env?.DB as D1LikeBinding | undefined;
   if (!binding || typeof binding.prepare !== "function") return null;
   try {
     const statement = binding.prepare(VERSION_QUERY);
@@ -72,9 +72,9 @@ export async function bumpD1CacheVersion(
   env: Record<string, unknown> | null | undefined,
   log: (message: string) => void = message => console.error(message),
 ): Promise<CacheVersionBump> {
-  const binding = env?.CACHE_DB as D1LikeBinding | undefined;
+  const binding = env?.DB as D1LikeBinding | undefined;
   if (!binding || typeof binding.prepare !== "function") {
-    log("[cache] cannot bump the cache version: this runtime has no CACHE_DB binding");
+    log("[cache] cannot bump the cache version: this runtime has no DB binding");
     return { bumped: false, version: null, reason: "no D1 binding" };
   }
   try {

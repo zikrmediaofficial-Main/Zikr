@@ -1,5 +1,5 @@
 /**
- * A read-through cache for public content reads, on the CACHE_DB D1 binding.
+ * A read-through cache for public content reads, on the DB D1 binding.
  *
  * WHY THIS EXISTS. Every server read asks Next for `cache: 'force-cache'` with a 900 second
  * revalidate, and on this deployment that directive has never held. open-next.config.ts installs
@@ -138,7 +138,7 @@ export async function readCachedContentRead(
   key: string,
   log: (message: string) => void = message => console.warn(message),
 ): Promise<CachedRead | null> {
-  const binding = env?.CACHE_DB as D1LikeBinding | undefined;
+  const binding = env?.DB as D1LikeBinding | undefined;
   if (!binding || typeof binding.prepare !== "function") return null;
   try {
     const statement = binding.prepare(SELECT_SQL);
@@ -179,7 +179,7 @@ export async function writeCachedContentRead(
    */
   mirrorKey?: string,
 ): Promise<boolean> {
-  const binding = env?.CACHE_DB as D1LikeBinding | undefined;
+  const binding = env?.DB as D1LikeBinding | undefined;
   if (!binding || typeof binding.prepare !== "function") return false;
   // The refresh floor: a row written less than an hour ago is not rewritten. The stored body is
   // still there for the stale path; only the snapshot is older.
@@ -531,7 +531,7 @@ export async function readVideoRowsFromMirrorTable(
   options: { slug?: string; limit?: number } = {},
   log: (message: string) => void = message => console.warn(message),
 ): Promise<Array<Record<string, unknown>> | null> {
-  const binding = env?.CACHE_DB as D1LikeBinding | undefined;
+  const binding = env?.DB as D1LikeBinding | undefined;
   if (!binding || typeof binding.prepare !== "function") return null;
   const slug = typeof options.slug === "string" && options.slug.trim() ? options.slug.trim() : "";
   const limit = Number.isFinite(options.limit) && Number(options.limit) > 0 ? Math.floor(Number(options.limit)) : slug ? 1 : 100;

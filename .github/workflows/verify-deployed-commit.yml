@@ -26,6 +26,8 @@ permissions:
 
 jobs:
   verify:
+    if: github.ref == 'refs/heads/main'
+    environment: production
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

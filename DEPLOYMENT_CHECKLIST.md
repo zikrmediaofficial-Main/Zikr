@@ -1,87 +1,83 @@
-# Zikr deployment checklist
+# ZIKR deployment checklist
 
-**Canonical production URL:** `https://zikrmediaofficial.vercel.app`
+Canonical production URL: https://zikrmediaofficial.dpdns.org
 
-This checklist reflects the current production architecture. GitHub Actions owns repository quality checks, recurring video generation, social publishing, controlled releases, and production smoke verification; CircleCI owns the application build/documentation lane, Android/recovery operations, and English-content scheduling; Vercel is release infrastructure; Supabase owns prayer scheduling.
+Cloudflare Workers is the canonical production host. GitHub repository zikrmediaofficial-Main/Zikr, branch main, is the only application source. Cloudflare Pages is preview-only. Vercel is legacy and must not receive production deployments.
 
 ## Before deployment
 
 | Area | Required verification |
 |---|---|
-| Repository | Working tree is intentional; `pnpm-lock.yaml` is committed; no secrets or generated files are staged |
-| Dependencies | `pnpm install --frozen-lockfile` completes without modifying the lockfile |
-| Verification | `pnpm verify` passes locally or through CircleCI |
-| Vercel | Project `zikr` uses Next.js and runs the production build gate |
-| Supabase | Production project is `ACTIVE_HEALTHY`; local and remote migration versions match |
-| Authentication | Supabase redirect URLs and Google OAuth credentials use the canonical production callback `/auth/callback` |
-| Secrets | Service-role, OAuth refresh, provider, VAPID, and scheduler secrets exist only in server-side stores |
-| GitHub Actions | Verification, recurring video generation, social publishing, and release secrets are configured in the protected production environment |
-| CircleCI Android | Android release variables are protected; release branches/tags are used only for release builds |
+| Repository | Reviewed PR based on current main; no generated files or secrets staged |
+| Dependencies | pnpm install --frozen-lockfile completes without lockfile drift |
+| Quality | ZIKR Quality Gate, branch lint, workflow/config guards, typecheck and relevant tests pass on exact head SHA |
+| OpenNext | pnpm cf:build succeeds and generated assets match the static-pages manifest |
+| Wrangler | Use the repository-pinned Wrangler version and intended config; packaging/dry-run check passes before production upload |
+| D1 | Public Worker has exactly one DB binding for zikr-queue; queue gateway has its own Worker-scoped DB binding to the same D1 ID |
+| Preview | zikr-static is the canonical Pages preview; build runs the public-asset service-role secret scan |
+| Routes | Live Zone Worker routes match `cloudflare/routes.manifest.json`; no redundant nested preview patterns; admin routes remain on the production host |
+| Credentials | Cloudflare API token/account ID are protected GitHub secrets scoped to the steps that need them |
+| Auth | Supabase site_url and redirect allowlist include the canonical production host and native callback |
+| Runtime | No unreviewed changes to DNS, routes, Worker bindings, D1 schema, Pages domains, Cron schedules or secrets |
 
-## Production automation
+## Production deployment ownership
 
-Video production is owned by GitHub Actions `generate-ai-video.yml` at 03:17, 09:17, 15:17, and 21:17 UTC, with an explicit manual dispatch path. It seeds idempotent, source-locked requests, renders with free Hugging Face providers and deterministic FFmpeg fallback, validates the complete automated QA snapshot, and uploads verified MP4 bytes directly to Cloudinary. Supabase stores queue rows, metadata, approvals, and audit records; generated video files are not staged in Supabase Storage. External social publishing is a separate GitHub Actions worker triggered after successful video generation, by explicit manual dispatch, and by a bounded 15-minute retry drain for deferred targets. A separate daily insights workflow runs with publishing disabled. The publisher performs independent Facebook/YouTube OAuth preflight and revalidates video QA immediately before provider calls. Do not add a Vercel Cron, Supabase video cron, or CircleCI worker for these queues.
+.github/workflows/deploy-cloudflare.yml is the only production deployment workflow. It deploys the public Worker, admin Worker, cron dispatcher and queue gateway.
 
-## Vercel deployment
+- Only protected main or an approved deploy-candidate tag whose SHA is already reachable from main.
+- A failed main-history lookup or failed provenance proof refuses candidate deployment.
+- The production environment protects the mutation job.
+- The public/admin deployment pair remains serialized; do not cancel between uploads.
+- The production mutation lock remains shared with the post-deploy rollback workflow.
+- Post-deploy checks verify exact served commit, Worker health, canonical host and 100% traffic allocation.
 
-Confirm that `vercel.json` uses `pnpm install --frozen-lockfile` and `pnpm build`. Production release authorization is handled through `.github/workflows/release-finalization.yml` with protected production credentials and an explicit `RELEASE` confirmation. Verify that the resulting deployment is `READY`, points to the exact approved `main` commit, and serves `zikrmediaofficial.vercel.app`; then run the separate post-deployment smoke workflow.
+A successful build is not a successful release. A merged commit is not a successful release. Release evidence is the exact SHA returned by the canonical production Worker after deploy and the green post-deploy verification.
 
-The custom production domain must remain reachable for OAuth callbacks. Non-custom preview protection may remain enabled. Do not treat a preview deployment as production evidence.
+## Runtime workers
 
-## CircleCI
+| Worker | Operational check |
+|---|---|
+| zikr | Canonical homepage and /api/health return successfully; served SHA matches deployment |
+| zikr-admin | /admin and /api/admin routes load with the same host-scoped login session |
+| zikr-cron-trigger | Cron fires every five minutes; liveness monitor sees recent expected dispatches |
+| zikr-queue-gateway | /health identifies the gateway; wrong secret returns 403; missing secret fails deployment |
 
-The committed `.circleci/config.yml` owns the application build/documentation lane and release-specific recovery operations.
+Cloudflare Cron is the primary scheduler for repository workflows. Existing GitHub schedules are temporary fallbacks only where documented in CLOUDFLARE_SOURCE_OF_TRUTH.md. The liveness workflow is an independent monitor, not a second task scheduler. Manual dispatch remains the controlled recovery path.
 
-- Source/architecture verification is owned by GitHub Actions `ZIKR / Quality Gate` on PRs and `main`.
-- CircleCI `source-verify` runs only as a release/Android prerequisite; it does not duplicate the main quality gate.
-- `application-build-docs` produces the certified web build/documentation artifact.
-- Android release runs only for release branches/tags and validates signing material.
-- Video/social production is not executed by CircleCI.
-- Quran audio import is intentionally absent; Quran audio remains externalized.
-- Security audit is opt-in through `run_security_audit`.
+## Data, storage and cache
 
-Protect all production credentials in CircleCI Project or Context environment variables. Do not put secrets in `.circleci/config.yml`.
+- Supabase PostgreSQL remains the application data source of truth.
+- Cloudflare D1 zikr-queue stores queue/ledger and bounded content-cache tables.
+- Use one DB binding name inside the public Worker; do not add aliases such as CACHE_DB to the same database.
+- The separately deployed queue gateway declares its own DB binding because Cloudflare bindings are Worker-scoped.
+- Do not delete the unbound KV namespace or empty R2 bucket until external API, CI and runtime consumers have been checked.
+- Cache changes preserve queue write budget, last-known-good behavior, invalidation semantics and stale ceilings.
 
-## Supabase schema and security
+## Security and observability
 
-Confirm that the production migration ledger contains the same versions as the repository. Do not reset production migration history or create duplicate filenames merely to satisfy preview checks.
+Verify the Cloudflare zone has:
+- Minimum TLS 1.2 or newer.
+- Always Use HTTPS enabled.
+- HSTS only after confirming every served subdomain is HTTPS-ready; do not enable preload or include-subdomains without separate review.
+- Managed WAF protections appropriate to the account plan, alongside existing custom rules and authentication rate limits.
+- Query-string redaction enabled where values may contain location, auth or user data.
+- No Worker secrets/service-role keys in public assets, logs or environment output.
 
-Confirm that all public tables holding user or operational data have RLS enabled, that owner policies use `auth.uid()`, that admin policies call the server-side admin helper, and that scheduler tables do not expose private keys or secrets. The service-role key must be used only in protected server environments.
+Dashboard changes require a fresh read-back from Cloudflare and a recorded verification date. Do not claim a setting is enabled based only on repository config.
 
-## Authentication and Google OAuth
+## Rollback and failure handling
 
-Verify email sign-in, registration, password recovery, logout, session persistence, and protected-route redirects. Verify Google sign-in from the canonical domain and confirm that the callback returns to the application route, not the Supabase provider callback.
-
-## Critical production smoke checks
-
-Verify the following public or authenticated surfaces after deployment:
-
-```text
-/
-/auth/login
-/auth/register
-/quran
-/hadith
-/duas
-/prayer-times
-/qibla
-/settings
-/api/push/public-key
-```
-
-## Failure handling
-
-When Vercel fails, inspect build logs and reproduce with `pnpm verify`. When a runtime route fails, inspect the latest deployment's runtime errors and logs, then reproduce the route. When Supabase fails, inspect Edge Function logs, `cron.job_run_details`, RLS policies, and the relevant table rows.
-
-For video/social failures, inspect the GitHub Actions worker, queue row state, FFmpeg step, storage result, and provider response. Do not weaken RLS, remove authentication, or add a second scheduler to make a check pass.
+- Use Worker version/deployment controls and the known-good artifact; do not redeploy an old local directory.
+- If the public/admin pair fails part-way, preserve the production lock and restore the known-good pair; never cancel between uploads.
+- If exact served SHA differs from approved SHA, release is incomplete.
+- For 5xx or CPU-exceeded errors, inspect Observability by route before changing routes, cache rules or Worker bundles.
+- If D1 fails, confirm queue/ledger and page-cache impacts independently before changing bindings.
+- If Cloudflare Cron misses a dispatch, inspect liveness evidence before changing schedule. Do not add another primary scheduler.
 
 ## Release evidence
 
-Record the deployed commit SHA, Vercel deployment URL and state, GitHub worker/release run identifier, CircleCI build artifact identifier, source verification output, migration counts, active cron jobs, recent cron results, and any unresolved advisor warnings.
+Record the PR and merge commit, exact Worker version IDs, served commit SHA, Cloudflare workflow run, /api/health response, public/admin smoke results, queue-gateway health check, Cron liveness window, D1 binding ID and unresolved warnings.
 
-A deployment is not considered fully validated solely because the Vercel state is `READY`; the smoke checks and scheduler evidence are required as well.
-
-**Last updated:** November 7, 2026
 
 ## Known limitation: service worker registration behind bot protection (2026-12-13)
 

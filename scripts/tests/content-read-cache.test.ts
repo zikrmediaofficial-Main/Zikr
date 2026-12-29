@@ -9,7 +9,7 @@ import {
   resetContentReadCacheBudgetForTests,
 } from "../../src/lib/content-read-cache-d1";
 
-// A stand-in for the CACHE_DB binding: enough of prepare/bind/first/run to exercise the real SQL
+// A stand-in for the DB binding: enough of prepare/bind/first/run to exercise the real SQL
 // shapes without a Worker, and a switch to make it fail on demand.
 function fakeD1(options: { fail?: boolean } = {}) {
   const rows = new Map<string, { body: string; fresh_until: number; stale_until: number; created_at: number }>();
@@ -43,7 +43,7 @@ function fakeD1(options: { fail?: boolean } = {}) {
       return statement;
     },
   };
-  return { env: { CACHE_DB: binding }, rows, calls };
+  return { env: { DB: binding }, rows, calls };
 }
 
 const quiet = () => {};

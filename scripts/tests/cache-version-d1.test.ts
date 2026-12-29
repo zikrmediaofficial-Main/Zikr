@@ -15,16 +15,16 @@ const log = (message: string) => logs.push(message);
 
 // 1. D1 answers: the row's version comes back as a string, whichever type D1 stored.
 {
-  const env = { CACHE_DB: { prepare: () => ({ first: async () => ({ version: 1797715901725 }) }) } };
+  const env = { DB: { prepare: () => ({ first: async () => ({ version: 1797715901725 }) }) } };
   assert.equal(await readD1CacheVersion(env, log), "1797715901725");
-  const stringEnv = { CACHE_DB: { prepare: () => ({ first: async () => ({ version: "42" }) }) } };
+  const stringEnv = { DB: { prepare: () => ({ first: async () => ({ version: "42" }) }) } };
   assert.equal(await readD1CacheVersion(stringEnv, log), "42");
 }
 
 // 2. No binding: the Worker has not been given the database, and must behave exactly as before.
 {
   assert.equal(await readD1CacheVersion({}, log), null);
-  assert.equal(await readD1CacheVersion({ CACHE_DB: {} }, log), null);
+  assert.equal(await readD1CacheVersion({ DB: {} }, log), null);
   // The bump passes the env it was given straight through, so this read is reached with an absent
   // env in the same Worker. It is the same no-binding answer, not a new one.
   assert.equal(await readD1CacheVersion(null, log), null);
@@ -34,7 +34,7 @@ const log = (message: string) => logs.push(message);
 // 3. A missing row is not a version. Falling through beats inventing a token.
 {
   logs.length = 0;
-  const env = { CACHE_DB: { prepare: () => ({ first: async () => null }) } };
+  const env = { DB: { prepare: () => ({ first: async () => null }) } };
   assert.equal(await readD1CacheVersion(env, log), null);
   assert.match(logs.join("\n"), /row is missing/);
 }
@@ -44,7 +44,7 @@ const log = (message: string) => logs.push(message);
 {
   logs.length = 0;
   const env = {
-    CACHE_DB: {
+    DB: {
       prepare: () => ({
         first: async () => {
           throw new Error("D1_ERROR: no such table: content_cache_version");
@@ -61,7 +61,7 @@ const log = (message: string) => logs.push(message);
 {
   let seen = "";
   const env = {
-    CACHE_DB: {
+    DB: {
       prepare: (sql: string) => {
         seen = sql;
         return { first: async () => ({ version: 1 }) };
@@ -80,7 +80,7 @@ const log = (message: string) => logs.push(message);
   logs.length = 0;
   let ran = "";
   const env = {
-    CACHE_DB: {
+    DB: {
       prepare: (sql: string) => {
         if (/^\s*update/i.test(sql)) {
           ran = sql;
@@ -103,16 +103,16 @@ const log = (message: string) => logs.push(message);
   logs.length = 0;
   const noBinding = await bumpD1CacheVersion({}, log);
   assert.equal(noBinding.bumped, false);
-  assert.match(logs.join("\n"), /no CACHE_DB binding/);
+  assert.match(logs.join("\n"), /no DB binding/);
 
   logs.length = 0;
-  const noRun = await bumpD1CacheVersion({ CACHE_DB: { prepare: () => ({ first: async () => ({ version: 1 }) }) } }, log);
+  const noRun = await bumpD1CacheVersion({ DB: { prepare: () => ({ first: async () => ({ version: 1 }) }) } }, log);
   assert.equal(noRun.bumped, false);
   assert.match(logs.join("\n"), /cannot run a statement/);
 
   logs.length = 0;
   const zeroRows = await bumpD1CacheVersion(
-    { CACHE_DB: { prepare: () => ({ run: async () => ({ meta: { changes: 0 } }) }) } },
+    { DB: { prepare: () => ({ run: async () => ({ meta: { changes: 0 } }) }) } },
     log,
   );
   assert.deepEqual(zeroRows, { bumped: false, version: null, reason: "no row updated" });
@@ -121,7 +121,7 @@ const log = (message: string) => logs.push(message);
   logs.length = 0;
   const throws = await bumpD1CacheVersion(
     {
-      CACHE_DB: {
+      DB: {
         prepare: () => ({
           run: async () => {
             throw new Error("D1_ERROR: database is locked");
