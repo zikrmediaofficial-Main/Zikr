@@ -18,13 +18,7 @@
     "src/app/(ar)/admin/users/page.tsx"
   ],
   "pagesWithoutContainer": [
-    "src/app/(ar)/admin/audio/page.tsx",
-    "src/app/(ar)/admin/kids/page.tsx",
-    "src/app/(ar)/admin/memory/page.tsx",
-    "src/app/(ar)/admin/occasions/page.tsx",
     "src/app/(ar)/admin/queues/page.tsx",
-    "src/app/(ar)/admin/relations/page.tsx",
-    "src/app/(ar)/admin/reminders/page.tsx",
     "src/app/(ar)/admin/site-audio/page.tsx"
   ],
   "headingWriters": [

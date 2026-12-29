@@ -7,6 +7,7 @@ import { AdminTable, type AdminColumn } from "@/features/admin/components/ui/adm
 import { createRelationAction, toggleRelationPublishedAction } from "./actions";
 
 import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
+import { Container } from "@/components/ui/container";
 export const dynamic = "force-dynamic";
 
 function relationColumns({
@@ -104,7 +105,7 @@ export default async function AdminRelationsPage({ searchParams }: { searchParam
   const published = rows.filter((row) => row.is_published).length;
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-4 py-8">
+    <Container className="max-w-5xl py-8" dir="rtl">
       <AdminPageHeader
       title="الربط بين المحتوى"
       description={<>روابط موجّهة بين عناصر المحتوى (مقال بمقال، مقال بمناسبة، دعاء بقصة). الربط يُنشأ غير منشور، ولا يظهر للزوّار قبل النشر.</>}
@@ -176,6 +177,6 @@ export default async function AdminRelationsPage({ searchParams }: { searchParam
       <p className="mt-6 text-xs text-ink-faint">
         العودة إلى <Link className="text-brand-gold" href="/admin">لوحة التحكم</Link>
       </p>
-    </main>
+    </Container>
   );
 }
