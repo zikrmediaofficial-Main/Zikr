@@ -436,6 +436,9 @@
       "path": "/en/profile"
     },
     {
+      "path": "/en/profile/connections/:provider/disconnect"
+    },
+    {
       "path": "/en/prophets"
     },
     {
@@ -647,6 +650,9 @@
     },
     {
       "path": "/profile"
+    },
+    {
+      "path": "/profile/connections/:provider/disconnect"
     },
     {
       "path": "/prophets"

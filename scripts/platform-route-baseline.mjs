@@ -38,8 +38,9 @@
 // inside /admin/content, so they keep a page that answers with a redirect and stay in the inventory. /en/auth/register: the English sign-up page. /auth/register answered 200 while
 // its English address answered 404, so a reader who had chosen English could not create an account
 // at all. It joins the hand-written English auth set beside /en/auth/login.
-// The newest is /admin/video/types: one row per video type, added on 2026-12-22 with the khatmah plan.
-export const EXPECTED_PLATFORM_PAGES = 250;
+// The newest are the two disconnect confirmation pages: /profile/connections/[provider]/disconnect and
+// its English mirror, added on 2026-12-29 so a reader sees what is about to be deleted before it is.
+export const EXPECTED_PLATFORM_PAGES = 252;
 // 95 Next.js route handlers. The three newest are the TikTok trio: the webhook
 // receiver the console requires, the connect entry point and the OAuth callback.
 // The last four are the video default rows the studio edits:
