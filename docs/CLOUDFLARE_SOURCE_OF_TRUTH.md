@@ -46,7 +46,7 @@ There is one D1 database resource:
 - Name: zikr-queue
 - ID: 148404f8-686e-49b0-bdf1-f885377c1e41
 
-The public Worker uses one binding name, DB, for this database. It serves separate table contracts for queue/ledger, content_read_cache and content_cache_version. The standalone zikr-queue-gateway Worker declares its own DB binding to the same database because bindings are configured per Worker. This is not a second database. Do not add CACHE_DB or another alias to the public Worker.
+The public Worker uses one binding name, DB, for this database. It serves separate table contracts for queue/ledger, content_read_cache, content_cache_version and the indexed hadith mirror (`hadith_mirror_books` / `hadith_mirror_rows`). The standalone zikr-queue-gateway Worker declares its own DB binding to the same database because bindings are configured per Worker. This is not a second database. All public-Worker consumers must read `env.DB`; do not add CACHE_DB or another alias.
 
 KV namespace zikr-next-inc-cache was not bound to any of the four Workers during the audit; it contained legacy incremental-cache keys. Current OpenNext configuration uses static-assets incremental caching. Treat KV as a retirement candidate, but verify external REST/API consumers before deletion.
 
