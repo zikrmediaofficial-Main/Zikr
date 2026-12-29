@@ -40,9 +40,9 @@ assert.doesNotMatch(adminProbe, /method:\s*["'](?:POST|PATCH|DELETE)["']/i,
   "the production health check must not mutate rate-limit rows");
 
 const workflow = readFileSync(".github/workflows/supabase-production-health.yml", "utf8");
-const healthStart = workflow.indexOf("\\n  health:");
-const beatStart = workflow.indexOf("\\n  beat:");
-const contentStart = workflow.indexOf("\\n  content:");
+const healthStart = workflow.indexOf("\n  health:");
+const beatStart = workflow.indexOf("\n  beat:");
+const contentStart = workflow.indexOf("\n  content:");
 assert.ok(healthStart >= 0 && beatStart > healthStart && contentStart > beatStart,
   "the production health workflow must retain separate health, heartbeat and content jobs");
 const healthJob = workflow.slice(healthStart, beatStart);
