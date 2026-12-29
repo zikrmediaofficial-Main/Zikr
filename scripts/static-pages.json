@@ -70,7 +70,7 @@
     "/en/prayer-times": "Not published: dynamic (ƒ) in the build, same as /en/faq. The Arabic /prayer-times is static and is published.",
     "/kids/": "Not published: /kids/[slug] is a client component with force-dynamic, so its build output is a shell and its content arrives from an API at runtime. Publishing it would serve an empty page as if it were the story.",
     "/sections": "Not published: the route reads searchParams and the database (section visibility and display order), so the build marks it dynamic (ƒ) and there is no prerendered HTML to publish.",
-    "/auth/login": "Not published: the route reads searchParams for the next param, so the build marks it dynamic (ƒ) and there is no prerendered HTML. /auth/forgot, /auth/register and /auth/reset are static and can be.",
+    "/auth/login": "Not published yet, but no longer for the old reason. It used to read headers() and searchParams, so the build marked it dynamic (ƒ) and there was no prerendered HTML; since 2026-12-29 nothing request-scoped is read on the server and the route should prerender. It is left out of `pages` until a build proves it: adding a route here that produces no HTML fails the deploy, and this list is checked before the build's own output is trusted. Move it up once a build log shows it static. /auth/forgot, /auth/register and /auth/reset are static and can be.",
     "/quran": "Not published yet: prerendered with a 1h revalidate, so its HTML is expected to change hourly and a published copy would be frozen until the next deploy. Candidate once its revalidate is false.",
     "/battles": "Not published yet: 15m revalidate, same reason as /quran.",
     "/conquests": "Not published yet: 15m revalidate, same reason as /quran.",
