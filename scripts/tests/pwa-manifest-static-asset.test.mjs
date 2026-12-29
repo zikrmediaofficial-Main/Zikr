@@ -42,6 +42,11 @@ assert.deepEqual(
   ["/quran", "/prayer-times", "/adhkar", "/wird"],
 );
 
+const projectIntegrity = readFileSync(join(root, "scripts", "verify-project-integrity.mjs"), "utf8");
+assert.ok(projectIntegrity.includes("'public/manifest.webmanifest'"), "project integrity must require the shipped static manifest");
+assert.ok(projectIntegrity.includes("requireText('public/manifest.webmanifest', ['short_name', 'icons'])"), "project integrity must validate the static manifest payload");
+assert.ok(!projectIntegrity.includes("src/app/manifest.ts"), "project integrity must not require the removed Worker-backed route");
+
 const mobileReadiness = readFileSync(join(root, "scripts", "verify-mobile-readiness.mjs"), "utf8");
 assert.ok(mobileReadiness.includes('"public/manifest.webmanifest"'), "mobile readiness must require the same shipped static manifest");
 assert.ok(!mobileReadiness.includes('"src/app/manifest.ts"'), "mobile readiness must not require a removed Next metadata route");
