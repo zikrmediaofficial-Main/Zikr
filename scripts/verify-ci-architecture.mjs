@@ -678,8 +678,8 @@ const circleSourceFilter =
   circleWorkflow.split("      - source-verify:")[1]?.split("      - application-build-docs:")[0] ?? "";
 const circleBuildFilter =
   circleWorkflow.split("      - application-build-docs:")[1]?.split("\n      - ")[0] ?? "";
-const safetyRemediationBranch = String.raw`- /^codex\\/zikr-comprehensive-repair-safety-20261110$/`;
-const offlineSnapshotBranch = String.raw`- /^automation\\/offline-content-snapshot$/`;
+const safetyRemediationBranch = String.raw`- /^codex\/zikr-comprehensive-repair-safety-20261110$/`;
+const offlineSnapshotBranch = String.raw`- /^automation\/offline-content-snapshot$/`;
 for (const [label, pattern] of [
   ["the Phase 0 safety-remediation branch", safetyRemediationBranch],
   ["the generated offline snapshot branch", offlineSnapshotBranch],
@@ -690,10 +690,10 @@ for (const [label, pattern] of [
   );
 }
 assert.ok(
-  !circleSourceFilter.includes(String.raw`- /^feat\\/.*$/`) &&
-    !circleBuildFilter.includes(String.raw`- /^feat\\/.*$/`) &&
-    !circleSourceFilter.includes(String.raw`- /^audit\\/zikr-.*$/`) &&
-    !circleBuildFilter.includes(String.raw`- /^audit\\/zikr-.*$/`),
+  !circleSourceFilter.includes(String.raw`- /^feat\/.*$/`) &&
+    !circleBuildFilter.includes(String.raw`- /^feat\/.*$/`) &&
+    !circleSourceFilter.includes(String.raw`- /^audit\/zikr-.*$/`) &&
+    !circleBuildFilter.includes(String.raw`- /^audit\/zikr-.*$/`),
   "ordinary feature and cumulative audit PR branches are covered by GitHub Actions; CircleCI must not duplicate their heavy jobs",
 );
 assert.ok(
