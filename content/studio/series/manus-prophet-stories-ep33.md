@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 33
 title: الحلقة الثالثة والثلاثون: بدر — النصر من عند الله
 status: used
+duration_target_seconds: 100
 source_kind: transmitted
 source_citation: سورة آل عمران 123؛ سورة الأنفال 9
 premise: بدر — النصر من عند الله

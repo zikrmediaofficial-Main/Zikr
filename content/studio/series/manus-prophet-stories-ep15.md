@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 15
 title: قصة نبي الله عيسى عليه السلام وميلاده المعجز | الحلقة الخامسة عشرة
 status: used
+duration_target_seconds: 96
 source_kind: transmitted
 source_citation: سورة آل عمران 3:45-55؛ سورة المائدة 5:110؛ سورة مريم 19:16-36
 premise: عيسى عليه السلام وميلاده المعجز

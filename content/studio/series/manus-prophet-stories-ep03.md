@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 3
 title: قصة نبي الله هود عليه السلام | الحلقة الثالثة من سلسلة قصص الأنبياء والرسل
 status: used
+duration_target_seconds: 96
 source_kind: transmitted
 source_citation: سورة الأحقاف 46:21-26؛ سورة الفجر 89:6-14؛ سورة هود 11:50-60
 premise: هود عليه السلام

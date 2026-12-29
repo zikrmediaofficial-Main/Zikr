@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 31
 title: الحلقة الحادية والثلاثون: هجرة النبي محمد ﷺ — الله معنا
 status: used
+duration_target_seconds: 100
 source_kind: transmitted
 source_citation: سورة التوبة 40
 premise: هجرة النبي محمد ﷺ — الله معنا

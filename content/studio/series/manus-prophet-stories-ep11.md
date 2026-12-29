@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 11
 title: قصة نبي الله سليمان عليه السلام والهدهد وملكة سبأ | الحلقة الحادية عشرة
 status: used
+duration_target_seconds: 96
 source_kind: transmitted
 source_citation: سورة النمل 27:15-19؛ سورة النمل 27:20-44؛ سورة سبأ 34:12-14؛ سورة ص 38:30-40
 premise: سليمان عليه السلام

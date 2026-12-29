@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 29
 title: الحلقة التاسعة والعشرون: يعقوب عليه السلام — الصبر الجميل وعدم اليأس
 status: used
+duration_target_seconds: 100
 source_kind: transmitted
 source_citation: https://quran.com/yusuf؛ https://quran.com/yusuf/80-87؛ https://quran.com/yusuf/86؛ https://quran.com/yusuf/87
 premise: يعقوب عليه السلام — الصبر الجميل وعدم اليأس

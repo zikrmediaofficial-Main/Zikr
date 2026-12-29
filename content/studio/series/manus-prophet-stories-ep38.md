@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 38
 title: الحلقة الثامنة والثلاثون: حنين — حين لا تغني الكثرة
 status: used
+duration_target_seconds: 100
 source_kind: transmitted
 source_citation: سورة التوبة 25؛ سورة التوبة 26
 premise: حنين — حين لا تغني الكثرة

@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 56
 title: الحلقة ٥٦: يحيى عليه السلام — الحكمة والتقوى
 status: used
+duration_target_seconds: 100
 source_kind: transmitted
 source_citation: سورة آل عمران 39؛ سورة آل عمران ٣:٣٩؛ سورة مريم 7؛ سورة مريم ١٩:١٢-١٤؛ سورة مريم ١٩:٧-١٥
 premise: يحيى عليه السلام — الحكمة والتقوى

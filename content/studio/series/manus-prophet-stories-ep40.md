@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 40
 title: الحلقة الأربعون: اكتمال الرسالة — النصر والشكر
 status: used
+duration_target_seconds: 100
 source_kind: transmitted
 source_citation: سورة المائدة آية 3
 premise: اكتمال الرسالة — النصر والشكر

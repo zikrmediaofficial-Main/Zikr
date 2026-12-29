@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 67
 title: الحلقة ٦٧: شعيب عليه السلام — التوحيد والعدل والإصلاح
 status: used
+duration_target_seconds: 100
 source_kind: transmitted
 source_citation: سورة الأعراف 85؛ سورة الأعراف ٧:٨٥؛ سورة الأعراف ٧:٨٥-٩٣؛ سورة هود 84؛ سورة هود ١١:٨٤-٩٥؛ سورة هود ١١:٨٨
 premise: شعيب عليه السلام — التوحيد والعدل والإصلاح

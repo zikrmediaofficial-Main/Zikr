@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 61
 title: الحلقة ٦١: إسماعيل عليه السلام — صدق الوعد وخدمة البيت
 status: used
+duration_target_seconds: 100
 source_kind: transmitted
 source_citation: سورة البقرة 125؛ سورة البقرة ٢:١٢٥-١٢٩؛ سورة البقرة ٢:١٢٧؛ سورة مريم 54؛ سورة مريم ١٩:٥٤-٥٥
 premise: إسماعيل عليه السلام — صدق الوعد وخدمة البيت

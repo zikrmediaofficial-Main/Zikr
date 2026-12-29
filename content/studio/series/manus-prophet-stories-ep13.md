@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 13
 title: قصة نبي الله يونس عليه السلام | دعاء الظلمات والنجاة
 status: used
+duration_target_seconds: 96
 source_kind: transmitted
 source_citation: سورة الأنبياء 21:87-88؛ سورة الصافات 37:139-148؛ سورة يونس 10:98
 premise: يونس عليه السلام

@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 53
 title: الحلقة ٥٣: اليسع عليه السلام — الهداية والخيرية
 status: used
+duration_target_seconds: 100
 source_kind: transmitted
 source_citation: سورة الأنعام 86؛ سورة الأنعام ٦:٨٦؛ سورة ص 48؛ سورة ص ٣٨:٤٨
 premise: اليسع عليه السلام — الهداية والخيرية

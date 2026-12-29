@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 25
 title: الحلقة الخامسة والعشرون: يوسف عليه السلام — العفة والثبات في زمن الفتنة
 status: used
+duration_target_seconds: 96
 source_kind: transmitted
 source_citation: https://quran.com/yusuf/23-35؛ https://quran.com/yusuf/33-35؛ https://quran.com/yusuf/36-42
 premise: يوسف عليه السلام — العفة والثبات في زمن الفتنة

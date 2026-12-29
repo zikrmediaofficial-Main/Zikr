@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 10
 title: قصة نبي الله داود عليه السلام وطالوت وجالوت | الحلقة العاشرة
 status: used
+duration_target_seconds: 96
 source_kind: transmitted
 source_citation: سورة البقرة 2:246-251؛ سورة النساء 4:163؛ سورة ص 38:17-26
 premise: داود عليه السلام وطالوت وجالوت

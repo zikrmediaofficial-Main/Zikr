@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 7
 title: قصة نبي الله شعيب عليه السلام والعدل في الميزان | الحلقة السابعة
 status: used
+duration_target_seconds: 96
 source_kind: transmitted
 source_citation: سورة الأعراف 7:85-93؛ سورة العنكبوت 29:36-37؛ سورة هود 11:84-95
 premise: شعيب عليه السلام

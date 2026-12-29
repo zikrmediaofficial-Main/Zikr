@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 64
 title: الحلقة ٦٤: أيوب عليه السلام — الصبر والدعاء والاستجابة
 status: used
+duration_target_seconds: 100
 source_kind: transmitted
 source_citation: سورة الأنبياء 83؛ سورة الأنبياء ٢١:٨٣؛ سورة الأنبياء ٢١:٨٣-٨٤؛ سورة ص 41؛ سورة ص ٣٨:٤١-٤٤؛ سورة ص ٣٨:٤٤
 premise: أيوب عليه السلام — الصبر والدعاء والاستجابة

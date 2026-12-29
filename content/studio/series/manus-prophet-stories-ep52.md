@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 52
 title: الحلقة ٥٢: ذو الكفل عليه السلام — الصبر والصلاح والخيرية
 status: used
+duration_target_seconds: 100
 source_kind: transmitted
 source_citation: سورة الأنبياء 85؛ سورة الأنبياء ٢١:٨٥-٨٦؛ سورة ص 48؛ سورة ص ٣٨:٤٨
 premise: ذو الكفل عليه السلام — الصبر والصلاح والخيرية

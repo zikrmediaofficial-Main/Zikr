@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 57
 title: الحلقة ٥٧: عيسى عليه السلام — الرحمة ورسالة التوحيد
 status: used
+duration_target_seconds: 100
 source_kind: transmitted
 source_citation: سورة آل عمران 45؛ سورة آل عمران ٣:٤٥-٥١؛ سورة مريم 16؛ سورة مريم ١٩:١٦-٣٦؛ سورة مريم ١٩:٣٠-٣٢؛ سورة مريم ١٩:٣٦
 premise: عيسى عليه السلام — الرحمة ورسالة التوحيد

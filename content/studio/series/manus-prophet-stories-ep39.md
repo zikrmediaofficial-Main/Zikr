@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 39
 title: الحلقة التاسعة والثلاثون: تبوك — الصدق في ساعة العسرة
 status: used
+duration_target_seconds: 100
 source_kind: transmitted
 source_citation: سورة التوبة 118؛ سورة التوبة 38؛ سورة التوبة 91
 premise: تبوك — الصدق في ساعة العسرة

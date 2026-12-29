@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 41
 title: الحلقة الحادية والأربعون: محمد ﷺ — الرحمة والخلق والقدوة
 status: used
+duration_target_seconds: 100
 source_kind: transmitted
 source_citation: سورة الأحزاب 21؛ سورة الأنبياء 107؛ سورة القلم 4
 premise: محمد ﷺ — الرحمة والخلق والقدوة

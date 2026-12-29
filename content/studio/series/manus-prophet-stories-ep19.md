@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 19
 title: قصة يوسف عليه السلام | الرؤيا والجب والصبر الجميل
 status: used
+duration_target_seconds: 96
 source_kind: transmitted
 source_citation: سورة يوسف 12:4-6؛ سورة يوسف 12:7-18؛ سورة يوسف 12:90-101
 premise: يوسف عليه السلام

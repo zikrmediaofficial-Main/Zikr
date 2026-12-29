@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 5
 title: قصة نبي الله إبراهيم عليه السلام وتحطيم الأصنام | الحلقة الخامسة
 status: used
+duration_target_seconds: 96
 source_kind: transmitted
 source_citation: سورة الأنبياء 21:51-70؛ سورة الأنعام 6:74-83؛ سورة الصافات 37:83-98
 premise: إبراهيم عليه السلام

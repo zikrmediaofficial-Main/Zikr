@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 16
 title: رسالة النبي محمد ﷺ | رحمة للعالمين وحسن الخلق
 status: used
+duration_target_seconds: 96
 source_kind: transmitted
 source_citation: سورة الأحزاب 33:40؛ سورة الأنبياء 21:107-112؛ سورة التوبة 9:128؛ سورة القلم 68:4
 premise: رسالة النبي محمد ﷺ

@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 42
 title: الحلقة الثانية والأربعون: القرآن — هداية ومعجزة خالدة
 status: used
+duration_target_seconds: 100
 source_kind: transmitted
 source_citation: سورة الإسراء 88؛ سورة الإسراء 9؛ سورة فصلت 44
 premise: القرآن — هداية ومعجزة خالدة

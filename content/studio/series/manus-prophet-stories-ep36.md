@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 36
 title: الحلقة السادسة والثلاثون: الأحزاب — الثبات وسط الخوف
 status: used
+duration_target_seconds: 100
 source_kind: transmitted
 source_citation: سورة الأحزاب 25؛ سورة الأحزاب 9
 premise: الأحزاب — الثبات وسط الخوف

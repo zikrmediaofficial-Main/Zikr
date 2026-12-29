@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 43
 title: الحلقة الثالثة والأربعون: الدعوة بالحكمة والرحمة
 status: used
+duration_target_seconds: 100
 source_kind: transmitted
 source_citation: سورة آل عمران 159؛ سورة النحل 125
 premise: الدعوة بالحكمة والرحمة

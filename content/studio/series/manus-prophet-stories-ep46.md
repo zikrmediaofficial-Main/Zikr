@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 46
 title: الحلقة السادسة والأربعون: الإسراء والمعراج
 status: used
+duration_target_seconds: 100
 source_kind: transmitted
 source_citation: سورة الإسراء آية 1؛ سورة النجم 13
 premise: الإسراء والمعراج

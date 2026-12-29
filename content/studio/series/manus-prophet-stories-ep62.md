@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 62
 title: الحلقة ٦٢: إسحاق عليه السلام — البشارة والنبوة والصلاح
 status: used
+duration_target_seconds: 100
 source_kind: transmitted
 source_citation: سورة الصافات 112؛ سورة الصافات ٣٧:١١٢؛ سورة الصافات ٣٧:١١٢-١١٣؛ سورة الصافات ٣٧:١١٣؛ سورة هود 71؛ سورة هود ١١:٧١-٧٣
 premise: إسحاق عليه السلام — البشارة والنبوة والصلاح

@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 6
 title: قصة نبي الله لوط عليه السلام | الحلقة السادسة من سلسلة قصص الأنبياء والرسل
 status: used
+duration_target_seconds: 96
 source_kind: transmitted
 source_citation: سورة الحجر 15:57-74؛ سورة العنكبوت 29:28-35؛ سورة هود 11:77-83
 premise: لوط عليه السلام

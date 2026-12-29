@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 24
 title: قصة يعقوب عليه السلام | الصبر الجميل وعدم اليأس من رحمة الله
 status: used
+duration_target_seconds: 96
 source_kind: transmitted
 source_citation: سورة البقرة 2:132-133؛ سورة يوسف 12:18؛ سورة يوسف 12:83-87
 premise: يعقوب عليه السلام

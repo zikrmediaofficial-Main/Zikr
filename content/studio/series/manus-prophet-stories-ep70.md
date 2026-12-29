@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 70
 title: الحلقة ٧٠: هارون عليه السلام — التعاون في الدعوة والإصلاح
 status: used
+duration_target_seconds: 251
 source_kind: transmitted
 source_citation: سورة الأعراف 142؛ سورة الأعراف ٧:١٤٢؛ سورة الأعراف ٧:١٤٢-١٤٣؛ سورة طه 29؛ سورة طه ٢٠:٢٩-٣٥؛ سورة طه ٢٠:٢٩-٣٦
 premise: هارون عليه السلام — التعاون في الدعوة والإصلاح

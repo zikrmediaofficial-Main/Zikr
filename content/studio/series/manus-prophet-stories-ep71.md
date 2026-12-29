@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 71
 title: الحلقة ٧١: التوكل على الله — بعد الأخذ بالأسباب
 status: used
+duration_target_seconds: 235
 source_kind: transmitted
 source_citation: سورة آل عمران 159؛ سورة آل عمران ٣:١٥٩؛ سورة الطلاق 2؛ سورة الطلاق ٦٥:٢-٣
 premise: التوكل على الله — بعد الأخذ بالأسباب

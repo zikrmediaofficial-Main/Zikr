@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 49
 title: الحلقة التاسعة والأربعون: التوكل على الله
 status: used
+duration_target_seconds: 100
 source_kind: transmitted
 source_citation: سورة آل عمران 159؛ سورة الطلاق 3
 premise: التوكل على الله

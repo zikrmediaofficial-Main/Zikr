@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 30
 title: الحلقة الثلاثون: يوسف عليه السلام — العفو واجتماع الأسرة
 status: used
+duration_target_seconds: 100
 source_kind: transmitted
 source_citation: https://quran.com/yusuf؛ https://quran.com/yusuf/88-101؛ https://quran.com/yusuf/88-92؛ https://quran.com/yusuf/93-101
 premise: يوسف عليه السلام — العفو واجتماع الأسرة

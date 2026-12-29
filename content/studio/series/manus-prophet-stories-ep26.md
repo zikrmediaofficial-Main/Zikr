@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 26
 title: الحلقة السادسة والعشرون: يوسف عليه السلام — من السجن إلى التمكين
 status: used
+duration_target_seconds: 100
 source_kind: transmitted
 source_citation: https://quran.com/yusuf؛ https://quran.com/yusuf/43-49؛ https://quran.com/yusuf/50-57
 premise: يوسف عليه السلام — من السجن إلى التمكين

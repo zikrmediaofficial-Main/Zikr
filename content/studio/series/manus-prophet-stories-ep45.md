@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 45
 title: الحلقة الخامسة والأربعون: البلاغ والبشارة والإنذار
 status: used
+duration_target_seconds: 100
 source_kind: transmitted
 source_citation: سورة الأحزاب 45؛ سورة المائدة 67
 premise: البلاغ والبشارة والإنذار

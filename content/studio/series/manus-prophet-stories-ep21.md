@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 21
 title: قصة إلياس عليه السلام | دعوة إلى التوحيد وترك عبادة بعل
 status: used
+duration_target_seconds: 96
 source_kind: transmitted
 source_citation: سورة الأنعام 6:85؛ سورة الصافات 37:123-132
 premise: إلياس عليه السلام

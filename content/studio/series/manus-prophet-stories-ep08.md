@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 8
 title: قصة نبي الله موسى عليه السلام وانشقاق البحر | الحلقة الثامنة
 status: used
+duration_target_seconds: 96
 source_kind: transmitted
 source_citation: سورة الشعراء 26:10-68؛ سورة القصص 28:3-42؛ سورة طه 20:9-79
 premise: موسى عليه السلام

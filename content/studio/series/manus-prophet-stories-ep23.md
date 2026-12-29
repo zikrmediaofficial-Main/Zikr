@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 23
 title: قصة إسحاق عليه السلام | بشارة ورحمة وبركة
 status: used
+duration_target_seconds: 96
 source_kind: transmitted
 source_citation: سورة الصافات 37:112-113؛ سورة هود 11:71-73
 premise: إسحاق عليه السلام

@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 22
 title: قصة اليسع عليه السلام | الهداية والخيرية
 status: used
+duration_target_seconds: 96
 source_kind: transmitted
 source_citation: سورة الأنعام 6:86؛ سورة ص 38:48
 premise: اليسع عليه السلام

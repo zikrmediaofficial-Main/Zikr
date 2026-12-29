@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 18
 title: قصة نبي الله إسماعيل عليه السلام | صدق الوعد والطاعة
 status: used
+duration_target_seconds: 96
 source_kind: transmitted
 source_citation: سورة البقرة 2:125-129؛ سورة الصافات 37:100-111؛ سورة مريم 19:54-55
 premise: إسماعيل عليه السلام

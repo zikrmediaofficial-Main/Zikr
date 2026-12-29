@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 63
 title: الحلقة ٦٣: يعقوب عليه السلام — التوحيد والصبر الجميل
 status: used
+duration_target_seconds: 100
 source_kind: transmitted
 source_citation: سورة البقرة 132؛ سورة البقرة ٢:١٣٢؛ سورة البقرة ٢:١٣٢-١٣٣؛ سورة يوسف 83؛ سورة يوسف ١٢:٨٣؛ سورة يوسف ١٢:٨٣-٨٧؛ سورة يوسف ١٢:٨٧
 premise: يعقوب عليه السلام — التوحيد والصبر الجميل

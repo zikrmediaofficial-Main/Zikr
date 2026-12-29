@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 35
 title: الحلقة الخامسة والثلاثون: بعد أُحد — الثبات والرجاء
 status: used
+duration_target_seconds: 100
 source_kind: transmitted
 source_citation: سورة آل عمران 139؛ سورة آل عمران 169؛ سورة آل عمران 173
 premise: بعد أُحد — الثبات والرجاء

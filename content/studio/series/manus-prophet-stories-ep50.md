@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 50
 title: الحلقة الخمسون: دروس لا تنتهي
 status: used
+duration_target_seconds: 100
 source_kind: transmitted
 source_citation: سورة العنكبوت 69؛ سورة النحل 36؛ سورة يوسف 111
 premise: دروس لا تنتهي

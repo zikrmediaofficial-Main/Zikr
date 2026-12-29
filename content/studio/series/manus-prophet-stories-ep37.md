@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 37
 title: الحلقة السابعة والثلاثون: الفتح المبين — السكينة والوفاء
 status: used
+duration_target_seconds: 100
 source_kind: transmitted
 source_citation: https://quran.com/al-fath/1-5؛ https://quran.com/al-fath/18-29؛ https://quran.com/al-fath/27-28
 premise: الفتح المبين — السكينة والوفاء

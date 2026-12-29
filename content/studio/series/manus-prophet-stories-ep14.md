@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 14
 title: قصة زكريا ويحيى عليهما السلام | دعاء لا يضيع ورحمه الله
 status: used
+duration_target_seconds: 96
 source_kind: transmitted
 source_citation: سورة آل عمران 3:38-41؛ سورة الأنبياء 21:89-90؛ سورة مريم 19:2-15
 premise: زكريا ويحيى عليهما السلام

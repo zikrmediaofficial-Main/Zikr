@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 69
 title: الحلقة ٦٩: لوط عليه السلام — الطهارة وتقوى الله والنجاة
 status: used
+duration_target_seconds: 100
 source_kind: transmitted
 source_citation: سورة الأعراف 80؛ سورة الأعراف ٧:٨٠؛ سورة الأعراف ٧:٨٠-٨٤؛ سورة هود 77؛ سورة هود ١١:٧٧-٨٣؛ سورة هود ١١:٧٨
 premise: لوط عليه السلام — الطهارة وتقوى الله والنجاة

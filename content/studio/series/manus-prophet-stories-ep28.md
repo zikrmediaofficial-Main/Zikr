@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 28
 title: الحلقة الثامنة والعشرون: يوسف عليه السلام — لقاء الأخ وحادثة السقاية
 status: used
+duration_target_seconds: 100
 source_kind: transmitted
 source_citation: https://quran.com/yusuf؛ https://quran.com/yusuf/67-79؛ https://quran.com/yusuf/76؛ https://quran.com/yusuf/79
 premise: يوسف عليه السلام — لقاء الأخ وحادثة السقاية

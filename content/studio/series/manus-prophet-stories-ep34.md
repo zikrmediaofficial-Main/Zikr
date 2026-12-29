@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 34
 title: الحلقة الرابعة والثلاثون: أُحد — دروس الطاعة والثبات
 status: used
+duration_target_seconds: 100
 source_kind: transmitted
 source_citation: سورة آل عمران 152؛ سورة آل عمران 159
 premise: أُحد — دروس الطاعة والثبات

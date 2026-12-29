@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 65
 title: الحلقة ٦٥: داود عليه السلام — الإنابة والحكمة والعمل الصالح
 status: used
+duration_target_seconds: 100
 source_kind: transmitted
 source_citation: سورة سبأ 10؛ سورة سبأ ٣٤:١٠-١١؛ سورة سبأ ٣٤:١١؛ سورة ص 17؛ سورة ص ٣٨:١٧؛ سورة ص ٣٨:١٧-٢٠؛ سورة ص ٣٨:٢٠
 premise: داود عليه السلام — الإنابة والحكمة والعمل الصالح

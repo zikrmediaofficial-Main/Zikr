@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 55
 title: الحلقة ٥٥: زكريا عليه السلام — الدعاء وحسن الرجاء
 status: used
+duration_target_seconds: 100
 source_kind: transmitted
 source_citation: سورة آل عمران 38؛ سورة آل عمران ٣:٣٨؛ سورة آل عمران ٣:٣٨-٤١؛ سورة الأنبياء 89؛ سورة الأنبياء ٢١:٨٩-٩٠
 premise: زكريا عليه السلام — الدعاء وحسن الرجاء

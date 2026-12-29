@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 2
 title: قصة نبي الله نوح عليه السلام | الحلقة الثانية من سلسلة قصص الأنبياء والرسل
 status: used
+duration_target_seconds: 98
 source_kind: transmitted
 source_citation: سورة المؤمنون 23:23-30؛ سورة نوح 71:1-28؛ سورة هود 11:25-49
 premise: نبي الله نوح عليه السلام

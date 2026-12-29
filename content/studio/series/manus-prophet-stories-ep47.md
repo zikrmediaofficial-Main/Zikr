@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 47
 title: الحلقة السابعة والأربعون: الصلاة والذكر
 status: used
+duration_target_seconds: 100
 source_kind: transmitted
 source_citation: سورة العنكبوت 45؛ سورة طه 14
 premise: الصلاة والذكر

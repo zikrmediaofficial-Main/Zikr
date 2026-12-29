@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 17
 title: قصة نبي الله إدريس عليه السلام | الصدق والرفعة بالطاعة
 status: used
+duration_target_seconds: 96
 source_kind: transmitted
 source_citation: سورة الأنبياء 21:85-86؛ سورة مريم 19:56-57
 premise: إدريس عليه السلام

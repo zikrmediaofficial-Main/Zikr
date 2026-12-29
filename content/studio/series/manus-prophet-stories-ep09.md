@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 9
 title: قصة نبي الله هارون عليه السلام | الأخ الصالح ونصير الدعوة
 status: used
+duration_target_seconds: 96
 source_kind: transmitted
 source_citation: سورة القصص 28:34-35؛ سورة طه 20:25-36؛ سورة طه 20:90-94
 premise: هارون عليه السلام

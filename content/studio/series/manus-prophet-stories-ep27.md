@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 27
 title: الحلقة السابعة والعشرون: يوسف عليه السلام — لقاء الإخوة وبداية انكشاف الحقيقة
 status: used
+duration_target_seconds: 100
 source_kind: transmitted
 source_citation: https://quran.com/yusuf؛ https://quran.com/yusuf/58-65؛ https://quran.com/yusuf/66
 premise: يوسف عليه السلام — لقاء الإخوة وبداية انكشاف الحقيقة

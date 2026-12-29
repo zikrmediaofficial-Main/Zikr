@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 59
 title: الحلقة ٥٩: يونس عليه السلام — التوحيد والتوبة والنجاة
 status: used
+duration_target_seconds: 100
 source_kind: transmitted
 source_citation: سورة الأنبياء 87؛ سورة الأنبياء ٢١:٨٧-٨٨؛ سورة الصافات 139؛ سورة الصافات ٣٧:١٣٩-١٤٨
 premise: يونس عليه السلام — التوحيد والتوبة والنجاة

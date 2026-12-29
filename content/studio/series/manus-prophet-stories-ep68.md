@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 68
 title: الحلقة ٦٨: صالح عليه السلام — التوحيد والاستغفار وآية الناقة
 status: used
+duration_target_seconds: 100
 source_kind: transmitted
 source_citation: سورة القمر 23؛ سورة القمر ٥٤:٢٣-٣١؛ سورة هود 61؛ سورة هود ١١:٦١؛ سورة هود ١١:٦١-٦٨؛ سورة هود ١١:٦٤
 premise: صالح عليه السلام — التوحيد والاستغفار وآية الناقة

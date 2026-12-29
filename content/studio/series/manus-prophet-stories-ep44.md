@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 44
 title: الحلقة الرابعة والأربعون: الأمانة والعدل
 status: used
+duration_target_seconds: 100
 source_kind: transmitted
 source_citation: سورة المائدة 8؛ سورة النحل 90؛ سورة النساء 135؛ سورة النساء 58
 premise: الأمانة والعدل

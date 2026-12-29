@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 48
 title: الحلقة الثامنة والأربعون: التوبة والاستغفار
 status: used
+duration_target_seconds: 100
 source_kind: transmitted
 source_citation: سورة الزمر 53؛ سورة الفرقان 70
 premise: التوبة والاستغفار

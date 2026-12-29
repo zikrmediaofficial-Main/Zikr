@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 60
 title: الحلقة ٦٠: إبراهيم عليه السلام — التوحيد واليقين
 status: used
+duration_target_seconds: 100
 source_kind: transmitted
 source_citation: سورة الأنبياء 51؛ سورة الأنبياء ٢١:٥١-٧٠؛ سورة الأنبياء ٢١:٦٩؛ سورة الأنعام 74؛ سورة الأنعام ٦:٧٤-٨٣؛ سورة الأنعام ٦:٧٩
 premise: إبراهيم عليه السلام — التوحيد واليقين

@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 4
 title: قصة نبي الله صالح عليه السلام والناقة | الحلقة الرابعة من سلسلة قصص الأنبياء والرسل
 status: used
+duration_target_seconds: 96
 source_kind: transmitted
 source_citation: سورة الأعراف 7:73-79؛ سورة الشمس 91:11-15؛ سورة هود 11:61-68
 premise: صالح عليه السلام

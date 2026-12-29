@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 54
 title: الحلقة ٥٤: إلياس عليه السلام — التوحيد والثبات
 status: used
+duration_target_seconds: 100
 source_kind: transmitted
 source_citation: سورة الأنعام 85؛ سورة الأنعام ٦:٨٥؛ سورة الصافات 123؛ سورة الصافات ٣٧:١٢٣-١٢٦؛ سورة الصافات ٣٧:١٢٣-١٣٢؛ سورة الصافات ٣٧:١٣٠-١٣٢
 premise: إلياس عليه السلام — التوحيد والثبات

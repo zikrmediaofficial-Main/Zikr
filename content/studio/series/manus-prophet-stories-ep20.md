@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 20
 title: قصة ذي الكفل عليه السلام | الصبر والصلاح
 status: used
+duration_target_seconds: 96
 source_kind: transmitted
 source_citation: سورة الأنبياء 21:85-86؛ سورة ص 38:48
 premise: ذو الكفل عليه السلام

@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 51
 title: الحلقة ٥١: إدريس عليه السلام — الصدق والصبر والرفعة
 status: used
+duration_target_seconds: 100
 source_kind: transmitted
 source_citation: سورة الأنبياء 85؛ سورة الأنبياء ٢١:٨٥؛ سورة الأنبياء ٢١:٨٥-٨٦؛ سورة الأنبياء ٢١:٨٦؛ سورة مريم 56؛ سورة مريم ١٩:٥٦-٥٧
 premise: إدريس عليه السلام — الصدق والصبر والرفعة

@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 32
 title: الحلقة الثانية والثلاثون: بعد الهجرة — مجتمع الإيمان والإيثار
 status: used
+duration_target_seconds: 100
 source_kind: transmitted
 source_citation: سورة الحجرات 10؛ سورة الحشر 9
 premise: بعد الهجرة — مجتمع الإيمان والإيثار

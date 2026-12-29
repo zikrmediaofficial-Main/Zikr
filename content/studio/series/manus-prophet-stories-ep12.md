@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 12
 title: قصة نبي الله أيوب عليه السلام | الصبر والدعاء والفرج
 status: used
+duration_target_seconds: 96
 source_kind: transmitted
 source_citation: سورة الأنبياء 21:83-84؛ سورة الأنبياء 21:85-90؛ سورة ص 38:41-44
 premise: أيوب عليه السلام

@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 58
 title: الحلقة ٥٨: موسى عليه السلام — الدعاء والتأييد
 status: used
+duration_target_seconds: 100
 source_kind: transmitted
 source_citation: سورة القصص 29؛ سورة القصص ٢٨:٢٩-٣٥؛ سورة طه 25؛ سورة طه ٢٠:٢٥-٣٢؛ سورة طه ٢٠:٢٥-٣٦؛ سورة طه ٢٠:٣٦
 premise: موسى عليه السلام — الدعاء والتأييد

@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 1
 title: قصة آدم عليه السلام | الحلقة الأولى من سلسلة قصص الأنبياء والرسل
 status: used
+duration_target_seconds: 98
 source_kind: transmitted
 source_citation: سورة الأعراف 7:11-27؛ سورة البقرة 2:30-39؛ سورة طه 20:115-123
 premise: آدم عليه السلام

@@ -8,6 +8,7 @@ part_number: 1
 episode_number: 66
 title: الحلقة ٦٦: سليمان عليه السلام — العلم والشكر وتسخير النعم
 status: used
+duration_target_seconds: 100
 source_kind: transmitted
 source_citation: سورة النمل 15؛ سورة النمل ٢٧:١٥-١٩؛ سورة النمل ٢٧:١٦؛ سورة النمل ٢٧:١٩؛ سورة سبأ 12؛ سورة سبأ ٣٤:١٢-١٤
 premise: سليمان عليه السلام — العلم والشكر وتسخير النعم
