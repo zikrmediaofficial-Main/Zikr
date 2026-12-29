@@ -1,77 +1,42 @@
-import { DocumentLocale } from "@/components/layout/document-locale";
-import { LoginPage } from "@/features/auth/components/login-page";
-import { LanguageProvider } from "@/components/layout/language-provider";
-import { PRODUCTION_URL } from "@/lib/site";
-import { isEnglishPath } from "@/lib/i18n/paths";
-import { headers } from "next/headers";
+import { Suspense } from "react";
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
 
-type LoginPageProps = {
-  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+import { LoginLocaleGate } from "./login-locale-gate";
+
+/**
+ * The sign-in page, prerendered and answered from the asset layer.
+ *
+ * It used to read three request-scoped things on the server: `headers()` for a host check,
+ * `searchParams` to pick the form's language, and `searchParams` again for the tab title. Any one
+ * of those makes the route dynamic, and on the Workers Free plan a dynamic page is a page that can
+ * be killed: measured 2026-12-29, this route answered in 450 ms with no cache header on every one
+ * of 1,783 requests a day, and died as error 1102 on some of them. The 10 ms CPU ceiling is smaller
+ * than the framework's own startup, so there is no cheaper render to be had here - the only two
+ * states a public page can be in are static and "can be killed".
+ *
+ * So nothing request-scoped is read on the server any more:
+ *
+ * - The host check only ever fired under `process.env.VERCEL_ENV === "production"` with a
+ *   `.vercel.app` host, which is dead code on Cloudflare Workers. It is gone rather than ported.
+ * - `next` and `lang` are read in the browser, in LoginLocaleGate, which is where the form already
+ *   read `next` for its hidden field and its Google button.
+ * - The title is bilingual and neutral instead of being guessed from the query string. An English
+ *   reader sees "Sign in" in the tab; the trade is that the tab is also Arabic, on a page whose
+ *   form is English. That is a deliberate one-line trade, not an oversight: a per-language tab
+ *   title is only worth a render per visit if the render is free, and it is not.
+ *
+ * The auth layout still carries `robots: { index: false }` and is merged with this metadata.
+ */
+export const metadata: Metadata = {
+  title: "تسجيل الدخول | Sign in | ZIKR",
+  description: "تسجيل الدخول وإنشاء حساب في منصة ZIKR. Sign in to or create an account on ZIKR.",
 };
 
-/**
- * The login form speaks the language the visitor came from.
- *
- * /auth is Arabic-only in the URL tree (there is no /en/auth/login to generate), so the
- * path cannot carry the locale here. The page reads it from the `next` path the guard
- * put in the query, or from an explicit `lang`, and pins the form to it: an English
- * reader who follows "Sign in" from /en/favorites gets an English form and lands back on
- * /en/favorites afterwards, instead of an Arabic form on the way to an English page.
- */
-/**
- * The login page sits in the Arabic tree, so its metadata comes from the auth layout and
- * said «الحساب» even when the form inside was English: an English sign-in page with an
- * Arabic tab title. Read the same next/lang the form reads and answer in that language.
- */
-export async function generateMetadata({ searchParams }: LoginPageProps): Promise<Metadata> {
-  const params = searchParams ? await searchParams : {};
-  const lang = typeof params.lang === "string" ? params.lang : null;
-  const next = typeof params.next === "string" ? params.next : null;
-  const english = lang === "en" || (lang === null && isEnglishPath(next));
-  if (!english) {
-    return { title: "تسجيل الدخول | ZIKR", description: "تسجيل الدخول وإنشاء حساب في منصة ZIKR." };
-  }
-  return {
-    title: "Sign in | ZIKR",
-    description: "Sign in to or create an account on ZIKR.",
-  };
-}
-
-export default async function Page({ searchParams }: LoginPageProps) {
-  const params = searchParams ? await searchParams : {};
-  const requestHeaders = await headers();
-  const forwardedHost =
-    requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host") ?? "";
-  const requestHost = forwardedHost.split(",")[0].trim().split(":")[0].toLowerCase();
-  const canonicalHost = new URL(PRODUCTION_URL).hostname.toLowerCase();
-
-  if (
-    process.env.VERCEL_ENV === "production" &&
-    requestHost.endsWith(".vercel.app") &&
-    requestHost !== canonicalHost
-  ) {
-    const canonicalLogin = new URL("/auth/login", PRODUCTION_URL);
-    for (const [key, value] of Object.entries(params)) {
-      if (typeof value === "string") canonicalLogin.searchParams.set(key, value);
-      else if (Array.isArray(value)) {
-        for (const item of value) canonicalLogin.searchParams.append(key, item);
-      }
-    }
-    redirect(canonicalLogin.toString());
-  }
-
-  const lang = typeof params.lang === "string" ? params.lang : null;
-  const next = typeof params.next === "string" ? params.next : null;
-  const english = lang === "en" || (lang === null && isEnglishPath(next));
-
-  if (!english) return <LoginPage />;
-
+export default function Page() {
+  // useSearchParams needs a Suspense boundary to keep the route prerenderable.
   return (
-    <LanguageProvider overrideLocale="en">
-      <DocumentLocale locale="en" />
-      <LoginPage />
-    </LanguageProvider>
+    <Suspense fallback={null}>
+      <LoginLocaleGate />
+    </Suspense>
   );
 }
