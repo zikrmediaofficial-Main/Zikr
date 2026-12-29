@@ -207,7 +207,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
     } else if (youtubeStatus) {
       const youtubeMessages: Record<string, string> = {
         configuration_missing: "إعداد Google OAuth غير مكتمل. تحقق من YOUTUBE_CLIENT_ID وYOUTUBE_CLIENT_SECRET.",
-        redirect_uri_mismatch: "Google رفض عنوان الرجوع. في OAuth Client المستخدم في YOUTUBE_CLIENT_ID أضف هذين العنوانين حرفيًا إلى Authorized redirect URIs: https://zikr.mediaofficial.workers.dev/api/admin/social/youtube/callback وhttps://zqtssvlvmkzeeyqghqfk.supabase.co/auth/v1/callback. لا تضف /auth/callback بدلًا منهما.",
+        redirect_uri_mismatch: "Google رفض عنوان الرجوع. في OAuth Client المستخدم في YOUTUBE_CLIENT_ID أضف هذين العنوانين حرفيًا إلى Authorized redirect URIs: https://zikr.mediaofficial.workers.dev/api/admin/social/youtube/callback وhttps://ntflviervzcsrxndbpuk.supabase.co/auth/v1/callback. لا تضف /auth/callback بدلًا منهما.",
         permission_missing: "لم تُمنح صلاحية رفع الفيديو. أعد التفويض ووافق على قراءة القناة ورفع الفيديو وتقارير Analytics وصلاحية الحذف (youtube.force-ssl).",
         authorization_denied: "تم إلغاء تفويض YouTube. لم يتم تغيير اتصال النشر الحالي.",
         state_mismatch: "انتهت جلسة ربط YouTube لأسباب أمنية. ابدأ الربط من جديد.",

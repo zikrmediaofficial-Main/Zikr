@@ -167,7 +167,7 @@ assert.deepEqual(
 );
 for (const contract of [
   "NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org",
-  "NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co",
+  "NEXT_PUBLIC_SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co",
   "NEXT_PUBLIC_SUPABASE_ANON_KEY:",
   "NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID:",
   "AUTH_CALLBACK_URL: https://zikrmediaofficial.dpdns.org/auth/callback",

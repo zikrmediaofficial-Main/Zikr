@@ -28,7 +28,7 @@ const validIntent = {
 const deletingIntent = { ...validIntent, status: "deleting" };
 const detachedRegisteredIntent = { ...validIntent, status: "registered" };
 
-assert.equal(assertExpectedSupabaseProject("https://zqtssvlvmkzeeyqghqfk.supabase.co", "zqtssvlvmkzeeyqghqfk"), "zqtssvlvmkzeeyqghqfk");
+assert.equal(assertExpectedSupabaseProject("https://ntflviervzcsrxndbpuk.supabase.co", "ntflviervzcsrxndbpuk"), "ntflviervzcsrxndbpuk");
 assert.deepEqual(requireSiteAudioArrayResult([], "fixture"), []);
 assert.equal(assertSiteAudioIntentUpdateResult({ storage_path: validIntent.storage_path }, validIntent.storage_path), true);
 assert.throws(() => assertSiteAudioIntentUpdateResult(null, validIntent.storage_path), /did not update the expected row/, "a zero-row compare-and-set must not be reported as a successful reconciliation");
@@ -38,16 +38,16 @@ assert.throws(
   /incomplete data; refusing cleanup/,
   "a null asset-reference or Storage-list response must never be interpreted as an empty inventory",
 );
-assert.throws(() => assertExpectedSupabaseProject("https://other.supabase.co", "zqtssvlvmkzeeyqghqfk"), /unexpected Supabase project/);
+assert.throws(() => assertExpectedSupabaseProject("https://other.supabase.co", "ntflviervzcsrxndbpuk"), /unexpected Supabase project/);
 for (const nonCanonicalUrl of [
-  "https://zqtssvlvmkzeeyqghqfk.supabase.co:8443",
-  "https://zqtssvlvmkzeeyqghqfk.supabase.co/rest/v1",
-  "https://zqtssvlvmkzeeyqghqfk.supabase.co?apikey=unexpected",
-  "https://zqtssvlvmkzeeyqghqfk.supabase.co/#fragment",
-  "https://operator:secret@zqtssvlvmkzeeyqghqfk.supabase.co",
+  "https://ntflviervzcsrxndbpuk.supabase.co:8443",
+  "https://ntflviervzcsrxndbpuk.supabase.co/rest/v1",
+  "https://ntflviervzcsrxndbpuk.supabase.co?apikey=unexpected",
+  "https://ntflviervzcsrxndbpuk.supabase.co/#fragment",
+  "https://operator:secret@ntflviervzcsrxndbpuk.supabase.co",
 ]) {
   assert.throws(
-    () => assertExpectedSupabaseProject(nonCanonicalUrl, "zqtssvlvmkzeeyqghqfk"),
+    () => assertExpectedSupabaseProject(nonCanonicalUrl, "ntflviervzcsrxndbpuk"),
     /unexpected Supabase project/,
     "site-audio cleanup must reject non-canonical ports, paths, query strings, fragments, and URL credentials",
   );

@@ -137,8 +137,8 @@ jobs:
     environment: production
     timeout-minutes: 10
     env:
-      SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
-      NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
+      NEXT_PUBLIC_SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
       NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
       STALL_GRACE_MINUTES: ${{ inputs.grace_minutes || '90' }}
       STALL_SILENCE_HOURS: "14"

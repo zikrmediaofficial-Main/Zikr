@@ -13,7 +13,7 @@
 - Vercel project ID: `prj_aruq5Q3gsE8DhgV86iIvz2WrVzEj`
 - Linked source: `zikrmediaofficiall/Zikr`
 - Production domain: `https://zikrmediaofficial.vercel.app`
-- Canonical Supabase project: `zqtssvlvmkzeeyqghqfk`
+- Canonical Supabase project: `ntflviervzcsrxndbpuk`
 
 The connected GitHub and Vercel sessions resolve to the same account email. The email itself is not stored in this public repository.
 

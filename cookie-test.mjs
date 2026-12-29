@@ -15,7 +15,7 @@ if (!at) { console.log('NO_TOKEN fragment=', hash.slice(0,80)); process.exit(0);
 const payload = JSON.parse(Buffer.from(at.split('.')[1], 'base64url').toString());
 const session = { access_token: at, token_type: 'bearer', expires_in: Number(ei||3600), expires_at: Math.floor(Date.now()/1000)+Number(ei||3600), refresh_token: rt, user: payload };
 const val = 'base64-' + Buffer.from(JSON.stringify(session)).toString('base64url');
-await ctx.addCookies([{ name:'sb-zqtssvlvmkzeeyqghqfk-auth-token', value: val, domain:'zikrmediaofficial.dpdns.org', path:'/', httpOnly:false, secure:true, sameSite:'Lax' }]);
+await ctx.addCookies([{ name:'sb-ntflviervzcsrxndbpuk-auth-token', value: val, domain:'zikrmediaofficial.dpdns.org', path:'/', httpOnly:false, secure:true, sameSite:'Lax' }]);
 const r = await p.goto('https://zikrmediaofficial.dpdns.org/admin', { waitUntil:'domcontentloaded', timeout:60000 });
 await p.waitForTimeout(4000);
 console.log('admin', r && r.status(), p.url().slice(0,80));

@@ -58,7 +58,7 @@ jobs:
     environment: production
     timeout-minutes: 20
     env:
-      PROJECT_REF: zqtssvlvmkzeeyqghqfk
+      PROJECT_REF: ntflviervzcsrxndbpuk
       MIGRATION: ${{ inputs.migration }}
     steps:
       - uses: actions/checkout@v7

@@ -679,7 +679,8 @@ jobs:
           NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im50Zmx2aWVydnpjc3J4bmRicHVrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg1MjEwMjMsImV4cCI6MjExNDA5NzAyM30.xEU-QuKr0LRtvaedI_twB8iwFUzRd6Iub5rU2eyTzTM
         run: |
           set -euo pipefail
-          retired="zqtssvlvmkzeeyqghqfk"
+          retired="$(node -e 'import("./scripts/lib/canonical-supabase-project.mjs").then((m) => process.stdout.write(m.RETIRED_SUPABASE_PROJECT_REF))')"
+          test -n "$retired" || { echo "::error::the retired project ref could not be read from scripts/lib/canonical-supabase-project.mjs, so this preflight would verify nothing."; exit 1; }
           for pair in "NEXT_PUBLIC_SUPABASE_URL=${NEXT_PUBLIC_SUPABASE_URL}" "NEXT_PUBLIC_SUPABASE_ANON_KEY=${NEXT_PUBLIC_SUPABASE_ANON_KEY}"; do
             name="${pair%%=*}"
             value="${pair#*=}"

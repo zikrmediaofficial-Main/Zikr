@@ -44,7 +44,7 @@ if (!URL_BASE || !ANON || !SERVICE) {
   console.error("SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY are required.");
   process.exit(2);
 }
-if (/zqtssvlvmkzeeyqghqfk/.test(URL_BASE)) {
+if (/ntflviervzcsrxndbpuk/.test(URL_BASE)) {
   console.error("That is the production project. This script only runs against a staging project.");
   process.exit(2);
 }

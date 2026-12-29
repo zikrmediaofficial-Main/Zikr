@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { stripComments, stripSqlComments } from "../lib/source-code.mjs";
-import { assertCanonicalSupabaseProjectUrl } from "../lib/canonical-supabase-project.mjs";
+import { assertCanonicalSupabaseProjectUrl, RETIRED_SUPABASE_PROJECT_REF } from "../lib/canonical-supabase-project.mjs";
 
 const hadithSync = stripComments(readFileSync("scripts/sync-hadith-english.ts", "utf8"));
 const articleSync = stripComments(readFileSync("scripts/translate-published-articles-en.ts", "utf8"));
@@ -17,7 +17,7 @@ assert.equal(assertCanonicalSupabaseProjectUrl(canonicalSupabaseUrl + "/"), cano
 // The project this repository moved off on 2026-12-29. The guard must refuse it as firmly as it
 // refused the replacement before the lock moved, so this is an assertion, not a comment.
 assert.throws(
-  () => assertCanonicalSupabaseProjectUrl("https://zqtssvlvmkzeeyqghqfk.supabase.co"),
+  () => assertCanonicalSupabaseProjectUrl("https://ntflviervzcsrxndbpuk.supabase.co"),
   /canonical ZIKR production Supabase project/,
   "the retired Supabase project must not pass the canonical guard",
 );

@@ -28,7 +28,7 @@ def pg(sql):
     # Beta read-only Management API query path, usable while project PostgREST is 402-restricted.
     # Supabase has not documented whether its response bytes count toward egress; response bytes
     # are measured and the mirror is bounded to four deltas plus two weekly full reconciles.
-    return _post('https://api.supabase.com/v1/projects/zqtssvlvmkzeeyqghqfk/database/query/read-only',
+    return _post('https://api.supabase.com/v1/projects/ntflviervzcsrxndbpuk/database/query/read-only',
                  {'query':sql}, {'Authorization':'Bearer '+PAT,'Content-Type':'application/json'})
 
 def d1(sql):

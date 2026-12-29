@@ -21,12 +21,12 @@ import {
  *    that has to start a cold isolate.
  */
 
-const URL = "https://zqtssvlvmkzeeyqghqfk.supabase.co";
+const URL = "https://ntflviervzcsrxndbpuk.supabase.co";
 const PREFIX = supabaseAuthCookiePrefix(URL);
 
 // 1. The prefix follows the project the deployment talks to.
 {
-  assert.equal(PREFIX, "sb-zqtssvlvmkzeeyqghqfk-auth-token");
+  assert.equal(PREFIX, "sb-ntflviervzcsrxndbpuk-auth-token");
   assert.equal(supabaseAuthCookiePrefix("not a url"), null);
 }
 
@@ -34,7 +34,7 @@ const PREFIX = supabaseAuthCookiePrefix(URL);
 //    verifier are not a session.
 {
   assert.equal(
-    carriesSupabaseSession([{ name: "zikr-locale" }, { name: "FCCDCF" }, { name: "sb-zqtssvlvmkzeeyqghqfk-auth-token-code-verifier" }], URL),
+    carriesSupabaseSession([{ name: "zikr-locale" }, { name: "FCCDCF" }, { name: "sb-ntflviervzcsrxndbpuk-auth-token-code-verifier" }], URL),
     false,
     "a request with no session cookie must be recognised as anonymous",
   );
@@ -42,20 +42,20 @@ const PREFIX = supabaseAuthCookiePrefix(URL);
 
 // 3. A session cookie counts, whole or chunked.
 {
-  assert.equal(carriesSupabaseSession([{ name: "sb-zqtssvlvmkzeeyqghqfk-auth-token" }], URL), true);
-  assert.equal(carriesSupabaseSession([{ name: "sb-zqtssvlvmkzeeyqghqfk-auth-token.0" }, { name: "sb-zqtssvlvmkzeeyqghqfk-auth-token.1" }], URL), true);
+  assert.equal(carriesSupabaseSession([{ name: "sb-ntflviervzcsrxndbpuk-auth-token" }], URL), true);
+  assert.equal(carriesSupabaseSession([{ name: "sb-ntflviervzcsrxndbpuk-auth-token.0" }, { name: "sb-ntflviervzcsrxndbpuk-auth-token.1" }], URL), true);
 }
 
 // 4. A stale or malformed session still counts: the read has to happen so the
 //    refresh can, and so a real failure can be reported rather than skipped.
 {
   assert.equal(
-    carriesSupabaseSession([{ name: "sb-zqtssvlvmkzeeyqghqfk-auth-token" }], URL),
+    carriesSupabaseSession([{ name: "sb-ntflviervzcsrxndbpuk-auth-token" }], URL),
     true,
     "a stale cookie must still reach getUser(), or the refresh never runs",
   );
   assert.equal(
-    carriesSupabaseSession([{ name: "sb-zqtssvlvmkzeeyqghqfk-auth-token" }], "not a url"),
+    carriesSupabaseSession([{ name: "sb-ntflviervzcsrxndbpuk-auth-token" }], "not a url"),
     true,
     "an unknown project must never be treated as anonymous",
   );

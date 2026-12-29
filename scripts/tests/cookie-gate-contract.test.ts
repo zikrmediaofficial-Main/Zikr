@@ -99,10 +99,10 @@ for (const [name, file] of written) {
 // literal in this repository, so it cannot be enumerated above. It is the one the gate exists for,
 // and it arrives in several shapes: plain, chunked, and the PKCE verifier.
 const SUPABASE_SHAPES = [
-  "sb-zqtssvlvmkzeeyqghqfk-auth-token",
-  "sb-zqtssvlvmkzeeyqghqfk-auth-token.0",
-  "sb-zqtssvlvmkzeeyqghqfk-auth-token.1",
-  "sb-zqtssvlvmkzeeyqghqfk-auth-token-code-verifier",
+  "sb-ntflviervzcsrxndbpuk-auth-token",
+  "sb-ntflviervzcsrxndbpuk-auth-token.0",
+  "sb-ntflviervzcsrxndbpuk-auth-token.1",
+  "sb-ntflviervzcsrxndbpuk-auth-token-code-verifier",
   "sb-anything-auth-token",
 ];
 

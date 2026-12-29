@@ -35,14 +35,14 @@ if (vercel.includes('"crons"') || vercel.includes("crons:")) failures.push("Verc
 
 const currentCronMigration = read("supabase/migrations/20261106210440_repoint_active_cron_jobs_to_current_project.sql");
 if (!currentCronMigration.includes("ymxdswkaxafakugktsim.supabase.co")) failures.push("cron migration must match only the previously configured project host");
-if (!currentCronMigration.includes("zqtssvlvmkzeeyqghqfk.supabase.co")) failures.push("cron migration must repoint to the active Supabase project");
+if (!currentCronMigration.includes("ntflviervzcsrxndbpuk.supabase.co")) failures.push("cron migration must repoint to the active Supabase project");
 if (!currentCronMigration.includes("cron.alter_job")) failures.push("cron migration must use the supported pg_cron alter_job API");
 if (!currentCronMigration.includes("zikr-prayer-push-dispatch") || !currentCronMigration.includes("zikr-source-verified-content-agent")) failures.push("current cron migration must explicitly limit updates to the two active ZIKR jobs");
 
 const prayerPushCronReconcileMigration = read("supabase/migrations/20261115070000_reconcile_prayer_push_cron_project_ref.sql");
 for (const token of [
   "zikr-prayer-push-dispatch",
-  "https://zqtssvlvmkzeeyqghqfk.supabase.co/functions/v1/prayer-notification-worker",
+  "https://ntflviervzcsrxndbpuk.supabase.co/functions/v1/prayer-notification-worker",
   "cron.alter_job",
   "cron.unschedule",
   "cron.schedule",

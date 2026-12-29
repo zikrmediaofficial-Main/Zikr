@@ -33,8 +33,8 @@ jobs:
     environment: production
     timeout-minutes: 15
     env:
-      SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
-      EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk
+      SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
+      EXPECTED_PROJECT_REF: ntflviervzcsrxndbpuk
     steps:
       - name: Checkout canonical main
         uses: actions/checkout@v7
@@ -81,7 +81,7 @@ jobs:
             echo "::error::Missing protected Supabase service-role key." >&2
             exit 1
           }
-          test "${EXPECTED_PROJECT_REF}" = "zqtssvlvmkzeeyqghqfk"
+          test "${EXPECTED_PROJECT_REF}" = "ntflviervzcsrxndbpuk"
 
       - name: Install runtime dependencies
         run: pnpm install --frozen-lockfile --prod

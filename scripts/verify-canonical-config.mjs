@@ -2,7 +2,9 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { execFileSync } from "node:child_process";
 import { stripComments } from "./lib/source-code.mjs";
+import { RETIRED_SUPABASE_PROJECT_REF } from "./lib/canonical-supabase-project.mjs";
 
 const root = process.cwd();
 const production = "https://zikrmediaofficial.dpdns.org";
@@ -15,7 +17,7 @@ const canonicalSupabaseProject = "ntflviervzcsrxndbpuk";
 // The project this repository moved off on 2026-12-29. The lock below requires the current
 // project in each contract file and refuses the retired one, so a half-migrated file cannot
 // pass by keeping one line that still names the old host.
-const retiredSupabaseProject = "zqtssvlvmkzeeyqghqfk";
+const retiredSupabaseProject = RETIRED_SUPABASE_PROJECT_REF;
 const canonicalSupabaseUrl = `https://${canonicalSupabaseProject}.supabase.co`;
 
 
@@ -53,55 +55,82 @@ if (JSON.stringify(redirects) !== JSON.stringify(expected)) {
   fail(`Supabase Auth redirect allowlist drift: ${JSON.stringify(redirects)}`);
 }
 
-const supabaseTargetFiles = [
-  "docs/environment-variables.md",
-  ".github/workflows/quality-gate.yml",
-  ".github/workflows/supabase-production-health.yml",
-  ".github/workflows/generate-ai-video.yml",
-  ".github/workflows/publish-social.yml",
-];
-for (const file of supabaseTargetFiles) {
-  const source = read(file);
-  if (!source) {
-    fail(`Missing Supabase target contract file: ${file}`);
-    continue;
-  }
-  if (!source.includes(canonicalSupabaseUrl)) {
-    fail(`Supabase target drift in ${file}; expected ${canonicalSupabaseUrl}`);
-  }
-  if (source.includes(retiredSupabaseProject)) {
-    fail(`Retired Supabase project reference remains in ${file}; expected ${canonicalSupabaseProject} only`);
-  }
-}
-const supabaseUrlReferenceDocs = [
-  "docs/circleci-supabase-environment.md",
-  "docs/AUTH_SYSTEM_GUIDE.md",
-];
-for (const file of supabaseUrlReferenceDocs) {
-  const source = read(file);
-  if (!source || !source.includes(canonicalSupabaseUrl)) {
-    fail(`Canonical Supabase URL documentation drift in ${file}; expected ${canonicalSupabaseUrl}`);
-  }
-  if (source.includes(retiredSupabaseProject)) {
-    fail(`Retired Supabase project reference remains in ${file}; expected ${canonicalSupabaseProject} only`);
-  }
-}
-const supabaseProjectReferenceDocs = [
-  "docs/SOURCE_OF_TRUTH.md",
+// Everything a live file may name is checked below. The old lock read five hand-picked files,
+// which is how the retired project survived in ninety-seven live files after the first fix.
+const historyPaths = new Set([
+  "PROJECT_STATUS.md",
+  "docs/DB_WORKFLOW_PROJECT_REF_2026-12-13.md",
+  "docs/EGRESS_2026-12-20_THE_BUILD_IS_THE_CONSUMER.md",
   "docs/ENVIRONMENT_GOVERNANCE_2026-10-08.md",
-];
-for (const file of supabaseProjectReferenceDocs) {
-  const source = read(file);
-  if (!source || !source.includes(canonicalSupabaseProject)) {
-    fail(`Canonical Supabase project reference drift in ${file}; expected ${canonicalSupabaseProject}`);
-  }
-  if (source.includes("wvetcauyerlkqvmntajq")) {
-    fail(`Retired Supabase project reference remains in current documentation: ${file}`);
-  }
-  if (source.includes(retiredSupabaseProject)) {
-    fail(`Retired Supabase project reference remains in current documentation: ${file}`);
+  "docs/audit/evidence-2026-11-18.md",
+  "docs/audits/CONTINUOUS_CLOSEOUT_LEDGER.md",
+  "docs/audits/FILE_STATUS_MATRIX_2026-11-01.md",
+  "docs/audits/FINAL_REVIEW_2026-11-16.md",
+  "docs/audits/PR320_FILE_STATUS_OVERLAY_2026-11-13T2058Z.md",
+  "docs/SUPABASE_STORAGE_UPLOAD_RUNBOOK_2026-12-14.md",
+  "docs/finalization/PHASE_5_ENVIRONMENT_RECONCILIATION_2026-10-02.md",
+  "supabase/REMOTE_MIGRATION_LEDGER.md",
+]);
+
+// The one file allowed to contain the retired ref: it is where the ref is defined, so that the
+// lock, the tests and the deploy preflight can refuse it without each carrying a copy.
+const retiredDefinitionFile = "scripts/lib/canonical-supabase-project.mjs";
+
+// Other Supabase projects this repository names on purpose, each because a reconciliation check
+// has to compare against the project it came from. Any ref not listed here and not the live one
+// fails, which is the part that makes this a one-time problem.
+const knownOtherProjects = new Map([
+  ["ymxdswkaxafakugktsim", "the project the prayer-push cron jobs were configured on before the move"],
+  ["nmdeazfmtncelykzxkhs", "the project named in the cron-reconcile guard's negative case"],
+  ["eydxvcamhjhajxjrsgym", "named in the hygiene denylist, which is where a retired project should appear"],
+]);
+
+const supabaseHostPattern = /([a-z0-9]{15,})\.supabase\.co/g;
+function listTrackedFiles() {
+  try {
+    return execFileSync("git", ["ls-files", "-z"], {
+      encoding: "utf8",
+      maxBuffer: 128 * 1024 * 1024,
+      cwd: root,
+    }).split("\0").filter(Boolean);
+  } catch {
+    // No git, or a checkout exported without it. Walk instead of failing open: a lock that
+    // cannot see the tree must still refuse what it can read.
+    const out = [];
+    const walk = (dir) => {
+      for (const entry of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) {
+        if (entry.name === ".git" || entry.name === "node_modules" || entry.name === ".next") continue;
+        const rel = dir ? `${dir}/${entry.name}` : entry.name;
+        if (entry.isDirectory()) walk(rel);
+        else out.push(rel);
+      }
+    };
+    walk("");
+    return out;
   }
 }
+
+const tracked = listTrackedFiles();
+
+let liveFilesRead = 0;
+for (const file of tracked) {
+  if (historyPaths.has(file) || file === retiredDefinitionFile || file.startsWith("supabase/migrations/")) continue;
+  const source = read(file);
+  if (!source || source.includes("\0")) continue; // binary, or missing
+  liveFilesRead += 1;
+  if (source.includes(RETIRED_SUPABASE_PROJECT_REF)) {
+    fail(`Retired Supabase project ${RETIRED_SUPABASE_PROJECT_REF} is named in a live file: ${file}`);
+  }
+  for (const match of source.matchAll(supabaseHostPattern)) {
+    const ref = match[1];
+    if (ref === canonicalSupabaseProject || knownOtherProjects.has(ref)) continue;
+    fail(`${file} names Supabase project ${ref}; the live project is ${canonicalSupabaseProject}`);
+  }
+}
+if (liveFilesRead < 1000) {
+  fail(`the live-file scan read only ${liveFilesRead} files, which means it did not see the tree it was meant to check`);
+}
+
 const environmentDocs = read("docs/environment-variables.md");
 if (environmentDocs.includes("wvetcauyerlkqvmntajq")) {
   fail("Environment documentation still references the retired Supabase project");

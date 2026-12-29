@@ -28,7 +28,7 @@ on:
         default: false
         type: boolean
       confirmation:
-        description: "When apply=true, enter exactly ENQUEUE_APPROVED_VIDEO <count> zqtssvlvmkzeeyqghqfk, e.g. ENQUEUE_APPROVED_VIDEO 3 zqtssvlvmkzeeyqghqfk."
+        description: "When apply=true, enter exactly ENQUEUE_APPROVED_VIDEO <count> ntflviervzcsrxndbpuk, e.g. ENQUEUE_APPROVED_VIDEO 3 ntflviervzcsrxndbpuk."
         required: false
         default: ""
         type: string
@@ -47,8 +47,8 @@ jobs:
     environment: production
     timeout-minutes: 15
     env:
-      SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
-      NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
+      NEXT_PUBLIC_SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
     steps:
       - uses: actions/checkout@v7
 
@@ -71,7 +71,7 @@ jobs:
         env:
           IDS: ${{ inputs.ids }}
           CONFIRMATION: ${{ inputs.confirmation }}
-          PROJECT_REF: zqtssvlvmkzeeyqghqfk
+          PROJECT_REF: ntflviervzcsrxndbpuk
         run: |
           set -euo pipefail
           node --input-type=module <<'NODE'

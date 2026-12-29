@@ -49,7 +49,7 @@ jobs:
       # pins the name itself as EXPECTED_SCRIPT_NAME, which scripts/tests/release-gate-contract.test.mjs
       # requires it to do ("the readiness gate must verify the production Worker, not any Worker"). The
       # dead duplicate is removed rather than rewired - the guarantee was already made, once.
-      EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk
+      EXPECTED_PROJECT_REF: ntflviervzcsrxndbpuk
       PGSSLMODE: require
     steps:
       - name: Checkout exact release commit
@@ -199,7 +199,7 @@ jobs:
         shell: bash
         env:
           SUPABASE_DB_URL: ${{ env.SUPABASE_DB_URL }}
-          EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk
+          EXPECTED_PROJECT_REF: ntflviervzcsrxndbpuk
         run: |
           set -euo pipefail
           if [[ -z "${SUPABASE_DB_URL:-}" ]]; then
@@ -308,7 +308,7 @@ jobs:
         shell: bash
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk
+          EXPECTED_PROJECT_REF: ntflviervzcsrxndbpuk
         run: |
           set -euo pipefail
           if [[ -z "${SUPABASE_ACCESS_TOKEN:-}" ]]; then
@@ -329,7 +329,7 @@ jobs:
           # The direct endpoint is IPv6-only and this runner has no IPv6 route, so
           # the same assertions run over IPv4 through the Management API instead.
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk
+          EXPECTED_PROJECT_REF: ntflviervzcsrxndbpuk
         run: |
           set -euo pipefail
           baseline="/tmp/zikr-schema-baseline"
@@ -415,7 +415,7 @@ jobs:
               supabase_url = "https://" + os.environ["EXPECTED_PROJECT_REF"] + ".supabase.co"
               print("::warning title=Production Supabase URL is not set as a repository variable::Falling back to the approved project URL derived from EXPECTED_PROJECT_REF.", file=sys.stderr)
 
-          if not re.fullmatch(r"https://zqtssvlvmkzeeyqghqfk\.supabase\.co/?", supabase_url):
+          if not re.fullmatch(r"https://ntflviervzcsrxndbpuk\.supabase\.co/?", supabase_url):
               print("::error title=Missing production Supabase URL::NEXT_PUBLIC_SUPABASE_URL must point to the approved ZIKR production project.", file=sys.stderr)
               sys.exit(1)
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as github_env:
@@ -466,7 +466,7 @@ jobs:
           # block a release that the database itself can answer.
           SUPABASE_DB_URL: ${{ env.SUPABASE_DB_URL }}
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk
+          EXPECTED_PROJECT_REF: ntflviervzcsrxndbpuk
         run: |
           set -euo pipefail
           python3 scripts/verify-production-migration-coverage.py
@@ -478,7 +478,7 @@ jobs:
           # the Management API only as the fallback.
           SUPABASE_DB_URL: ${{ env.SUPABASE_DB_URL }}
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk
+          EXPECTED_PROJECT_REF: ntflviervzcsrxndbpuk
           TAFSIR_EXPECTED_COUNT: "6236"
         run: |
           set -euo pipefail
@@ -490,7 +490,7 @@ jobs:
           # The database password no longer authenticates, so the reconciliation
           # script runs its same SQL over the IPv4 Management API.
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk
+          EXPECTED_PROJECT_REF: ntflviervzcsrxndbpuk
           TAFSIR_EXPECTED_COUNT: "6236"
         run: bash scripts/reconcile-supabase-migration-history.sh
 
@@ -509,7 +509,7 @@ jobs:
         if: inputs.edge_functions_skip_reason != ''
         shell: bash
         env:
-          EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk
+          EXPECTED_PROJECT_REF: ntflviervzcsrxndbpuk
           SKIP_REASON: ${{ inputs.edge_functions_skip_reason }}
         run: |
           set -euo pipefail
@@ -524,7 +524,7 @@ jobs:
         shell: bash
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk
+          EXPECTED_PROJECT_REF: ntflviervzcsrxndbpuk
         run: |
           set -euo pipefail
           # Deploy every changed function and every consumer of the changed shared auth/CORS modules.
@@ -546,7 +546,7 @@ jobs:
         shell: bash
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk
+          EXPECTED_PROJECT_REF: ntflviervzcsrxndbpuk
         run: |
           set -euo pipefail
           supabase functions deploy source-verified-content-agent --project-ref "${EXPECTED_PROJECT_REF}" --yes
@@ -568,7 +568,7 @@ jobs:
         shell: bash
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk
+          EXPECTED_PROJECT_REF: ntflviervzcsrxndbpuk
         run: |
           set -euo pipefail
           supabase functions deploy spiritual-ai --project-ref "${EXPECTED_PROJECT_REF}" --yes
@@ -589,7 +589,7 @@ jobs:
         shell: bash
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk
+          EXPECTED_PROJECT_REF: ntflviervzcsrxndbpuk
         run: |
           set -euo pipefail
           supabase functions deploy health --project-ref "${EXPECTED_PROJECT_REF}" --yes

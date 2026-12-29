@@ -76,7 +76,7 @@ for (const entry of readdirSync(PACK_DIR, { withFileTypes: true })) {
 }
 
 // 3. Published row counts, read from the database the pack claims to be a snapshot of.
-const SUPABASE_URL = process.env.SUPABASE_URL || "https://zqtssvlvmkzeeyqghqfk.supabase.co";
+const SUPABASE_URL = process.env.SUPABASE_URL || "https://ntflviervzcsrxndbpuk.supabase.co";
 const KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || "";
 
 // hadith is split one file per book (see scripts/lib/offline-pack-split.mjs), so its completeness

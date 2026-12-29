@@ -277,7 +277,7 @@ assert.ok(releaseWorkflow.includes("EXPECTED_SCRIPT_NAME: zikr"), "the readiness
 assert.ok(releaseWorkflow.includes("secrets: inherit"), "the reusable Cloudflare deploy must receive the repository secrets");
 
 assert.ok(
-  releaseWorkflow.includes('r"https://zqtssvlvmkzeeyqghqfk\\.supabase\\.co/?"'),
+  releaseWorkflow.includes('r"https://ntflviervzcsrxndbpuk\\.supabase\\.co/?"'),
   "production Supabase URL validation must use a literal-dot regex",
 );
 assert.ok(
@@ -450,7 +450,7 @@ assert.match(
 );
 const noTransport = spawnSync("python3", ["scripts/supabase-management-sql.py", "SELECT 1"], {
   encoding: "utf8",
-  env: { ...process.env, SUPABASE_DB_URL: "", SUPABASE_ACCESS_TOKEN: "", EXPECTED_PROJECT_REF: "zqtssvlvmkzeeyqghqfk" },
+  env: { ...process.env, SUPABASE_DB_URL: "", SUPABASE_ACCESS_TOKEN: "", EXPECTED_PROJECT_REF: "ntflviervzcsrxndbpuk" },
 });
 assert.notEqual(noTransport.status, 0, "no configured transport must fail the gate, not pass it");
 assert.match(

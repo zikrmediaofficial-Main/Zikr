@@ -135,7 +135,7 @@ The corresponding action items are tracked in [#2019](https://github.com/zikrmed
 
 ## Additional operational checks and open issues
 
-- Supabase project `zqtssvlvmkzeeyqghqfk` reported `ACTIVE_HEALTHY`, Postgres `17.11.0.018`, region `eu-west-2`; owning organization `Zikrofficial` reported plan `free`.
+- Supabase project `ntflviervzcsrxndbpuk` reported `ACTIVE_HEALTHY`, Postgres `17.11.0.018`, region `eu-west-2`; owning organization `Zikrofficial` reported plan `free`.
 - At 2026-12-23 19:44:49Z, Supabase Edge API logs recorded the PR's exact anonymous REST request to `content_library` returning HTTP 402. Other anonymous and service-role REST requests in the same minute also returned 402. Read-only direct SQL was still available: all 15 English seed/library pairs were published, approved, and matched exactly. Track the Data API issue in [#2004](https://github.com/zikrmediaofficial-Main/Zikr/issues/2004).
 - The current Supabase lint scan completed for security/performance/health and reported 7 SECURITY DEFINER views, 3 SECURITY DEFINER RPC functions executable by anon/authenticated, 11 mutable search paths, 2 API-visible materialized views, leaked-password protection disabled, and 2 RLS initplan warnings. The remediation plan is recorded in [#2008](https://github.com/zikrmediaofficial-Main/Zikr/issues/2008); no grants/policies/Auth settings were changed.
 - Live Supabase Auth Site URL and OAuth redirects were not readable through the current provider integration; verify them with project settings before changing local config. Track this and stale provider identity docs in [#2007](https://github.com/zikrmediaofficial-Main/Zikr/issues/2007).

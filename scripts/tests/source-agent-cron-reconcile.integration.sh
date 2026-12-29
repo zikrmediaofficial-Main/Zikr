@@ -42,7 +42,7 @@ psql=(docker exec "$CONTAINER_NAME" psql -X -v ON_ERROR_STOP=1 -U postgres -d zi
 UPDATE cron.job
 SET command = $spoof$
 -- net.http_post(
--- url := 'https://zqtssvlvmkzeeyqghqfk.supabase.co/functions/v1/source-verified-content-agent'
+-- url := 'https://ntflviervzcsrxndbpuk.supabase.co/functions/v1/source-verified-content-agent'
 -- headers := jsonb_build_object(
 -- 'Authorization', 'Bearer ' || public.get_push_scheduler_secret()
 -- )
