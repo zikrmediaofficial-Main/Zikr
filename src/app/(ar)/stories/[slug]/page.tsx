@@ -93,7 +93,7 @@ export default async function StoryPage({ params }: StoryPageProps) {
           </div>
         )}
 
-        <StoryBody content={story.content} title={story.title} />
+        <StoryBody content={story.content ?? ""} title={story.title} />
 
         {story.primarySources && story.primarySources.length > 0 && (
           <section aria-labelledby="story-sources" className="rounded-2xl border border-brand-gold/25 bg-white/70 p-5 shadow-[0_10px_28px_rgba(14,75,69,0.07)] sm:p-6">
