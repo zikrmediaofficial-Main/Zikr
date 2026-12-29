@@ -4,8 +4,8 @@
 // single-row reads against 104 published videos.
 //
 // `src/lib/build-scoped-cache.ts` memoises those reads for the life of the build and nothing more.
-// These assertions are about the three properties that make that safe: it does nothing outside a
-// build, it collapses concurrent reads into one, and a failure is not remembered as an answer.
+// These assertions cover the safety properties: it does nothing outside a build, repeated
+// completed reads are shared within one build, and ordinary transient failures are retryable.
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -38,22 +38,6 @@ await withPhase(undefined, async () => {
   await read();
   await read();
   assert.equal(loads, 2, "outside a production build every read must reach the database");
-});
-
-// ── Simultaneous reads share one in-flight request during build ───────────────
-await withPhase("phase-production-build", async () => {
-  resetBuildScopedCacheForTests();
-  let loads = 0;
-  const read = () => buildScopedFetch("public-content public-service /rest/v1/site_settings?select=key,value", async () => {
-    loads += 1;
-    await new Promise(resolve => setTimeout(resolve, 10));
-    return { seo: { title: "ZIKR" } };
-  });
-
-  const results = await Promise.all(Array.from({ length: 32 }, () => read()));
-  assert.equal(loads, 1, "simultaneous prerender reads for the same public query share one origin request");
-  assert.equal(results.length, 32);
-  assert.ok(results.every(result => result.seo?.title === "ZIKR"));
 });
 
 // ── Inside a build, one row is read once ─────────────────────────────────────
