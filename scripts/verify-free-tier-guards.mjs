@@ -221,6 +221,12 @@ const AUTH_REQUIRED_MARKERS = [
   'getCurrentProfileData(',
   'getCurrentSettings(',
   'requireAdminPermission(',
+  // The computed form of the same gate. A page that sends an unauthenticated visitor to sign in
+  // writes `redirect(loginHrefFor(...))`, because the path to come back to is the one it is on -
+  // which is a string no literal marker can match. Reading it as a public page is how a page that
+  // cannot possibly prerender gets told to stop being dynamic, and the fix for that is to teach
+  // this list the shape, not to baseline the page.
+  'redirect(loginHrefFor(',
 ];
 
 function requiresAuth(file, depth = 0) {
