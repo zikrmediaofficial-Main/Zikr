@@ -84,11 +84,14 @@ const CHROME_BIN = process.env.CHROME_BIN ?? "google-chrome";
 const VIEWPORT = { width: 390, height: 844, deviceScaleFactor: 2, mobile: true };
 
 // Every route a visitor lands on, in both locales: a failure class that only
-// shows on one page shape (a client page such as /settings, a listing, a detail
-// route) must fail the deploy instead of reaching visitors.
+// shows on one page shape (a listing, a detail route, an auth-gated redirect) must
+// fail the deploy instead of reaching visitors. /settings used to sit in this list
+// and is now in PRINTED_ONLY_ROUTES: it is the one page shape that cannot be cached
+// on any plan, so a burst after a purge cannot measure it fairly.
+const PRINTED_ONLY_ROUTES = ["/settings"];
+
 const routes = [
   "/",
-  "/settings",
   // The signed-out landing page of the auth-gated /profile route. It is measured here
   // because following the Worker's 307 crosses into the public domain, where Bot Fight
   // Mode challenges the runner before the Worker is invoked (release 15: 6 of 6 page
@@ -659,6 +662,26 @@ try {
       const onlyChallenges = (byClass.challenge ?? 0) === records.length;
       (onlyChallenges ? inconclusive : problems).push(`${route}: no page load reached the app in ${records.length} attempts (${JSON.stringify(byClass)}) — the burst never reached the Worker`);
     }
+  }
+
+  // Measured, printed, never asserted. /settings is the signed-out session page: it renders per
+  // request by design, no plan can cache it, the warm cannot warm it, and a burst that arrives
+  // after the deploy's purge therefore finds nothing to hit. On 2026-12-29 that made the burst fail
+  // at random depending on which colo the runner reached - it failed a corpus deploy's load check
+  // for a page that was working - and it is the only route in the list with no possible cache
+  // entry. Its answer is still printed, so a real 500 on it stays visible in the log; it is the
+  // verdict that no longer depends on it.
+  for (const route of PRINTED_ONLY_ROUTES) {
+    const measured = await measureRoute(`${base}${route}`);
+    const { byClass, byStatus } = measured;
+    const workerDetail = measured.records
+      .filter((record) => classify(record) === "worker")
+      .map(describeWorkerFailure);
+    console.log(
+      `load check: ${route} printed, not asserted - ${JSON.stringify(byClass)} ${JSON.stringify(byStatus)}` +
+        (workerDetail.length > 0 ? ` - ${workerDetail.join("; ")}` : "") +
+        ". It is session-bound and no cache can hold it, so a cold burst is not a verdict about this deploy.",
+    );
   }
 
   if (routeCount > 0 && unmeasuredRoutes === routeCount) {

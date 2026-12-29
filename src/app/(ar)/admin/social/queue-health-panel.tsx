@@ -26,7 +26,8 @@ export function QueueHealthPanel({
 }: {
   platformStats: PlatformStats | null;
   loading: boolean;
-  tiktokLinked: boolean;
+  /** true or false only once a payload has said so; null while nothing has been read. */
+  tiktokLinked: boolean | null;
   lastTikTokPost: string | null;
 }) {
   return (
@@ -79,19 +80,38 @@ export function QueueHealthPanel({
         <Card key="tiktok">
           <div className="flex items-center justify-between gap-3">
             <span className="text-sm font-semibold text-brand-gold">TikTok</span>
+            {/* Three states, not two. "Not connected" and "not read yet" are different
+                sentences, and the second must never borrow the first: it sends the owner to
+                re-link an account that was never unlinked. One word for that state, here and
+                on the connection card and on the publish line below: جارٍ التحقق. */}
             <span
-              className={`rounded-full border px-2 py-0.5 text-[11px] ${tiktokLinked ? "border-emerald-400/20 bg-emerald-400/10 text-emerald-300" : "border-brand-gold/15 bg-brand-gold/10 text-brand-gold"}`}
+              className={`rounded-full border px-2 py-0.5 text-[11px] ${
+                loading || tiktokLinked === null
+                  ? "border-brand-gold/15 bg-black/20 text-brand-cream/45"
+                  : tiktokLinked
+                    ? "border-emerald-400/20 bg-emerald-400/10 text-emerald-300"
+                    : "border-brand-gold/15 bg-brand-gold/10 text-brand-gold"
+              }`}
             >
-              {tiktokLinked ? "الحساب مربوط" : "الحساب غير مربوط"}
+              {loading || tiktokLinked === null
+                ? "جارٍ التحقق"
+                : tiktokLinked
+                  ? "الحساب مربوط"
+                  : "الحساب غير مربوط"}
             </span>
           </div>
           <p className="mt-3 text-xs leading-5 text-brand-cream/55">
             ما سيُنشر: نفس الفيديو المعتمد الذي يذهب إلى YouTube وFacebook، بالعنوان والوصف نفسهما.
           </p>
+          {/* Scoped to TikTok, and honest about what it knows. It used to read "آخر نشر: لا يوجد
+              نشر بعد" before the queue had loaded and after, so a card about one platform told the
+              owner that nothing had ever been published anywhere. */}
           <p className="mt-1 text-xs leading-5 text-brand-cream/45">
-            {lastTikTokPost
-              ? "آخر نشر: " + lastTikTokPost
-              : "آخر نشر: لا يوجد نشر بعد. لا نعرض صفرًا مكان عدد لم يُقرأ."}
+            {loading
+              ? "آخر نشر إلى TikTok: جارٍ التحقق"
+              : lastTikTokPost
+                ? "آخر نشر إلى TikTok: " + lastTikTokPost
+                : "آخر نشر إلى TikTok: لا يوجد بعد"}
           </p>
           <p className="mt-1 text-xs leading-5 text-brand-cream/40">الربط من بطاقة TikTok في قسم الاتصالات أعلاه.</p>
         </Card>

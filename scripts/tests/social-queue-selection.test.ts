@@ -159,6 +159,32 @@ assert.deepEqual(
   "already-quarantined invalid rows must not be reclaimed on every worker cycle",
 );
 
+const expiredHoldAt = new Date(Date.now() - 60_000).toISOString();
+assert.ok(Date.parse(expiredHoldAt) < Date.now(), "the regression row needs an expired hold");
+assert.deepEqual(
+  selectEligibleSocialPublishItems(
+    [{
+      id: "retired-with-expired-hold",
+      content_type: "video",
+      target_platforms: ["youtube"],
+      metadata: {
+        retired: { reason: "source_media_missing", at: "2000-01-01T00:00:00.000Z" },
+        approvalBlocked: true,
+        approvalBlockedAt: expiredHoldAt,
+        hold: { expiresAt: expiredHoldAt },
+      },
+    }],
+    {
+      enabledPlatforms: ["youtube"],
+      approvedVideoQueueItemIds: new Set(["retired-with-expired-hold"]),
+      maxAttemptsFor: () => 5,
+      limit: 10,
+    },
+  ),
+  [],
+  "retirement metadata must keep a row out of selection even when its approval hold is expired or cleared",
+);
+
 const publisherSource = readFileSync(
   resolve(process.cwd(), "src/features/social/services/social-publishing.ts"),
   "utf8",
@@ -431,6 +457,10 @@ assert.throws(
 );
 
 const socialPublisher = stripComments(readFileSync("src/features/social/services/social-publishing.ts", "utf8"));
+assert.match(socialPublisher, /const dueAndRecent = `[^`]*metadata->>retired=is\.null/, "the candidate query itself must exclude rows carrying retirement metadata");
+assert.match(socialPublisher, /metadata->>approvalBlocked=not\.is\.null&metadata->>retired=is\.null/, "hold release must not clear the hold on retired rows");
+assert.match(socialPublisher, /social_publish_queue\?\$\{filter\}&metadata->>retired=is\.null/, "the hold-release update must lose if retirement metadata appears after its scan");
+assert.match(socialPublisher, /Approval hold release returned \$\{releasedIntoSelection\} row\(s\) to this run's candidate selection/, "each publisher run must log the count of released rows actually selected");
 assert.match(
   socialPublisher,
   /buildStaleSocialPublishRecoveryFilter\(item\.id, staleBefore, item\.updated_at\)/,

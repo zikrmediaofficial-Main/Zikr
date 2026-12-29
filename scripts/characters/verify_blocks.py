@@ -3,8 +3,17 @@
 A green is a statement about the gate that ran; when the gate changes, the green expires."""
 import sys, json, importlib.util, numpy as np
 from PIL import Image
-spec=importlib.util.spec_from_file_location('cp','/workspace/build/castpatches.py'); cp=importlib.util.module_from_spec(spec); spec.loader.exec_module(cp)
-spec2=importlib.util.spec_from_file_location('cb','/workspace/build/cutblocks.py'); cb=importlib.util.module_from_spec(spec2); spec2.loader.exec_module(cb)
+import importlib.util as _ilu, os as _os
+def _load(_name):
+    _here = _os.path.dirname(_os.path.abspath(__file__))
+    for _cand in (_os.path.join(_here, _name + '.py'), '/workspace/build/' + _name + '.py'):
+        if _os.path.exists(_cand):
+            _spec = _ilu.spec_from_file_location(_name, _cand)
+            _mod = _ilu.module_from_spec(_spec); _spec.loader.exec_module(_mod); return _mod
+    raise SystemExit('cannot find ' + _name + '.py next to this script or in /workspace/build')
+
+cp=_load('castpatches')
+cb=_load('cutblocks')
 
 def cells_of(im):
     a=np.asarray(im.convert('RGB')); m,bg=cp.bgmask(a); bs=cp.bands(m)

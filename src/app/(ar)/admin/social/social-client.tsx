@@ -966,8 +966,13 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
   const remoteDeletePlatforms = new Set<string>(REMOTE_DELETE_PLATFORMS);
   if (health.youtubeDeleteReady) remoteDeletePlatforms.add("youtube");
 
-  const tiktokLinked =
-    health.tiktokConnectionStatus === "connected" || health.tiktokConnectionStatus === "degraded";
+  // null means "not read yet", which is not false. The connection card below renders
+  // "الحالة غير معروفة" for this same state; the queue panel used to collapse it to
+  // "not connected" and send the owner to link an account that was already linked.
+  const tiktokLinked: boolean | null =
+    loading || health.tiktokConnectionStatus === "unknown"
+      ? null
+      : health.tiktokConnectionStatus === "connected" || health.tiktokConnectionStatus === "degraded";
   const lastTikTokPost = useMemo(() => {
     // The queue's own type only names the platforms the publisher can deliver,
     // so this reads the stored list as strings: the day a TikTok adapter starts
@@ -1330,7 +1335,11 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
                   ? "غير مربوط"
                   : "الحالة غير معروفة"
           }
-          identity={health.tiktokDisplayName || (health.tiktokOpenId ? "حساب TikTok مربوط" : "لا يوجد حساب TikTok مربوط")}
+          identity={
+            loading || health.tiktokConnectionStatus === "unknown"
+              ? "جارٍ التحقق"
+              : health.tiktokDisplayName || (health.tiktokOpenId ? "حساب TikTok مربوط" : "لا يوجد حساب TikTok مربوط")
+          }
           identityNote={
             health.tiktokOpenId
               ? "معرّف الحساب: " + health.tiktokOpenId

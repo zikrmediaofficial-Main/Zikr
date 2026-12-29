@@ -13,6 +13,11 @@ name: db-vacuum-hadiths
 # either proven or ruled out by the run itself.
 on:
   workflow_dispatch:
+    inputs:
+      confirmation:
+        description: "Type VACUUM_HADITHS_PRODUCTION to authorize production Hadith VACUUM."
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -23,6 +28,8 @@ concurrency:
 
 jobs:
   vacuum:
+    if: github.ref == 'refs/heads/main' && inputs.confirmation == 'VACUUM_HADITHS_PRODUCTION'
+    environment: production
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:

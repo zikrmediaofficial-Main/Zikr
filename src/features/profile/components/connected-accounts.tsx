@@ -2,6 +2,7 @@ import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
 import { Card } from "@/components/ui/card";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import {
   CREATOR_PUBLISH_PROVIDERS,
   creatorScopesFor,
@@ -104,14 +105,12 @@ function PlatformRow({
             >
               إعادة الربط
             </a>
-            <form action={`/api/profile/publish/${provider}/disconnect`} method="post">
-              <button
-                type="submit"
-                className="rounded-lg border border-red-600/30 px-3 py-1.5 text-xs text-red-700 hover:bg-red-50"
-              >
-                فصل الحساب
-              </button>
-            </form>
+            <Link
+              href={`/profile/connections/${provider}/disconnect`}
+              className="rounded-lg border border-red-600/30 px-3 py-1.5 text-xs text-red-700 hover:bg-red-50"
+            >
+              فصل الحساب
+            </Link>
           </div>
         </div>
       ) : (

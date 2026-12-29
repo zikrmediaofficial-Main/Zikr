@@ -1076,7 +1076,190 @@
     "width": 1672,
     "height": 941
   },
+  "/video/shows/characters/huda/huda-blink-turn.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1536,
+    "height": 827
+  },
+  "/video/shows/characters/huda/huda-expressions.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1536,
+    "height": 1024
+  },
+  "/video/shows/characters/huda/huda-mouths.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1536,
+    "height": 1024
+  },
+  "/video/shows/characters/huda/huda-poses.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1536,
+    "height": 1024
+  },
   "/video/shows/characters/huda/huda-turn.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1536,
+    "height": 1024
+  },
+  "/video/shows/characters/karim/karim-blink-turn.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280,
+      1920
+    ],
+    "width": 2090,
+    "height": 710
+  },
+  "/video/shows/characters/karim/karim-expressions.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1536,
+    "height": 1024
+  },
+  "/video/shows/characters/karim/karim-mouths.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1536,
+    "height": 1024
+  },
+  "/video/shows/characters/karim/karim-poses.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1536,
+    "height": 1024
+  },
+  "/video/shows/characters/karim/karim-turnaround.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1536,
+    "height": 1024
+  },
+  "/video/shows/characters/maryam/maryam-blink-turn.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1916,
+    "height": 821
+  },
+  "/video/shows/characters/maryam/maryam-expressions.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1536,
+    "height": 1024
+  },
+  "/video/shows/characters/maryam/maryam-mouths.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1536,
+    "height": 1024
+  },
+  "/video/shows/characters/maryam/maryam-poses.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1536,
+    "height": 1024
+  },
+  "/video/shows/characters/maryam/maryam-turnaround.png": {
     "widths": [
       320,
       390,
@@ -1530,6 +1713,71 @@
     ],
     "width": 1672,
     "height": 941
+  },
+  "/video/shows/characters/omsayed/omsayed-blink-turn.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1916,
+    "height": 821
+  },
+  "/video/shows/characters/omsayed/omsayed-expressions.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1536,
+    "height": 1024
+  },
+  "/video/shows/characters/omsayed/omsayed-mouths.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1536,
+    "height": 1024
+  },
+  "/video/shows/characters/omsayed/omsayed-poses.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1536,
+    "height": 1024
+  },
+  "/video/shows/characters/omsayed/omsayed-turnaround.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1536,
+    "height": 1024
   },
   "/video/shows/characters/rajab/rajab-blink-closed.png": {
     "widths": [
@@ -2014,6 +2262,72 @@
     "width": 1672,
     "height": 941
   },
+  "/video/shows/characters/salma/salma-blink-turn.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280,
+      1920
+    ],
+    "width": 2050,
+    "height": 585
+  },
+  "/video/shows/characters/salma/salma-expressions.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1536,
+    "height": 1024
+  },
+  "/video/shows/characters/salma/salma-mouths.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1536,
+    "height": 1024
+  },
+  "/video/shows/characters/salma/salma-poses.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1536,
+    "height": 1024
+  },
+  "/video/shows/characters/salma/salma-turnaround.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1536,
+    "height": 1024
+  },
   "/video/shows/characters/seif/seif-blink-closed.png": {
     "widths": [
       320,
@@ -2183,6 +2497,71 @@
     ],
     "width": 1672,
     "height": 941
+  },
+  "/video/shows/characters/soliman/soliman-blink-turn.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1536,
+    "height": 807
+  },
+  "/video/shows/characters/soliman/soliman-expressions.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1536,
+    "height": 1024
+  },
+  "/video/shows/characters/soliman/soliman-mouths.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1536,
+    "height": 1024
+  },
+  "/video/shows/characters/soliman/soliman-poses.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1536,
+    "height": 1024
+  },
+  "/video/shows/characters/soliman/soliman-turnaround.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1536,
+    "height": 1024
   },
   "/video/shows/characters/yasin/yasin-blink-closed.png": {
     "widths": [
@@ -2372,6 +2751,71 @@
     ],
     "width": 1672,
     "height": 941
+  },
+  "/video/shows/characters/yusuf/yusuf-blink-turn.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1916,
+    "height": 821
+  },
+  "/video/shows/characters/yusuf/yusuf-expressions.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1536,
+    "height": 1024
+  },
+  "/video/shows/characters/yusuf/yusuf-mouths.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1536,
+    "height": 1024
+  },
+  "/video/shows/characters/yusuf/yusuf-poses.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1536,
+    "height": 1024
+  },
+  "/video/shows/characters/yusuf/yusuf-turnaround.png": {
+    "widths": [
+      320,
+      390,
+      640,
+      750,
+      828,
+      1080,
+      1280
+    ],
+    "width": 1536,
+    "height": 1024
   },
   "/video/shows/characters/zeynab/zeynab-blink-turn.png": {
     "widths": [
@@ -3517,122 +3961,5 @@
     ],
     "width": 390,
     "height": 780
-  },
-  "/video/shows/characters/huda/huda-blink-turn.png": {
-    "widths": [
-      320,
-      390,
-      640,
-      750,
-      828,
-      1080,
-      1280
-    ],
-    "width": 1536,
-    "height": 827
-  },
-  "/video/shows/characters/huda/huda-expressions.png": {
-    "widths": [
-      320,
-      390,
-      640,
-      750,
-      828,
-      1080,
-      1280
-    ],
-    "width": 1536,
-    "height": 1024
-  },
-  "/video/shows/characters/huda/huda-mouths.png": {
-    "widths": [
-      320,
-      390,
-      640,
-      750,
-      828,
-      1080,
-      1280
-    ],
-    "width": 1536,
-    "height": 1024
-  },
-  "/video/shows/characters/huda/huda-poses.png": {
-    "widths": [
-      320,
-      390,
-      640,
-      750,
-      828,
-      1080,
-      1280
-    ],
-    "width": 1536,
-    "height": 1024
-  },
-  "/video/shows/characters/soliman/soliman-turnaround.png": {
-    "widths": [
-      320,
-      390,
-      640,
-      750,
-      828,
-      1080,
-      1280
-    ],
-    "width": 1536,
-    "height": 1024
-  },
-  "/video/shows/characters/soliman/soliman-blink-turn.png": {
-    "widths": [
-      320,
-      390,
-      640,
-      750,
-      828,
-      1080,
-      1280
-    ],
-    "width": 1536,
-    "height": 807
-  },
-  "/video/shows/characters/soliman/soliman-expressions.png": {
-    "widths": [
-      320,
-      390,
-      640,
-      750,
-      828,
-      1080,
-      1280
-    ],
-    "width": 1536,
-    "height": 1024
-  },
-  "/video/shows/characters/soliman/soliman-mouths.png": {
-    "widths": [
-      320,
-      390,
-      640,
-      750,
-      828,
-      1080,
-      1280
-    ],
-    "width": 1536,
-    "height": 1024
-  },
-  "/video/shows/characters/soliman/soliman-poses.png": {
-    "widths": [
-      320,
-      390,
-      640,
-      750,
-      828,
-      1080,
-      1280
-    ],
-    "width": 1536,
-    "height": 1024
   }
 }

@@ -678,17 +678,25 @@ const circleSourceFilter =
   circleWorkflow.split("      - source-verify:")[1]?.split("      - application-build-docs:")[0] ?? "";
 const circleBuildFilter =
   circleWorkflow.split("      - application-build-docs:")[1]?.split("\n      - ")[0] ?? "";
-const auditBranchPattern = String.raw`- /^audit\/zikr-.*$/`;
+const safetyRemediationBranch = String.raw`- /^codex\/zikr-comprehensive-repair-safety-20261110$/`;
+const offlineSnapshotBranch = String.raw`- /^automation\/offline-content-snapshot$/`;
+const singleOwnerAndroidBranch = String.raw`- /^fix\/android-release-draft-single-owner-20261110$/`;
+for (const [label, pattern] of [
+  ["the Phase 0 safety-remediation branch", safetyRemediationBranch],
+  ["the generated offline snapshot branch", offlineSnapshotBranch],
+  ["the single-owner Android release preflight branch", singleOwnerAndroidBranch],
+]) {
+  assert.ok(
+    circleSourceFilter.includes(pattern) && circleBuildFilter.includes(pattern),
+    "CircleCI source verification and application build must cover " + label,
+  );
+}
 assert.ok(
-  circleSourceFilter.includes(auditBranchPattern) &&
-    circleBuildFilter.includes(auditBranchPattern),
-  "CircleCI source verification and application build must cover cumulative audit repair branches",
-);
-const featureBranchPattern = String.raw`- /^feat\/.*$/`;
-assert.ok(
-  circleSourceFilter.includes(featureBranchPattern) &&
-    circleBuildFilter.includes(featureBranchPattern),
-  "CircleCI source verification and application build must run for feature branches",
+  !circleSourceFilter.includes(String.raw`- /^feat\/.*$/`) &&
+    !circleBuildFilter.includes(String.raw`- /^feat\/.*$/`) &&
+    !circleSourceFilter.includes(String.raw`- /^audit\/zikr-.*$/`) &&
+    !circleBuildFilter.includes(String.raw`- /^audit\/zikr-.*$/`),
+  "ordinary feature and cumulative audit PR branches are covered by GitHub Actions; CircleCI must not duplicate their heavy jobs",
 );
 assert.ok(
   release.includes("version: v3.2.0") && !release.includes("version: latest"),
