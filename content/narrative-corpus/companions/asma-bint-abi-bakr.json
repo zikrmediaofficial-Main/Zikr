@@ -29,39 +29,93 @@
   "stations": [
     {
       "order": 1,
-      "title": "ذات النطاقين: ليلة الهجرة",
-      "title_en": "The Two Girdles",
-      "type": "الهجرة",
-      "en": "She cut her girdle to tie the provision bag for the Prophet and her father, and that is how she got her name.",
-      "body": "قالت عائشة في خبر الهجرة: «فجهّزناهما أحثّ الجهاز، وصنعنا لهما سفرةً في جراب، فقطعت أسماء بنت أبي بكر قطعةً من نطاقها فربطت به على فم الجراب، فبذلك سُمّيت ذات النطاق» (صحيح البخاري، حديث ٣٩٠٥). فالخبر لا يجعل لها موقفًا في القتال ولا في الولاية، بل يجعل لها يدًا في التجهيز: قطعة قماشٍ من ثوبها ربطت بها زاد الطريق، وصار ذلك اسمها الذي تُعرف به.",
-      "event_type": "narration"
+      "title": "بيت الصديق: النسب والإسلام المبكر",
+      "title_en": "The house of al-Siddiq: lineage and early Islam",
+      "type": "lineage",
+      "event_type": "lineage",
+      "body": "أسماء بنت أبي بكر الصديق، أمها قتيلة بنت عبد العزى بن عامر بن لؤي القرشية، وأختها عائشة أم المؤمنين. «أسلمت قديما بمكة» (الإصابة، ج٨ ص١٣)، وذكر ابن إسحاق أنها كانت في السابقين إلى الإسلام، بعد سبعة عشر نفساً. ونشأت في بيت ليس فيه مال يُذكر ولا سلطان، ثم صار بيتاً يُقصده النبي ﷺ في أوّل الدعوة، فشهدت من أمر الإسلام في مكة ما تشهده امرأة في بيت أبيها لا في ميدان. ثم هاجرت، فجمعت بين الهجرة في الدين والهجرة في الدار. ولا تُروى لها في مكة وقائع قتال ولا ولاية؛ وما رُوي عنها في هذه الصفحات مواقف بيت، وإنفاق، ونقل حديث، وهو ما بُني عليه هذا المدخل.",
+      "en": "Asma was the daughter of Abu Bakr al-Siddiq; her mother was Qutaylah bint Abd al-Uzza of Quraysh, and her sister was Aisha, the Mother of the Believers. Ibn Hajar records that she became Muslim early in Mecca, and Ibn Ishaq places her among the first seventeen to enter Islam. She grew up in a house with little wealth and no power, a house the Prophet, peace be upon him, visited in the first years of the call, so she saw the beginnings of Islam from inside her father's house rather than from a battlefield. She then migrated, joining the migration in religion to the migration in place. No fighting and no office are reported of her in Mecca; what the pages hold is the work of a household, spending, and the transmission of report, and that is what this entry is built on."
     },
     {
       "order": 2,
-      "title": "«صِلي أمك»",
-      "title_en": "Keep Ties with Your Mother",
-      "type": "الصلة",
-      "en": "Her mother came to her as a polytheist, and the Prophet told her to keep the tie.",
-      "body": "قالت أسماء: «قدمت عليّ أمي وهي مشركة في عهد رسول الله ﷺ، فاستفتيت رسول الله ﷺ، قلت: إن أمي قدمت وهي راغبة، أفأصل أمي؟ قال: نعم، صلي أمك» (صحيح البخاري، حديث ٢٦٢٠). والحديث يثبت أن الصلة لا تُقطع بالخلاف في الدين، وأن البرّ هنا لم يُعلَّق بإسلام الأم.",
-      "event_type": "narration"
+      "title": "الزواج بالزبير: بيت لا مال فيه",
+      "title_en": "Marriage to al-Zubayr: a house without money",
+      "type": "poverty",
+      "event_type": "poverty",
+      "body": "تزوّجها الزبير بن العوّام، فوصفت حاله عند الزواج وصفاً تُرى فيه الدار: «تزوّجني الزبير وما له في الأرض مال ولا مملوك ولا شيء غير فرسه» (الإصابة، ج٨ ص١٣). ثم فصّلت عملها بيدها: «فكنت أعلف فرسه وأكفيه مؤنته وأسوسه، وأدقّ النوى لناضحه» (الإصابة، ج٨ ص١٣)، وكانت تنقل النوى من أرض الزبير على رأسها مسافةً بعيدة، حتى أرسل أبو بكر بعد ذلك خادماً، فكفتها سياسة الفرس. فالمحطة الأولى في سيرتها ليست منقبةً في الكلام بل عملاً: امرأة من قريش تعلف الفرس وتدقّ النوى، وتذكر ذلك فخراً بالقيام لا شكوى من الفقر. وفيها أيضاً أن بيت الزبير لم يكن بيت راحة، وأن سيرة الصحابية تُقرأ من عملها في بيتها قبل أن تُقرأ من مواقفها في الملأ.",
+      "en": "Al-Zubayr ibn al-Awwam married her, and she described his state at the marriage in words that show the house: she married him with no wealth on earth, no slave, nothing but his horse. She then set out her own work: she fed the horse, saw to its needs and managed it, and crushed dates for his camel, carrying the stones on her head from al-Zubayr's land. Later Abu Bakr sent a servant, and that freed her from the horse. So the first station of her life is not a virtue spoken but work done: a woman of Quraysh feeding a horse and crushing date stones, and remembering it as a point of honour rather than a complaint. It also shows that al-Zubayr's house was no house of ease, and that a companion's life is read from her work at home before her words in public."
     },
     {
       "order": 3,
-      "title": "من فقه النساء: روايتها عن الوصل",
-      "title_en": "Narrating Rulings for Women",
-      "type": "الرواية",
-      "en": "A woman asked about joining her daughter's hair, and Asma carried the Prophet's answer.",
-      "body": "روت أسماء أن امرأة جاءت إلى رسول الله ﷺ فقالت: إني أنكحت ابنتي، ثم أصابها شكوى فتمرّق رأسها، وزوجها يستحثّني بها، أفأصل رأسها؟ «فسبّ رسول الله ﷺ الواصلة والمستوصلة» (صحيح البخاري، حديث ٥٩٣٥). فليست روايتها في بابٍ واحد، بل في أبوابٍ تسأل عنها النساء، وهي تنقل الجواب كما سمعته لا كما يهواه السائل.",
-      "event_type": "narration"
+      "title": "ذات النطاقين: يوم الجراب",
+      "title_en": "Dhat al-Nitaqayn: the day of the provision bag",
+      "type": "arrival",
+      "event_type": "arrival",
+      "body": "في خبر الهجرة، قالت عائشة: «فجهّزناهما أحثّ الجهاز، وصنعنا لهما سفرةً في جراب، فقطعت أسماء بنت أبي بكر قطعةً من نطاقها فربطت به على فم الجراب، فبذلك سُمّيت ذات النطاق» (صحيح البخاري، حديث ٣٩٠٥). ولفظها عند ابن سعد أوسع: «صنعت سفرة للنبيّ صلّى اللَّه عليه وسلّم في بيت أبي بكر حين أراد أن يهاجر إلى المدينة» ثم «فلم نجد لسفرته ولا لسقائه ما نربطهما به، فقلت لأبي بكر: ما أجد إلا نطاقي» فقال: «شقيه باثنين، فاربطي بواحد منهما السقاء وبالآخر السّفرة» (الإصابة، ج٨ ص١٣). وفي رواية أبي نوفل بن أبي عقرب أنها قالت للحجاج: «كان لي نطاق أغطّي به طعام رسول اللَّه صلّى اللَّه عليه وسلّم من النمل» (الإصابة، ج٨ ص١٣). وحدّث الزبير بن بكّار أن النبي ﷺ قال لها: «أبدلك اللَّه بنطاقك هذا نطاقين في الجنة» (الإصابة، ج٨ ص١٣). ونبّه ابن حجر أن أصل القصة في صحيح مسلم دون التصريح برفع التسمية إلى النبي ﷺ، فالتسمية ثابتة في الصحيح، ورفعها إلى النبي ﷺ طريق آخر.",
+      "en": "In the report of the migration, Aisha said: we prepared the two of them with the quickest of preparations, and made them a provision bag in a waterskin wrapper, and Asma bint Abi Bakr cut a piece of her waistband and tied the mouth of the bag with it, and for that she was called Dhat al-Nitaq. Ibn Sa'd's wording is fuller: she made a provision bag for the Prophet, peace be upon him, in Abu Bakr's house when he meant to migrate, and they found nothing to tie the bag and the waterskin with, so she said to Abu Bakr that she found only her waistband, and he said: tear it in two, and tie the waterskin with one and the bag with the other. In Abu Nawfal's report she told al-Hajjaj she had a waistband with which she covered the Prophet's food from the ants. Al-Zubayr ibn Bakkar reported that the Prophet said to her: God will replace this waistband of yours with two in Paradise. Ibn Hajar notes that the story's origin is in Sahih Muslim without raising the naming to the Prophet, so the name is established in the authentic collection while its attribution to the Prophet rests on another route."
     },
     {
       "order": 4,
+      "title": "الهجرة وهي حامل، ووضعها بقباء",
+      "title_en": "Migrating pregnant, and giving birth at Quba",
+      "type": "arrival",
+      "event_type": "arrival",
+      "body": "هاجرت أسماء إلى المدينة وهي حامل بعبد الله بن الزبير، فوضعته بقباء، فكان أوّل مولود في المهاجرين. وذكر ابن حجر أنها «عاشت إلى أن ولي ابنها الخلافة ثم إلى أن قتل، وماتت بعده بقليل» (الإصابة، ج٨ ص١٣). فحياتها في المدينة ليست حياة امرأة منعزلة عن الشأن العام: ابنها هو عبد الله بن الزبير الذي قام بعده، وهي التي بقيت بعده، وفيها يجتمع في سيرتها البيتُ والأمومةُ والسياسةُ في آخر عمرها. وهذا القدر هو ما تحمله الصفحات المخزّنة؛ وأخبارها المفصّلة في وقائع الفتنة لم تُقرأ هنا، فلا تُضاف.",
+      "en": "Asma migrated to Medina pregnant with Abdullah ibn al-Zubayr and gave birth to him at Quba, the first child born to the emigrants. Ibn Hajar notes that she lived until her son took the caliphate and then until he was killed, and died shortly after him. Her life in Medina was therefore not that of a woman cut off from public affairs: her son was Abdullah ibn al-Zubayr, who rose after her time, and she outlived him. Household, motherhood and politics meet in her last years. That is what the stored pages carry; her detailed reports in the events of the strife were not read here and are not added."
+    },
+    {
+      "order": 5,
+      "title": "«صلي أمك»: البرّ لا يُقطع بالخلاف",
+      "title_en": "'Keep ties with your mother': kinship is not cut by difference",
+      "type": "knowledge",
+      "event_type": "narration",
+      "body": "قدمت عليها أمها وهي مشركة، فسألت النبي ﷺ: «قدمت عليّ أمي وهي مشركة في عهد رسول الله ﷺ، فاستفتيت رسول الله ﷺ، قلت: إن أمي قدمت وهي راغبة، أفأصل أمي؟ قال: نعم، صلي أمك» (صحيح البخاري، حديث ٢٦٢٠). ولفظ مسلم في الباب نفسه: أن القدوم كان «في عهد قريش إذ عاهدهم» (صحيح مسلم، حديث ١٠٠٣)، والمعنى واحد في الموضع، واللفظان يفترقان في تعيين العهد. وفي الحديث فقهٌ عملي: أن الصلة لا تُقطع بالخلاف في الدين، وأن البرّ لم يُعلَّق بإسلام الأم، وأن السؤال عُرِض على النبي ﷺ قبل الفعل فلم تُقدِم عليه بذوقها. وهو أيضاً من روايتها في أبواب البرّ والصلة، لا في باب المناقب فقط.",
+      "en": "Her mother came to her while still a polytheist, and she asked the Prophet: my mother has come desiring me, shall I keep ties with her? He said: yes, keep ties with your mother (al-Bukhari 2620). Muslim's wording in the same chapter places the visit in the time of Quraysh's treaty, and the two wordings differ on which covenant is meant while agreeing on the ruling. The report carries practical law: kinship is not cut by a difference in religion, kindness is not made conditional on the mother's Islam, and Asma put the question to the Prophet before acting rather than deciding by her own preference. It belongs to her transmission on kindness and ties, not only to virtues."
+    },
+    {
+      "order": 6,
+      "title": "من فقه النساء: الواصلة والمستوصلة",
+      "title_en": "Women's law: the one who joins hair and the one who asks for it",
+      "type": "narration",
+      "event_type": "narration",
+      "body": "روت أسماء أن امرأة جاءت إلى رسول الله ﷺ فقالت: إني أنكحت ابنتي، ثم أصابها شكوى فتمرّق رأسها، وزوجها يستحثّني بها، أفأصل رأسها؟ «فسبّ رسول الله ﷺ الواصلة والمستوصلة» (صحيح البخاري، حديث ٥٩٣٥). وجاء النهي في رواية عائشة بلفظ الدعاء: «لعن الله الواصلة والمستوصلة» (صحيح البخاري، حديث ٥٩٣٥). والمسألة التي سُئل عنها فقهية بحتة: امرأة تُزفّ إلى زوجها وقد ذهب شعرها، فهل تُوصل؟ والجواب لم يُبنَ على الحاجة ولا على إرادة الزوج، بل على النهي. وفي روايتها ما يدلّ على أن نساء المدينة كنّ يسألنها ويأتينها بالمسألة، وأنها تنقل الجواب كما سمعته لا كما يهواه السائل.",
+      "en": "Asma reported that a woman came to the Prophet and said she had married off her daughter, illness had taken her hair, and her husband was pressing her about it, so should she join her daughter's hair? The Prophet cursed the one who joins hair and the one who asks for it (al-Bukhari 5935). In Aisha's narration the prohibition comes as an invocation: may God curse the one who joins and the one who asks. The question put to him is purely legal: a bride whose hair has gone, may it be joined? The answer rests on the prohibition, not on need or the husband's wish. Her report also shows that the women of Medina came to her with their questions, and that she passed the answer on as she heard it, not as the asker wished it."
+    },
+    {
+      "order": 7,
+      "title": "ما نُقل عنها في الفقه: لحم الفرس وتبريد الحمى",
+      "title_en": "What she transmitted in law: horse meat and cooling a fever",
+      "type": "narration",
+      "event_type": "narration",
+      "body": "لم تكن روايتها في باب المناقب وحده. روت في الذبائح: «نَحَرْنَا عَلَى عَهْدِ النَّبِيِّ ﷺ فَرَسًا فَأَكَلْنَاهُ» (صحيح البخاري، حديث ٥١٩١)، وجاءت بلفظ «عَلَى عَهْدِ رَسُولِ اللَّهِ ﷺ فَرَسًا فَأَكَلْنَاهُ» في رواية ثانية (صحيح البخاري، حديث ٥١٩٣). وروت في الطب: «كَانَ رَسُولُ اللَّهِ ﷺ يَأْمُرُنَا أَنْ نَبْرُدَهَا بِالْمَاءِ» (صحيح البخاري، حديث ٥٣٩٢)، وكانت إذا أُتيت بالمرأة قد حُمّت دعت لها، وأخذت الماء فصبّته بينها وبين جيبها. ففي المحطة فائدتان: أن السنة في الحلال والطب تُنقل بالعمل كما تُنقل بالقول، وأن امرأة من الصحابة كانت تُسأل في ذلك وتُرجَع إليها فيه، فتفعل ثم تُخبر.",
+      "en": "Her transmission was not confined to virtues. In the chapter on slaughtering she reported: we slaughtered a horse in the Prophet's time and ate it (al-Bukhari 5191), and a second narration has it as: in the Messenger of God's time, a horse, and we ate it (al-Bukhari 5193). In medicine she reported: the Messenger of God, peace be upon him, used to order us to cool it with water (al-Bukhari 5392), and when a woman with fever was brought to her she would pray for her, take water and pour it between her and her collar. The station carries two points: that the sunna in the lawful and in medicine is carried by practice as well as by word, and that a woman of the companions was a reference point in that, asked and turned to, acting and then reporting."
+    },
+    {
+      "order": 8,
+      "title": "بعد قتل ابنها: موقفها أمام الحجاج",
+      "title_en": "After her son's killing: her stand before al-Hajjaj",
+      "type": "memory",
+      "event_type": "memory",
+      "body": "دخل رجل مكة بعد أن قُتل ابن الزبير، فرآه مصلوباً، «ورأيت أمه أسماء عجوزا طوالة مكفوفة»، فدخل حتى وقف على الحجاج، فقالت: «أما آن لهذا الراكب أن ينزل» (الإصابة، ج٨ ص١٤). فقال الحجاج: المنافق؟ قالت: «لا واللَّه، ما كان منافقا، وقد كان صوّاما قوّاما» (الإصابة، ج٨ ص١٤). وفي رواية الإمام أحمد من طريق أبي الصدّيق الناجي أن الحجاج قال لها: إن ابنك ألحد في هذا البيت، وإن الله أذاقه من عذاب أليم، فقالت: «كَذَبْتَ، كَانَ بَرًّا بِوَالِدَيْهِ، صَوَّامًا قَوَّامًا» (البداية والنهاية، ج١٢ ص٥١٤)، وفيها: «أَمَّا الْكَذَّابُ فَقَدْ رَأَيْنَاهُ، وَأَمَّا الْمُبِيرُ فَأَنْتَ هُوَ يَا حَجَّاجُ» (البداية والنهاية، ج١٢ ص٥١٤). وفي رواية أخرى عند أبي يعلى عنها أنها قالت: «سَمِعْتُ رَسُولَ اللَّهِ ﷺ نَهَى عَنِ الْمُثْلَةِ» (البداية والنهاية، ج١٢ ص٥١٤)، ثم سمعته يقول ذلك في ثقيف. فشهادتها في مجلس الحجاج لم تكن ارتجال غضب، بل حديثاً سمعته بأذنها ورواه عنها غير واحد، وروى حديث «كذاب ومبير» غيرها عن النبي ﷺ أيضاً (البداية والنهاية، ج١٢ ص٥١٥)، فهو متابع لا متفرد. فقال: اذهبي فإنك عجوز قد خرفت. فقالت: «لا، واللَّه ما خرفت، سمعت رسول اللَّه صلّى اللَّه عليه وسلّم يقول: يخرج في ثقيف كذّاب ومبير»، فأما الكذّاب فقد رأيناه، وأما المبير فأنت هو (الإصابة، ج٨ ص١٤). وفي خبر آخر أنها كانت تصدّع فتضع يدها على رأسها وتقول: «بذنبي، وما يغفر اللَّه أكثر» (الإصابة، ج٨ ص١٤). فالمحطة تجمع ثلاثة أشياء في امرأة جاوزت المئة: ثباتاً في شهادة، وفقهاً في الردّ، وأدباً مع الله في المصيبة.",
+      "en": "A man entered Mecca after Ibn al-Zubayr was killed, saw him crucified, and saw his mother Asma an old tall blind woman. She came and stood before al-Hajjaj and said: is it not time for this rider to come down? He said: the hypocrite? She said: no, by God, he was no hypocrite; he fasted and prayed much. In Ahmad's report by way of Abu al-Siddiq al-Naji, al-Hajjaj told her her son had deviated in this House and God had made him taste a painful punishment, and she said: you lie; he was good to his parents, much-fasting, much-praying (al-Bidaya, 12/514), and in it: as for the liar, we have seen him; and as for the destroyer, you are he, al-Hajjaj (12/514). In another report through Abu Ya'la she said: I heard the Messenger of God forbid mutilation (al-Bidaya, 12/514), and then heard him say that of Thaqif. Her testimony before al-Hajjaj was therefore no outburst of anger but a report she heard herself and others transmitted from her, and the report of the liar and the destroyer was also transmitted by others from the Prophet (12/515), so she is corroborated, not alone. He told her to go, that she was an old woman who had lost her mind. She said: no, by God, I have not; I heard the Prophet say a liar and a destroyer would come out of Thaqif, and we have seen the liar, and you are the destroyer. In another report she had headaches and would put her hand on her head and say: it is because of my sin, and God forgives more than that. The station gathers three things in a woman past a hundred: firmness in testimony, law in reply, and courtesy before God in affliction."
+    },
+    {
+      "order": 9,
+      "title": "عمرها ووفاتها",
+      "title_en": "Her age and death",
+      "type": "death",
+      "event_type": "death",
+      "body": "«بلغت أسماء مائة سنة لم يسقط لها سنّ، ولم ينكر لها عقل» (الإصابة، ج٨ ص١٤). وقال أبو نعيم الأصبهاني: وُلدت قبل الهجرة بسبع وعشرين سنة، وعاشت إلى أوائل سنة أربع وعشرين، وقيل: عاشت بعد ابنها عشرين يوماً. فهي من النساء اللواتي أدركن الجاهلية والإسلام، وعاشت حتى رأت الخلافة في ولدها ثم رأته مصلوباً. وهذا العمر الطويل هو ما يجعل روايتها متصلةً بين أول الدعوة وأواخر عصر الصحابة، ويجعل قولها عند الحجاج شهادةَ من سمع النبي ﷺ بنفسه في وجه من لم يسمعه.",
+      "en": "She reached a hundred years without losing a tooth and without her mind failing (al-Isaba 8/14). Abu Nuaym al-Asbahani says she was born twenty-seven years before the migration and lived into the beginning of the year 24, and it is said she outlived her son by twenty days. She is among the women who saw both the age of ignorance and Islam, and she lived to see the caliphate in her son and then to see him crucified. That long life is what makes her transmission a link between the first call and the last of the companions' generation, and it is what makes her words before al-Hajjaj the testimony of one who heard the Prophet himself, spoken to a man who did not."
+    },
+    {
+      "order": 10,
       "title": "الدروس: البرّ قبل الخلاف، والأمانة في النقل",
-      "title_en": "Lessons",
-      "type": "الدروس",
-      "en": "What her life teaches about duty to a non-Muslim parent and about carrying a ruling honestly.",
-      "body": "تُقرأ سيرة أسماء على وجهين: أن الصلة والبرّ لا يسقطان بالاختلاف في الدين، فقد أُمرت أن تصل أمها المشركة. وأن من حمل علمًا حمل أمانته: نقلت الجواب الذي فيه تسبيبٌ لمن سألت عن الوصل، ولم تُلِنْه. وفي اسمها نفسه درسٌ صغير: أن التاريخ يحفظ الأعمال الصغيرة إذا كانت في موضعها. وهذه الفقرة قراءة تحريرية لا خبرًا تاريخيًا.",
-      "event_type": "lessons"
+      "title_en": "Lessons: kindness before difference, and honesty in transmission",
+      "type": "lessons",
+      "event_type": "lessons",
+      "body": "تُقرأ سيرة أسماء على ثلاثة وجوه. الأول أن الصلة والبرّ لا يسقطان بالاختلاف في الدين، فقد أُمرت أن تصل أمها المشركة، ولم يُعلَّق الأمر بإسلامها. والثاني أن العمل في البيت يُذكر ويُحفظ: نطاق قُطع نصفين صار اسماً تُعرف به، ودقّ النوى وتعلف الفرس رُويا عنها كما رُويت مناقبها. والثالث أن من حمل علماً حمل أمانته: نقلت الجواب الذي فيه تسبيبٌ لمن سألت عن الوصل، ولم تُلِنْه، ونقلت لفظ النبي ﷺ في وجه السلطان، ولم تُدارِه. وفي سيرتها أيضاً درس في الفقه: امرأة تُسأل في الذبائح والطب فتجيب بما سمعت وتفعل ما فعلت، فلا يُفصل بين علمها وعملها. وفيها درس في العمر: امرأة عاشت مئة سنة لم ينكر لها عقل، فكان آخر ما نُقل عنها شهادةٌ لا هذيان. وهذه الفقرة قراءة تحريرية لا خبراً تاريخياً.",
+      "en": "Asma's life is read on three faces. First, kinship and kindness are not dropped by a difference in religion: she was told to keep ties with her polytheist mother, and the command was not made conditional on her Islam. Second, work at home is remembered and kept: a waistband cut in two became a name she is known by, and crushing date stones and feeding a horse were reported of her as her virtues were. Third, whoever carries knowledge carries its trust: she passed on an answer that faulted the woman who asked about joining hair, and did not soften it, and she passed on the Prophet's words to a ruler's face without flattering him. Her life also teaches law: a woman asked about slaughter and medicine who answered with what she heard and acted as she had seen, so her knowledge is not separated from her practice. And it teaches about age: a woman of a hundred whose mind never failed, and the last thing reported of her was testimony, not confusion. This paragraph is an editorial reading, not a historical report."
     }
   ],
   "reviewed_against_range": [
@@ -76,8 +130,48 @@
   "sources": [
     {
       "work": "صحيح البخاري",
-      "locator": "أحاديث ٢٦٢٠، ٣٩٠٥، ٥٩٣٥",
+      "locator": "حديث ٣٩٠٥ (ج٣ ص١٤١٧)، وحديث ٢٦٢٠ (ج٢ ص٩٢٤)، وحديث ٥٩٣٥ (ج٥ ص٢٢١٧)، بترقيم سنّة.كوم؛ وهي في ترقيم مطبوعة طوق النجاة ٣٦٩٢ و٢٤٧٧ و٥٥٩١. وحديث ٢٦٢٠ في هذه المطبوعة يُحيل إلى مسلم ١٠٠٣ وإلى البخاري ٣٠١٢ وحديث ٥١٩١ و٥١٩٣ (ج٥ ص٢٠٩٩)، وحديث ٥٣٩٢ (ج٥ ص٢١٦٢).",
       "url": "https://sunnah.com/bukhari:2620"
+    },
+    {
+      "work": "الإصابة في تمييز الصحابة",
+      "author": "ابن حجر العسقلاني (ت ٨٥٢هـ)",
+      "edition": "دار الكتب العلمية، بيروت",
+      "locator": "ج٨ ص١٢-١٧، ترجمة أسماء بنت أبي بكر (رقم ١٠٨٠٤)، والمادة في ص١٣-١٤",
+      "url": "https://shamela.ws/book/9767/3926"
+    },
+    {
+      "work": "صحيح مسلم",
+      "author": "مسلم بن الحجاج النيسابوري (ت ٢٦١هـ)",
+      "edition": "دار إحياء التراث العربي، ترقيم عبد الباقي",
+      "locator": "حديث ١٠٠٣، كتاب الزكاة، ج٢ ص٦٩٦",
+      "url": "https://sunnah.com/muslim:1003"
+    },
+    {
+      "work": "البداية والنهاية",
+      "author": "ابن كثير (ت ٧٧٤هـ)",
+      "edition": "دار هجر",
+      "locator": "ج١٢ ص٥١٣-٥١٥ في موقفها من الحجاج بعد قتل ابنها؛ ج٢٠ ص٤٤٣ في خبر شكواها الزبير",
+      "url": "https://shamela.ws/book/4445/7452"
+    }
+  ],
+  "contested": [
+    {
+      "claim": "تسميتها بذات النطاقين، وهل سمّاها النبي ﷺ بهذا الاسم",
+      "positions": "أثبت أبو عمر التسمية ورفعها إلى النبي ﷺ من طريق ابن إسحاق وغيره، ونبّه ابن حجر أن أصل القصة في صحيح مسلم دون التصريح برفع التسمية إلى النبي ﷺ، وأن الرفع جاء من طريق أبي نوفل بن أبي عقرب والزبير بن بكّار.",
+      "resolution": "التسمية ثابتة، والقصة في الصحيحين، وأما رفع الاسم إلى النبي ﷺ فطريق آخر لا يبلغ مبلغ الأصل، فيُقال: سُمّيت بذلك، ويُذكر الرفع منسوباً إلى من رفعه."
+    }
+  ],
+  "not_recorded": [
+    "أخبار أسماء المفصّلة في وقائع الفتنة وموقفها من بيعة ابنها ومن الحصار: لم تُقرأ صفحاتها في هذه الدفعة.",
+    "خطبتها وقولها في صفات ابنها عند الصلب بعد اللفظ المختصر الذي في الإصابة: الصفحات التالية لم تُقرأ.",
+    "رواية أسماء في الشفعة وغيرها من أبواب الفقه غير الحديثين المذكورين: لم تُقرأ في هذه الدفعة."
+  ],
+  "weak_reports": [
+    {
+      "report": "شكوى أسماء زوجها الزبير إلى أبيها، وقول أبي بكر لها: «يَا بُنَيَّةُ، اصْبِرِي، فَإِنَّ الزُّبَيْرَ رَجُلٌ صَالِحٌ، وَلَعَلَّهُ يَكُونُ زَوْجَكِ فِي الْجَنَّةِ»",
+      "grading": "أورده ابن كثير في مسألة مَن تكون له المرأة في الجنة، ونقله عن القرطبي في التذكرة من طريق ابن وهب عن مالك، وقال أبو بكر بن العربي: «هذا حديث غريب». فهو خبر غريب لا يُبنى عليه حكم، ويُذكر بلفظه.",
+      "source": "البداية والنهاية، ج٢٠ ص٤٤٣"
     }
   ]
 }
