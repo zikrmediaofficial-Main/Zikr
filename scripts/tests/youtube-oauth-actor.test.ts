@@ -3,7 +3,9 @@ import { resolveYouTubeVideoDisclosure } from "../../src/features/social/service
 import { readFileSync } from "node:fs";
 import { findYouTubeChannelAcrossPages, getYouTubeRefreshToken, getYouTubeUploadRefreshToken, hasYouTubeReadScopes, hasYouTubeUploadScopes, matchesConfiguredYouTubeChannel, readStoredYouTubeUploadRefreshToken, selectYouTubeChannel } from "../../src/features/social/services/youtube-oauth-credentials";
 import { buildCanonicalOAuthStartRedirect } from "../../src/features/social/services/oauth-canonical-origin";
-import { createSignedOAuthState, verifySignedOAuthState } from "../../src/features/social/services/oauth-state";
+import { createSignedOAuthState, creatorOAuthStateCookieName, verifySignedOAuthState } from "../../src/features/social/services/oauth-state";
+import { OAUTH_REDIRECT_URIS } from "../../src/features/social/services/oauth-redirect-uris";
+import { PRODUCTION_URL } from "../../src/lib/site";
 
 const previewCallback = "https://preview.example/api/admin/social/youtube/callback?code=oauth-code&state=oauth-state";
 assert.equal(
@@ -19,6 +21,27 @@ assert.equal(
   null,
   "canonical OAuth callbacks must not be rewritten",
 );
+
+assert.equal(
+  OAUTH_REDIRECT_URIS.googleYouTubeCreator,
+  PRODUCTION_URL + "/api/social/publish/youtube/callback",
+  "creator YouTube uses the same canonical callback for consent and token exchange",
+);
+assert.equal(
+  OAUTH_REDIRECT_URIS.facebookCreator,
+  PRODUCTION_URL + "/api/social/publish/facebook/callback",
+  "creator Facebook uses the same canonical callback for consent and token exchange",
+);
+const stateOne = "signed-state-for-tab-one";
+const stateTwo = "signed-state-for-tab-two";
+const cookieOne = creatorOAuthStateCookieName("youtube", stateOne);
+const cookieTwo = creatorOAuthStateCookieName("youtube", stateTwo);
+assert.ok(cookieOne && cookieTwo);
+assert.notEqual(cookieOne, cookieTwo, "independent tabs must not overwrite each other's state cookies");
+assert.equal(creatorOAuthStateCookieName("youtube", stateOne), cookieOne, "callback derives the cookie name from returned state");
+assert.notEqual(creatorOAuthStateCookieName("facebook", stateOne), cookieOne, "provider cookies must be isolated");
+assert.equal(creatorOAuthStateCookieName("youtube", ""), null);
+assert.equal(creatorOAuthStateCookieName("youtube", "x".repeat(1025)), null);
 
 const previousOAuthStateSecret = process.env.OAUTH_STATE_SECRET;
 try {
