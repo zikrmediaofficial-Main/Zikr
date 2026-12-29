@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getServerEnv } from "@/lib/env";
 import { PRODUCTION_URL } from "@/lib/site";
-import { createSignedOAuthState } from "@/features/social/services/oauth-state";
+import { createSignedOAuthState, creatorOAuthStateCookieName } from "@/features/social/services/oauth-state";
+import { OAUTH_REDIRECT_PATHS, OAUTH_REDIRECT_URIS } from "@/features/social/services/oauth-redirect-uris";
 import {
   buildAuthorizeUrl,
   newStateNonce,
@@ -25,12 +26,8 @@ export const dynamic = "force-dynamic";
 
 type RouteContext = { params: Promise<{ provider: string }> };
 
-const YOUTUBE_REDIRECT_PATH = "/api/social/publish/youtube/callback";
-const FACEBOOK_REDIRECT_PATH = "/api/social/publish/facebook/callback";
-
-function stateCookieName(provider: string) {
-  return `zikr-${provider}-creator-oauth-state`;
-}
+const YOUTUBE_REDIRECT_PATH = OAUTH_REDIRECT_PATHS.youtubeCreator;
+const FACEBOOK_REDIRECT_PATH = OAUTH_REDIRECT_PATHS.facebookCreator;
 
 function notConfigured(provider: string, keys: string) {
   return NextResponse.json(
@@ -103,7 +100,7 @@ export async function GET(request: Request, context: RouteContext) {
     } catch {
       return notConfigured("YouTube", "OAUTH_STATE_SECRET (or SUPABASE_SERVICE_ROLE_KEY)");
     }
-    const redirectUri = PRODUCTION_URL + YOUTUBE_REDIRECT_PATH;
+    const redirectUri = OAUTH_REDIRECT_URIS.googleYouTubeCreator;
     const authorizeUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
     authorizeUrl.searchParams.set("client_id", clientId);
     authorizeUrl.searchParams.set("redirect_uri", redirectUri);
@@ -117,7 +114,9 @@ export async function GET(request: Request, context: RouteContext) {
     authorizeUrl.searchParams.set("state", state);
     const response = NextResponse.redirect(authorizeUrl, { status: 302 });
     response.headers.set("Cache-Control", "no-store");
-    response.cookies.set(stateCookieName("youtube"), state, {
+    const cookieName = creatorOAuthStateCookieName("youtube", state);
+    if (!cookieName) return notConfigured("YouTube", "a valid OAuth state");
+    response.cookies.set(cookieName, state, {
       httpOnly: true,
       secure: PRODUCTION_URL.startsWith("https://"),
       sameSite: "lax",
@@ -139,7 +138,7 @@ export async function GET(request: Request, context: RouteContext) {
   } catch {
     return notConfigured("Facebook", "OAUTH_STATE_SECRET (or SUPABASE_SERVICE_ROLE_KEY)");
   }
-  const redirectUri = PRODUCTION_URL + FACEBOOK_REDIRECT_PATH;
+  const redirectUri = OAUTH_REDIRECT_URIS.facebookCreator;
   const authorizeUrl = buildFacebookLoginDialogUrl({
     clientId: appId,
     redirectUri,
@@ -150,7 +149,9 @@ export async function GET(request: Request, context: RouteContext) {
   });
   const response = NextResponse.redirect(authorizeUrl, { status: 302 });
   response.headers.set("Cache-Control", "no-store");
-  response.cookies.set(stateCookieName("facebook"), state, {
+  const cookieName = creatorOAuthStateCookieName("facebook", state);
+  if (!cookieName) return notConfigured("Facebook", "a valid OAuth state");
+  response.cookies.set(cookieName, state, {
     httpOnly: true,
     secure: PRODUCTION_URL.startsWith("https://"),
     sameSite: "lax",
