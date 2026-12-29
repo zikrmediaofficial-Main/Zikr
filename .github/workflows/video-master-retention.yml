@@ -39,8 +39,8 @@ jobs:
     environment: production
     timeout-minutes: 20
     env:
-      SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
-      EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk
+      SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
+      EXPECTED_PROJECT_REF: ntflviervzcsrxndbpuk
       # 30 days: long enough that a wrong publish is still fixable from the master,
       # short enough that the credit burn stays bounded. Raise it only with the
       # three-night credit measurement in hand.
@@ -71,7 +71,7 @@ jobs:
           CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
         run: |
           set -euo pipefail
-          test "${EXPECTED_PROJECT_REF}" = "zqtssvlvmkzeeyqghqfk" || { echo "::error::Unexpected EXPECTED_PROJECT_REF" >&2; exit 1; }
+          test "${EXPECTED_PROJECT_REF}" = "ntflviervzcsrxndbpuk" || { echo "::error::Unexpected EXPECTED_PROJECT_REF" >&2; exit 1; }
           node scripts/jobs/purge-generated-video-masters.mjs
 
       # The purge above deletes masters, and the history tables keep pointing at where they were.
@@ -81,6 +81,6 @@ jobs:
       # its label is found the night it happens.
       - name: Every Cloudinary pointer says whether its master is still there
         env:
-          SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+          SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
         run: node scripts/jobs/assert-master-state-labels.mjs
