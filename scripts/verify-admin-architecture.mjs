@@ -47,7 +47,6 @@ const CANONICAL_ARCHITECTURE = {
     ["/admin/omnis/video-pipeline", "خط إنتاج الفيديو", "system.read"],
     ["/admin/audio", "مركز الصوت", "audio.read"],
     ["/admin/audio/quran", "تلاوات القرآن", "audio.read"],
-    ["/admin/audio/adhan", "الأذان", "audio.read"],
     ["/admin/audio/tts", "تحويل النص إلى صوت", "audio.read"],
     ["/admin/site-audio", "صوت الموقع والتذكيرات", "audio.read"],
     ["/admin/memory", "مكتبة الوسائط والذاكرة", "media.read"],

@@ -82,7 +82,6 @@ export const ADMIN_SIDEBAR_LAYOUT: readonly AdminSidebarSection[] = [
       "/admin/omnis/video-pipeline",
       "/admin/audio",
       "/admin/audio/quran",
-      "/admin/audio/adhan",
       "/admin/audio/tts",
       "/admin/site-audio",
       "/admin/memory",

@@ -79,7 +79,6 @@ export const ADMIN_NAVIGATION: readonly AdminNavigationGroup[] = [
       { href: "/admin/omnis/video-pipeline", label: "خط إنتاج الفيديو", permission: "system.read", icon: "clapperboard" },
       { href: "/admin/audio", label: "مركز الصوت", permission: "audio.read", icon: "volume-2" },
       { href: "/admin/audio/quran", label: "تلاوات القرآن", permission: "audio.read", icon: "headphones" },
-      { href: "/admin/audio/adhan", label: "الأذان", permission: "audio.read", icon: "radio" },
       { href: "/admin/audio/tts", label: "تحويل النص إلى صوت", permission: "audio.read", icon: "mic-2" },
       { href: "/admin/site-audio", label: "صوت الموقع والتذكيرات", permission: "audio.read", icon: "bell" },
       { href: "/admin/memory", label: "مكتبة الوسائط والذاكرة", permission: "media.read", icon: "database" },
