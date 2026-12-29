@@ -12,6 +12,16 @@ assert.ok(existsSync(manifestPath), "the PWA manifest must be shipped from publi
 assert.equal(existsSync(nextMetadataRoute), false, "do not keep a Next metadata route at the same URL; it invokes the Worker instead of the static asset layer");
 
 const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+const siteConfigSource = readFileSync(join(root, "src", "lib", "site.ts"), "utf8");
+function siteConfigString(property) {
+  const match = new RegExp(`\\b${property}:\\s*("(?:\\\\.|[^"])*")`).exec(siteConfigSource);
+  assert.ok(match, `siteConfig.${property} must remain a string so the static manifest can stay in sync`);
+  return JSON.parse(match[1]);
+}
+assert.equal(manifest.name, siteConfigString("name"), "the static manifest name must match siteConfig.name");
+assert.equal(manifest.short_name, siteConfigString("shortName"), "the static manifest short name must match siteConfig.shortName");
+assert.equal(manifest.description, siteConfigString("description"), "the static manifest description must match siteConfig.description");
+assert.equal(manifest.dir, siteConfigString("dir"), "the static manifest direction must match siteConfig.dir");
 assert.equal(manifest.name, "ZIKR | ذِكرٌ");
 assert.equal(manifest.short_name, "ZIKR");
 assert.equal(manifest.start_url, "/?utm_source=pwa");
