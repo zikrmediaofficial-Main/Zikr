@@ -127,8 +127,8 @@ const readSettingBatch = cache(
           cache: "force-cache",
           // D1 has its own one-hour freshness window. Do not add next.revalidate here:
           // that would turn the root layout into an on-demand ISR route instead of a
-          // prerendered asset. Section saves and content publishes advance the D1 cache
-          // version, so their new values replace this snapshot on the next request.
+          // prerendered asset. Section saves and content publishes advance the D1 version;
+          // other direct setting changes become visible when this bounded window expires.
           contentCacheTtlSeconds: CONTENT_READ_CACHE_FRESH_SECONDS,
           // One tag per key, so Next's data cache still has the same invalidation contract.
           next: { tags: filter.split(",").map((quoted) => `site-setting:${quoted.replace(/"/g, "")}`) },
