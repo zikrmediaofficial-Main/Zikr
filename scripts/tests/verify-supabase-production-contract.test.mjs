@@ -58,7 +58,7 @@ assert.equal(contentJob.if, [
   "github.event_name == 'push' ||",
   "github.event.schedule == '37 3 * * *' ||",
   "github.event.schedule == '52 4 * * 1'",
-].join("\n"),
+].join("\n") + "\n",
   "published-content integrity checks must continue to run after a content publish");
 
 const englishCheck = contentJob.steps.find((step) => step.name === "Published articles without an English body");
