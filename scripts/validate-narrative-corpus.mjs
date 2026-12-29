@@ -52,6 +52,9 @@ export const ACCEPTED_WORKS = [
   "ابن الأثير",
   "الروض الأنف",
   "السهيلي",
+  "سير أعلام النبلاء",
+  "الذهبي",
+  "تذكرة الحفاظ",
 ];
 
 export const TAKHRIJ_WORKS = ["مسند أحمد", "سنن أبي داود", "سنن الترمذي", "سنن النسائي", "سنن ابن ماجه", "الموطأ"];
@@ -63,6 +66,7 @@ const DIALECTS = {
   prophets: { nameKey: "name", stationKey: "section_type", kind: "prophet" },
   battles: { nameKey: "title", stationKey: "section_type", kind: "battle" },
   companions: { nameKey: "name", stationKey: "event_type", kind: "companion" },
+  scholars: { nameKey: "name", stationKey: "event_type", kind: "scholar" },
   seerah: { nameKey: null, stationKey: "section_type", kind: "seerah" },
 };
 
@@ -196,6 +200,9 @@ export function walkEntries(dir = DEFAULT_DIR) {
   const visit = (current) => {
     for (const name of readdirSync(current)) {
       const full = join(current, name);
+      // sources/ هو نص الصفحات المخزّنة التي كُتب عليها المدخل ويُفحص عليها اقتباسه؛
+      // دليلٌ لا مدخلًا، فلا يدخل الفحص.
+      if (name === "sources" && statSync(full).isDirectory()) continue;
       if (statSync(full).isDirectory()) visit(full);
       else if (name.endsWith(".json")) out.push(full);
     }
