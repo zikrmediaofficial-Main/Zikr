@@ -4,8 +4,8 @@
 // single-row reads against 104 published videos.
 //
 // `src/lib/build-scoped-cache.ts` memoises those reads for the life of the build and nothing more.
-// These assertions are about the three properties that make that safe: it does nothing outside a
-// build, it collapses concurrent reads into one, and a failure is not remembered as an answer.
+// These assertions cover the safety properties: it does nothing outside a build, repeated
+// completed reads are shared within one build, and ordinary transient failures are retryable.
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -79,6 +79,79 @@ await withPhase("phase-production-build", async () => {
   assert.equal(await read(), "row", "a rejected read must be retried, not remembered");
   assert.equal(attempts, 2);
 });
+
+// ── Shared public datasets are read once across prerendered pages ─────────────
+// The four chrome settings are identical on every route. A production build used to
+// read that same site_settings query again for each static page because the D1 cache
+// is Worker-only and React cache is render-scoped. The request wrapper now routes
+// allowlisted public reads through this build-only memo.
+await withPhase("phase-production-build", async () => {
+  resetBuildScopedCacheForTests();
+  let loads = 0;
+  const settingsPath = '/rest/v1/site_settings?select=key,value&key=in.("seo","social","site_experience","section_visibility")';
+  const serviceKey = `public-content public-service ${settingsPath}`;
+  const readSettings = () => buildScopedFetch(serviceKey, async () => {
+    loads += 1;
+    return { seo: { title: "ZIKR" }, social: null, site_experience: null, section_visibility: null };
+  });
+
+  for (let page = 0; page < 40; page += 1) {
+    const settings = await readSettings();
+    assert.equal(settings.seo?.title, "ZIKR", "each prerendered page receives the same public settings");
+  }
+  assert.equal(loads, 1, "the shared site_settings query is read once for the build process");
+
+  // Roles remain isolated even when the URL is identical.
+  const anonKey = `public-content public-anon ${settingsPath}`;
+  await buildScopedFetch(anonKey, async () => {
+    loads += 1;
+    return { seo: { title: "anon" } };
+  });
+  assert.equal(loads, 2, "an anon read never receives the service-scoped cached body");
+});
+
+// The request wrapper must apply the build memo only to explicitly opted-in
+// public GET reads, after determining the real role and before reaching the origin.
+const supabaseServerSource = readFileSync("src/lib/supabase/server.ts", "utf8");
+assert.ok(
+  supabaseServerSource.includes('init?.contentCache === "public"') &&
+    supabaseServerSource.includes("public-content ${roleScope} ${path}") &&
+    supabaseServerSource.includes("return buildScopedFetch("),
+  "only opted-in public GET reads must pass through the build-scoped memo",
+);
+
+// ── A Supabase quota refusal is not retried for every prerendered route ────────
+// A 402 is a stable plan/quota denial for this build. Repeating the same request
+// cannot recover it and only adds more traffic and log volume. Ordinary transient
+// failures remain retryable (the test above covers that contract).
+await withPhase("phase-production-build", async () => {
+  resetBuildScopedCacheForTests();
+  let attempts = 0;
+  const read = () => buildScopedFetch("public-service /rest/v1/site_settings?select=key,value", async () => {
+    attempts += 1;
+    throw new Error('Supabase REST 402: {"message":"project quota exceeded"}');
+  });
+
+  await assert.rejects(read, /Supabase REST 402/);
+  await assert.rejects(read, /Supabase REST 402/);
+  await assert.rejects(read, /Supabase REST 402/);
+  assert.equal(attempts, 1, "a repeated quota refusal must not hit Supabase again during this build");
+});
+
+// ── The public-content opt-in is the build memo boundary ──────────────────────
+// The wrapper is explicit: only public corpus reads carry contentCache=public.
+// It covers public tables outside the Worker's persistent D1 allowlist without
+// widening that D1 cache or touching user/admin reads.
+const publicContentMarkerSource = readFileSync("src/lib/supabase/server.ts", "utf8");
+assert.ok(
+  publicContentMarkerSource.includes('init?.contentCache === "public"') &&
+    publicContentMarkerSource.includes("public-content ${roleScope} ${path}"),
+  "only explicitly marked public GET reads must enter the build-scoped memo",
+);
+assert.ok(
+  publicContentMarkerSource.includes("const roleScope = serviceKey && apiKey === serviceKey ? \"service\" : \"anon\""),
+  "the build memo must separate anon and service-role reads by exact key identity",
+);
 
 // ── The shape it is allowed to touch ─────────────────────────────────────────
 assert.equal(

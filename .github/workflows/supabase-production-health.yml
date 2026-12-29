@@ -40,6 +40,10 @@ concurrency:
 
 jobs:
   health:
+    # A completed content publish has its own content-integrity job below. Re-running the
+    # REST health probe on every publish only repeats six quota-denied requests while
+    # Supabase is over its allowance; keep this probe on its schedule, push and manual run.
+    if: github.event_name != 'workflow_run'
     name: Supabase production health
     runs-on: ubuntu-slim
     timeout-minutes: 5
@@ -107,7 +111,9 @@ jobs:
   # quiet, which is the exact failure this pair exists to catch.
   beat:
     needs: health
-    if: always()
+    # No health probe ran for workflow_run, so do not create a heartbeat commit for it.
+    # The independent Published content checks job still runs after each publish.
+    if: always() && github.event_name != 'workflow_run'
     runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions:
@@ -183,8 +189,22 @@ jobs:
             exit 0
           fi
           set +e
-          node scripts/verify-english-article-bodies.mjs --list > english-missing.txt
+          node scripts/verify-english-article-bodies.mjs --list > english-missing.txt 2> english-check-error.txt
+          check_status=$?
           set -e
+          # Exit 1 is the expected "one or more missing slugs" result. Exit 2, or
+          # any stderr from a failed fetch, means no catalogue was checked: never
+          # turn an unavailable database into a false count of zero or close an issue.
+          if [ "$check_status" -gt 1 ] || [ -s english-check-error.txt ]; then
+            {
+              echo "### Published articles without an English body: NOT CHECKED"
+              echo
+              echo "Supabase did not return a verifiable published catalogue. Existing findings are left untouched."
+              cat english-check-error.txt
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning::Published article translation check could not verify the catalogue; it is not being reported as zero missing articles."
+            exit 0
+          fi
           count=$(grep -c . english-missing.txt || true)
           {
             echo "### Published articles without an English body: ${count}"
