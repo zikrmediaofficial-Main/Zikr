@@ -103,6 +103,10 @@ Head-top tolerance is canon rule 10: 0.5% of figure height, computed per sheet.
 `<slug>-STATE.md`, written by `finishchar.sh`, one row per block: block, file, gate result, and the
 numbers it measured.
 
+The cast-wide table is `gatecast.py`: one row per character, five blocks across, PASS or the number that
+is out, and a non-zero exit if anything fails. A character is done when its row is all PASS, and the row is
+the record; a picture that looks right is not one.
+
 A PASS is a statement about the gate that ran, not a permanent property of the file. When a
 measure gets stricter, every earlier pass becomes **EXPIRED**: it is marked with the measure it
 passed under, and it is not deleted. A file that exists and says "unverified pending a re-run" is
@@ -123,6 +127,8 @@ from the afternoon and nothing in the chain depends on them.
 | `verify_blocks.py` | the checks themselves: `check_turnaround`, `check_grid`, `check_poses`, `check_blink` |
 | `cutblocks.py` | cut a character's turnaround and expression blocks out of one source sheet; `figures`, `head_top`, `fill_holes`, `eye_row` |
 | `castpatches.py` | cast blink blocks: split a blink row, cut per-eye patches, gate the result; `bgmask`, `cells`, `head_geom` |
+| `respacegrid.py` | re-register a grid sheet on a drawn gutter: cut at the deepest minima, drop the neighbour's sliver, recomposite on magenta with tops on one line; exits non-zero if the splitter still cannot see the cells |
+| `gatecast.py` | gate every block of every character and print one row per character; the command to run before a cast is called done |
 | `posemeasure.py` | rebuild a poses block measuring the head at the eye line - the contiguous run holding the face centre, not the row total |
 | `mksheets.py`, `mksheets2.py`, `sheet.py` | compose review sheets at 1400 px wide on the sheet cream `#f7f1e3` |
 
