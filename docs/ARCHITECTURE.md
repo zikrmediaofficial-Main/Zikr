@@ -13,8 +13,8 @@ This document describes the **current canonical architecture**. Historical audit
 - **Quran text source of truth:** `public/quran/mushaf-hafs.json` (Git-tracked Hafs/Uthmani snapshot, 6236 ayahs).
 - **Package manager:** pnpm; `pnpm-lock.yaml` is the only lockfile
 - **Mobile:** Capacitor with Android and iOS projects
-- **Hosting:** Vercel
-- **Automation:** GitHub Actions for video generation, social publishing, source verification, and controlled Vercel release; CircleCI for application/Android build artifacts, release documentation, Supabase gates, and English content sync
+- **Hosting:** Cloudflare Workers with OpenNext; Cloudflare Pages is preview-only
+- **Automation:** Cloudflare Cron Trigger dispatches production workflows; GitHub Actions owns quality gates, controlled Cloudflare deployment, publishing and monitoring; CircleCI remains a build/Android artifact lane
 - **Prayer scheduling:** Supabase `pg_cron` → `prayer-notification-worker`
 
 ## Canonical Directory Map
@@ -109,25 +109,38 @@ pnpm build
 
 All changes must leave the repository buildable and must not introduce a second implementation path for an existing feature.
 
-## Automation Ownership
+## Cloudflare Hosting and Automation
+
+Cloudflare is the canonical web runtime and production edge. GitHub main is the source of application code; .github/workflows/deploy-cloudflare.yml is the only production deployment pipeline.
+
+- zikr serves the public Next.js/OpenNext application on https://zikrmediaofficial.dpdns.org.
+- zikr-admin serves the admin surface on the same hostname through /admin* and /api/admin* routes.
+- zikr-cron-trigger is the primary dispatcher. Its Cloudflare Cron Trigger runs every five minutes and dispatches the repository's scheduled workflows.
+- zikr-queue-gateway is the separately deployed, secret-gated D1 gateway used by external automation. It remains independent of the site deployment.
+- zikr-static is the canonical Pages preview project. Pages is not the production source of the public application.
+- zikr-staging-pages, the unbound KV namespace and empty unbound R2 bucket are retirement candidates, not resources to delete without a consumer check.
+
+The detailed inventory, route overlaps, shared D1 binding policy, scheduler ownership, security baseline and retirement checks live in Cloudflare Source of Truth (CLOUDFLARE_SOURCE_OF_TRUTH.md). That is the one detailed registry; do not maintain a second inventory elsewhere.
 
 ### Video generation and social publishing
 
-`.github/workflows/generate-ai-video.yml` is the canonical production video worker. It runs at 03:17, 09:17, 15:17, and 21:17 UTC and on deliberate manual dispatch. It creates idempotent, source-locked Quran/Hadith/Dua/Adhkar/story requests, renders with free Hugging Face providers plus deterministic FFmpeg fallback, runs the automated source/audio/visual/caption/rights QA contract, and uploads verified MP4 bytes directly to Cloudinary. Supabase stores queue state, source and QA metadata, and audit records; generated video files are not staged in Supabase Storage. The worker creates eligible `social_publish_queue` candidates but never calls external publishing APIs.
+generate-ai-video.yml owns video generation and source/QA validation. Cloudflare cron is the primary time authority for the four daily slots; the remaining GitHub schedule is a temporary fallback pending sustained liveness evidence.
 
-`.github/workflows/publish-social.yml` is the canonical production social publisher. It runs after successful `generate-ai-video.yml` or `generate-written-content.yml` completion on `main`, on its bounded 15-minute schedule (UTC minutes 07, 22, 37, and 52), or by deliberate manual dispatch from `main`; it has no push trigger. It consumes only eligible post-cutoff queue records with current automated QA, independently enables platforms only after their OAuth readiness checks, and persists per-platform results, remote IDs, and bounded retry state. A partial video batch may complete successfully when at least one item passed QA, allowing eligible items to reach this worker while failed items remain in the video audit/retry queue.
+publish-social.yml owns external social publishing. Cloudflare cron is the primary scheduler; the existing bounded GitHub schedule is a temporary fallback. Manual dispatch remains the recovery path. Do not add another primary scheduler.
+
+publish-site-content.yml, publish-stall-guard.yml, video-publish-scheduler.yml and site-health.yml are also dispatched by the Cloudflare scheduler. Any GitHub schedule retained in those workflows is a fallback, not another primary scheduler.
 
 ### CircleCI
 
-CircleCI is the application production/build lane. It builds the web application, generates release/build documentation artifacts, runs Supabase release gates, and builds/signs Android releases. CircleCI does not execute the production video or social worker.
+CircleCI remains a build/documentation and Android/recovery lane. It does not deploy the canonical public web Worker and does not own production video/social scheduling.
 
 ### Supabase
 
-Supabase `pg_cron` remains the authoritative scheduler for minute-level prayer notifications. The retired Vercel video cron is not restored.
+Supabase PostgreSQL remains the application relational source of truth and Auth provider. Supabase pg_cron remains the authoritative scheduler for minute-level prayer notifications; that workload is separate from Cloudflare's repository-workflow dispatcher.
 
 ## Known Operational Boundaries
 
-- Vercel deployment success and application-code correctness are separate checks.
+- Cloudflare deployment success and application-code correctness are separate checks.
 - External provider credentials (for example social publishing tokens) are runtime configuration, not source-code constants.
 - Supabase performance advisories about unused indexes are informational and require workload evidence before destructive index removal.
 - Do not add duplicate schedulers for the video or social queues. GitHub Actions is the sole scheduler/worker owner for those queues; CircleCI is not a fallback execution path for production video or social work.
