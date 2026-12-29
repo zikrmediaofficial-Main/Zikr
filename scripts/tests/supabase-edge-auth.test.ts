@@ -156,6 +156,17 @@ assert.match(
   /canonicalUrl[^;]*308/,
   "the one bare redirect is the canonical-host rewrite",
 );
+// The exception is safe because of WHERE it runs, so the position is asserted and not assumed. The
+// canonical rewrite happens before the session client exists, so there are no refreshed cookies for it
+// to drop. Moved after the session work, the same line becomes a bare redirect that throws them away.
+const bareIndex = proxySource.indexOf(bareRedirects[0]);
+const sessionIndex = proxySource.indexOf("createMiddlewareClient(");
+assert.ok(sessionIndex > 0, "the proxy still builds a session client");
+assert.ok(
+  bareIndex >= 0 && bareIndex < sessionIndex,
+  "the canonical-host rewrite must run before the session client is created; after it, the same redirect would drop refreshed cookies",
+);
+
 assert.ok(
   (proxySource.match(/copyResponseCookies\(\s*response,\s*NextResponse\.redirect/g) ?? []).length >= 3,
   "the login redirect, the same-URL session retry and the auth-only redirect must each carry the refreshed cookies",
