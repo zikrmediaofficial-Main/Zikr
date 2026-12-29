@@ -1,6 +1,7 @@
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
 
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 export type AdminHubLink = {
   href: string;
   label: string;
@@ -83,11 +84,11 @@ export function AdminSectionHub({
 }) {
   return (
     <Container className="space-y-8 py-10" dir="rtl">
-      <header className="space-y-2">
-        <p className="text-xs tracking-[0.18em] text-ink-faint">{translateEyebrow(eyebrow)}</p>
-        <h1 className="text-3xl font-bold text-brand-gold">{translateLabel(title)}</h1>
-        <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">{description}</p>
-      </header>
+      <AdminPageHeader
+  eyebrow={<>{translateEyebrow(eyebrow)}</>}
+        title={translateLabel(title)}
+        description={<>{description}</>}
+      />
 
       {links.length > 0 && (
         <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
