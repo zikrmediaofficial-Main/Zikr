@@ -55,13 +55,13 @@
     // straight to the local corpus. It comes out when the restriction lifts - the circuit breaker in
     // search.ts is what makes that safe if nobody remembers.
     "SEARCH_INDEX_DISABLED": "true",
-    "SUPABASE_URL": "https://zqtssvlvmkzeeyqghqfk.supabase.co",
+    "SUPABASE_URL": "https://ntflviervzcsrxndbpuk.supabase.co",
     // The Worker reads one row with this - the page cache's version token in
     // public.content_cache_version. It is the public anon key, the same value
     // wrangler.admin.jsonc already commits for this project, and row-level security limits
     // it to a number. Without it the Worker cannot read the token and says so on every
     // request while it falls back to the static one.
-    "NEXT_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpxdHNzdmx2bWt6ZWV5cWdocWZrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM5OTAzNDEsImV4cCI6MjEwOTU2NjM0MX0.jux_q16W3CL3lUFT3P4DvqmnjTYWXTlIF86g2j_AKhw",
+    "NEXT_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im50Zmx2aWVydnpjc3J4bmRicHVrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg1MjEwMjMsImV4cCI6MjExNDA5NzAyM30.xEU-QuKr0LRtvaedI_twB8iwFUzRd6Iub5rU2eyTzTM",
     // The static half of the Worker-side page cache's version token (worker.ts). The other
     // half is a number in public.content_cache_version, which the publisher bumps on every
     // publish; changing this value retires the cache at the next deploy as well. The purge
