@@ -21,6 +21,9 @@ const PUBLIC_SEARCH_PATH = "/api/search";
  * Cache-Control. Reader-dependent routes, rate-limited proxies and every admin surface are
  * deliberately absent, because a stored response is shown to someone who never asked for it.
  */
+// A key added to this table is a claim that the response is reader-independent. Nothing in it may
+// vary by cookie, header, session or query parameter the route reads. If you cannot say why a
+// response is the same for every reader, it does not belong here.
 export const PUBLIC_API_CACHE_TTLS: Readonly<Record<string, number>> = Object.freeze({
   [PUBLIC_SEARCH_PATH]: PUBLIC_SEARCH_CACHE_TTL_SECONDS,
   // Published kids stories. The feed is assembled from published rows only and carries no
