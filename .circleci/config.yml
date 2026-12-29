@@ -852,6 +852,8 @@ jobs:
             echo "Guarded Android recovery dispatched for $RECOVERY_REF."
 
 workflows:
+# GitHub Actions validates PR branches. Keep CircleCI's expensive build/verification jobs on main.
+# This avoids running a second full suite across legacy and short-lived branches.
   build-and-release:
     when: << pipeline.parameters.run_circleci_ci >>
     jobs:
@@ -859,6 +861,7 @@ workflows:
           filters:
             branches:
               only:
+                - main
                 - main
                 - /^feat\/.*$/
                 - /^audit\/zikr-.*$/
@@ -893,6 +896,7 @@ workflows:
           filters:
             branches:
               only:
+                - main
                 - main
                 - /^feat\/.*$/
                 - /^audit\/zikr-.*$/
