@@ -130,7 +130,43 @@ export async function proxy(request: NextRequest) {
   marks.push(["session", performance.now() - sessionStart]);
 
   if (!user && isProtected) {
-    return redirectToLogin(request, response);
+    // A session cookie that resolves to nobody is a refresh that lost a race, not a
+    // visitor. Retry once here, then send the browser back to this same URL so it can
+    // present the cookies the winning request rotated in - and only then, with the
+    // marker already present, fall back to the login form. Measured 2026-12-29: 7 of
+    // 18 admin navigations took 2-6 hops through /auth/login before this.
+    const alreadyRetried = request.cookies.get(SESSION_RETRY_COOKIE)?.value === "1";
+    const recovery = decideSessionRecovery({ carriedSession: true, hasUser: false, isProtected, alreadyRetried });
+    if (recovery === "retry-in-request") {
+      try {
+        const again = await supabase.auth.getUser();
+        user = again.data.user ?? null;
+      } catch {
+        user = null;
+      }
+    }
+    if (!user) {
+      if (decideAfterRetry(alreadyRetried) === "login") {
+        const login = redirectToLogin(request, response);
+        login.cookies.delete(SESSION_RETRY_COOKIE);
+        return login;
+      }
+      // Same URL, sanitised, never a value taken from a header. The marker is scoped to
+      // the path that failed and expires in seconds, so a dead session cannot ride it.
+      const target = sanitizeInternalPath(`${request.nextUrl.pathname}${request.nextUrl.search}`);
+      const retry = copyResponseCookies(
+        response,
+        NextResponse.redirect(new URL(target, getCanonicalAuthBaseUrl(request.nextUrl.origin))),
+      );
+      retry.cookies.set(SESSION_RETRY_COOKIE, "1", {
+        path: request.nextUrl.pathname,
+        maxAge: SESSION_RETRY_MAX_AGE_SECONDS,
+        httpOnly: true,
+        sameSite: "lax",
+        secure: true,
+      });
+      return retry;
+    }
   }
 
   if (user && isAuthOnlyPage) {
