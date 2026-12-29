@@ -47,8 +47,8 @@ assert.match(pack, /process\.argv\.includes\("--require-fresh"\)/, "--require-fr
 assert.match(pack, /bytes\.tiyar = write\("tiyar\.json"/, "the pack must write tiyar.json");
 assert.match(pack, /tiyar feed is stale/, "a stale feed must fail the pack build by name");
 assert.match(shell, /await load\("tiyar\.json"\)/, "the screen must read the pack, not the network");
-assert.match(androidWorkflow, /node scripts\/build-tiyar-feed\.mjs --check/, "the release job must ask the corpus question before packing");
-const checkStep = androidWorkflow.indexOf("node scripts/build-tiyar-feed.mjs --check");
+assert.match(androidWorkflow, /node --import tsx scripts\/build-tiyar-feed\.mjs --check/, "the release job must ask the corpus question before packing");
+const checkStep = androidWorkflow.indexOf("node --import tsx scripts/build-tiyar-feed.mjs --check");
 const packStep = androidWorkflow.indexOf("node scripts/build-app-pack.mjs --require-fresh");
 assert.ok(checkStep > -1 && packStep > -1 && checkStep < packStep, "the corpus check must run before the pack is built");
 
@@ -78,8 +78,13 @@ const writeFeed = (name, mutate) => {
   return path;
 };
 
-const run = (script, args, feedPath) =>
-  spawnSync(process.execPath, [script, ...args], {
+// The feed builder imports src/features/seerah/data.ts, so it needs the same loader the
+// package scripts give it (`node --import tsx scripts/build-tiyar-feed.mjs`). Run through bare
+// node it throws ERR_UNKNOWN_FILE_EXTENSION before it can answer, and this test then reports its
+// own assertion about naming the drifting card - a harness fault wearing a content fault's
+// clothes. The option is explicit per call so the difference is visible where it matters.
+const run = (script, args, feedPath, { tsx = false } = {}) =>
+  spawnSync(process.execPath, [...(tsx ? ["--import", "tsx"] : []), script, ...args], {
     encoding: "utf8",
     env: { ...process.env, TIYAR_FEED_PATH: feedPath },
   });
@@ -103,7 +108,7 @@ const drifted = writeFeed("drifted.json", (feed) => {
 const driftedId = JSON.parse(read(drifted)).items[0].id;
 const watermarkOnDrift = run("scripts/build-app-pack.mjs", ["--require-fresh"], drifted);
 assert.equal(watermarkOnDrift.status, 0, "the watermark must pass a newer feed even when its cards drifted — that is the gap the corpus check closes");
-const corpus = run("scripts/build-tiyar-feed.mjs", ["--check"], drifted);
+const corpus = run("scripts/build-tiyar-feed.mjs", ["--check"], drifted, { tsx: true });
 assert.notEqual(corpus.status, 0, "a feed that drifted from the corpus must fail the corpus check");
 assert.match(String(corpus.stderr), new RegExp(driftedId.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), "the failure must name the card that drifted");
 

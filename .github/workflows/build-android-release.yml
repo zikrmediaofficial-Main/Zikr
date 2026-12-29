@@ -92,7 +92,7 @@ jobs:
       # committed snapshot and compares it to the committed file. No network, no database, so
       # a release still cannot fail for a reason that has nothing to do with the app.
       - name: The tiyar feed matches the corpus in this checkout
-        run: node scripts/build-tiyar-feed.mjs --check
+        run: node --import tsx scripts/build-tiyar-feed.mjs --check
 
       # 2026-12-21 - assertFreshAndroidPack existed and nothing called it: the only reference was
       # its own test. So a release could build from a pack with no migration watermark and report

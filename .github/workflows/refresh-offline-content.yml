@@ -134,7 +134,7 @@ jobs:
       - name: Regenerate the feed from the pack this run wrote
         run: |
           set -euo pipefail
-          node scripts/build-tiyar-feed.mjs
+          node --import tsx scripts/build-tiyar-feed.mjs
           if git diff --quiet -- src/features/tiyar/feed.generated.json; then
             echo "feed unchanged by this pack"
           else
