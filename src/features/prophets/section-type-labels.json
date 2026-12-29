@@ -21,6 +21,7 @@
     "battle": "الغزوة",
     "outcome": "النتيجة",
     "preparation": "التحضير",
+    "knowledge": "العلم",
     "turning-point": "نقطة التحول",
     "israiliyyat": "الإسرائيليات"
   },
@@ -46,6 +47,7 @@
     "battle": "The battle",
     "outcome": "Outcome",
     "preparation": "Preparation",
+    "knowledge": "Knowledge",
     "turning-point": "Turning point",
     "israiliyyat": "Israelite traditions"
   }

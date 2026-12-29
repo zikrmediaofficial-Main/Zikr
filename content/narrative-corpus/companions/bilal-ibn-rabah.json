@@ -29,39 +29,93 @@
   "stations": [
     {
       "order": 1,
-      "title": "الأذان: شفعًا وإقامةً",
-      "title_en": "The Call to Prayer",
-      "type": "الأذان",
-      "en": "Bilal was ordered to double the adhan and to make the iqamah single.",
-      "body": "قال أنس بن مالك: «أُمِر بلالٌ أن يشفع الأذان، وأن يُوتر الإقامة، إلا الإقامة» (صحيح البخاري، حديث ٦٠٥). فالحديث يثبت أن صيغة الأذان عنده ﷺ ضُبطت بأمرٍ لا باختيار المؤذن، وأن بلالًا كان الموكل بها في المدينة.",
-      "event_type": "governance"
+      "title": "النسب والأصل: مولدٌ من مولّدي بني جُمح",
+      "title_en": "Lineage and origin: a child born into slavery among Banu Jumah",
+      "type": "lineage",
+      "event_type": "lineage",
+      "body": "بلال بن رباح الحبشي، وأمه حمامة، وبه يُعرف فيقال بلال بن حمامة. كان لبعض بني جُمح مولّداً من مولّديهم، أي وُلد في العبودية عندهم ولم يُسبَ في حرب ولا يُشترَ بثمن. وكان تِرباً لأبي بكر الصديق، أي قريباً منه في السنّ والنشأة، وكان خازن رسول الله ﷺ. ومن هنا يُقرأ أوّل أمره: رجل لا حظّ له في نسبٍ ولا مالٍ ولا قبيلة، نشأ عبداً في مكة، ثم صار مؤذن النبي ﷺ وأميناً على خزانته، وشهد معه المشاهد كلها. فسيرته ليست سيرة من ارتفع بمال أو بجاه، بل سيرة من رفعه الإسلام وحده.",
+      "en": "Bilal ibn Rabah al-Habashi, whose mother was Hamamah, and for her he is also called Bilal ibn Hamamah. He was born into slavery in the household of one of the Banu Jumah, not taken in war and not bought for a price. He was of the same age and upbringing as Abu Bakr al-Siddiq, and he was the keeper of the Prophet's stores. That is where his story starts: a man with no lineage, no wealth and no tribe to lean on, raised a slave in Mecca, who then became the Prophet's caller to prayer and the trustee of his stores, and who witnessed every campaign with him. His life is not the story of a man raised by money or rank but of one raised by Islam alone."
     },
     {
       "order": 2,
-      "title": "«دفّ نعليك في الجنة»",
-      "title_en": "The Sound of His Sandals in Paradise",
-      "type": "المنقبة",
-      "en": "At dawn prayer the Prophet asked Bilal which deed he hoped most for, having heard his footsteps in Paradise.",
-      "body": "قال النبي ﷺ لبلال عند صلاة الفجر: «يا بلال، حدّثني بأرجى عمل عملته في الإسلام، فإني سمعت دفّ نعليك بين يديّ في الجنة». قال بلال: «ما عملت عملًا أرجى عندي أني لم أتطهّر طهورًا في ساعة ليل أو نهار إلا صليت بذلك الطهور ما كُتب لي أن أصلي» (صحيح البخاري، حديث ١١٤٩). فالجواب لم يكن في موقفٍ عظيم ولا في خبرٍ يُروى، بل في طهورٍ يتكرر في الليل والنهار.",
-      "event_type": "narration"
+      "title": "العذاب على التوحيد: «أحد أحد»",
+      "title_en": "Torture for the oneness of God: 'One, One'",
+      "type": "conversion",
+      "event_type": "conversion",
+      "body": "كان أمية بن خلف يُخرجه إذا حميت الظهيرة، فيطرحه على ظهره في بطحاء مكة، ثم يأمر بالصخرة العظيمة فتُوضع على صدره، ويقول: لا يزال على ذلك حتى يموت أو يكفر بمحمد، «فيقول- وهو في ذلك: أحد أحد» (الإصابة، ج١ ص٤٥٦). فالكلمة التي عُذّب عليها ليست شعاراً ولا شكوى ولا استغاثة، بل جوابٌ عن سؤال الكفر: أحدٌ لا شريك له. ولم يُنقل عنه جزعٌ ولا رجوع، ولم يُذكر له في مكة موقفٌ إلا هذا الثبات. وهذه أوّل محطة تُبنى عليها سيرته: أن عقيدته لم تكن نتيجةَ حريةٍ أُعطيها، بل اختياراً ثبت عليه وهو مملوك.",
+      "en": "Umayyah ibn Khalaf would bring him out when the midday heat was at its worst, throw him on his back in the bed of Mecca, order a great rock placed on his chest, and say he would stay so until he died or disbelieved in Muhammad, and he would say, in that state: One, One (al-Isaba 1/456). The word he was tortured over was no slogan, complaint or cry for help but an answer to the question of unbelief: One, with no partner. No impatience and no retreat are reported of him, and no position of his in Mecca is recorded but this steadfastness. That is the first station his life is built on: his belief was not the fruit of a freedom given him but a choice he held to while owned."
     },
     {
       "order": 3,
-      "title": "«أعتق سيّدنا»",
-      "title_en": "He Freed Our Master",
-      "type": "العتق",
-      "en": "Umar's words about Abu Bakr freeing Bilal, in a report from Jabir.",
-      "body": "كان عمر بن الخطاب يقول: «أبو بكر سيّدنا، وأعتق سيّدنا»، يعني بلالًا (صحيح البخاري، حديث ٣٧٥٤). والحديث يثبت عتقه على يد أبي بكر، ويثبت ما كان لبلال في نفوس الصحابة من المنزلة، حتى سمّاه الخليفة سيّدًا بعد أن كان مملوكًا.",
-      "event_type": "conversion"
+      "title": "الشراء والعتق: سيّدٌ أعتق سيّداً",
+      "title_en": "Purchase and manumission: a master who freed a master",
+      "type": "poverty",
+      "event_type": "poverty",
+      "body": "مرّ به أبو بكر الصديق وهو يُعذّب، فاشتراه من سيده «بعبد له أسود جلد» (الإصابة، ج١ ص٤٥٦)، ثم أعتقه. وكان عمر بن الخطاب يقول على المنبر: «أبو بكر سيدنا، وأعتق سيدنا» يعني بلالاً (صحيح البخاري، حديث ٣٧٥٤). ثم إن بلالاً، في خلافة أبي بكر، أراد الخروج من المدينة فمنعه أبو بكر، فقال له: «إن كنت إنما اشتريتني لنفسك فأمسكني، وإن كنت إنما اشتريتني لله فدعني وعملي لله» (صحيح البخاري، ج٣ ص١٣٧١). ففي الجملة الأخيرة فقهٌ في العتق: أن المُعتِق لا يملك من أعتق، وأن العبد إذا أُعتق لله لم يبقَ لأحد عليه سبيل في عمله. وهي أيضاً من أصدق ما يُروى عن ثمن الحرية: أن تُبذل الأموال ثم لا يُطالب بها من أُعتق بها.",
+      "en": "Abu Bakr passed him while he was being tortured and bought him from his master for a black slave of his own (al-Isaba 1/456), then set him free. Umar ibn al-Khattab used to say: Abu Bakr is our master, and he freed our master, meaning Bilal (al-Bukhari 3754). Later, in Abu Bakr's caliphate, Bilal wanted to leave Medina and Abu Bakr stopped him, so he said: if you only bought me for yourself, keep me; and if you bought me for God, then leave me and my work for God (al-Bukhari 3/1371). That last sentence carries law on manumission: the one who frees owns nothing of the freed, and a man freed for God has no master over his work. It is also among the truest things told about the price of freedom: money spent and then not claimed from the one it freed."
     },
     {
       "order": 4,
-      "title": "الدروس: العبودية لله وحدها",
-      "title_en": "Lessons",
-      "type": "الدروس",
-      "en": "What his life teaches about steadfastness under torture and about the deed that raises a person.",
-      "body": "تُقرأ سيرة بلال على أنها سيرة من لم يملك من الدنيا شيئًا فملك نفسه: عُذّب على كلمة التوحيد فثبت، ثم صار مؤذن النبي ﷺ، ثم سمّاه خليفةُ رسول الله ﷺ سيّدًا. وفيها أن الأجر ليس في المنصب: سُئل عن أرجى عمله فلم يذكر موقفًا ولا صحبةً، بل طهورًا وصلاة. وفيها أن الأذان عبادةٌ مضبوطة لا ذوق شخصي، وأن من أُمر بشيء في الدين لم يزد فيه برأيه. وهذه الفقرة قراءة تحريرية لا خبرًا تاريخيًا.",
-      "event_type": "lessons"
+      "title": "الأذان: أمرٌ لا ذوق",
+      "title_en": "The call to prayer: a command, not a preference",
+      "type": "knowledge",
+      "event_type": "knowledge",
+      "body": "لما قدِم المسلمون المدينة كانوا يجتمعون فيتحيّنون الصلاة، ليس ينادى لها، فتكلموا في ذلك: ناقوسٌ كالنصارى أو بوقٌ كاليهود، فقال عمر: أولا تبعثون رجلاً ينادي بالصلاة؟ فقال رسول الله ﷺ: «يا بلال، قم فناد بالصلاة» (صحيح البخاري، ج١ ص٢١٩). وفي حديث أنس: «أُمِر بلالٌ أن يشفع الأذان، وأن يُوتر الإقامة» (صحيح البخاري، حديث ٦٠٥). ومعنى شفع الأذان أن تُؤتى ألفاظه مثنى مثنى، ومعنى إيتار الإقامة أن تُؤتى فرادى، فالفارق بينهما في العدد لا في الألفاظ. فالمحطة تُثبت أمرين: أن الأذان عبادة صيغتها بأمرٍ لا باختيار المؤذن، وأن بلالاً كان الموكل بها في المدينة. ولهذا صار اسمه مقروناً بالأذان في الإسلام: أوّل من نادى به، والذي ضُبطت ألفاظه على أمر النبي ﷺ لا على حسن صوته.",
+      "en": "When the Muslims came to Medina they gathered and waited for the prayer with no call to it, and they discussed it: a bell like the Christians' or a horn like the Jews'. Umar said: will you not send a man to call to prayer? And the Messenger of God said: Bilal, stand and call to prayer (al-Bukhari 1/219). In Anas's report: Bilal was commanded to double the call and to make the second call single (al-Bukhari 605). To double the call means to give its phrases two by two, and to make the second call single means to give them one by one, so the difference lies in number, not in words. The station establishes two things: the call is a form fixed by command, not by the caller's taste, and Bilal was the one entrusted with it in Medina. So his name became joined to the call in Islam: the first to make it, and the one whose words were fixed by the Prophet's command rather than by the beauty of his voice."
+    },
+    {
+      "order": 5,
+      "title": "أذانه بليل، والأذان الثاني",
+      "title_en": "His call at night, and the second call",
+      "type": "knowledge",
+      "event_type": "knowledge",
+      "body": "لم يكن أذان بلال في الفجر وحده. قال النبي ﷺ: «إِنَّ بِلَالًا يُؤَذِّنُ بِلَيْلٍ، فَكُلُوا وَاشْرَبُوا حَتَّى يُنَادِيَ ابْنُ أُمِّ مَكْتُومٍ»، قال الراوي: وكان ابن أم مكتوم رجلاً أعمى، «لا يُنَادِي حَتَّى يُقَالَ لَهُ: أَصْبَحْتَ أَصْبَحْتَ» (صحيح البخاري، ج١ ص٢٢٣). وقال ﷺ: «لَا يَمْنَعَنَّ أَحَدَكُمْ، أَوْ أَحَدًا مِنْكُمْ، أَذَانُ بِلَالٍ مِنْ سَحُورِهِ، فَإِنَّهُ يُؤَذِّنُ، أَوْ يُنَادِي، بِلَيْلٍ، لِيَرْجِعَ قَائِمَكُمْ، وَلِيُنَبِّهَ نَائِمَكُمْ» (صحيح البخاري، ج١ ص٢٢٤). وفي الحديث أنه ﷺ قال: «وَلَيْسَ أَنْ يَقُولَ الْفَجْرُ، أَوِ الصُّبْحُ» (صحيح البخاري، ج١ ص٢٢٤)، أي ليس أذانُ بلال إعلاماً بطلوع الفجر، وإنما الإعلام أذانُ ابن أم مكتوم. ففي المحطة فقهٌ في وظيفة الأذان: أذانُ الليل ليس إعلاماً بدخول الفجر، بل تنبيهٌ لنائم وإرجاعٌ لقائم، والفجر يُعلم بأذان غيره. وفيها أن بلالاً كان أحد مؤذنين لا مؤذناً واحداً، وأن النبي ﷺ بيّن للناس وظيفة كل أذان حتى لا يغلطوا في سحورهم.",
+      "en": "Bilal's call was not only at dawn. The Prophet said: Bilal calls at night, so eat and drink until Ibn Umm Maktum calls, and the narrator said Ibn Umm Maktum was a blind man who did not call until he was told: morning has come, morning has come (al-Bukhari 1/223). And he said: let none of you be kept from his pre-dawn meal by Bilal's call, for he calls at night so that the one standing in prayer may rest and the sleeper may wake (al-Bukhari 1/224). In the same report he said: it is not that he says the dawn, or the morning (al-Bukhari 1/224), meaning Bilal's call is not the announcement of dawn; that is Ibn Umm Maktum's call. The station carries law about the office of the call: the night call does not announce dawn but wakes a sleeper and sends back one standing, and dawn is known by another's call. It also shows Bilal was one of two callers, not the only one, and that the Prophet explained the office of each call so people would not err about their pre-dawn meal."
+    },
+    {
+      "order": 6,
+      "title": "«دفّ نعليك في الجنة»",
+      "title_en": "'The sound of your sandals in Paradise'",
+      "type": "memory",
+      "event_type": "memory",
+      "body": "قال النبي ﷺ لبلال عند صلاة الفجر: «يا بلال، حدّثني بأرجى عمل عملته في الإسلام، فإني سمعت دفّ نعليك بين يديّ في الجنة». قال بلال: «ما عملت عملًا أرجى عندي: أني لم أتطهر طهورًا، في ساعة ليل أو نهار، إلا صليت بذلك الطهور ما كُتب لي أن أصلي» (صحيح البخاري، حديث ١١٤٩). فالجواب لم يكن في موقفٍ عظيم ولا في صحبةٍ طويلة ولا في بلاءٍ سابق، بل في طهورٍ يتكرر في الليل والنهار، وفي صلاةٍ لا يعلم بها أحد. وفي الحديث أيضاً أدبُ بلال: لم يُعدّ عملاً لم يعمله، ولم يذكر ما يُشبه المفاخرة، بل ذكر ما يفعله وحده في ساعةٍ لا يراه فيها إلا الله. ولفظ مسلم في الباب نفسه: «فَإِنِّي سَمِعْتُ اللَّيْلَةَ خَشْفَ نَعْلَيْكَ بَيْنَ يَدَيَّ فِي الْجَنَّةِ»، وقال بلال: «مَا عَمِلْتُ عَمَلًا فِي الْإِسْلَامِ أَرْجَى عِنْدِي مَنْفَعَةً، مِنْ أَنِّي لَا أَتَطَهَّرُ طُهُورًا تَامًّا، فِي سَاعَةٍ مِنْ لَيْلٍ وَلَا نَهَارٍ، إِلَّا صَلَّيْتُ بِذَلِكَ الطُّهُورِ، مَا كَتَبَ اللَّهُ لي أن أصلي» (صحيح مسلم، حديث ٢٤٥٨). فالفرق بين اللفظين في «دفّ» و«خشْف»، وفي «طهورًا» و«طهورًا تامًّا»، والمعنى واحد، وأثبتُ اللفظين ولم أخلط بينهما.",
+      "en": "At the dawn prayer the Prophet said to Bilal: tell me of the work you have done in Islam that you hope most for, for I heard the sound of your sandals before me in Paradise. Bilal said: the work I hope most for is that I never made a purification at any hour of night or day without praying with that purification what was written for me to pray (al-Bukhari 1149). The answer was not a great stand, a long companionship or a past trial, but a purification repeated night and day and a prayer no one knew of. The report also shows Bilal's manners: he did not count work he had not done, and did not answer with anything like boasting, but named what he did alone in an hour when only God saw him. Muslim's wording in the same chapter is: I heard tonight the tread of your sandals before me in Paradise, and Bilal said: no work in Islam do I hope more for its benefit than that I never made a complete purification at any hour of night or day without praying with it what God wrote for me (Muslim 2458). The two wordings differ in \"sound\" and \"tread\", and in \"purification\" and \"complete purification\", while the meaning is one; both are set down as they are, not mixed."
+    },
+    {
+      "order": 7,
+      "title": "دعاؤه في فراشه",
+      "title_en": "His supplication in bed",
+      "type": "memory",
+      "event_type": "memory",
+      "body": "روت هند الخولانية، امرأة بلال، قالت: «كان بلال إذا أوى إلى فراشه قال: اللَّهمّ اغفر زلاتي، وتقبل حسناتي، واعذرني في علّاتي» (الإصابة، ج٨ ص٣٥٠). فالخبر يفتح باب بيت بلال، وهو باب لا تُروى عنه الأخبار العامة: امرأة تصف ما يقوله زوجها كل ليلة عند منامه. وفي الدعاء ثلاثة أسئلة: مغفرة الزلل، وقبول الحسنات، والعذر في العلل، أي في المرض والضعف. وهي جملة تُقرأ مع عمله في النهار: رجل كان يؤذن ويجاهد ويخدم، ثم يختم يومه بسؤال العذر، لا بسؤال المزيد. وذكر ابن حجر أن لها حديثاً مرفوعاً في زيارة النبي ﷺ لها وسؤاله عنها، وهو حديثٌ إسناده مبهم، فلم يُبنَ عليه في هذا المدخل.",
+      "en": "Hind al-Khawlaniyyah, Bilal's wife, said: when Bilal came to his bed he would say: O God, forgive my slips, accept my good deeds, and excuse me in my ailments (al-Isaba 8/350). The report opens the door of Bilal's house, a door the general reports do not open: a wife describing what her husband says every night as he lies down. The supplication asks three things: forgiveness of slips, acceptance of good deeds, and pardon in illness and weakness. It is read beside his work by day: a man who called the prayer, fought and served, then closed his day asking for pardon, not for more. Ibn Hajar notes she has a report raised to the Prophet about his visiting her and asking after her, but its chain is vague, so nothing in this entry is built on it."
+    },
+    {
+      "order": 8,
+      "title": "المشاهد والمؤاخاة",
+      "title_en": "The campaigns and the bond of brotherhood",
+      "type": "governance",
+      "event_type": "governance",
+      "body": "ذكر ابن حجر أنه «لزم النبيّ صلّى اللَّه عليه وسلم وأذّن له، وشهد معه جميع المشاهد»، وأن النبي ﷺ «وآخى النبيّ صلّى اللَّه عليه وسلّم بينه وبين أبي عبيدة بن الجرّاح» (الإصابة، ج١ ص٤٥٥). فالمحطة تُصحّح تصوراً شائعاً: أن بلالاً كان مؤذناً في المسجد لا شاهداً في الميدان، والصفحة تقول إنه شهد المشاهد كلها. وفيها أيضاً أن المؤاخاة لم تكن بين المهاجرين وحدهم على ترتيب الأنساب، بل بين رجل حبشي مُعتَق وبين أحد قادة المسلمين، وهو ما يُقرأ منه أن المعيار في المؤاخاة الإسلام لا الأصل. وقال أبو نعيم: كان خازن رسول الله ﷺ (الإصابة، ج١ ص٤٥٥)، فجمع بين الأذان والأمانة على المال.",
+      "en": "Ibn Hajar records that he stayed with the Prophet, peace be upon him, called the prayer for him, and witnessed every campaign with him, and that the Prophet joined him in brotherhood with Abu Ubaydah ibn al-Jarrah (al-Isaba 1/455). The station corrects a common picture: that Bilal was a caller in the mosque and not a witness in the field, while the page says he witnessed all the campaigns. It also shows that the brotherhood was not only among the emigrants along lines of descent, but between an Abyssinian freedman and one of the Muslims' commanders, from which one reads that the measure in brotherhood is Islam, not origin. Abu Nuaym says he was the keeper of the Prophet's stores (1/455), so he joined the call to prayer with trust over money."
+    },
+    {
+      "order": 9,
+      "title": "بعد النبي ﷺ ووفاته",
+      "title_en": "After the Prophet, and his death",
+      "type": "death",
+      "event_type": "death",
+      "body": "قال ابن حجر: «ثم خرج بلال بعد النبيّ صلّى اللَّه عليه وسلم مجاهدا إلى أن مات بالشام» (الإصابة، ج١ ص٤٥٥). وقال البخاري: مات بالشام زمن عمر. وقال ابن بكير: مات في طاعون عمواس. وقال عمرو بن علي: مات سنة عشرين. وقال ابن زبر: مات بداريّا، وفي المعرفة لابن مندة أنه دُفن بحلب (الإصابة، ج١ ص٤٥٦). فالقدر الذي تتفق عليه هذه الأقوال أنه مات بالشام في خلافة عمر، وأما السنة والمكان فمختلف فيهما. وفي خروجه بعد النبي ﷺ إلى الجهاد معنى يُقرأ مع أذانه: أنه لم يجعل لنفسه منزلةً تُعفيه من العمل بعد موت من أذّن له.",
+      "en": "Ibn Hajar says: then Bilal went out after the Prophet, peace be upon him, fighting until he died in Syria (al-Isaba 1/455). Al-Bukhari says he died in Syria in Umar's time; Ibn Bukayr says in the plague of Amwas; Amr ibn Ali says in the year twenty; Ibn Zabr says at Dariyya, and Ibn Mandah's Knowledge has him buried at Aleppo (1/456). What these reports agree on is that he died in Syria during Umar's caliphate; the year and the place are disputed. His going out to fight after the Prophet carries a meaning to be read beside his call to prayer: he did not make for himself a rank that excused him from work after the death of the one he called for."
+    },
+    {
+      "order": 10,
+      "title": "الدروس: الحرية والثبات والأمانة",
+      "title_en": "Lessons: freedom, steadfastness and trust",
+      "type": "lessons",
+      "event_type": "lessons",
+      "body": "تُقرأ سيرة بلال على ثلاثة وجوه. الأول أن الحرية التي تُشترى بالمال لا تُنقص من قيمته شيئاً إذا كان الذي اشتراه لله: عُتق فلم يُطالب مُعتِقه بخدمة، وقال لخليفة رسول الله ﷺ كلمةً فيها فقه لا جفاء. والثاني أن الثبات على الكلمة في موضع العذاب أثبتُ من الكلام في موضع الأمن: لم يُنقل عنه في مكة إلا «أحد أحد»، وصار ذلك ذكره. والثالث أن الأمانة ليست في المنصب: كان مؤذناً وخازناً وشاهداً، ولم يُذكر له عملٌ أرجى من طهورٍ وصلاة في خفاء. وفي سيرته أيضاً درسٌ في الوظيفة: كان أذانه في الليل تنبيهاً لا إعلاماً، وبيّن النبي ﷺ للناس وظيفته لئلا يغلطوا في سحورهم، فالعمل العام يُضبط بالبيان لا يُترك للفهم. وفي سيرته درسٌ في القيمة: رجل من مولّدي الحبشة صار سيداً في الإسلام، وسمّاه خليفةُ رسول الله ﷺ سيداً على المنبر. وهذه الفقرة قراءة تحريرية لا خبراً تاريخياً.",
+      "en": "Bilal's life is read on three faces. First, a freedom bought with money loses nothing of a man's worth when the buyer bought him for God: he was freed and never claimed for service, and he spoke to the Messenger's caliph with a word of law in it, not of rudeness. Second, holding to the word under torture is firmer than speech in safety: nothing is reported of him in Mecca but One, One, and that became his mention. Third, trust is not a matter of office: he was caller, keeper and witness, and no work of his is reported as more hoped for than a purification and a prayer in concealment. His life also teaches office: his call at night was a warning, not an announcement, and the Prophet explained its function so people would not err about their pre-dawn meal, so public work is fixed by explanation, not left to guesswork. His life also teaches worth: a man born among the Abyssinians became a master in Islam, and the Messenger's caliph called him master on the pulpit. This paragraph is an editorial reading, not a historical report."
     }
   ],
   "reviewed_against_range": [
@@ -76,8 +130,58 @@
   "sources": [
     {
       "work": "صحيح البخاري",
-      "locator": "أحاديث ٦٠٥، ١١٤٩، ٣٧٥٤",
+      "author": "محمد بن إسماعيل البخاري (ت ٢٥٦هـ)",
+      "edition": "دار طوق النجاة، مصورة السلطانية",
+      "locator": "حديث ٦٠٥ (شفع الأذان، ج١ ص٢١٩)؛ حديث ١١٤٩ (دفّ نعليك، ج١ ص٣٨٦)؛ حديث ٣٧٥٤ (أعتق سيدنا، ج٣ ص١٣٧١)؛ وحديث تالٍ له في ج٣ ص١٣٧١؛ وحديث بدء الأذان ج١ ص٢١٩. وترقيم المطبوعة: ٥٧٨، ٥٧٩، ١٠٩٨، ٣٥٤٤، ٣٥٤٥",
       "url": "https://sunnah.com/bukhari:605"
+    },
+    {
+      "work": "الإصابة في تمييز الصحابة",
+      "author": "ابن حجر العسقلاني (ت ٨٥٢هـ)",
+      "edition": "دار الكتب العلمية، بيروت",
+      "locator": "ج١ ص٤٥٤-٤٦٠، ترجمة بلال بن رباح الحبشي (رقم ٧٣٦)، والمادة في ص٤٥٥-٤٥٦",
+      "url": "https://shamela.ws/book/9767/440"
+    },
+    {
+      "work": "صحيح مسلم",
+      "author": "مسلم بن الحجاج (ت ٢٦١هـ)",
+      "edition": "دار إحياء التراث العربي، ترقيم عبد الباقي",
+      "locator": "حديث ٢٤٥٨، باب من فضائل بلال، ج٤ ص١٩١٠",
+      "url": "https://sunnah.com/muslim:2458"
+    },
+    {
+      "work": "الإصابة في تمييز الصحابة",
+      "author": "ابن حجر العسقلاني (ت ٨٥٢هـ)",
+      "edition": "دار الكتب العلمية، بيروت",
+      "locator": "ج٨ ص٣٤٨-٣٥١، ترجمة هند الخولانية امرأة بلال (رقم ١١٨٧٧)، والمادة في ص٣٥٠",
+      "url": "https://shamela.ws/book/9767/4263"
+    }
+  ],
+  "contested": [
+    {
+      "claim": "سنة وفاة بلال وموضع قبره",
+      "positions": "قال البخاري: مات بالشام زمن عمر. وقال ابن بكير: مات في طاعون عمواس. وقال عمرو بن علي: سنة عشرين. وقال ابن زبر: بداريّا. وفي المعرفة لابن مندة أنه دُفن بحلب.",
+      "resolution": "المتفق عليه أنه مات بالشام في خلافة عمر، وأما السنة والمكان فمختلف فيهما، فيُذكر الخلاف ولا يُجزم بواحد."
+    }
+  ],
+  "not_recorded": [
+    "أخبار بلال في الشام بعد خروجه من المدينة، وأذانه هناك، وتفصيل روايته للحديث: لم تُقرأ صفحاتها في هذه الدفعة.",
+    "خبر تركه الأذان بعد وفاة النبي ﷺ وسببه: لم يُقرأ في هذه الدفعة.",
+    "أخباره في بناء الكعبة وحادثة الحجر وغيرها من أخبار مكة قبل الهجرة: لم تُقرأ.",
+    "أخبار أذانه بمكة قبل الهجرة، وأخباره في الفتح وأذانه على الكعبة: لم تُقرأ صفحاتها في هذه الدفعة.",
+    "بيت بلال وأولاده وأخباره العائلية المفصّلة: لم تُقرأ إلا من هذا الطريق الواحد في ترجمة امرأته."
+  ],
+  "editorial_notes": "المدخل مبنيّ على ترجمة الإصابة (رقم ٧٣٦) وأحاديث البخاري، ولا يُبنى على ما لم يُقرأ. وترقيم الأحاديث المذكور في المتن هو ترقيم سنّة.كوم، وأرقام المطبوعة المخزّنة (طوق النجاة) مثبتة في سطر المصادر، لأن اللفظين قد يفترقان في الرقم لا في المتن.",
+  "weak_reports": [
+    {
+      "report": "قول عمّار في المشركين يوم عُذّب بلال إنهم لم يريدوا أحداً غير بلال، رواه أبو إسحاق الجوزجاني في تاريخه من طريق منصور عن مجاهد، وجاء في الرواية بلفظ فيه اعتراض بين الكلمتين",
+      "grading": "في لفظه اعتراضٌ يقطع الجملة («كلّ قد قال: ما أرادوا- يعني المشركين- غير بلال»)، ومجاهد لم يشهد الواقعة، فهو خبر منقطع عن شاهد. يُذكر بمعناه ولا يُقتبس موصولاً، ولا يُزاد به على ما ثبت في تعذيبه.",
+      "source": "الإصابة، ج١ ص٤٥٦"
+    },
+    {
+      "report": "خبر زيارة النبيّ صلّى اللَّه عليه وسلّم لامرأة بلال وسؤاله: «أثمّ بلال؟» ثم «لعلك غضبى على بلال؟»",
+      "grading": "أخرجه أبو نعيم ووصله، لكنه لم يسمِّ المرأة، والإسناد إلى امرأة من بني عامر عنها فيه إبهام، فذُكر بمعناه ولم يُقتبس، ولم يُبنَ عليه",
+      "source": "الإصابة، ج٨ ص٣٥٠"
     }
   ]
 }

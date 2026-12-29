@@ -831,3 +831,41 @@ the `friday-hadith:2026-12-18` request, the exact slot that had thrown twice.
 
 The statement only runs on a Cairo Friday, which is why it went unnoticed: it had not executed since
 11 December, and the table grew past the timeout in between with no Friday run to observe it.
+
+## Two migrations for one corpus entry — recorded 2026-12-29
+
+The narrative corpus was migrated entry by entry, twice over for eight entries. No two files share a
+version number (`ls supabase/migrations | cut -d_ -f1 | sort | uniq -d` is empty), so nothing is
+rejected on apply: both files are accepted and the later one wins. That is the hazard, and it is why
+they are recorded here rather than deleted. A file that may already have been applied is identified
+by its checksum, and removing or editing it is how this ledger and the tree stop agreeing.
+
+Which of each pair matches the corpus as it stands today was measured, not assumed: each file was
+read against `content/narrative-corpus/` and scored on how many of the entry's station titles and how
+many of its station bodies it contains verbatim.
+
+| Entry | Keep | Duplicate | Why |
+|---|---|---|---|
+| `buwat` | `20261214000020` (10 stations, 10 bodies match) | `20261214000001` (3 generic stations, no body matches) | the earlier file is the seeded four-station version |
+| `qarqarat-kudr` | `20261214000021` (12, 12) | `20261214000006` (3, 0) | same |
+| `dumat-al-jandal` | `20261214000022` (11, 11) | `20261214000010` (3, 0) | same |
+| `ismail` | `20261214000046` (5, 5) | `20261216000006` (4 titles, 0 bodies) | the later file is a stale copy |
+| `nuh` | `20261214000045` (7, 7) | `20261216000002` (6 titles, 2 bodies) | same |
+| `salih` | `20261214000047` (5, 5) | `20261216000004` (5 titles, 0 bodies) | same |
+| `sulayman` | `20261214000044` (13, 13) | `20261214000041` (12 stations) | an earlier version of the same entry |
+| `yaqub` | `20261214000043` (10, 10) | `20261216000008` (0 matches) | a later file with no corpus text in it |
+
+Order matters in four of the eight. For `ismail`, `nuh`, `salih` and `yaqub` the stale file carries
+the later version, so applying the tree in order writes the stale copy over the good one. For the
+three battles and for `sulayman` the stale file is the earlier one and the good copy lands last.
+
+None of the sixteen appears anywhere in this ledger, so there is no record of any of them having
+been applied; the audit pass recorded above marked `20261214000016`-`20261214000019` (tabuk, taif,
+uhud's station types, the taif/tabuk order swap) as genuinely missing, and `20261216000017`
+(the sixteen-prophet batch, 174 stations) as applied but unrecorded.
+
+`20261229190000_narrative_corpus_load.sql` sorts after all of them and rewrites every companion,
+battle and prophet entry from the corpus JSON, so the state after it is the corpus as the repository
+has it today, whichever of these files the database has already seen. The duplicates stay in the
+tree as history; this section is the record that they are duplicates, which one each supersedes, and
+that the load is what settles the disagreement.

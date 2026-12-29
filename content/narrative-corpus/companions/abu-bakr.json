@@ -40,73 +40,175 @@
   "stations": [
     {
       "order": 1,
-      "title": "الغار: «الله ثالثهما»",
-      "title_en": "The Cave: Two, With God as Their Third",
-      "type": "الهجرة",
-      "en": "In the cave on the way to Madinah, Abu Bakr feared for the Prophet and was told that God was with them.",
-      "body": "خرج النبي ﷺ وأبو بكر مهاجرَين إلى المدينة، فكانا في الغار. قال أبو بكر: «قلت للنبي ﷺ وأنا في الغار: لو أن أحدهم نظر تحت قدميه لأبصرنا»، فقال: «ما ظنك يا أبا بكر باثنين الله ثالثهما» (صحيح البخاري، حديث ٣٦٥٣). وسمّاه الله في كتابه ثاني اثنين، وفي تمام الآية قوله لصاحبه: لا تحزن إن الله معنا: ﴿ثَانِيَ اثْنَيْنِ إِذْ هُمَا فِي الْغَارِ﴾ [التوبة: ٤٠]. وفي حديث البراء بن عازب بطول القصة، وفيه خبر الرحلة وما لقيه أبو بكر فيها (صحيح البخاري، حديث ٣٦١٥).",
-      "event_type": "narration"
+      "title": "النسب والمولد والصفة",
+      "title_en": "Lineage, birth, and description",
+      "type": "lineage",
+      "event_type": "lineage",
+      "body": "عبد الله بن عثمان بن عامر بن عمرو بن كعب بن سعد بن تيم بن مرة القرشي التيمي، أبو بكر الصديق، خليفة رسول الله ﷺ. «أمّه أم الخير سلمى بنت صخر بن عامر ابنة عم أبيه. ولد بعد الفيل بسنتين وستة أشهر» (الإصابة، ج٤ ص١٤٥). وفي صفته عن ابن مندة: «كان أبيض نحيفا، خفيف العارضين، معروق الوجه، ناتىء الجبهة، يخضّب بالحنّاء والكتم» (الإصابة، ج٤ ص١٤٦). وقالت عائشة: «اسم أبي بكر الّذي سماه به أهله عبد اللَّه، ولكن غلب عليه اسم عتيق» (الإصابة، ج٤ ص١٤٦). فالمحطة تُثبت أنه قرشي تيمي، وأنه أسنّ من النبي ﷺ بسنتين ونصف، وأن اسمه عبد الله ولقبه عتيق، وأن صفته كانت معروفة موصوفة لا مجهولة.",
+      "en": "Abd Allah ibn Uthman ibn Amir ibn Amr ibn Ka'b ibn Sa'd ibn Taym ibn Murrah of Quraysh, Abu Bakr al-Siddiq, the Messenger of God's caliph. His mother was Umm al-Khayr Salma bint Sakhr ibn Amir, her father's cousin; he was born two years and six months after the Elephant (al-Isaba 4/145). On his appearance from Ibn Mandah: he was white, lean, light-bearded at the sides, spare of face, high-browed, dyeing with henna and katam (4/146). Aishah said: the name his family gave him was Abd Allah, but the name Atiq overcame it (4/146). The station establishes he was of Taym of Quraysh, older than the Prophet by two and a half years, that his name was Abd Allah and his byname Atiq, and that his appearance was described and known."
     },
     {
       "order": 2,
-      "title": "الصلاة: «مروا أبا بكر»",
-      "title_en": "The Prayer: «Tell Abu Bakr to Lead»",
-      "type": "التقديم",
-      "en": "In his final illness the Prophet ordered that Abu Bakr lead the prayer.",
-      "body": "في مرضه الذي مات فيه قال النبي ﷺ: «مروا أبا بكر يُصَلّي بالناس»، فقالت عائشة: «إن أبا بكر إذا قام في مقامك لم يُسمع الناس من البكاء»، فمُرّ عمر، فردّ النبي ﷺ الأمر إلى أبي بكر، فصلى بالناس (صحيح البخاري، حديث ٦٧٩). وفي الحديث أن النبي ﷺ لم يقبل تبديل من بدّله، وأن أبا بكر صلى بالناس في حياته ﷺ.",
-      "event_type": "governance"
+      "title": "السبق إلى الإيمان",
+      "title_en": "First to believe",
+      "type": "conversion",
+      "event_type": "conversion",
+      "body": "قال ابن حجر: «وصحب النبيّ صلى اللَّه عليه وسلّم قبل البعثة، وسبق إلى الإيمان به، واستمرّ معه طول إقامته بمكة، ورافقه في الهجرة، وفي الغار، وفي المشاهد كلها إلى أن مات» (الإصابة، ج٤ ص١٤٥). وأخرج البغويّ عن مشيخة المدينة أنهم «لا يشكون أنّ أبا بكر أوّل القوم إسلاما» (الإصابة، ج٤ ص١٤٩)، وقال محمد بن الحنفية لما سُئل: لأي شيء قُدّم أبو بكر؟ «لأنه كان أفضلهم إسلاما حين أسلم، فلم يزل كذلك حتى قبضه اللَّه» (الإصابة، ج٤ ص١٤٧). فالمحطة تُثبت أن سبقه كان في الإسلام لا في الصحبة وحدها، وأن الصحبة أقدم من البعثة نفسها في رواية ابن حجر، وأن شهادة أهل المدينة بذلك كانت قائمة قبل أن تصير مسألة خلاف.",
+      "en": "Ibn Hajar says: he accompanied the Prophet before the mission, was first to believe in him, stayed with him through his time in Mecca, accompanied him in the migration, in the cave, and in all the battles until he died (al-Isaba 4/145). Al-Baghawi reports from the elders of Medina that they did not doubt Abu Bakr was the first of the people in Islam (4/149), and Muhammad ibn al-Hanafiyyah, asked why Abu Bakr was put first, said: because he was the best of them in Islam when he submitted, and remained so until God took him (4/147). The station establishes his precedence was in Islam and not only in companionship, that the companionship predates the mission itself in Ibn Hajar's report, and that the testimony of the people of Medina stood before it became a question of dispute."
     },
     {
       "order": 3,
-      "title": "الردة: «لأقاتلنّ من فرّق بين الصلاة والزكاة»",
-      "title_en": "The Apostasy: Prayer and Zakah Are One",
-      "type": "الخلافة",
-      "en": "When tribes withheld the zakah, Abu Bakr refused to separate it from prayer, against Umar's first reading.",
-      "body": "لما توفي النبي ﷺ واستُخلف أبو بكر وكفر من كفر من العرب، قال عمر: «كيف تقاتل الناس وقد قال رسول الله ﷺ: أمرت أن أقاتل الناس حتى يقولوا لا إله إلا الله، فمن قال لا إله إلا الله عصم مني ماله ونفسه إلا بحقه وحسابه على الله»؟ فقال أبو بكر: «والله لأقاتلنّ من فرّق بين الصلاة والزكاة» (صحيح البخاري، حديث ٦٩٢٤). فكان الخلاف بينهما في الفهم لا في الأصل، ورجع عمر إلى قول أبي بكر.",
-      "event_type": "governance"
+      "title": "الغار: «ثاني اثنين»",
+      "title_en": "The cave: the second of the two",
+      "type": "hijra",
+      "event_type": "hijra",
+      "body": "قال أبو بكر: «قُلْتُ لِلنَّبِيِّ ﷺ وَأَنَا فِي الْغَارِ: لَوْ أَنَّ أَحَدَهُمْ نَظَرَ تَحْتَ قَدَمَيْهِ لَأَبْصَرَنَا»، فَقَالَ: «مَا ظَنُّكَ يَا أَبَا بَكْرٍ بِاثْنَيْنِ اللَّهُ ثَالِثُهُمَا» (صحيح البخاري، ج٣ ص١٣٣٧). وقال ابن حجر في تفسير آية الغار: «فإنّ المراد بصاحبه أبو بكر بلا نزاع»، ثم ردّ من قال إن غيره كان معه، ثم قال: «والأحاديث في كونه كان معه في الغار كثيرة شهيرة، ولم يشركه في هذه المنقبة غيره» (الإصابة، ج٤ ص١٤٨). فالمحطة تُثبت أن الغار منقبة لا يشاركه فيها أحد، وأنها ثابتة بالقرآن والحديث معاً، وأن موضع أبي بكر فيها كان موضع الخوف على النبي ﷺ لا موضع الطمأنينة لنفسه.",
+      "en": "Abu Bakr said: I said to the Prophet while we were in the cave, if one of them looked under his feet he would see us, and he said: what do you think, Abu Bakr, of two whose third is God (al-Bukhari 3/1337). Ibn Hajar, on the verse of the cave, says its companion is Abu Bakr without dispute, then answers those who said another was with him, then says: reports that he was with him in the cave are many and famous, and none other shares this merit with him (al-Isaba 4/148). The station establishes the cave is a merit no one else shares, established by the Quran and the report together, and that Abu Bakr's place in it was fear for the Prophet, not assurance for himself."
     },
     {
       "order": 4,
-      "title": "فدك: «لا نورث ما تركنا صدقة»",
-      "title_en": "Fadak: The Prophet's Estate",
-      "type": "الميراث",
-      "en": "Fatimah asked for her inheritance and Abu Bakr answered with the Prophet's own words about what he left.",
-      "body": "سألت فاطمة رضي الله عنها أبا بكر بعد وفاة رسول الله ﷺ أن يقسم لها ميراثها مما أفاء الله على رسوله، فقال لها أبو بكر: «إن رسول الله ﷺ قال: لا نورث، ما تركنا صدقة»، فغضبت فاطمة بنت رسول الله ﷺ وهجرته (صحيح البخاري، حديث ٣٠٩٢). والحديث يثبت الخبر كما جرى، ويترك الحكم في المسألة لأهل العلم، ولا يُزاد عليه من التفاصيل ما ليس فيه.",
-      "event_type": "governance"
+      "title": "ماله ونفقته وعتقه",
+      "title_en": "His wealth, spending and freeing of slaves",
+      "type": "poverty",
+      "event_type": "poverty",
+      "body": "قال عروة: «أسلم أبو بكر وله أربعون ألف درهم»، وقالت عائشة: «إنه مات وما ترك دينارا ولا درهما» (الإصابة، ج٤ ص١٤٧). وقال هشام عن أبيه: «أسلم أبو بكر وله أربعون ألفا فأنفقها في سبيل اللَّه، وأعتق سبعة كلهم يعذّب في اللَّه: أعتق بلالا، وعامر بن فهيرة، وزنيرة، والنهدية وابنتها، وجارية بني المؤمل، وأم عبيس» (الإصابة، ج٤ ص١٤٧). وقال ابن عمر في رواية أخرى: «فكان يعتق منها ويعول المسلمين حتى قدم المدينة بخمسة آلاف» (الإصابة، ج٤ ص١٤٨). فالمحطة تُثبت أن ماله دخل في الإسلام وخرج منه، وأن عتقه كان فيمن يُعذَّب على التوحيد، وأنه وصل المدينة بمال قليل بعد أن أنفق معظمه.",
+      "en": "Urwah said: Abu Bakr submitted with forty thousand dirhams, and Aishah said: he died leaving neither dinar nor dirham (al-Isaba 4/147). Hisham from his father said: Abu Bakr submitted with forty thousand, spent it in God's path, and freed seven all of whom were being tortured for God: he freed Bilal, Amir ibn Fuhayrah, Zinnirah, al-Nahdiyyah and her daughter, the slave girl of Banu al-Mu'ammal, and Umm Ubays (4/147). Ibn Umar in another report: he would free from it and support the Muslims until he reached Medina with five thousand (4/148). The station shows his wealth entered Islam and left it, that his freeing was of those tortured for the oneness of God, and that he reached Medina with little after spending most of it."
     },
     {
       "order": 5,
-      "title": "جمع القرآن: أول من أمر به",
-      "title_en": "Collecting the Quran",
-      "type": "خدمة القرآن",
-      "en": "After the deaths of the reciters at Yamamah, Abu Bakr ordered Zayd ibn Thabit to collect the Quran.",
-      "body": "لما قُتل أهل اليمامة أرسل أبو بكر إلى زيد بن ثابت، فقال عمر: «إن القتل قد استحرّ يوم اليمامة بقرّاء القرآن»، وأشار بجمعه، فقال أبو بكر: «كيف تفعل شيئًا لم يفعله رسول الله ﷺ؟» ثم شرح الله صدره، فقال لزيد: «إنك رجل شاب عاقل لا نتهمك، وقد كنت تكتب الوحي لرسول الله ﷺ، فتتبع القرآن فاجمعه» (صحيح البخاري، حديث ٤٩٨٦). فكانت الصحف عند أبي بكر حتى توفاه الله، ثم عند عمر، ثم عند حفصة.",
-      "event_type": "governance"
+      "title": "الدعوة على يديه",
+      "title_en": "The call through his hands",
+      "type": "conversion",
+      "event_type": "conversion",
+      "body": "قال ابن إسحاق: «كان أبو بكر رجلا مؤلفا لقومه محببا سهلا، وكان أنسب قريش لقريش، وأعلمهم مما كان منها من خير أو شر، وكان تاجرا ذا خلق ومعروف، وكانوا يألفونه لعلمه وتجاربه وحسن مجالسته. فجعل يدعو إلى الإسلام من وثق به، فأسلم على يديه عثمان، وطلحة، والزبير، وسعد، وعبد الرحمن بن عوف» (الإصابة، ج٤ ص١٤٧). فالمحطة تُثبت أن انتشار الإسلام في قريش في أوله لم يكن بالغلبة بل بالمجالسة والثقة، وأن أبا بكر كان بابه في ذلك نسبه وعلمه وتجارته وحسن مجلسه، وأنه أسلم على يديه من صار بعد ذلك من أهل الشورى والعشرة.",
+      "en": "Ibn Ishaq says: Abu Bakr was a man who gathered his people, beloved, easy; he was the most knowing of Quraysh in their lineages and in what had passed among them of good or evil, a merchant of character and repute, and they gathered to him for his knowledge, his experience and his good company. He set about calling to Islam those he trusted, and there submitted at his hands Uthman, Talhah, al-Zubayr, Sa'd and Abd al-Rahman ibn Awf (al-Isaba 4/147). The station shows the early spread of Islam in Quraysh was not by conquest but by company and trust, that Abu Bakr's door in that was his lineage, knowledge, trade and good assembly, and that those who submitted at his hands later became the people of the council."
     },
     {
       "order": 6,
-      "title": "الدروس: الصدق قبل الصحبة",
-      "title_en": "Lessons",
-      "type": "الدروس",
-      "en": "What his life teaches about truthfulness, restraint, and holding a community together.",
-      "body": "تُقرأ سيرة أبي بكر على أنها سيرة التصديق: صدّق النبي ﷺ قبل أن يجتمع الناس، وصحبه حين لم يكن معهما ثالث، وأنفق ماله، وثبت يوم ارتدّ من ارتدّ. وفيها أن الإمامة في الأزمات تُعرف بالتفاصيل لا بالخطب: صلاته بالناس في حياة النبي ﷺ، وقوله في الزكاة حين رجع إليه عمر، وأمره بجمع القرآن حين خشي ذهاب القرّاء. وفيها أن الخلاف بين الصحابة كان في الفهم لا في الاتباع، وأن الرجوع إلى الحق ليس نقصًا في القدر. وهذه الفقرة قراءة تحريرية لا خبرًا تاريخيًا، ولا تُنسب إلى أبي بكر ولا إلى أحد من السلف.",
-      "event_type": "lessons"
+      "title": "«أمنّ الناس عليّ» وسدّ الأبواب",
+      "title_en": "'The most generous to me' and the closing of the doors",
+      "type": "knowledge",
+      "event_type": "knowledge",
+      "body": "قال النبي ﷺ: «إِنَّ مِنْ أَمَنِّ النَّاسِ عَلَيَّ فِي صُحْبَتِهِ وَمَالِهِ أَبَا بَكْرٍ، وَلَوْ كُنْتُ مُتَّخِذًا خَلِيلًا غَيْرَ رَبِّي لَاتَّخَذْتُ أَبَا بَكْرٍ، وَلَكِنْ أُخُوَّةُ الْإِسْلَامِ وَمَوَدَّتُهُ، لَا يَبْقَيَنَّ فِي الْمَسْجِدِ بَابٌ إِلَّا سُدَّ إِلَّا بَابَ أَبِي بَكْرٍ» (صحيح البخاري، ج٣ ص١٣٣٧). وفي الباب نفسه: «لَوْ كُنْتُ مُتَّخِذًا مِنْ أُمَّتِي خَلِيلًا، لَاتَّخَذْتُ أَبَا بَكْرٍ، وَلَكِنْ أَخِي وَصَاحِبِي» (صحيح البخاري، ج٣ ص١٣٣٨). فالمحطة تُثبت أن الخُلّة نُفيت عن كل أحد، وأن ما بقي لأبي بكر أُخوّة الإسلام ومودته، وأن استثناء بابه في المسجد جاء في حديث واحد مع تصريح السبب: صحبته وماله.",
+      "en": "The Prophet said: among the most generous of people to me in his company and his wealth is Abu Bakr; were I to take a close friend other than my Lord I would take Abu Bakr, but the brotherhood of Islam and its love; no door in the mosque shall remain but be closed except the door of Abu Bakr (al-Bukhari 3/1337). In the same chapter: were I to take a close friend from my community I would take Abu Bakr, but he is my brother and my companion (3/1338). The station establishes that close friendship was denied to all, that what remained for Abu Bakr was the brotherhood of Islam and its love, and that the exception of his door came in one report with its reason stated: his company and his wealth."
+    },
+    {
+      "order": 7,
+      "title": "التقديم في الفضل والحياة",
+      "title_en": "Placed first in merit and in life",
+      "type": "knowledge",
+      "event_type": "knowledge",
+      "body": "قال ابن عمر: «كُنَّا نُخَيِّرُ بَيْنَ النَّاسِ فِي زَمَنِ النَّبِيِّ ﷺ، فَنُخَيِّرُ أَبَا بَكْرٍ، ثُمَّ عُمَرَ بْنَ الْخَطَّابِ، ثُمَّ عُثْمَانَ بْنَ عَفَّانَ» (صحيح البخاري، ج٣ ص١٣٣٧). وجاءت امرأة إلى النبي ﷺ فأمرها أن ترجع إليه، فقالت: «أَرَأَيْتَ إِنْ جِئْتُ وَلَمْ أَجِدْكَ؟»، قال: «إِنْ لَمْ تَجِدِينِي فَأْتِي أَبَا بَكْرٍ» (صحيح البخاري، ج٣ ص١٣٣٨). فالمحطة تُثبت أن التفضيل كان قولاً علنياً في حياة النبي ﷺ لا رأياً حدث بعده، وأن الإحالة إلى أبي بكر في غياب النبي ﷺ كانت أمراً منه في مجلسه.",
+      "en": "Ibn Umar said: we used to rank people in the Prophet's time, and we ranked Abu Bakr first, then Umar ibn al-Khattab, then Uthman ibn Affan (al-Bukhari 3/1337). A woman came to the Prophet and he told her to come back to him, and she said: what if I come and do not find you? He said: if you do not find me, go to Abu Bakr (3/1338). The station shows the ranking was open speech in the Prophet's lifetime, not an opinion that arose after it, and that referring people to Abu Bakr in the Prophet's absence was his command in his own gathering."
+    },
+    {
+      "order": 8,
+      "title": "الصلاة: «مروا أبا بكر»",
+      "title_en": "The prayer: 'tell Abu Bakr to lead'",
+      "type": "memory",
+      "event_type": "memory",
+      "body": "قالت عائشة: «لَمَّا مَرِضَ رَسُولُ اللَّهِ ﷺ مَرَضَهُ الَّذِي مَاتَ فِيهِ، فَحَضَرَتِ الصَّلَاةُ، فَأُذِّنَ فَقَالَ: مُرُوا أَبَا بَكْرٍ فَلْيُصَلِّ بِالنَّاسِ»، فقيل له إن أبا بكر رجل أسيف لا يستطيع، «وَأَعَادَ فَأَعَادُوا لَهُ، فَأَعَادَ الثَّالِثَةَ فَقَالَ: إِنَّكُنَّ صَوَاحِبُ يُوسُفَ، مُرُوا أَبَا بَكْرٍ فَلْيُصَلِّ بِالنَّاسِ» (صحيح البخاري، ج١ ص٢٣٦). ثم وجد النبي ﷺ خفة فخرج «يُهَادَى بَيْنَ رَجُلَيْنِ»، وأراد أبو بكر أن يتأخر «فَأَوْمَأَ إِلَيْهِ النَّبِيُّ ﷺ أَنْ مَكَانَكَ» (صحيح البخاري، ج١ ص٢٣٦). فالمحطة تُثبت أن تقديمه في الصلاة كان أمراً مكرراً ثلاث مرات، وأنه ﷺ أقرّه في موضعه حين خرج.",
+      "en": "Aishah said: when the Prophet fell ill with the illness he died of, the prayer came and the call was made, and he said: tell Abu Bakr to lead the people in prayer; he was told Abu Bakr was a soft-hearted man who could not, and he repeated, and they repeated to him, and he repeated the third time and said: you are the companions of Joseph, tell Abu Bakr to lead the people (al-Bukhari 1/236). Then the Prophet felt lighter and came out supported between two men, and Abu Bakr wanted to step back, and the Prophet motioned to him to stay in his place (same place). The station shows his being placed forward in prayer was an order repeated three times, and that the Prophet confirmed him in his place when he came out."
+    },
+    {
+      "order": 9,
+      "title": "الراية والحج والخلافة",
+      "title_en": "The banner, the pilgrimage, and the caliphate",
+      "type": "governance",
+      "event_type": "governance",
+      "body": "قال ابن حجر: «وكانت الراية معه يوم تبوك، وحجّ في الناس في حياة رسول اللَّه صلى اللَّه عليه وآله وسلّم سنة تسع، واستقرّ خليفة في الأرض بعده، ولقّبه المسلمون خليفة رسول اللَّه» (الإصابة، ج٤ ص١٤٥). وقال جعفر بن محمد عن أبيه عن جده: «ولينا أبو بكر فخير خليفة أرحم بنا وأحناه علينا» (الإصابة، ج٤ ص١٤٩). فالمحطة تُثبت ثلاثة أمور في سطر واحد: أنه حمل الراية في آخر مشهد خرج إليه النبي ﷺ، وأنه أمّ الناس في الحج قبل أن يموت النبي ﷺ، وأن لقبه «خليفة رسول الله» كان من المسلمين لا من نفسه.",
+      "en": "Ibn Hajar says: the banner was with him on the day of Tabuk, he led the people in pilgrimage in the Prophet's lifetime in the year nine, and he became caliph on earth after him, and the Muslims gave him the title of the Messenger of God's caliph (al-Isaba 4/145). Ja'far ibn Muhammad from his father from his grandfather said: Abu Bakr ruled us, and he was the best caliph, most merciful and most tender to us (4/149). The station establishes three things in one line: he carried the banner in the last expedition the Prophet went out to, he led the people in pilgrimage before the Prophet died, and his title was given by the Muslims, not taken by himself."
+    },
+    {
+      "order": 10,
+      "title": "الردة: «لأقاتلنّ من فرّق بين الصلاة والزكاة»",
+      "title_en": "The apostasy: 'I will fight whoever separates prayer from alms'",
+      "type": "governance",
+      "event_type": "governance",
+      "body": "قال أبو هريرة: «لَمَّا تُوُفِّيَ رَسُولُ اللَّهِ ﷺ وَكَانَ أَبُو بَكْرٍ، وَكَفَرَ مَنْ كَفَرَ مِنْ الْعَرَبِ»، قال عمر: كيف تقاتل الناس وقد قال رسول الله ﷺ: «أُمِرْتُ أَنْ أُقَاتِلَ النَّاسَ حَتَّى يَقُولُوا لَا إِلَهَ إِلَّا اللَّهُ، فَمَنْ قَالَهَا فَقَدْ عَصَمَ مِنِّي مَالَهُ وَنَفْسَهُ إِلَّا بِحَقِّهِ»، فقال أبو بكر: «وَاللَّهِ لَأُقَاتِلَنَّ مَنْ فَرَّقَ بَيْنَ الصَّلَاةِ وَالزَّكَاةِ، فَإِنَّ الزَّكَاةَ حَقُّ الْمَالِ»، قال عمر: «فَوَاللَّهِ مَا هُوَ إِلَّا أَنْ قَدْ شَرَحَ اللَّهُ صَدْرَ أَبِي بَكْرٍ، فَعَرَفْتُ أَنَّهُ الْحَقُّ» (صحيح البخاري، ج٢ ص٥٠٧). فالمحطة تُثبت أن أبا بكر لم يزد على النص حكماً من نفسه، بل ردّ التفريق بين ركنين إلى أن الزكاة حق المال، وأن عمر رجع إلى قوله.",
+      "en": "Abu Hurayrah said: when the Messenger of God died and Abu Bakr was caliph, and some Arabs disbelieved, Umar said: how will you fight people when the Prophet said, I was ordered to fight people until they say there is no god but God, and whoever says it protects his wealth and life from me except by right? Abu Bakr said: by God I will fight whoever separates prayer from alms, for alms is the right of wealth. Umar said: by God, it was only that God opened Abu Bakr's breast, and I knew it was the truth (al-Bukhari 2/507). The station shows Abu Bakr added no ruling of his own to the text, but traced the separation of two pillars to alms being the right of wealth, and that Umar returned to his view."
+    },
+    {
+      "order": 11,
+      "title": "فدك: «لا نورث ما تركنا صدقة»",
+      "title_en": "Fadak: 'we are not inherited from'",
+      "type": "governance",
+      "event_type": "governance",
+      "body": "عن عائشة: «أَنَّ أَزْوَاجَ النَّبِيِّ ﷺ حِينَ تُوُفِّيَ رَسُولُ اللَّهِ ﷺ، أَرَدْنَ أَنْ يَبْعَثْنَ عُثْمَانَ إِلَى أَبِي بَكْرٍ يَسْأَلْنَهُ مِيرَاثَهُنَّ، فَقَالَتْ عَائِشَةُ: أَلَيْسَ قَالَ رَسُولُ اللَّهِ ﷺ: لَا نُورَثُ، مَا تَرَكْنَا صَدَقَةٌ» (صحيح البخاري، ج٦ ص٢٤٧٥). فالمحطة تُثبت أن مسألة الميراث عُرضت في أول خلافته، وأن الجواب كان بحديث مروي عن النبي ﷺ لا برأي، وأن عائشة نفسها هي التي ذكّرت به. ولا تُثبت المحطة أكثر من ذلك: منازعة فاطمة فيها وما جرى بعدها ليس في هذه الصفحة، فمحله notRecorded.",
+      "en": "From Aishah: the wives of the Prophet, after he died, wanted to send Uthman to Abu Bakr to ask for their inheritance, and Aishah said: did the Prophet not say, we are not inherited from, what we leave is alms (al-Bukhari 6/2475). The station establishes the question of inheritance came up in the first days of his caliphate, that the answer was a report from the Prophet rather than an opinion, and that Aishah herself reminded of it. It establishes no more: Fatimah's dispute over it and what followed are not on this page, and their place is notRecorded."
+    },
+    {
+      "order": 12,
+      "title": "جمع القرآن",
+      "title_en": "The gathering of the Quran",
+      "type": "knowledge",
+      "event_type": "knowledge",
+      "body": "قال زيد بن ثابت: «بَعَثَ إِلَيَّ أَبُو بَكْرٍ مقتل أَهْلِ الْيَمَامَةِ وَعِنْدَهُ عُمَرُ»، فقال أبو بكر: إن عمر أتاني فقال: «إِنَّ الْقَتْلَ قَدِ اسْتَحَرَّ يَوْمَ الْيَمَامَةِ بِقُرَّاءِ الْقُرْآنِ، وَإِنِّي أَخْشَى أَنْ يَسْتَحِرَّ الْقَتْلُ بِقُرَّاءِ الْقُرْآنِ فِي الْمَوَاطِنِ كُلِّهَا، فَيَذْهَبَ قُرْآنٌ كَثِيرٌ، وَإِنِّي أَرَى أَنْ تَأْمُرَ بِجَمْعِ الْقُرْآنِ»، قُلْتُ: «كَيْفَ أَفْعَلُ شَيْئًا لَمْ يَفْعَلْهُ رَسُولُ اللَّهِ ﷺ؟» فَقَالَ عُمَرُ: «هُوَ وَاللَّهِ خَيْرٌ»، «فَلَمْ يَزَلْ عُمَرُ يُرَاجِعُنِي فِي ذَلِكَ حَتَّى شَرَحَ اللَّهُ صَدْرِي» (صحيح البخاري، ج٦ ص٢٦٢٩). ثم قال أبو بكر لزيد: «وَإِنَّكَ رَجُلٌ شَابٌّ عَاقِلٌ لَا نَتَّهِمُكَ، قَدْ كُنْتَ تَكْتُبُ الْوَحْيَ لِرَسُولِ اللَّهِ ﷺ، فَتَتَبَّعِ الْقُرْآنَ فَاجْمَعْهُ» (صحيح البخاري، ج٦ ص٢٦٢٩). فالمحطة تُثبت أن الجمع بدأ بمشورة عمر، وأن أبا بكر تردّد أولاً في شيء لم يفعله النبي ﷺ، وأن الاختيار وقع على كاتب الوحي.",
+      "en": "Zayd ibn Thabit said: Abu Bakr sent for me after the killing at al-Yamamah, with Umar present, and Abu Bakr said: Umar came to me and said, killing has been severe at al-Yamamah among the reciters of the Quran, and I fear it will be severe among them in every place and much of the Quran will be lost, and I think you should order the Quran gathered. I said: how do I do a thing the Prophet did not do? Umar said: by God it is good, and he kept returning to me until God opened my breast to it (al-Bukhari 6/2629). Then Abu Bakr told Zayd: you are a young man of sound mind whom we do not suspect, you used to write the revelation for the Prophet, so trace the Quran and gather it (same place). The station shows the gathering began with Umar's counsel, that Abu Bakr first hesitated over a thing the Prophet had not done, and that the choice fell on the scribe of revelation."
+    },
+    {
+      "order": 13,
+      "title": "وفاته",
+      "title_en": "His death",
+      "type": "death",
+      "event_type": "death",
+      "body": "قال ابن حجر: «وكانت وفاته يوم الاثنين في جمادى الأولى سنة ثلاث عشرة من الهجرة، وهو ابن ثلاث وستين سنة» (الإصابة، ج٤ ص١٥٠)، ثم ذكر الاختلاف في الشهر ونبّه على الوهم فيه. وذكر ابن سعد عن الزهري أن أبا بكر والحارث بن كلدة أكلا خزيرة أهديت لأبي بكر، وكان الحارث طبيبا، فمرضا وماتا عند انقضاء السنة في يوم واحد (الإصابة، ج٤ ص١٤٩-١٥٠). فالمحطة تُثبت سنة الوفاة ويومها وعمره، وأن ما وقع في الشهر خلاف يُذكر ولا يُبنى عليه.",
+      "en": "Ibn Hajar says: he died on Monday in Jumada al-Ula of the year thirteen, aged sixty-three (al-Isaba 4/150), then notes the disagreement over the month and points out the error in it. Ibn Sa'd from al-Zuhri reports that Abu Bakr and al-Harith ibn Kaladah ate a dish sent to Abu Bakr, that al-Harith was a physician, and that they fell ill and died at the year's end on one day (4/149-150). The station fixes the year, the day and his age, and notes the disagreement over the month as something reported, not built upon."
+    },
+    {
+      "order": 14,
+      "title": "الدروس: الصدق قبل القدرة",
+      "title_en": "Lessons: truthfulness before power",
+      "type": "lessons",
+      "event_type": "lessons",
+      "body": "تُقرأ سيرة أبي بكر على أنها سيرة رجل صُدِّق قبل أن يُقاد: صدّق النبي ﷺ حين كذّبه الناس، وأخرج ماله حين أمسكه الناس، ووقف في الغار حين تفرّق الناس. وفيها أن الدعوة تُفتح بالثقة لا بالسلطان: أسلم على يديه من صار عماد الشورى. وفيها أن التقديم في الأمة كان معروفاً في حياة النبي ﷺ، وأن الخلافة جاءت بعد ذلك إقراراً لا إنشاءً. وفيها أن الفتنة تُدفع بالنص لا بالرأي: «لأقاتلنّ من فرّق بين الصلاة والزكاة». وفيها أن المال يُنفق فيُخلف، وأنه مات ولم يترك ديناراً ولا درهماً. وهذه الفقرة قراءة تحريرية لا خبراً تاريخياً، ولا تُنسب إلى أبي بكر ولا إلى أحد من الصحابة.",
+      "en": "Abu Bakr's life is read as that of a man believed before he led: he affirmed the Prophet when people denied him, spent his wealth when people held theirs, and stood in the cave when people scattered. It shows the call opens through trust, not through power: those who became the pillars of the council submitted at his hands. It shows precedence in the community was known in the Prophet's lifetime, and the caliphate came afterwards as confirmation, not invention. It shows strife is met with the text rather than opinion: I will fight whoever separates prayer from alms. And it shows wealth is spent and replaced, and that he died leaving neither dinar nor dirham. This paragraph is an editorial reading, not a historical report, and is not attributed to Abu Bakr or to any companion."
     }
   ],
   "sources": [
     {
-      "work": "صحيح البخاري",
-      "locator": "أحاديث ٦٧٩، ٣٠٩٢، ٣٦١٥، ٣٦٥٣، ٤٩٨٦، ٦٩٢٤",
-      "url": "https://sunnah.com/bukhari:3653"
-    }
-  ],
-  "reviewed_against_range": [
+      "work": "الإصابة في تمييز الصحابة",
+      "author": "ابن حجر العسقلاني (ت ٨٥٢هـ)",
+      "edition": "دار الكتب العلمية، بيروت",
+      "locator": "ج٤ ص١٤٥-١٥٠، ترجمة أبي بكر الصديق (عبد الله بن عثمان)",
+      "url": "https://shamela.ws/book/9767/1888"
+    },
     {
       "work": "صحيح البخاري",
-      "from": "حديث ٦٧٩",
-      "to": "حديث ٦٩٢٤",
-      "reviewed_at": "2026-12-21",
-      "reviewer": "instinct-agent"
+      "author": "محمد بن إسماعيل البخاري (ت ٢٥٦هـ)",
+      "edition": "دار طوق النجاة، مصورة السلطانية",
+      "locator": "ج١ ص٢٣٦ (٦٣٣، الصلاة)؛ ج٢ ص٥٠٧ (١٣٣٥، الردة)؛ ج٣ ص١٣٣٧-١٣٣٨ (فضائله)؛ ج٦ ص٢٤٧٥ (٦٣٤٩، لا نورث)؛ ج٦ ص٢٦٢٩ (٦٧٦٨، جمع القرآن)",
+      "url": "https://shamela.ws/book/735/5638"
     }
-  ]
+  ],
+  "reviewed_against_range": "الإصابة ج٤ ص١٤٥-١٥٠؛ البخاري ج١ ص٢٣٦، ج٢ ص٥٠٧، ج٣ ص١٣٣٧-١٣٣٨، ج٦ ص٢٤٧٥، ج٦ ص٢٦٢٩",
+  "name_en": "Abu Bakr al-Siddiq",
+  "span": "٥١ ق.هـ - ١٣ هـ",
+  "covers": "نسبه وصفته، سبقه إلى الإسلام، الغار، إنفاقه، الدعوة على يديه، منزلته عند النبي، تقديمه في الصلاة، خلافته والردة وفدك وجمع القرآن، وفاته",
+  "contested": [
+    {
+      "claim": "سبب تسميته «عتيقاً»",
+      "positions": "وردت أقوال: أنه سُمّي لجماله، ولأنه قديم في الخير، ولعتاقة وجهه، ولأنه عتيق من النار.",
+      "resolution": "المتفق عليه أن اسمه عبد الله وأن عتيقاً لقب غلب عليه؛ والأقوال في سبب اللقب لا في الاسم، فلا يُبنى على واحد منها حكم."
+    }
+  ],
+  "weak_reports": [
+    {
+      "report": "«من سرّه أن ينظر إلى عتيق من النّار فلينظر إلى أبي بكر»",
+      "grading": "ضعيف",
+      "reason": "قال ابن حجر في حاشيته على الخبر: «قال الحاكم صحيح الإسناد ولم يخرجاه ولم يوافقه الذهبي وقال صالح ضعفوه والسند مظلم» (الإصابة، ج٤ ص١٤٦)."
+    },
+    {
+      "report": "أن أبا بكر قال: «ألست أوّل من أسلم؟ ألست أحقّ بهذا الأمر؟»",
+      "grading": "ضعيف",
+      "reason": "قال ابن حجر: «رجاله ثقات، لكن قال التّرمذيّ والبزّار: تفرد به عقبة بن خالد»، وذكر أن رواية عبد الرحمن بن مهدي عن شعبة بغير ذكر أبي سعيد، «قال الترمذي: وهو أصح» (الإصابة، ج٤ ص١٤٩)."
+    }
+  ],
+  "not_recorded": [
+    "منازعة فاطمة في فدك وما جرى فيها: لم تُقرأ صفحاتها.",
+    "حروب الردة المفصّلة (أهل اليمامة وأسامة والبعوث): لم تُقرأ.",
+    "وصيته لعمر وعهده إليه: لم يُقرأ.",
+    "خطبه ورسائله: لم تُقرأ."
+  ],
+  "editorial_notes": "أُعيد بناء المدخل بالكامل على صفحات مخزّنة، بعد أن كان ست محطات بلا مدى مخزّن. محطتا الردة وجمع القرآن أُضيفتا من البخاري، ومسألة فدك اقتُصر فيها على نص البخاري وأُحيل باقيها إلى notRecorded."
 }
