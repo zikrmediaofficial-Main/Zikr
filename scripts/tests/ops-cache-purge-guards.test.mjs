@@ -11,8 +11,10 @@ assert.ok(workflow.includes("Duplicate cache purge paths are not allowed"), "dup
 assert.ok(workflow.includes('segment === "." || segment === ".."'), "dot-segment paths must be refused");
 assert.ok(workflow.includes('path.includes("%")'), "encoded paths must be refused");
 assert.ok(workflow.includes('path.includes("?")') && workflow.includes('path.includes("#")'), "query strings and fragments must be refused");
-assert.ok(workflow.includes('/[\\\\u0000-\\\\u001f\\\\u007f]/.test(path)'), "control characters must be refused");
-assert.ok(workflow.includes('path.includes("\\\\")'), "backslash paths must be refused");
+const controlCharacterPattern = String.raw\`/[\u0000-\u001f\u007f]/.test(path)\`;
+assert.ok(workflow.includes(controlCharacterPattern), "control characters must be refused");
+const backslashPathGuard = String.raw\`path.includes("\\")\`;
+assert.ok(workflow.includes(backslashPathGuard), "backslash paths must be refused");
 assert.ok(workflow.includes("The edge purge will not run"), "an incomplete Worker acknowledgement must stop the edge purge");
 assert.ok(workflow.includes("steps.paths.outputs.paths"), "both purge stages must consume validated paths");
 assert.ok(workflow.includes('if [ "$requested" -ne "$expected" ]; then'), "the Worker must acknowledge every requested item");
