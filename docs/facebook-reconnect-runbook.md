@@ -74,6 +74,35 @@ app's **Valid OAuth Redirect URIs** under Facebook Login → Settings.
 Do not add `zikrmediaofficial.vercel.app`. That project was deleted on
 2026-12-09 and the host answers `404 DEPLOYMENT_NOT_FOUND`, so a round trip
 through it never reaches the app.
+## Profile creator-link OAuth (separate callback)
+
+The profile page's **الحسابات المتصلة** cards use the creator OAuth routes,
+not the admin routes above. The creator callback is a second redirect URI and
+must also be allowlisted in Meta:
+
+```
+https://zikrmediaofficial.dpdns.org/api/social/publish/facebook/callback
+```
+
+Keep the existing admin callback URI as well:
+
+```
+https://zikrmediaofficial.dpdns.org/api/admin/social/facebook/callback
+```
+
+The profile route is served by the `zikr` Worker (not `zikr-admin`). Its
+runtime already has `FACEBOOK_APP_ID` and `FACEBOOK_APP_SECRET`, but a
+Business-type Meta app also needs `FACEBOOK_LOGIN_CONFIG_ID` on this Worker
+so the shared login builder sends `config_id` rather than the classic
+`scope` parameter. The same configuration ID may remain on `zikr-admin`
+for the admin flow. The identifier is available in Meta's Login Configuration
+settings; it is not the app ID or app secret.
+
+Set `FACEBOOK_LOGIN_CONFIG_ID` as a secret binding on `zikr` when the
+Meta app is configured for Business Login. Do not copy a blank value: if the
+app uses classic Facebook Login, leave it unset and the code requests the
+approved page scopes instead.
+
 
 ## The order
 
