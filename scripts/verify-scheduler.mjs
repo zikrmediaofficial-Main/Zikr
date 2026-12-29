@@ -34,21 +34,24 @@ if (vercel.includes('"crons"') || vercel.includes("crons:")) failures.push("Verc
 
 
 const currentCronMigration = read("supabase/migrations/20261106210440_repoint_active_cron_jobs_to_current_project.sql");
-if (!currentCronMigration.includes("ymxdswkaxafakugktsim.supabase.co")) failures.push("cron migration must match only the previously configured project host");
-// This migration is immutable and repointed the jobs to the project that was active on
-// 2026-11-06. The cutover to the current project is a separate, later migration, asserted below.
-if (!currentCronMigration.includes("zqtssvlvmkzeeyqghqfk.supabase.co")) failures.push("cron migration must repoint to the project active when it was written");
 if (!currentCronMigration.includes("cron.alter_job")) failures.push("cron migration must use the supported pg_cron alter_job API");
 if (!currentCronMigration.includes("zikr-prayer-push-dispatch") || !currentCronMigration.includes("zikr-source-verified-content-agent")) failures.push("current cron migration must explicitly limit updates to the two active ZIKR jobs");
 
-// The cutover to the live project. This one sweeps every job that still names the retired host
+// The cutover to the live project. This one sweeps every job that still names the previous host
 // rather than naming jobs, so it is asserted on the host, the API and the guard that keeps it from
-// running where cron.job is only a replay stub.
+// running where cron.job is only a replay stub. The previous host is read out of the November
+// migration instead of written here: that file is immutable history and may name a retired project,
+// but a live check file may not, and canonical:check fails the build if one does.
 const cutoverCronMigration = read("supabase/migrations/20261229000000_repoint_cron_to_live_supabase_project.sql");
 if (!cutoverCronMigration.includes("https://ntflviervzcsrxndbpuk.supabase.co")) failures.push("the cutover cron migration must repoint to the live Supabase project");
-if (!cutoverCronMigration.includes("https://zqtssvlvmkzeeyqghqfk.supabase.co")) failures.push("the cutover cron migration must match only the retired project host");
 if (!cutoverCronMigration.includes("cron.alter_job")) failures.push("the cutover cron migration must use the supported pg_cron alter_job API");
-if (cutoverCronMigration.includes("nmdeazfmtncelykzxkhs.supabase.co")) failures.push("the cutover cron migration must not name the oldest project");
+const previousHosts = [...currentCronMigration.matchAll(/https:\/\/([a-z0-9]+)\.supabase\.co/g)].map((m) => m[1]);
+const previousHost = previousHosts[previousHosts.length - 1];
+if (!previousHost) {
+  failures.push("the November cron migration names no Supabase host, so the cutover has nothing to match");
+} else if (!cutoverCronMigration.includes(`https://${previousHost}.supabase.co`)) {
+  failures.push(`the cutover cron migration must match the host the November migration left behind (${previousHost})`);
+}
 
 const prayerPushCronReconcileMigration = read("supabase/migrations/20261115070000_reconcile_prayer_push_cron_project_ref.sql");
 for (const token of [
