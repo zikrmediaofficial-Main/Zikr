@@ -48,15 +48,15 @@ jobs:
           }
           for (const path of paths) {
             if (!path.startsWith("/") || path.startsWith("//") ||
-                path.includes("\\\\") || path.includes("%") ||
+                path.includes("\\") || path.includes("%") ||
                 path.includes("?") || path.includes("#") ||
-                /[\\u0000-\\u001f\\u007f]/.test(path) ||
+                /[\u0000-\u001f\u007f]/.test(path) ||
                 (path !== "/" && (path.endsWith("/") || path.includes("//")))) {
               throw new Error("Unsafe or malformed cache purge path: " + path);
             }
           }
           const fs = await import("node:fs");
-          fs.appendFileSync(process.env.GITHUB_OUTPUT, "paths=" + paths.join(",") + "\\n");
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, "paths=" + paths.join(",") + "\n");
           console.log("Validated " + paths.length + " bounded path(s).");
           NODE
 
@@ -67,12 +67,12 @@ jobs:
           PATHS: ${{ steps.paths.outputs.paths }}
         run: |
           set -euo pipefail
-          secret="$(printf '%s' "$CACHE_PURGE_SECRET" | tr -d '\\n\\r')"
+          secret="$(printf '%s' "$CACHE_PURGE_SECRET" | tr -d '\n\r')"
           if [ -z "$secret" ]; then echo "::error::CACHE_PURGE_SECRET is empty"; exit 1; fi
-          body="$(printf '%s' "$PATHS" | tr ',' '\\n' | jq -R . | jq -s '{paths: .}')"
-          expected="$(printf '%s' "$PATHS" | tr ',' '\\n' | wc -l | tr -d ' ')"
+          body="$(printf '%s' "$PATHS" | tr ',' '\n' | jq -R . | jq -s '{paths: .}')"
+          expected="$(printf '%s' "$PATHS" | tr ',' '\n' | wc -l | tr -d ' ')"
           echo "purging $body"
-          code="$(curl -sS -o /tmp/purge.json -w '%{http_code}' -X POST "${SITE_URL%/}/api/internal/cache/purge" \\
+          code="$(curl -sS -o /tmp/purge.json -w '%{http_code}' -X POST "${SITE_URL%/}/api/internal/cache/purge" \
             -H 'content-type: application/json' -H "x-zikr-cache-purge: $secret" -d "$body")"
           echo "HTTP $code"
           cat /tmp/purge.json 2>/dev/null || true
