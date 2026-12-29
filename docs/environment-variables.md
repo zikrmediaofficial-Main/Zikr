@@ -12,7 +12,7 @@ These are the environment variables required by the Next.js application.
 
 | Variable | Scope | Required | Notes |
 |---|---|---:|---|
-| `NEXT_PUBLIC_SUPABASE_URL` | Public | Yes | Canonical project: `https://zqtssvlvmkzeeyqghqfk.supabase.co` |
+| `NEXT_PUBLIC_SUPABASE_URL` | Public | Yes | Canonical project: `https://ntflviervzcsrxndbpuk.supabase.co` |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Public | Yes | Public/publishable Supabase client credential |
 | `SUPABASE_SERVICE_ROLE_KEY` | Server-only | Yes | Never expose to browser/client code |
 | `NEXT_PUBLIC_SITE_URL` | Public | Yes | Locked canonical origin: `https://zikrmediaofficial.dpdns.org` |
@@ -264,11 +264,11 @@ The repository does **not** contain or print production secret values.
 
 ## 10. Supabase/Vercel binding status
 
-The linked Vercel project already contains the required Supabase runtime variable names, and its configured URLs point to `https://zqtssvlvmkzeeyqghqfk.supabase.co`. Secret values were not printed or changed.
+The linked Vercel project already contains the required Supabase runtime variable names, and its configured URLs point to `https://ntflviervzcsrxndbpuk.supabase.co`. Secret values were not printed or changed.
 
 The current production contract is aligned around:
 
-- Supabase project `zqtssvlvmkzeeyqghqfk`;
+- Supabase project `ntflviervzcsrxndbpuk`;
 - canonical site `https://zikrmediaofficial.dpdns.org`;
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY` as the browser-facing key;
 - `SUPABASE_SERVICE_ROLE_KEY` as the server-only key;
@@ -281,7 +281,7 @@ Google sign-in is handled by Supabase Auth and the public client uses `NEXT_PUBL
 
 As of October 9, 2026, a fresh production schema query confirmed that `public.content_library.summary_en` and `public.content_translation_queue` both exist. The earlier schema-gap note has been reconciled; it is no longer a current production gap. The current Supabase Security Advisor still warns that leaked-password protection is disabled, and the Performance Advisor reports 68 unused indexes (informational; review query workload before removal).
 
-The active Supabase health workflow is pinned to the canonical production target. Historical documentation may still mention retired project refs, but active runtime and workflow configuration must remain on `zqtssvlvmkzeeyqghqfk`. Any future database-target change must use a reviewed forward migration or configuration change rather than rewriting applied migration history.
+The active Supabase health workflow is pinned to the canonical production target. Historical documentation may still mention retired project refs, but active runtime and workflow configuration must remain on `ntflviervzcsrxndbpuk`. Any future database-target change must use a reviewed forward migration or configuration change rather than rewriting applied migration history.
 
 ## Security rules
 
@@ -302,7 +302,7 @@ Only placeholders and variable names belong in repository documentation.
 
 Read-only verification of the connected production Vercel project confirmed these exact runtime values:
 
-- `NEXT_PUBLIC_SUPABASE_URL=https://zqtssvlvmkzeeyqghqfk.supabase.co`
+- `NEXT_PUBLIC_SUPABASE_URL=https://ntflviervzcsrxndbpuk.supabase.co`
 - `NEXT_PUBLIC_SITE_URL=https://zikrmediaofficial.dpdns.org`
 - `AUTH_CALLBACK_URL=https://zikrmediaofficial.dpdns.org/auth/callback`
 

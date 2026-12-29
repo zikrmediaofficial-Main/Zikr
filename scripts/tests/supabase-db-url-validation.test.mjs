@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 
 const validatorPath = resolve(process.cwd(), "scripts/verify-supabase-db-url.py");
-const projectRef = "zqtssvlvmkzeeyqghqfk";
+const projectRef = "ntflviervzcsrxndbpuk";
 const testPassword = "test-only-not-a-secret";
 
 function runValidator(url) {

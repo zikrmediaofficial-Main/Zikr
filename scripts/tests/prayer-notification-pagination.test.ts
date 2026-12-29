@@ -975,7 +975,7 @@ const sourceAgentCronMigration = stripSqlComments(readFileSync(
 ));
 assert.match(
   sourceAgentCronMigration,
-  /https:\/\/zqtssvlvmkzeeyqghqfk\.supabase\.co\/functions\/v1\/source-verified-content-agent/,
+  /https:\/\/ntflviervzcsrxndbpuk\.supabase\.co\/functions\/v1\/source-verified-content-agent/,
   "source-agent cron must target the active Supabase project",
 );
 assert.doesNotMatch(

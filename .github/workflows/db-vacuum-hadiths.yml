@@ -26,7 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      PROJECT_REF: zqtssvlvmkzeeyqghqfk
+      PROJECT_REF: ntflviervzcsrxndbpuk
     steps:
       - name: Measure, vacuum, measure again
         shell: bash

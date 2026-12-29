@@ -43,7 +43,7 @@ The Vercel team and project IDs are non-secret deployment identity values pinned
 - Vercel project: `zikr`
 - Vercel project ID: `prj_aruq5Q3gsE8DhgV86iIvz2WrVzEj`
 - Vercel team ID: `team_AIjRfjTq0HWRiTWbvTVpVolg`
-- Supabase project ref: `zqtssvlvmkzeeyqghqfk`
+- Supabase project ref: `ntflviervzcsrxndbpuk`
 - Production domain: `https://zikrmediaofficial.vercel.app`
 
 These identifiers were rechecked through the connected GitHub, Vercel, and Supabase project contexts. Keep them aligned with `.github/workflows/release-finalization.yml`. Never commit deployment tokens, database passwords, or Supabase service-role keys.

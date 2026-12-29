@@ -7,7 +7,7 @@
 - Web hosting and edge runtime: Cloudflare Workers (OpenNext)
 - Canonical production URL: https://zikrmediaofficial.dpdns.org
 - Cloudflare zone: zikrmediaofficial.dpdns.org
-- Production Supabase project: zqtssvlvmkzeeyqghqfk
+- Production Supabase project: ntflviervzcsrxndbpuk
 
 The GitHub main branch is the only application source of truth. A production deployment is valid only when the served Worker reports the exact approved commit SHA.
 
@@ -42,7 +42,7 @@ Cloudflare Pages is not a second production host. zikr-static is used for a cont
 
 ## Runtime data
 
-Supabase project zqtssvlvmkzeeyqghqfk is the application's PostgreSQL/Auth authority. Cloudflare D1 database zikr-queue holds the queue/ledger and Worker-side content-cache tables; it is not a replacement for the full application database. The public Worker uses one DB binding for this D1 resource. The separately deployed queue gateway declares its own Worker-scoped DB binding to the same database.
+Supabase project ntflviervzcsrxndbpuk is the application's PostgreSQL/Auth authority. Cloudflare D1 database zikr-queue holds the queue/ledger and Worker-side content-cache tables; it is not a replacement for the full application database. The public Worker uses one DB binding for this D1 resource. The separately deployed queue gateway declares its own Worker-scoped DB binding to the same database.
 
 ## Change workflow
 

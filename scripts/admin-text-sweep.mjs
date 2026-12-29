@@ -39,7 +39,7 @@ const KEY = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
 const EMAIL = process.env.ADMIN_SWEEP_EMAIL?.trim();
 const BASE = process.env.ADMIN_SWEEP_BASE?.trim() || 'http://localhost:3000';
 if (!KEY || !EMAIL) { console.error('SUPABASE_SERVICE_ROLE_KEY and ADMIN_SWEEP_EMAIL are required'); process.exit(2); }
-const SUPA='https://zqtssvlvmkzeeyqghqfk.supabase.co';
+const SUPA='https://ntflviervzcsrxndbpuk.supabase.co';
 const routes = JSON.parse(process.env.ADMIN_SWEEP_ROUTES || '[]');
 const widths = JSON.parse(process.env.ADMIN_SWEEP_WIDTHS || '[[1280,900],[390,844]]');
 if (!routes.length) { console.error('ADMIN_SWEEP_ROUTES must be a JSON array of paths'); process.exit(2); }
@@ -51,7 +51,7 @@ const user = await (await fetch(SUPA+'/auth/v1/user',{headers:{apikey:KEY,Author
 const session={access_token:frag.get('access_token'),token_type:'bearer',expires_in:Number(frag.get('expires_in')),expires_at:Math.floor(Date.now()/1000)+Number(frag.get('expires_in')),refresh_token:frag.get('refresh_token'),user};
 const raw='base64-'+Buffer.from(JSON.stringify(session)).toString('base64url');
 const chunks=[]; for(let i=0;i<raw.length;i+=3180) chunks.push(raw.slice(i,i+3180));
-const cookies=chunks.map((v,i)=>({name:'sb-zqtssvlvmkzeeyqghqfk-auth-token'+(chunks.length>1?'.'+i:''),value:v,domain:new URL(BASE).hostname,path:'/',httpOnly:false,secure:false,sameSite:'Lax'}));
+const cookies=chunks.map((v,i)=>({name:'sb-ntflviervzcsrxndbpuk-auth-token'+(chunks.length>1?'.'+i:''),value:v,domain:new URL(BASE).hostname,path:'/',httpOnly:false,secure:false,sameSite:'Lax'}));
 
 const AUDIT = () => {
   const out = [];

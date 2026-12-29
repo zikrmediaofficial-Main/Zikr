@@ -31,7 +31,7 @@ jobs:
     timeout-minutes: 45
     environment: production
     env:
-      EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk
+      EXPECTED_PROJECT_REF: ntflviervzcsrxndbpuk
       PGSSLMODE: require
     steps:
       - name: Checkout main

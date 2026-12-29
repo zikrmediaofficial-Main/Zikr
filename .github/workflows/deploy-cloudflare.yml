@@ -5,7 +5,9 @@ name: deploy-cloudflare
 # die there; a runner has enough.
 #
 # Required repository secrets: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID
-# Required repository variables: NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY
+# The Supabase URL and anon key are committed below, not read from repository variables: both
+# ship to every browser in the bundle, and a variable nobody re-reads is how the build kept
+# baking the project deleted on 2026-12-29. The preflight refuses the retired ref outright.
 on:
   workflow_dispatch:
   # Called by the controlled release workflow, so there is exactly one pipeline
@@ -424,8 +426,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
-          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          NEXT_PUBLIC_SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im50Zmx2aWVydnpjc3J4bmRicHVrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg1MjEwMjMsImV4cCI6MjExNDA5NzAyM30.xEU-QuKr0LRtvaedI_twB8iwFUzRd6Iub5rU2eyTzTM
         run: pnpm verify
         timeout-minutes: 40
 
@@ -516,8 +518,8 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=7168 --require ./scripts/build-rest-counter.cjs
           ZIKR_BUILD_REST_REPORT: ${{ runner.temp }}/zikr-build-rest.jsonl
           NEXT_TELEMETRY_DISABLED: "1"
-          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          NEXT_PUBLIC_SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im50Zmx2aWVydnpjc3J4bmRicHVrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg1MjEwMjMsImV4cCI6MjExNDA5NzAyM30.xEU-QuKr0LRtvaedI_twB8iwFUzRd6Iub5rU2eyTzTM
           # Prerendered routes read the database the same way the Worker does. Without
           # the service key the admin REST helper throws during the build and the page
           # freezes an empty block, which is how /videos shipped with zero cards.
@@ -666,6 +668,50 @@ jobs:
             if (process.env.GITHUB_STEP_SUMMARY) require("node:fs").appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
           '
 
+      # This is the check that would have caught 2026-12-29. The deploy built, uploaded and stayed
+      # live while baking a Supabase host that no longer resolves, and the first symptom was the
+      # sign-in page telling visitors it could not reach the sign-in service. A build that bakes a
+      # retired project is not a warning: nothing it produces can authenticate.
+      - name: Refuse a retired Supabase project before anything is baked
+        shell: bash
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im50Zmx2aWVydnpjc3J4bmRicHVrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg1MjEwMjMsImV4cCI6MjExNDA5NzAyM30.xEU-QuKr0LRtvaedI_twB8iwFUzRd6Iub5rU2eyTzTM
+        run: |
+          set -euo pipefail
+          retired="$(node -e 'import("./scripts/lib/canonical-supabase-project.mjs").then((m) => process.stdout.write(m.RETIRED_SUPABASE_PROJECT_REF))')"
+          test -n "$retired" || { echo "::error::the retired project ref could not be read from scripts/lib/canonical-supabase-project.mjs, so this preflight would verify nothing."; exit 1; }
+          for pair in "NEXT_PUBLIC_SUPABASE_URL=${NEXT_PUBLIC_SUPABASE_URL}" "NEXT_PUBLIC_SUPABASE_ANON_KEY=${NEXT_PUBLIC_SUPABASE_ANON_KEY}"; do
+            name="${pair%%=*}"
+            value="${pair#*=}"
+            if [ -z "$value" ]; then
+              echo "::error::${name} is empty, so the build would bake a site that cannot reach Supabase at all."
+              exit 1
+            fi
+            case "$value" in
+              *"$retired"*)
+                echo "::error::${name} still names the retired Supabase project ${retired}. The build would bake a host that no longer resolves - that is what broke sign-in on 2026-12-29. Point it at the live project, then re-run."
+                exit 1
+                ;;
+            esac
+          done
+          for config in wrangler.jsonc wrangler.admin.jsonc; do
+            if grep -q "$retired" "$config"; then
+              echo "::error::${config} still names the retired Supabase project ${retired}. The Worker's runtime reads it from there, so the server half of the site would stay on the dead project while the bundle moved."
+              exit 1
+            fi
+          done
+          node -e '
+            const [url, key] = process.argv.slice(1);
+            const ref = new URL(url).hostname.split(".")[0];
+            const payload = JSON.parse(Buffer.from(key.split(".")[1], "base64url").toString("utf8"));
+            if (payload.ref !== ref) {
+              console.error(`::error::the anon key belongs to ${payload.ref} but the build is pointed at ${ref}. The browser bundle and the database would disagree.`);
+              process.exit(1);
+            }
+            console.log(`build target ${ref}: url, anon key and Worker vars agree.`);
+          ' "$NEXT_PUBLIC_SUPABASE_URL" "$NEXT_PUBLIC_SUPABASE_ANON_KEY"
+
       - name: Build the public worker without the admin surface
         env:
           # The same counter as the admin build, appended the same way. Both builds write to one
@@ -677,8 +723,8 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=7168 --require ./scripts/build-rest-counter.cjs
           ZIKR_BUILD_REST_REPORT: ${{ runner.temp }}/zikr-build-rest.jsonl
           NEXT_TELEMETRY_DISABLED: "1"
-          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          NEXT_PUBLIC_SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im50Zmx2aWVydnpjc3J4bmRicHVrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg1MjEwMjMsImV4cCI6MjExNDA5NzAyM30.xEU-QuKr0LRtvaedI_twB8iwFUzRd6Iub5rU2eyTzTM
           # The thousand hadith detail pages are baked here and nowhere else. The project logs
           # showed 748,703 reads of `hadiths` in 24 hours - one per prerendered page per build -
           # because every gate and mirror build baked them too, roughly a thousand rows for every
@@ -1386,7 +1432,7 @@ jobs:
         # below already reads the deploy this way; this is the same gate for the same reason.
         if: ${{ steps.ordering.outputs.state == 'admitted' && (!cancelled() && steps.deploy.outcome == 'success') }}
         env:
-          SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           # The same hold and the same date. A bump that answers 402 is not a deploy defect while
           # the project is restricted: the cache key carries the build commit, so this build's pages
@@ -2929,8 +2975,8 @@ jobs:
           ADMIN_SWEEP_PASSWORD: ${{ secrets.ADMIN_SWEEP_PASSWORD }}
           SMOKE_TEST_EMAIL: ${{ secrets.SMOKE_TEST_EMAIL }}
           SMOKE_TEST_PASSWORD: ${{ secrets.SMOKE_TEST_PASSWORD }}
-          SMOKE_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
-          SMOKE_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          SMOKE_SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
+          SMOKE_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im50Zmx2aWVydnpjc3J4bmRicHVrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg1MjEwMjMsImV4cCI6MjExNDA5NzAyM30.xEU-QuKr0LRtvaedI_twB8iwFUzRd6Iub5rU2eyTzTM
           # The same hold, the same date and the same module as the sweep step below. On 22 December
           # this step was the one that ran FIRST: the password grant answered 402, it aborted the
           # deploy, and the hold on the sweep could never take effect because the sweep was never
@@ -3413,8 +3459,8 @@ jobs:
           SMOKE_BASE_URL: https://zikrmediaofficial.dpdns.org
           SMOKE_TEST_EMAIL: ${{ secrets.SMOKE_TEST_EMAIL }}
           SMOKE_TEST_PASSWORD: ${{ secrets.SMOKE_TEST_PASSWORD }}
-          SMOKE_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
-          SMOKE_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          SMOKE_SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
+          SMOKE_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im50Zmx2aWVydnpjc3J4bmRicHVrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg1MjEwMjMsImV4cCI6MjExNDA5NzAyM30.xEU-QuKr0LRtvaedI_twB8iwFUzRd6Iub5rU2eyTzTM
           # Same reason as the load check: postdeploy-smoke.mjs sends this header when the
           # variable is present, and the block rule matches the browser it drives.
           ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}

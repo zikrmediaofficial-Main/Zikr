@@ -62,7 +62,7 @@ for (const file of ["scripts/restore-quran-tafsir.sh", "scripts/reconcile-supaba
   assert.equal(syntax.status, 0, file + " must pass bash -n: " + (syntax.stderr || syntax.stdout || "unknown shell error"));
 }
 
-const expectedProjectRef = "zqtssvlvmkzeeyqghqfk";
+const expectedProjectRef = "ntflviervzcsrxndbpuk";
 function runDatabaseUrlValidation(url) {
   const env = { ...process.env, SUPABASE_DB_URL: url, EXPECTED_PROJECT_REF: expectedProjectRef };
   delete env.PGSSLMODE;

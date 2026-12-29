@@ -32,8 +32,8 @@ jobs:
     environment: production
     timeout-minutes: 15
     env:
-      SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
-      NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
+      NEXT_PUBLIC_SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6

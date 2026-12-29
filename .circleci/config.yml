@@ -53,8 +53,8 @@ jobs:
     resource_class: medium
     environment:
       NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
-      NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
-      NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpxdHNzdmx2bWt6ZWV5cWdocWZrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM5OTAzNDEsImV4cCI6MjEwOTU2NjM0MX0.jux_q16W3CL3lUFT3P4DvqmnjTYWXTlIF86g2j_AKhw
+      NEXT_PUBLIC_SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im50Zmx2aWVydnpjc3J4bmRicHVrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg1MjEwMjMsImV4cCI6MjExNDA5NzAyM30.xEU-QuKr0LRtvaedI_twB8iwFUzRd6Iub5rU2eyTzTM
       NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID: 224706285284-fubdladk24v49v2lnq4p5jrk5ht1uqk8.apps.googleusercontent.com
       AUTH_CALLBACK_URL: https://zikrmediaofficial.dpdns.org/auth/callback
       SUPABASE_URL: ""
@@ -119,8 +119,8 @@ jobs:
     resource_class: medium
     environment:
       NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
-      NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
-      NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpxdHNzdmx2bWt6ZWV5cWdocWZrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM5OTAzNDEsImV4cCI6MjEwOTU2NjM0MX0.jux_q16W3CL3lUFT3P4DvqmnjTYWXTlIF86g2j_AKhw
+      NEXT_PUBLIC_SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im50Zmx2aWVydnpjc3J4bmRicHVrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg1MjEwMjMsImV4cCI6MjExNDA5NzAyM30.xEU-QuKr0LRtvaedI_twB8iwFUzRd6Iub5rU2eyTzTM
       AUTH_CALLBACK_URL: https://zikrmediaofficial.dpdns.org/auth/callback
       SUPABASE_URL: ""
       SUPABASE_SERVICE_ROLE_KEY: ""
@@ -186,8 +186,8 @@ jobs:
       - image: cimg/node:22.11.0
     resource_class: small
     environment:
-      SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
-      SUPABASE_PUBLIC_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpxdHNzdmx2bWt6ZWV5cWdocWZrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM5OTAzNDEsImV4cCI6MjEwOTU2NjM0MX0.jux_q16W3CL3lUFT3P4DvqmnjTYWXTlIF86g2j_AKhw
+      SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
+      SUPABASE_PUBLIC_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im50Zmx2aWVydnpjc3J4bmRicHVrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg1MjEwMjMsImV4cCI6MjExNDA5NzAyM30.xEU-QuKr0LRtvaedI_twB8iwFUzRd6Iub5rU2eyTzTM
       GEMINI_API_KEY: ""
       GH_TOKEN: ""
       ANDROID_KEYSTORE_BASE64: ""
@@ -315,7 +315,7 @@ jobs:
             set -euo pipefail
             test -n "${SUPABASE_URL:-}" || { echo "Missing SUPABASE_URL."; exit 1; }
             test -n "${SUPABASE_SERVICE_ROLE_KEY:-}" || { echo "Missing SUPABASE_SERVICE_ROLE_KEY."; exit 1; }
-            node --input-type=module -e 'const url = new URL(process.env.SUPABASE_URL); if (url.protocol !== "https:" || url.hostname !== "zqtssvlvmkzeeyqghqfk.supabase.co" || url.port || url.username || url.password || url.pathname !== "/" || url.search || url.hash) throw new Error("SUPABASE_URL must point only to the canonical ZIKR production Supabase project.");'
+            node --input-type=module -e 'const url = new URL(process.env.SUPABASE_URL); if (url.protocol !== "https:" || url.hostname !== "ntflviervzcsrxndbpuk.supabase.co" || url.port || url.username || url.password || url.pathname !== "/" || url.search || url.hash) throw new Error("SUPABASE_URL must point only to the canonical ZIKR production Supabase project.");'
       - run:
           name: Run bounded English content sync
           shell: /bin/bash
@@ -511,8 +511,8 @@ jobs:
     resource_class: medium
     environment:
       NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
-      NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
-      NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpxdHNzdmx2bWt6ZWV5cWdocWZrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM5OTAzNDEsImV4cCI6MjEwOTU2NjM0MX0.jux_q16W3CL3lUFT3P4DvqmnjTYWXTlIF86g2j_AKhw
+      NEXT_PUBLIC_SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im50Zmx2aWVydnpjc3J4bmRicHVrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg1MjEwMjMsImV4cCI6MjExNDA5NzAyM30.xEU-QuKr0LRtvaedI_twB8iwFUzRd6Iub5rU2eyTzTM
       SUPABASE_URL: ""
       SUPABASE_SERVICE_ROLE_KEY: ""
       GRADLE_OPTS: >-
@@ -544,7 +544,7 @@ jobs:
                 exit 1
               fi
             done
-            if [[ "$NEXT_PUBLIC_SUPABASE_URL" != "https://zqtssvlvmkzeeyqghqfk.supabase.co" ]]; then
+            if [[ "$NEXT_PUBLIC_SUPABASE_URL" != "https://ntflviervzcsrxndbpuk.supabase.co" ]]; then
               echo "NEXT_PUBLIC_SUPABASE_URL does not match the canonical ZIKR Supabase project." >&2
               exit 1
             fi

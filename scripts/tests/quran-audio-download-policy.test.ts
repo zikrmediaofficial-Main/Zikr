@@ -7,11 +7,11 @@ import {
   isValidQuranAudioDownloadRequest,
 } from "../../src/features/quran/services/audio-download-policy";
 
-const supabaseUrl = "https://zqtssvlvmkzeeyqghqfk.supabase.co";
+const supabaseUrl = "https://ntflviervzcsrxndbpuk.supabase.co";
 assert.equal(isAllowedQuranAudioUrl("https://server16.mp3quran.net/mishary/001.mp3", supabaseUrl), true);
 assert.equal(
   isAllowedQuranAudioUrl(
-    "https://zqtssvlvmkzeeyqghqfk.supabase.co/storage/v1/object/public/quran-audio/mishary/001.mp3",
+    "https://ntflviervzcsrxndbpuk.supabase.co/storage/v1/object/public/quran-audio/mishary/001.mp3",
     supabaseUrl,
   ),
   true,
@@ -30,8 +30,8 @@ for (const url of [
   "https://server16.mp3quran.net/mishary/%252e%252e/001.mp3",
   "https://server16.mp3quran.net/mishary/%25252e%25252e/001.mp3",
   "https://server16.mp3quran.net/mishary/%252fprivate%255c/001.mp3",
-  "https://zqtssvlvmkzeeyqghqfk.supabase.co/storage/v1/object/public/quran-audio/%252e%252e/001.mp3",
-  "https://zqtssvlvmkzeeyqghqfk.supabase.co/storage/v1/object/public/other-bucket/001.mp3",
+  "https://ntflviervzcsrxndbpuk.supabase.co/storage/v1/object/public/quran-audio/%252e%252e/001.mp3",
+  "https://ntflviervzcsrxndbpuk.supabase.co/storage/v1/object/public/other-bucket/001.mp3",
 ]) {
   assert.equal(isAllowedQuranAudioUrl(url, supabaseUrl), false, url);
 }

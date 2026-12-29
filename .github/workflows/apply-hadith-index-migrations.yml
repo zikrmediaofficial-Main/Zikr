@@ -26,7 +26,7 @@ jobs:
     environment: production
     timeout-minutes: 25
     env:
-      PROJECT_REF: zqtssvlvmkzeeyqghqfk
+      PROJECT_REF: ntflviervzcsrxndbpuk
       MIGRATIONS: >-
         supabase/migrations/20261212060000_hadiths_book_page_index_and_unread_indexes.sql
         supabase/migrations/20261212070000_hadiths_book_sort_number_index.sql

@@ -11,7 +11,7 @@ const b=await chromium.launch({headless:true,args:['--disable-blink-features=Aut
 const ctx=await b.newContext({viewport:{width:1280,height:900},userAgent:UA,locale:'ar'});
 const p=await ctx.newPage();
 if(!val){
-  const r=await fetch('https://zqtssvlvmkzeeyqghqfk.supabase.co/auth/v1/admin/generate_link',{method:'POST',headers:{apikey:SR,Authorization:'Bearer '+SR,'Content-Type':'application/json'},body:JSON.stringify({type:'magiclink',email:'admin-sweep@zikrmediaofficial.dpdns.org'})});
+  const r=await fetch('https://ntflviervzcsrxndbpuk.supabase.co/auth/v1/admin/generate_link',{method:'POST',headers:{apikey:SR,Authorization:'Bearer '+SR,'Content-Type':'application/json'},body:JSON.stringify({type:'magiclink',email:'admin-sweep@zikrmediaofficial.dpdns.org'})});
   const j=await r.json();
   await p.goto(j.action_link,{waitUntil:'domcontentloaded',timeout:60000});
   await p.waitForTimeout(2500);
@@ -25,7 +25,7 @@ if(!val){
   fs.writeFileSync('/tmp/session-cookie-sweep.txt',val);
   console.log('minted cookie for', payload.email||payload.sub);
 }
-await ctx.addCookies([{name:'sb-zqtssvlvmkzeeyqghqfk-auth-token',value:val,domain:'zikrmediaofficial.dpdns.org',path:'/',httpOnly:false,secure:true,sameSite:'Lax'}]);
+await ctx.addCookies([{name:'sb-ntflviervzcsrxndbpuk-auth-token',value:val,domain:'zikrmediaofficial.dpdns.org',path:'/',httpOnly:false,secure:true,sameSite:'Lax'}]);
 const out=[];
 for(let i=START;i<END;i++){
   const route=all[i];

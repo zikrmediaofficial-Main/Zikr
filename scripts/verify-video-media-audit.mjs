@@ -169,7 +169,7 @@ if (/filter: \\(query\\) => query\\.(?:ilike|like)/.test(referenceScan)) {
   failures.push("Storage retention reference columns must use the shared raw/encoded filters instead of raw-only query predicates");
 }
 const retentionWorkflow = read(".github/workflows/storage-retention.yml");
-if (!retentionWorkflow.includes("EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk") ||
+if (!retentionWorkflow.includes("EXPECTED_PROJECT_REF: ntflviervzcsrxndbpuk") ||
     !retentionWorkflow.includes("RETENTION_CONFIRMATION: ${{ inputs.confirmation }}")) {
   failures.push("Storage retention workflow must pass the canonical project ref and explicit owner confirmation to the cleanup CLI");
 }

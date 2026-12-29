@@ -28,8 +28,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      PROJECT_REF: zqtssvlvmkzeeyqghqfk
-      EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk
+      PROJECT_REF: ntflviervzcsrxndbpuk
+      EXPECTED_PROJECT_REF: ntflviervzcsrxndbpuk
       MIGRATION_COVERAGE_FULL_SWEEP: "1"
     steps:
       - name: Checkout the exact main commit

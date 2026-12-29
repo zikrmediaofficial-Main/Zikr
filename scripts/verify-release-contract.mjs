@@ -258,11 +258,11 @@ const androidJob =
   circle.match(/^  android-rebuild:\n([\s\S]*?)(?=^  [a-z0-9_-]+:\n|^workflows:\n)/m)?.[1] ?? "";
 assert.match(
   androidJob,
-  /NEXT_PUBLIC_SUPABASE_URL:\s*"?https:\/\/zqtssvlvmkzeeyqghqfk\.supabase\.co"?/,
+  /NEXT_PUBLIC_SUPABASE_URL:\s*"?https:\/\/ntflviervzcsrxndbpuk\.supabase\.co"?/,
   "Android job must use the canonical public Supabase URL",
 );
 assert.ok(androidJob.includes("NEXT_PUBLIC_SUPABASE_ANON_KEY:"), "Android job must declare the public Supabase anon key required by preflight");
-assert.ok(!androidJob.includes("\n      SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co"), "Android artifact publisher must not configure a Supabase storage URL");
+assert.ok(!androidJob.includes("\n      SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co"), "Android artifact publisher must not configure a Supabase storage URL");
 const androidSupabaseCredentialLines = androidJob
   .split(/\r?\n/)
   .map((line) => line.trim())

@@ -8,7 +8,7 @@ DECLARE
   job_active boolean;
   expected_command constant text := $expected$
     SELECT net.http_post(
-      url := 'https://zqtssvlvmkzeeyqghqfk.supabase.co/functions/v1/prayer-notification-worker',
+      url := 'https://ntflviervzcsrxndbpuk.supabase.co/functions/v1/prayer-notification-worker',
       headers := jsonb_build_object(
         'Content-Type', 'application/json',
         'Authorization', 'Bearer ' || public.get_push_scheduler_secret()

@@ -26,7 +26,7 @@ import {
 } from "../cleanup-supabase-storage.mjs";
 
 const storageRetentionWorkflow = readFileSync(".github/workflows/storage-retention.yml", "utf8");
-const supabaseUrl = "https://zqtssvlvmkzeeyqghqfk.supabase.co";
+const supabaseUrl = "https://ntflviervzcsrxndbpuk.supabase.co";
 
 const retentionRpcMigrationForInitialAssertions = readFileSync(
   "supabase/migrations/20261111153000_harden_video_storage_retention_rpc.sql",
@@ -56,7 +56,7 @@ assert.match(
   /GRANT EXECUTE ON FUNCTION public\.video_storage_retention_contract_ready\(\)\s+TO service_role/i,
   "only the service role may verify the retention contract guard",
 );
-assert.equal(assertExpectedSupabaseProject(supabaseUrl, "zqtssvlvmkzeeyqghqfk"), "zqtssvlvmkzeeyqghqfk");
+assert.equal(assertExpectedSupabaseProject(supabaseUrl, "ntflviervzcsrxndbpuk"), "ntflviervzcsrxndbpuk");
 assert.deepEqual(requireArrayResult([], "fixture"), []);
 assert.throws(
   () => requireArrayResult(null, "fixture"),
@@ -79,17 +79,17 @@ assert.throws(
   "a non-array iterable must not be accepted as a complete inventory",
 );
 assert.throws(() => assertExpectedSupabaseProject(supabaseUrl, "wrong-project"), /20-character Supabase project ref/);
-assert.throws(() => assertExpectedSupabaseProject("https://other-project.supabase.co", "zqtssvlvmkzeeyqghqfk"), /unexpected Supabase project/);
-assert.throws(() => assertExpectedSupabaseProject("http://zqtssvlvmkzeeyqghqfk.supabase.co", "zqtssvlvmkzeeyqghqfk"), /unexpected Supabase project/);
+assert.throws(() => assertExpectedSupabaseProject("https://other-project.supabase.co", "ntflviervzcsrxndbpuk"), /unexpected Supabase project/);
+assert.throws(() => assertExpectedSupabaseProject("http://ntflviervzcsrxndbpuk.supabase.co", "ntflviervzcsrxndbpuk"), /unexpected Supabase project/);
 for (const nonCanonicalUrl of [
-  "https://zqtssvlvmkzeeyqghqfk.supabase.co:8443",
-  "https://zqtssvlvmkzeeyqghqfk.supabase.co/rest/v1",
-  "https://zqtssvlvmkzeeyqghqfk.supabase.co?apikey=unexpected",
-  "https://zqtssvlvmkzeeyqghqfk.supabase.co/#fragment",
-  "https://operator:secret@zqtssvlvmkzeeyqghqfk.supabase.co",
+  "https://ntflviervzcsrxndbpuk.supabase.co:8443",
+  "https://ntflviervzcsrxndbpuk.supabase.co/rest/v1",
+  "https://ntflviervzcsrxndbpuk.supabase.co?apikey=unexpected",
+  "https://ntflviervzcsrxndbpuk.supabase.co/#fragment",
+  "https://operator:secret@ntflviervzcsrxndbpuk.supabase.co",
 ]) {
   assert.throws(
-    () => assertExpectedSupabaseProject(nonCanonicalUrl, "zqtssvlvmkzeeyqghqfk"),
+    () => assertExpectedSupabaseProject(nonCanonicalUrl, "ntflviervzcsrxndbpuk"),
     /unexpected Supabase project/,
     "Storage retention must reject non-canonical ports, paths, query strings, fragments, and URL credentials",
   );
@@ -976,7 +976,7 @@ assert.ok(
 );
 assert.ok(retentionWorkflow.includes("github.event_name == 'workflow_dispatch' && inputs.apply == true"), "destructive cleanup must require manual dispatch");
 assert.equal(retentionWorkflow.includes("github.event_name == 'schedule' ||"), false, "scheduled retention runs must never apply deletion");
-assert.ok(retentionWorkflow.includes("EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk"));
+assert.ok(retentionWorkflow.includes("EXPECTED_PROJECT_REF: ntflviervzcsrxndbpuk"));
 assert.equal(retentionWorkflow.includes("CLOUDINARY_API_KEY"), false, "the retention job must not receive an unused Cloudinary API key");
 assert.equal(retentionWorkflow.includes("CLOUDINARY_API_SECRET"), false, "the retention job must not receive an unused Cloudinary API secret");
 assert.ok(retentionWorkflow.includes("RETENTION_CONFIRMATION: ${{ inputs.confirmation }}"));

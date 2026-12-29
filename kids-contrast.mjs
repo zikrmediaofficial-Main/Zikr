@@ -4,7 +4,7 @@ const UA='Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KH
 const val=fs.readFileSync('/tmp/session-cookie-sweep.txt','utf8').trim();
 const b=await chromium.launch({headless:true,args:['--disable-blink-features=AutomationControlled']});
 const ctx=await b.newContext({viewport:{width:1280,height:900},userAgent:UA,locale:'ar'});
-await ctx.addCookies([{name:'sb-zqtssvlvmkzeeyqghqfk-auth-token',value:val,domain:'zikrmediaofficial.dpdns.org',path:'/',httpOnly:false,secure:true,sameSite:'Lax'}]);
+await ctx.addCookies([{name:'sb-ntflviervzcsrxndbpuk-auth-token',value:val,domain:'zikrmediaofficial.dpdns.org',path:'/',httpOnly:false,secure:true,sameSite:'Lax'}]);
 const p=await ctx.newPage();
 const r=await p.goto('https://zikrmediaofficial.dpdns.org/admin/kids',{waitUntil:'domcontentloaded',timeout:60000});
 await p.waitForTimeout(5000);

@@ -38,7 +38,7 @@ jobs:
     environment: production
     timeout-minutes: 20
     env:
-      SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
       BACKGROUND_JOB_TARGET: "insights"
       SOCIAL_PUBLISH_ENABLED: "false"
       SOCIAL_SYNC_INSIGHTS: "true"

@@ -43,7 +43,7 @@ assert.doesNotMatch(requiredRun.stderr, /ReferenceError|Cannot access .* before 
 
 const missingServiceRoleEnv = {
   ...envWithoutSupabaseCredentials,
-  SUPABASE_URL: "https://zqtssvlvmkzeeyqghqfk.supabase.co",
+  SUPABASE_URL: "https://ntflviervzcsrxndbpuk.supabase.co",
   NEXT_PUBLIC_SUPABASE_ANON_KEY: "public-anon-test-placeholder",
 };
 const missingServiceRoleRun = spawnSync(process.execPath, [script, "--required"], {

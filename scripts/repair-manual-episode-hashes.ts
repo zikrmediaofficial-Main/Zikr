@@ -20,7 +20,7 @@ import { resolveFilmIdentity } from "../src/features/videos/services/film-identi
 import { sourceHash, videoContentHash } from "../src/features/videos/providers/content-hash";
 import { buildVideoApprovalSnapshotHashForRequest } from "../src/features/videos/services/video-publish-approval";
 
-const SUPABASE_URL = process.env.SUPABASE_URL ?? "https://zqtssvlvmkzeeyqghqfk.supabase.co";
+const SUPABASE_URL = process.env.SUPABASE_URL ?? "https://ntflviervzcsrxndbpuk.supabase.co";
 const KEY = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
 const TEMPLATE_VERSION = "manual-episode-v1";
 

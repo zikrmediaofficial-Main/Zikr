@@ -67,6 +67,6 @@ INSERT INTO cron.job (jobname, schedule, command, active)
 VALUES (
   'zikr-source-verified-content-agent',
   '0 3 * * *',
-  'SELECT net.http_post(url := ''https://zqtssvlvmkzeeyqghqfk.supabase.co/functions/v1/source-verified-content-agent'');',
+  'SELECT net.http_post(url := ''https://ntflviervzcsrxndbpuk.supabase.co/functions/v1/source-verified-content-agent'');',
   true
 );
