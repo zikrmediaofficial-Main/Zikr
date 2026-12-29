@@ -72,6 +72,7 @@ jobs:
         supabase/migrations/20261214000022_dumat-al-jandal_narrative_corpus.sql
         supabase/migrations/20261214000023_quran-reflection-ashab-al-kahf_story_corpus.sql
         supabase/migrations/20261214000024_quran-reflection-two-gardens_story_corpus.sql
+        supabase/migrations/20261214000025_quran-reflection-believer-pharaoh_story_corpus.sql
     steps:
       - uses: actions/checkout@v7
 
