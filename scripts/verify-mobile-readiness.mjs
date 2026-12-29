@@ -31,7 +31,7 @@ const requiredFiles = [
   "android/app/src/main/res/raw/salawat.wav",
   "ios/App/App/Resources/adhan.wav",
   "ios/App/App/Resources/salawat.wav",
-  "src/app/manifest.ts",
+  "public/manifest.webmanifest",
   "public/offline-content/v1/manifest.json",
   "src/lib/offline-pack.ts",
 ];
