@@ -26,7 +26,7 @@ const TARGETS = [
   { workflow: "scheduler-watchdog.yml", everyMinutes: 15, inputs: { dispatch_origin: "cron-worker" } },
   // Fallbacks: if the watchdog itself cannot run, the publishers still get started.
   { workflow: "publish-social.yml", everyMinutes: 15, inputs: { dispatch_origin: "cron-worker" } },
-  { workflow: "publish-site-content.yml", everyMinutes: 10, inputs: { dispatch_origin: "cron-worker" } },
+  { workflow: "publish-site-content.yml", everyMinutes: 20, inputs: { dispatch_origin: "cron-worker" } },
   // The stall guard. Its own hourly cron is dropped by GitHub often enough to matter
   // (2026-12-14: 12:23 and 13:23 never fired, 09:02 fired 39 minutes late), and it
   // cannot be triggered by the publisher finishing, because a stall is the publisher
@@ -73,7 +73,7 @@ const TARGETS = [
    * so this starts runs that are inert until that switch is set - it does not set it.
    */
   { workflow: "video-publish-scheduler.yml", everyMinutes: 10, inputs: { dispatch_origin: "cron-worker" } },
-  { workflow: "site-health.yml", everyMinutes: 15, inputs: { dispatch_origin: "cron-worker" } },
+  { workflow: "site-health.yml", everyMinutes: 30, inputs: { dispatch_origin: "cron-worker" } },
 ];
 
 async function dispatch(env, target) {
