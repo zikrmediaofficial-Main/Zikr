@@ -136,7 +136,7 @@ export const CACHEABLE_HUBS: readonly string[] = [
 export function cacheTtlSeconds(pathname: string): number {
   const path = normalisePath(pathname);
   if (path === "/search" || path === "/en/search") return 900;
-  if (path === "/sitemap-index.xml") return 900;
+  if (path === "/sitemap-index.xml" || path === "/manifest.webmanifest") return 900;
   if (path === "/occasions" || path === "/en/occasions") return 900;
   // The families this cache gained on 2026-12-22, each with its own number rather than the default.
   //
@@ -169,7 +169,7 @@ export function normalisePath(pathname: string): string {
 export function cacheablePublicPath(pathname: string): boolean {
   const path = normalisePath(pathname);
   // The sitemap index is a public XML endpoint, not one of the fixed HTML hub pages.
-  if (path === "/sitemap-index.xml") return true;
+  if (path === "/sitemap-index.xml" || path === "/manifest.webmanifest") return true;
   if (CACHEABLE_HUBS.includes(path)) return true;
   for (const { root, maxDepth, allowedSlugs } of CACHEABLE_DETAIL_ROOTS) {
     if (!pathname.startsWith(root)) continue;
