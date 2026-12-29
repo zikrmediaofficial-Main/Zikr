@@ -23,6 +23,7 @@ function createMemoryD1() {
     prepare(sql: string): PrayerRateLimitD1Statement {
       statements.push(sql);
       return {
+        async first<T>() { return null as T | null; },
         bind(...values: unknown[]): PrayerRateLimitD1Statement {
           if (sql === CONSUME_PRAYER_RATE_LIMIT_SQL) {
             const [actorId, windowStartedAt, updatedAt] = values as [string, number, number];
