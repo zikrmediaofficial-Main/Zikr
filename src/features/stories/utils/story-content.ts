@@ -11,13 +11,19 @@
  */
 
 /** كتلة واحدة من متن القصة. */
-export function parseStoryContent(content, title) {
+export type StoryContentBlock =
+  | { kind: "heading"; level: number; text: string }
+  | { kind: "paragraph"; text: string };
+export function parseStoryContent(
+  content: string | null | undefined,
+  title?: string | null,
+): StoryContentBlock[] {
   const text = String(content ?? "");
-  const lines = text.split(/\r?\n/);
-  const blocks = [];
-  let paragraph = [];
+  const lines: string[] = text.split(/\r?\n/);
+  const blocks: StoryContentBlock[] = [];
+  let paragraph: string[] = [];
 
-  const flush = () => {
+  const flush = (): void => {
     if (paragraph.length === 0) return;
     const joined = paragraph.join(" ").replace(/\s+/g, " ").trim();
     if (joined) blocks.push({ kind: "paragraph", text: joined });
