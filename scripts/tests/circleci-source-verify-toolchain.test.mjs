@@ -15,8 +15,8 @@ assert.ok(install < verify, "ffmpeg must be installed before pnpm verify:pr");
 assert.ok(sourceVerify.includes("ffmpeg -version"));
 assert.ok(sourceVerify.includes("sudo apt-get install -y -qq ffmpeg"));
 
-// GitHub Actions owns PR branch validation. Heavy CircleCI jobs are kept on main,
-// while release-only jobs retain their explicit version-tag/Android branch filters.
+// Only main and versioned Android release branches need CircleCI's full verification.
+// GitHub Actions owns ordinary PR/feature branch validation.
 const workflowStart = config.indexOf("  build-and-release:");
 const auditStart = config.indexOf("\n  manual-security-audit:", workflowStart);
 assert.notEqual(workflowStart, -1, "build-and-release workflow must exist");
@@ -28,9 +28,11 @@ function jobBlock(jobName, nextJobName) {
   assert.ok(start !== -1 && end !== -1, "expected CircleCI job blocks");
   return buildWorkflow.slice(start, end);
 }
-for (const [jobName, nextJobName] of [["source-verify", "application-build-docs"], ["application-build-docs", "android-release-draft"]]) {
-  const block = jobBlock(jobName, nextJobName);
-  assert.ok(block.includes("branches:\n              only:\n                - main"), jobName + " must run only on main");
-  assert.ok(!block.includes("- /^"), jobName + " must not retain legacy branch allowlists");
-}
-console.log("CircleCI heavy verification is main-only and installs ffmpeg before caption rendering");
+const sourceJob = jobBlock("source-verify", "application-build-docs");
+assert.ok(sourceJob.includes("branches:\n              only:\n                - main\n                - /^android-release-v"), "source-verify must cover main and versioned Android release branches");
+assert.ok(!sourceJob.includes("- /^feat/"), "source-verify must not retain broad feature branch allowlists");
+assert.ok(!sourceJob.includes("- /^audit/"), "source-verify must not retain broad audit branch allowlists");
+const docsJob = jobBlock("application-build-docs", "android-release-draft");
+assert.ok(docsJob.includes("branches:\n              only:\n                - main"), "application-build-docs must run only on main");
+assert.ok(!docsJob.includes("- /^"), "application-build-docs must not retain legacy branch allowlists");
+console.log("CircleCI runs full verification on main/Android releases only and installs ffmpeg before caption rendering");
