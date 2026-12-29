@@ -42,17 +42,23 @@ export async function POST(request: Request, context: RouteContext) {
       headers: { "Cache-Control": "no-store" },
     });
   }
+  // Whether the platform itself was told. It travels back to the profile page because
+  // "we deleted our copy" and "the app is gone from their account" are two different
+  // sentences, and the reader is owed the true one.
+  let revoked = true;
   if (provider === "tiktok") {
     const clientKey = process.env.TIKTOK_CLIENT_KEY?.trim();
     const clientSecret = process.env.TIKTOK_CLIENT_SECRET?.trim();
     const refreshToken = await readCreatorTikTokRefreshToken(user.id);
-    if (clientKey && clientSecret && refreshToken) {
-      await revokeTikTokAccess({ clientKey, clientSecret, refreshToken });
-    }
+    revoked = Boolean(clientKey && clientSecret && refreshToken)
+      ? await revokeTikTokAccess({ clientKey, clientSecret, refreshToken })
+      : false;
   }
 
   await deleteCreatorPublishAccount(user.id, provider);
-  return NextResponse.redirect(new URL(`/profile?publish=${provider}_disconnected`, origin), {
+  const done = new URL(`/profile?publish=${provider}_disconnected`, origin);
+  if (!revoked) done.searchParams.set("revoked", "0");
+  return NextResponse.redirect(done, {
     status: 303,
     headers: { "Cache-Control": "no-store" },
   });

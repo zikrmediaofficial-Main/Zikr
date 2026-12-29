@@ -31,7 +31,7 @@ const copy = {
     ],
     tiktokWhatTitle: "ما الذي يُحذف ومتى",
     tiktokWhat:
-      "يُحذف فور التأكيد صف الربط الذي يحمل رمز الوصول ومعرّف حساب TikTok واسمه والصلاحيات الممنوحة وتاريخ الربط، وأي بيانات أداء مخزّنة عن الحساب. وقبل الحذف تطلب ZIKR من TikTok إلغاء تصريح التطبيق، فيختفي التطبيق من قائمة التطبيقات المصرّح لها عندك. لا يبقى لدى ZIKR ما يعيدها إلى حسابك.",
+      "يُحذف فور التأكيد صف الربط الذي يحمل رمز الوصول ومعرّف حساب TikTok واسمه والصلاحيات الممنوحة وتاريخ الربط، وأي بيانات أداء مخزّنة عن الحساب. وقبل الحذف تطلب ZIKR من TikTok إلغاء تصريح التطبيق حتى يختفي من قائمة التطبيقات المصرّح لها عندك. لا يبقى لدى ZIKR ما يعيدها إلى حسابك.",
     tiktokAfter:
       "فصل الحساب من ZIKR لا يحذف بياناتك من TikTok نفسه. لإدارة ما تحتفظ به TikTok، استخدم إعدادات الخصوصية والأمان هناك، أو أزل وصول التطبيق من قائمة التطبيقات المصرّح لها.",
     tiktokLinkLabel: "افتح صفحة حسابك",
@@ -75,7 +75,7 @@ const copy = {
     ],
     tiktokWhatTitle: "What is deleted, and when",
     tiktokWhat:
-      "Confirming deletes the connection row straight away: the access token, the TikTok account id and name, the permissions granted and the connection date, plus any performance data stored for the account. Before deleting, ZIKR asks TikTok to revoke the app's authorisation, so the app disappears from your list of authorised apps. Nothing is left that could take ZIKR back to your account.",
+      "Confirming deletes the connection row straight away: the access token, the TikTok account id and name, the permissions granted and the connection date, plus any performance data stored for the account. Before deleting, ZIKR asks TikTok to revoke the app's authorisation so that it leaves your list of authorised apps. Nothing is left that could take ZIKR back to your account.",
     tiktokAfter:
       "Disconnecting from ZIKR does not delete your data from TikTok itself. To manage what TikTok holds, use its privacy and security settings, or remove the app from its list of authorised apps.",
     tiktokLinkLabel: "Open your profile page",

@@ -44,6 +44,22 @@ const PUBLISH_DISCONNECTED: Record<string, string> = {
     "تم فصل صفحة Facebook: أُزيل الربط وحُذف رمز الوصول من حسابك. المنشورات هناك لم تُحذف.",
 };
 
+/**
+ * The same moment, told truthfully when the platform could not be told.
+ *
+ * Deleting our row ends our access; it does not remove the app from the account's
+ * authorised apps on the platform itself. When the revoke call fails, the reader is
+ * told exactly that instead of the tidier sentence above.
+ */
+const PUBLISH_DISCONNECTED_UNREVOKED: Record<string, string> = {
+  tiktok_disconnected:
+    "تم فصل حساب TikTok من ذِكرٌ: أُزيل الربط وحُذف رمز الوصول من حسابك، ولم يبقَ للمنصة وصول إلى حسابك عليه. تعذّر إبلاغ TikTok بإلغاء التصريح في هذه اللحظة، فقد يظل التطبيق ظاهرًا في قائمة التطبيقات المصرّح لها هناك حتى تزيله أنت من إعدادات TikTok.",
+  youtube_disconnected:
+    "تم فصل قناة YouTube من ذِكرٌ: أُزيل الربط وحُذف رمز الوصول من حسابك. تعذّر إبلاغ Google بإلغاء التصريح في هذه اللحظة، فقد يظل التطبيق ظاهرًا في قائمة التطبيقات المصرّح لها في حسابك على Google حتى تزيله أنت.",
+  facebook_disconnected:
+    "تم فصل صفحة Facebook من ذِكرٌ: أُزيل الربط وحُذف رمز الوصول من حسابك. تعذّر إبلاغ Meta بإلغاء التصريح في هذه اللحظة، فقد يظل التطبيق ظاهرًا في تطبيقاتك على Facebook حتى تزيله أنت.",
+};
+
 export const metadata: Metadata = pageMetadata({
   title: "الملف الشخصي",
   description: "إدارة بيانات حسابك وتفضيلات القراءة في منصة ذِكر.",
@@ -94,7 +110,7 @@ function getUserMetadataValue(
 export default async function ProfilePage({
   searchParams,
 }: {
-  searchParams?: Promise<{ error?: string; success?: string; publish?: string }>;
+  searchParams?: Promise<{ error?: string; success?: string; publish?: string; revoked?: string }>;
 }) {
   const params = (await searchParams) ?? {};
   const [data, reciters, settings] = await Promise.all([
@@ -147,7 +163,9 @@ export default async function ProfilePage({
       )}
       {params.publish && PUBLISH_DISCONNECTED[params.publish] && (
         <div role="status" className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">
-          {PUBLISH_DISCONNECTED[params.publish]}
+          {params.revoked === "0"
+            ? PUBLISH_DISCONNECTED_UNREVOKED[params.publish] ?? PUBLISH_DISCONNECTED[params.publish]
+            : PUBLISH_DISCONNECTED[params.publish]}
         </div>
       )}
       {params.error && (

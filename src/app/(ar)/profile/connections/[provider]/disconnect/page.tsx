@@ -54,7 +54,7 @@ const copy = {
       "لن تُحذف بيانات حسابك على المنصة نفسها؛ لإدارة ما تحتفظ به، استخدم إعداداتها.",
     ],
     revokeNote:
-      "قبل الحذف تطلب ذِكرٌ من المنصة إلغاء تصريح التطبيق، فيختفي التطبيق من قائمة التطبيقات المصرّح لها عندك.",
+      "قبل الحذف تطلب ذِكرٌ من المنصة إلغاء تصريح التطبيق حتى يختفي من قائمة التطبيقات المصرّح لها عندك، وإن تعذّر ذلك أخبرناك بعد الحذف.",
     confirm: "تأكيد الفصل",
     cancel: "إلغاء",
     afterNote: "بعد التأكيد تعود إلى صفحة حسابك، ويظهر لك هناك تأكيد أن الربط أُزيل.",
@@ -77,7 +77,7 @@ const copy = {
       "Your data on the platform itself is untouched; to manage what it holds, use its own settings.",
     ],
     revokeNote:
-      "Before deleting, ZIKR asks the platform to revoke the app's authorisation, so the app disappears from your list of authorised apps there.",
+      "Before deleting, ZIKR asks the platform to revoke the app's authorisation so that it leaves your list of authorised apps there; if that could not be done, we say so afterwards.",
     confirm: "Confirm disconnect",
     cancel: "Cancel",
     afterNote: "After confirming you return to your profile page, which shows that the connection was removed.",
