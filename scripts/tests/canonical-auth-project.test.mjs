@@ -15,6 +15,7 @@ const files = [
   "wrangler.jsonc",
   "wrangler.admin.jsonc",
   ".env.example",
+  "scripts/verify-auth-config.mjs",
   ".github/workflows/quality-gate.yml",
 ];
 
