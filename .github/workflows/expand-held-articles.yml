@@ -39,8 +39,8 @@ jobs:
     environment: production
     timeout-minutes: 15
     env:
-      SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
-      NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
+      NEXT_PUBLIC_SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
       GEMINI_MODEL: gemini-3.1-flash-lite
       EXPAND_SCOPE: ${{ inputs.scope || 'held' }}
       EXPAND_BATCH_SIZE: ${{ inputs.batch_size || '4' }}

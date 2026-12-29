@@ -42,7 +42,7 @@ jobs:
     environment: production
     timeout-minutes: 100
     env:
-      SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
       TRANSLATION_BATCH_SIZE: ${{ github.event.inputs.article_batch_size || '10' }}
       # Unset, the article query is exactly what it was: published rows with empty English fields.
       # Set, the script selects those slugs whatever their published state and keeps only rows whose

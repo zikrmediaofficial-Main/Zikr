@@ -38,10 +38,10 @@ jobs:
     environment: production
     timeout-minutes: 30
     env:
-      SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
-      NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
+      NEXT_PUBLIC_SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
       NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
-      EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk
+      EXPECTED_PROJECT_REF: ntflviervzcsrxndbpuk
       BACKFILL_CONFIRMATION: ${{ github.event_name == 'workflow_dispatch' && inputs.confirmation || '' }}
       # Production row updates require an explicit manual dispatch and typed owner confirmation.
       BACKFILL_APPLY: ${{ github.event_name == 'workflow_dispatch' && inputs.apply == true && inputs.confirmation == 'APPLY_QA_BACKFILL' }}
