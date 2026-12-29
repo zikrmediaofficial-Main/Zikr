@@ -6,11 +6,17 @@
 # costs no Worker invocation. Measured 2026-12-12: 100 requests to a page route moved the
 # invocation counter by 101; 100 requests to a path this file answers moved it by 0.
 #
-# Exact paths only. /quran/{surah}/{ayah} is a real page in both trees and must not be
-# shadowed, so no rule carries a splat or a placeholder.
+# No rule may shadow a page. /quran/{surah}/{ayah} is a real page in both trees, so the surah
+# rules carry no splat and no placeholder. The one splat is /en/lessons/*, where the English tree
+# has no pages at all: every address under it is a redirect and nothing can be shadowed.
 #
-# The companion rule at the end is 301: one address per companion, and the alias is an
-# address the database does not have.
+# The companion rules are 301: one address per companion, and the alias is an address the
+# database does not have. The four rules at the top are 308, matching the next.config entries they
+# replace, so a browser keeps its method and a crawler keeps its signal.
+/en/lessons /lessons 308
+/en/lessons/* /lessons/:splat 308
+/youtube /videos 308
+/en/youtube /en/videos 308
 /quran/1 /mushaf/1 307
 /quran/al-faatiha /mushaf/1 307
 /en/quran/1 /en/mushaf/1 307

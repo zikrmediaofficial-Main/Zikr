@@ -37,10 +37,36 @@ expected.push("/companions/abu-hurayrah /companions/abu-huraira 301");
 expected.push("/companions/umar-ibn-al-khattab /companions/umar-ibn-khattab 301");
 expected.push("/companions/khalid-ibn-al-walid /companions/khalid-ibn-walid 301");
 
+// The file carries four more rules since 2026-12-29: retired addresses that used to sit in
+// next.config.ts, where a rule is a rule the Worker runs. They are listed here rather than imported
+// from the generator for the same reason the mapping above is built by hand - a test that imports
+// its expectation can only agree with itself.
+const edgeRedirects = [
+  "/en/lessons /lessons 308",
+  "/en/lessons/* /lessons/:splat 308",
+  "/youtube /videos 308",
+  "/en/youtube /en/videos 308",
+];
+
+// Split by what the rule is about, not by what the file is: the surah mapping stays exact, and a
+// rule nobody declared still fails the second assertion. A blanket "the file equals the mapping"
+// would have had to be deleted to let the edge rules in, and that is the guard gone, not moved.
+const isSurahOrCompanion = (rule) => {
+  const [from] = rule.split(" ");
+  return /^\/(en\/)?quran\//.test(from) || from.startsWith("/companions/");
+};
+const surahRules = rules.filter(isSurahOrCompanion);
+const otherRules = rules.filter((rule) => !isSurahOrCompanion(rule));
+
 assert.deepEqual(
-  [...rules].sort(),
+  [...surahRules].sort(),
   [...expected].sort(),
-  "public/_redirects must be exactly what the mushaf index maps, with nothing added and nothing missing",
+  "the surah mapping in public/_redirects must be exactly what the mushaf index maps, with nothing added and nothing missing",
+);
+assert.deepEqual(
+  [...otherRules].sort(),
+  [...edgeRedirects].sort(),
+  "every rule in public/_redirects that is not a surah address or a companion alias must be one of the retired addresses moved out of next.config.ts",
 );
 
 // The probe did its job on 2026-12-12 and does not belong in production.
@@ -53,7 +79,12 @@ assert.ok(
 // would swallow it, and the reader would lose the verse they asked for.
 for (const rule of rules) {
   const [from] = rule.split(" ");
-  assert.ok(!from.includes("*"), `no rule may carry a splat: ${rule}`);
+  // One declared splat, and only one: /en/lessons/* stands for a tree with no English pages, so
+  // there is nothing under it for it to shadow. Any other splat still fails.
+  assert.ok(
+    !from.includes("*") || edgeRedirects.some((edge) => edge.split(" ")[0] === from),
+    `no rule may carry a splat unless it is one of the declared edge redirects: ${rule}`,
+  );
   assert.ok(!from.includes(":"), `no rule may carry a placeholder: ${rule}`);
   // Companion aliases are exact paths of the same shape as the page they point at, so the
   // surah shape check does not apply to them; the deepEqual above already pins them.
@@ -73,4 +104,4 @@ assert.ok(
   "no rule may claim an ayah path",
 );
 
-console.log(`surah-redirects-contract: ${rules.length} pairs, generated from the index, none of them an ayah path`);
+console.log(`surah-redirects-contract: ${surahRules.length} surah pairs generated from the index plus ${otherRules.length} declared edge redirects, none of them an ayah path`);

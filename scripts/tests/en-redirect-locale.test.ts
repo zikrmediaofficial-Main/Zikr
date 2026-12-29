@@ -18,13 +18,14 @@ const profile = read("profile/page.tsx");
 assert.match(profile, /loginHrefFor\("\/profile", await getRequestLocale\(\)\)/, "the profile sign-in redirect must use the one sign-in path helper");
 assert.doesNotMatch(profile, /redirect\("\/auth\/login\?next=\/profile"\)/, "the profile sign-in redirect must not hardcode the Arabic path");
 
-// /youtube is no longer a page that runs to redirect: it is a rule in next.config.ts, because a
-// page whose whole body is a redirect still costs a Worker invocation and Next bakes it into
-// static HTML as a NEXT_REDIRECT payload. The locale rule is the same rule, one directory over:
-// an English reader stays in the English tree.
-const config = readFileSync(join(root, "next.config.ts"), "utf8");
-assert.match(config, /source: '\/youtube', destination: '\/videos'/, "the youtube redirect must exist as a config rule");
-assert.match(config, /source: '\/en\/youtube', destination: '\/en\/videos'/, "an English reader on /en/youtube must land on the English page, not the Arabic one");
+// /youtube is no longer a page that runs to redirect, and it is no longer a next.config.ts rule
+// either: measured 2026-12-29, a next.config rule answers with cfWorker;dur=1, one Worker
+// invocation per redirect. It lives in the generated public/_redirects, which the edge answers
+// before the Worker runs. The locale rule is the same rule, one directory over: an English reader
+// stays in the English tree.
+const edgeRedirects = readFileSync(join(root, "public", "_redirects"), "utf8");
+assert.match(edgeRedirects, /^\/youtube \/videos 308$/m, "the youtube redirect must exist as an edge rule");
+assert.match(edgeRedirects, /^\/en\/youtube \/en\/videos 308$/m, "an English reader on /en/youtube must land on the English page, not the Arabic one");
 assert.equal(existsSync(join(root, "src", "app", "(ar)", "youtube", "page.tsx")), false, "the youtube page file must be gone, or the config rule and the page disagree about which answers");
 
 // Every entry point builds the sign-in URL from the same helper, so two of them cannot
