@@ -28,7 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
-      PROJECT_REF: zqtssvlvmkzeeyqghqfk
+      PROJECT_REF: ntflviervzcsrxndbpuk
     steps:
       - name: Test the predicate hypothesis
         shell: bash

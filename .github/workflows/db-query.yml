@@ -39,7 +39,7 @@ jobs:
     env:
       # The ref comes from the repo, not from memory: this is the same project the
       # reindex workflow and the deploy both point at.
-      PROJECT_REF: zqtssvlvmkzeeyqghqfk
+      PROJECT_REF: ntflviervzcsrxndbpuk
     steps:
       - name: Refuse a statement that is not a read
         if: ${{ !inputs.allow_write }}
