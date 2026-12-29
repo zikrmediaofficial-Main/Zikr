@@ -302,9 +302,13 @@ export function newestLastModified(entries: ReadonlyArray<{ lastModified?: unkno
   return newest > 0 ? new Date(newest).toISOString() : null;
 }
 
-export async function getSitemapLastModified(): Promise<string | null> {
+export async function getSitemapLastModified(
+  cachedEntries?: MetadataRoute.Sitemap,
+): Promise<string | null> {
   try {
-    const entries = await getSitemapEntriesForLastModified();
+    // The index route passes the entries it already read from unstable_cache. Without them,
+    // this helper resolves the entire sitemap independently and doubles all content reads.
+    const entries = cachedEntries ?? await getSitemapEntriesForLastModified();
     const fromEntries = newestLastModified(entries);
     if (fromEntries) return fromEntries;
     const baked = await readBakedSitemap();
