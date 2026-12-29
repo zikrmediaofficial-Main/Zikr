@@ -140,9 +140,11 @@ export const CACHEABLE_HUBS: readonly string[] = [
   "/tawasheeh/poetry", "/en/tawasheeh/poetry",
   "/faq", "/en/faq",
   "/contact", "/en/contact",
-  // The kids hub in English and the kids video hub in both. The detail pages under /kids/videos/
-  // stay out on purpose: a series page reads the child's own progress, which is the same reason
-  // /kids/<slug> is an allowlist of public slugs and not a wildcard.
+  // The kids hub in English and the kids video hub in both. /kids/videos is a catalogue of
+  // published videos: it reads no cookie, no header and no per-child row, and getRequestLocale is
+  // locale-stable by design, so one stored copy is right for every reader. The screens that do
+  // render a child's own state - /kids/progress, /kids/achievements, the parent dashboard - stay
+  // refused by the contract test, and no deeper /kids/videos/<slug> route is admitted here.
   "/en/kids",
   "/kids/videos", "/en/kids/videos",
   // The page a restricted database sends a reader to. A constant notice, and it was being rendered
