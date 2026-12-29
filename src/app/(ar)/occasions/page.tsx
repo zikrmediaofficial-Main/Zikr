@@ -8,7 +8,11 @@ import { getUpcomingOccasionsState, relatedHref } from "@/features/occasions/ser
 // The catalogue lives behind the admin Supabase client, which the build does not have.
 // A prerendered list here baked an empty page and told visitors there was nothing
 // while three occasions were upcoming, so this page reads at request time instead.
-export const dynamic = "force-dynamic";
+// ISR, not a render per request. force-dynamic here meant the build never prerendered this page
+// and every visitor paid for a render: measured 2026-12-29, /en/ramadan and /ramadan answered
+// with no cache header at all and 13 to 38 percent of them died as error 1102 under a burst.
+// The occasions hub counts down at render time, so minutes rather than the hour.
+export const revalidate = 900;
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getRequestLocale();
