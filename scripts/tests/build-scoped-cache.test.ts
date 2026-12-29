@@ -145,7 +145,7 @@ await withPhase("phase-production-build", async () => {
 const publicContentMarkerSource = readFileSync("src/lib/supabase/server.ts", "utf8");
 assert.ok(
   publicContentMarkerSource.includes('init?.contentCache === "public"') &&
-    publicContentMarkerSource.includes(`public-content ${roleScope} ${path}`),
+    publicContentMarkerSource.includes("public-content ${roleScope} ${path}"),
   "only explicitly marked public GET reads must enter the build-scoped memo",
 );
 assert.ok(
