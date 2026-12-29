@@ -47,6 +47,18 @@ const SOURCES = [
     why: "a report with no timestamp is not a report from this second",
   },
   {
+    // The purge lock's age. Found after the first four were closed: the same nullable field, the same
+    // coercion, two directories away from where anyone was looking. Named here so the guard's claim
+    // matches its reach rather than the case the author had in mind.
+    expression: /lease\.ageMinutes\s*\?\?\s*0/,
+    nullPath: {
+      file: "src/features/videos/services/video-purge-lease.ts",
+      pattern: /ageMinutes:\s*number\s*\|\s*null/,
+      says: "PurgeLease still declares its age nullable",
+    },
+    why: "a lock with no readable age is not a lock held for zero minutes",
+  },
+  {
     // The purge receipt's counts are null when the server did not report them.
     expression: /(?:removedQueueRows|removedCatalogRows|cloudinaryAssetsDeleted|cloudinaryBytesDeleted|storageObjectsDeleted|generationRowsRedacted|automationRunsRedacted|generationMediaPointersCleared)\s*\?\?\s*0/,
     nullPath: {

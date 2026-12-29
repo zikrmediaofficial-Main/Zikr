@@ -103,7 +103,16 @@ export function purgeLeaseLineAr(lease: PurgeLease): string | null {
   if (lease.state === "unreadable") {
     return `قفل التنظيف غير مضبوط: الصف غير قابل للقراءة أو بلا تاريخ، ويُعدّ قفلًا حتى يُصلح — فلا توليد ولا تغيير للمفاتيح.`;
   }
-  const age = purgeLeaseAgeAr(lease.ageMinutes ?? 0);
+  // A lease in one of these two states always carries its age: readVideoPurgeLease sets it from the
+  // row's timestamp, and returns "unreadable" instead when the row has none. So this branch is not
+  // reachable through the state machine today. It is written out anyway, because the alternative is
+  // `lease.ageMinutes ?? 0`, which would report a lock held for zero minutes on the day a refactor
+  // let a null through - the same coercion, on the same nullable field, as the four this series
+  // removed. An unreachable coercion is a coercion waiting for a refactor.
+  if (lease.ageMinutes === null) {
+    return `قفل التنظيف ممسوك، وعمره غير متاح: الصف لا يحمل تاريخًا يُحسب منه، ويُعدّ قفلًا حتى يُصلح — فلا توليد ولا تغيير للمفاتيح.`;
+  }
+  const age = purgeLeaseAgeAr(lease.ageMinutes);
   if (lease.state === "expired") {
     return `قفل التنظيف تجاوز مهلته: ممسوك منذ ${age}، والحد ${PURGE_LEASE_MINUTES} دقيقة، فلا يمنع التوليد ولا تغيير المفاتيح.`;
   }
