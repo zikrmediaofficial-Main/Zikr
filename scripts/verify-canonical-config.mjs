@@ -11,7 +11,11 @@ const localWildcard = "http://localhost:3000/**";
 const loopbackIPv4 = "http://127.0.0.1:3000/**";
 const loopbackIPv6 = "http://[::1]:3000/**";
 const browserCallback = production + "/auth/callback";
-const canonicalSupabaseProject = "zqtssvlvmkzeeyqghqfk";
+const canonicalSupabaseProject = "ntflviervzcsrxndbpuk";
+// The project this repository moved off on 2026-12-29. The lock below requires the current
+// project in each contract file and refuses the retired one, so a half-migrated file cannot
+// pass by keeping one line that still names the old host.
+const retiredSupabaseProject = "zqtssvlvmkzeeyqghqfk";
 const canonicalSupabaseUrl = `https://${canonicalSupabaseProject}.supabase.co`;
 
 
@@ -65,6 +69,9 @@ for (const file of supabaseTargetFiles) {
   if (!source.includes(canonicalSupabaseUrl)) {
     fail(`Supabase target drift in ${file}; expected ${canonicalSupabaseUrl}`);
   }
+  if (source.includes(retiredSupabaseProject)) {
+    fail(`Retired Supabase project reference remains in ${file}; expected ${canonicalSupabaseProject} only`);
+  }
 }
 const supabaseUrlReferenceDocs = [
   "docs/circleci-supabase-environment.md",
@@ -74,6 +81,9 @@ for (const file of supabaseUrlReferenceDocs) {
   const source = read(file);
   if (!source || !source.includes(canonicalSupabaseUrl)) {
     fail(`Canonical Supabase URL documentation drift in ${file}; expected ${canonicalSupabaseUrl}`);
+  }
+  if (source.includes(retiredSupabaseProject)) {
+    fail(`Retired Supabase project reference remains in ${file}; expected ${canonicalSupabaseProject} only`);
   }
 }
 const supabaseProjectReferenceDocs = [
@@ -86,6 +96,9 @@ for (const file of supabaseProjectReferenceDocs) {
     fail(`Canonical Supabase project reference drift in ${file}; expected ${canonicalSupabaseProject}`);
   }
   if (source.includes("wvetcauyerlkqvmntajq")) {
+    fail(`Retired Supabase project reference remains in current documentation: ${file}`);
+  }
+  if (source.includes(retiredSupabaseProject)) {
     fail(`Retired Supabase project reference remains in current documentation: ${file}`);
   }
 }

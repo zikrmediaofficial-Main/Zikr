@@ -1,4 +1,4 @@
-const EXPECTED_SUPABASE_PROJECT_REF = "zqtssvlvmkzeeyqghqfk";
+const EXPECTED_SUPABASE_PROJECT_REF = "ntflviervzcsrxndbpuk";
 const EXPECTED_SUPABASE_HOST = `${EXPECTED_SUPABASE_PROJECT_REF}.supabase.co`;
 
 export function assertCanonicalSupabaseProjectUrl(value) {
