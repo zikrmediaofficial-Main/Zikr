@@ -54,7 +54,7 @@ export async function GrowthAnalyticsSection({ ok, formError }: { ok?: string; f
       <p className="text-sm leading-7 text-brand-cream/55">
         أداء المنشورات حسب المنصة (آخر لقطة لكل منشور فقط، دون عدّ مزدوج)، واتجاه أسبوعي، وحجم الجمهور بإخفاء الفئات الأقل من {MIN_COHORT}، وحالة الإيرادات. تفاصيل SEO والفهرسة في{" "}
         <Link href="/admin/seo" className="underline">صفحة SEO</Link> وأداء الفيديو في{" "}
-        <Link href="/admin/video/performance" className="underline">أداء الفيديو</Link>.
+        <Link href="/admin/video/quality?tab=performance" className="underline">أداء الفيديو</Link>.
       </p>
       {error ? <p role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-sm text-brand-cream/60">{error}</p> : null}
       <AdminCard title="المنصات">

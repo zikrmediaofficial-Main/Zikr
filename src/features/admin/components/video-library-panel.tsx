@@ -182,7 +182,7 @@ export async function VideoLibraryPanel() {
       <section className="space-y-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-lg font-bold text-brand-cream/85">الخلفيات المولدة المحفوظة</h2>
-          <Link href="/admin/video/clips" className="text-xs text-brand-gold/70 hover:text-brand-gold">
+          <Link href="/admin/video/library?tab=clips" className="text-xs text-brand-gold/70 hover:text-brand-gold">
             سجل المقاطع ←
           </Link>
         </div>

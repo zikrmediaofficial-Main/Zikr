@@ -5,7 +5,7 @@ assert.equal(normalizeAdminSearch("  إِدارة   الْمُحْتَوَى  ")
 assert.equal(normalizeAdminSearch("مكتبة المحتوى"), "مكتبه المحتوي");
 assert.equal(normalizeAdminSearch("  VIDEO QA  "), "video qa");
 assert.equal(matchesAdminSearch("إدارة", "إدارة المحتوى", "/admin/content"), true);
-assert.equal(matchesAdminSearch("video", "مصنع الفيديوهات", "/admin/video/qa"), true);
+assert.equal(matchesAdminSearch("video", "مصنع الفيديوهات", "/admin/video/quality"), true);
 assert.equal(matchesAdminSearch("/admin/kids", "عالم الأطفال", "/admin/kids"), true);
 assert.equal(matchesAdminSearch("غير موجود", "تحليلات المنصة", "/admin/analytics"), false);
 assert.equal(matchesAdminSearch("   ", "أي صفحة"), true);

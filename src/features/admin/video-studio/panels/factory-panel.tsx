@@ -160,7 +160,7 @@ export default async function FactoryPanel() {
         <p className="mt-1 text-xs leading-6 text-brand-cream/50">
           صفحة ضبط الجودة تعرض نوعين من الأرقام ولا تفرّق بينهما: حدودٌ يوقف تجاوزها الفيلم،
           وقياساتٌ تُسجَّل للمتابعة فقط.{" "}
-          <Link href="/admin/video/qa" className="text-brand-gold underline">
+          <Link href="/admin/video/quality?tab=checks" className="text-brand-gold underline">
             افتح ضبط الجودة
           </Link>
         </p>

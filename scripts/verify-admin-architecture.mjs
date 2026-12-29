@@ -226,18 +226,24 @@ for (const canonicalPath of [
   const page = read(canonicalPath);
   if (/\bredirect\(/.test(page)) failures.push("canonical video route must render directly: " + canonicalPath);
 }
-// A tab is not a room. Every address that became a tab of another page keeps working as an alias,
-// and it has to land on the tab that carries its function: an alias that renders nothing, or that
-// lands on the wrong tab, is a page that stopped working while still answering 200.
-for (const [aliasPath, target] of [
-  ["src/app/(ar)/admin/video/clips/page.tsx", "/admin/video/library?tab=clips"],
-  ["src/app/(ar)/admin/video/studio/curated/page.tsx", "/admin/video/library?tab=curated"],
-  ["src/app/(ar)/admin/video/qa/page.tsx", "/admin/video/quality?tab=checks"],
-  ["src/app/(ar)/admin/video/performance/page.tsx", "/admin/video/quality?tab=performance"],
+// A tab is not a room. Every address that became a tab of another page keeps working as an edge
+// rule, and it has to land on the tab that carries its function: an address that renders nothing,
+// or that lands on the wrong tab, is a page that stopped working while still answering 200.
+//
+// The page is gone on purpose. It used to answer 200 with a redirect body, which cost a Worker
+// invocation to say nothing; public/_redirects answers the same address before the Worker runs.
+const edgeRedirects = read("public/_redirects");
+for (const [alias, target] of [
+  ["/admin/video/clips", "/admin/video/library?tab=clips"],
+  ["/admin/video/studio/curated", "/admin/video/library?tab=curated"],
+  ["/admin/video/qa", "/admin/video/quality?tab=checks"],
+  ["/admin/video/performance", "/admin/video/quality?tab=performance"],
 ]) {
-  const page = read(aliasPath);
-  if (!page.includes("redirect(") || !page.includes(target)) {
-    failures.push("video alias must redirect to " + target + ": " + aliasPath);
+  if (existsSync(join(ROOT, `src/app/(ar)${alias}/page.tsx`))) {
+    failures.push("retired video alias must not keep a page: " + alias);
+  }
+  if (!edgeRedirects.includes(`${alias} ${target} 301`)) {
+    failures.push("retired video alias must answer from the edge to " + target + ": " + alias);
   }
 }
 

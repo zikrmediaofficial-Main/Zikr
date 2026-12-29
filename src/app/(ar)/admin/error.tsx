@@ -62,7 +62,7 @@ export default function AdminError({
             ["/admin/health", "صحة النظام"],
             ["/admin/automation", "التشغيل والفيديو"],
             ["/admin/seo", "SEO والبيانات الاجتماعية"],
-            ["/admin/audio/adhan", "مكتبة الصوت"],
+            ["/admin/site-audio", "مكتبة الصوت"],
             ["/", "الصفحة الرئيسية"],
           ].map(([href, label]) => (
             <Link key={href} href={href} className="rounded-lg border border-brand-gold/15 px-3 py-2 text-xs text-brand-gold/80 hover:border-brand-gold/30 hover:text-brand-gold">

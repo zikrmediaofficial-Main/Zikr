@@ -41,8 +41,8 @@ assert.ok(navigation.includes('href: "/admin/video/library"'), "video libraries 
 assert.ok(layout.includes('"/admin/video/library"'), "video libraries must be placed in the video sidebar");
 assert.ok(libraryPage.includes('key: "clips"') && libraryPage.includes("<VideoClipsPanel />"),
   "the clips shelf must be a tab of the video libraries page");
-assert.ok(read("../../src/app/(ar)/admin/video/clips/page.tsx").includes('redirect("/admin/video/library?tab=clips")'),
-  "the old clips address must keep working as a redirect");
+assert.ok(readFileSync("public/_redirects", "utf8").includes("/admin/video/clips /admin/video/library?tab=clips 301"),
+  "the old clips address must keep working as an edge rule, not as a page that renders nothing");
 const migration = read("../../supabase/migrations/20261128120000_video_clip_library.sql");
 assert.ok(migration.includes("video_clip_library_cloudinary_public_id_uidx"), "one Cloudinary asset must not be registered more than once");
 assert.ok(migration.includes("enable row level security"), "clip table must enable RLS");

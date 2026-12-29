@@ -66,7 +66,7 @@ export async function setSourceVerifiedAction(formData: FormData) {
   );
   revalidatePath("/admin/sources");
   if (!verified) {
-    revalidatePath("/admin/editorial");
-    revalidatePath("/admin/library");
+    revalidatePath("/admin/content");
+    revalidatePath("/admin/content");
   }
 }
