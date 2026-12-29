@@ -25,6 +25,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import verify_blocks as vb
 
 DEFAULT_ROOT = "/workspace/stage/public/video/shows/characters"
+# A poses block is five figures by definition in CHARACTER_ASSET_SPEC: five moments of the character,
+# one sheet. The gate asserts it, because a gate with no declared count passes a sheet whose figures
+# merged into one clump, which is exactly what salma's and omsayed's did.
+POSES_FIGURES = 5
+
 BLOCKS = [
     ("turnaround", "turnaround"),
     ("expressions", "expressions"),
@@ -55,8 +60,8 @@ def gate_one(path, kind, slug):
         cells = info.get("cells") or info.get("cells_per_band") or info.get("bands")
         return verdict == "PASS", "cells %s" % (cells,), info
     if kind == "poses":
-        verdict, info = vb.check_poses(path)
-        return verdict == "PASS", "figures %s" % (info.get("figures"),), info
+        verdict, info = vb.check_poses(path, declared=POSES_FIGURES)
+        return verdict == "PASS", "figures %s/%s" % (info.get("figures"), POSES_FIGURES), info
     raise SystemExit("unknown block kind %s" % kind)
 
 
@@ -69,6 +74,16 @@ def main(argv=None):
     args = ap.parse_args(argv)
 
     states_path = args.states or os.path.join(args.root, "blink-states.json")
+    # The blink check reads its map from castpatches.MAP_PATH, which defaults to the stage tree.
+    # Point it at the same file this run took its slugs from: otherwise a run in the repo gates the
+    # blink block against a stale map and refuses every character with "no map entry", which reads
+    # as five art failures instead of one wrong path.
+    import castpatches as _cp
+    _cp.MAP_PATH = states_path
+    # verify_blocks loads its own copy of castpatches from a file path, so it holds a second module
+    # object with its own MAP_PATH. Point that one at the same file too.
+    if getattr(vb, "cp", None) is not None:
+        vb.cp.MAP_PATH = states_path
     if args.slugs:
         slugs = [s.strip() for s in args.slugs.split(",") if s.strip()]
     else:

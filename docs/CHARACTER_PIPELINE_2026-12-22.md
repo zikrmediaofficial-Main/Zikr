@@ -96,7 +96,34 @@ Three faults were found by running it, all in the gate rather than the art, and 
 - **The pose baseline gated things it should not.** رجب's figures differ by 27 px because one is
   crouching and one is seated on a crate. The baseline is reported; the figure count is the gate.
 
+**When you see a one-pixel seam between two cells**, it is a source defect in the drawing, not a
+resizing artifact: the cell was drawn past its gutter and the ink of two cells meets at the
+boundary. The fix belongs at the drawing stage - redraw the cell inside its gutter, or regenerate
+the sheet. Re-running the resizer will not remove it, because the resizer moves whole columns of
+pixels and a seam is a property of the pixels it moves. Do not paper over it by cropping or by
+widening the gutter in the tool: the shipped file then differs from the art it claims to be, and the
+next run puts the seam back.
+
+**`verify_blocks.py` and `cutblocks.py` load their siblings from their own directory first** and
+fall back to `/workspace/build` only when a sibling is absent. That order is deliberate: the earlier
+version loaded the `/workspace/build` copy first, so a run in the repo gated files with a stale copy
+of the gate and an entire cast went ungated while the command printed PASS. Do not "tidy" the
+resolution back to a single fixed path.
+
 Head-top tolerance is canon rule 10: 0.5% of figure height, computed per sheet.
+
+**A poses block is five figures by definition**, so `gatecast.py` declares it (`POSES_FIGURES = 5`)
+and passes that count into `check_poses`. Read that row for what it is: the sheet is divided into
+five regions at the four deepest valleys, so the row proves the sheet divides into five and that
+each region holds ink - it does not independently count drawn figures. Counting drawn figures in a
+poses sheet, where a rope or a hand joins two of them, is still an eye check. The row reports
+`head_w_is_a_check` and the baselines; do not read "figures 5/5" as a measurement of five heads.
+
+**Do not re-space a poses sheet to make the count come out.** `respacegrid.py` cuts at column gaps
+and then trims each piece, which is right for the grids and wrong for poses: the figures touch, so
+the cut runs through the touching limb. Run on كريم's poses it turned the outstretched hand into
+finger stubs; on سلمى's and عم سيد's it clipped a plant and a hand. A poses sheet that overlaps is
+drawn that way and ships as drawn; the cut is the damage, not the fix.
 
 ## The state record
 
@@ -104,7 +131,10 @@ Head-top tolerance is canon rule 10: 0.5% of figure height, computed per sheet.
 numbers it measured.
 
 The cast-wide table is `gatecast.py`: one row per character, five blocks across, PASS or the number that
-is out, and a non-zero exit if anything fails. A character is done when its row is all PASS, and the row is
+is out, and a non-zero exit if anything fails. Run it with `--states public/video/shows/characters/blink-states.json`;
+the command points the blink check at that same file itself, so no environment variable is needed.
+Run without it and every character refuses with "no map entry", which reads as five art failures
+instead of one wrong path. A character is done when its row is all PASS, and the row is
 the record; a picture that looks right is not one.
 
 A PASS is a statement about the gate that ran, not a permanent property of the file. When a
