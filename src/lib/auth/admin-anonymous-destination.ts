@@ -1,11 +1,11 @@
 import { READER_COOKIE_PREFIXES } from "@/lib/worker-cache-policy";
 
 /**
- * Where the admin guard sends a request whose session it could not resolve.
+ * What the admin guard does when it could not resolve a session.
  *
  * The loop this exists to end, measured on production 2026-12-29: with a signed-in browser,
- * `/auth/login?next=/admin/health` forwards the signed-in visitor straight to the page they asked
- * for, the admin guard then resolves no user at all, and sends them back to
+ * `/auth/login?next=/admin/health` forwards the visitor straight to the page they asked for, the
+ * admin guard then resolves no user at all, and sends them back to
  * `/auth/login?next=/admin/health` - for ever, until the browser refuses the chain and shows its own
  * error page. Two clients, two answers about one request: the proxy authenticated it, the page did not.
  *
@@ -17,16 +17,13 @@ import { READER_COOKIE_PREFIXES } from "@/lib/worker-cache-policy";
  *
  * A request that carries NO session cookie is an ordinary signed-out visitor. The login form is
  * right, and carrying `next` costs nothing: nothing will bounce them back, because the proxy will
- * not read them as signed in either.
+ * not read them as signed in either. That is the case the governance check guards, and it is why
+ * the deep-link URL is still built in the admin service itself.
  */
-export function adminAnonymousDestination(input: {
-  /** The request carried a Supabase session cookie. */
-  carriesSession: boolean;
-  /** The admin path that was asked for. */
-  requestedPath: string;
-}): string {
-  if (input.carriesSession) return "/auth/login";
-  return `/auth/login?next=${encodeURIComponent(input.requestedPath)}`;
+export type AdminAnonymousDecision = "login" | "login-with-destination";
+
+export function decideAdminAnonymous(input: { carriesSession: boolean }): AdminAnonymousDecision {
+  return input.carriesSession ? "login" : "login-with-destination";
 }
 
 /** True when any cookie name on this request is one the session client writes. */

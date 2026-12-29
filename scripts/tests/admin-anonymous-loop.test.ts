@@ -8,7 +8,7 @@
 // is not a test of anything.
 
 import assert from "node:assert/strict";
-import { adminAnonymousDestination, carriesSessionCookie } from "@/lib/auth/admin-anonymous-destination";
+import { carriesSessionCookie, decideAdminAnonymous } from "@/lib/auth/admin-anonymous-destination";
 
 const ADMIN_PATH = "/admin/health";
 
@@ -55,7 +55,12 @@ function walk(options: {
 }
 
 // ── The fix: a session cookie the guard could not resolve goes to the form, without a next ──
-const fixed = adminAnonymousDestination;
+// Built exactly as admin.ts builds it: the decision comes from the module, the deep-link URL stays in
+// the admin service, because that is the shape the governance check asserts.
+const fixed = ({ carriesSession, requestedPath }: { carriesSession: boolean; requestedPath: string }) =>
+  decideAdminAnonymous({ carriesSession }) === "login"
+    ? "/auth/login"
+    : `/auth/login?next=${encodeURIComponent(requestedPath)}`;
 
 for (const honoursNext of [true, false]) {
   const withSession = walk({ carriesSession: true, guardDestination: fixed, honoursNext });
@@ -74,12 +79,11 @@ for (const honoursNext of [true, false]) {
   );
 }
 
-// The destination itself, stated plainly.
-assert.equal(adminAnonymousDestination({ carriesSession: true, requestedPath: ADMIN_PATH }), "/auth/login");
-assert.equal(
-  adminAnonymousDestination({ carriesSession: false, requestedPath: ADMIN_PATH }),
-  "/auth/login?next=%2Fadmin%2Fhealth",
-);
+// The decision itself, stated plainly.
+assert.equal(decideAdminAnonymous({ carriesSession: true }), "login");
+assert.equal(decideAdminAnonymous({ carriesSession: false }), "login-with-destination");
+assert.equal(fixed({ carriesSession: true, requestedPath: ADMIN_PATH }), "/auth/login");
+assert.equal(fixed({ carriesSession: false, requestedPath: ADMIN_PATH }), "/auth/login?next=%2Fadmin%2Fhealth");
 
 // ── The shape that looped, so this test cannot pass on the code it replaced ──
 const oldDestination = ({ requestedPath }: { carriesSession: boolean; requestedPath: string }) =>
