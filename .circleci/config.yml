@@ -862,6 +862,8 @@ workflows:
             branches:
               only:
                 - main
+                - /^codex\/zikr-comprehensive-repair-safety-20261110$/
+                - /^automation\/offline-content-snapshot$/
                 - /^android-release-v[0-9]+\.[0-9]+\.[0-9]+$/
                 - /^fix\/production-web-release-optional-aasa-20261120$/
                 - /^fix\/android-release-signed-tag-gate-20261121$/
@@ -872,6 +874,8 @@ workflows:
             branches:
               only:
                 - main
+                - /^codex\/zikr-comprehensive-repair-safety-20261110$/
+                - /^automation\/offline-content-snapshot$/
                 - /^fix\/production-web-release-optional-aasa-20261120$/
                 - /^fix\/android-release-signed-tag-gate-20261121$/
             tags:
