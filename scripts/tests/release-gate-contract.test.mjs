@@ -144,17 +144,34 @@ assert.ok(gate.includes('const GITHUB_MIRROR_STATUS_PREFIX = "ci/github: "'), "r
 assert.ok(gate.includes("requiredContextCandidates(name)"), "release preflight must resolve each required context from either CI source");
 assert.ok(gate.includes('status.context.startsWith("ci/github:")'), "release preflight must fail on a non-success CI mirror context");
 const ciMirrorWorkflow = readFileSync(".github/workflows/ci-mirror.yml", "utf8");
+const qualityGateWorkflow = readFileSync(".github/workflows/quality-gate.yml", "utf8");
 assert.ok(!ciMirrorWorkflow.includes("ci/circleci:"), "the CI mirror must never post a status under a CircleCI context name");
-for (const contextName of ["config-guard", "source-verify", "application-build-docs", "android-release-draft"]) {
+
+// Three operational contexts remain in CI Mirror. The fourth, source-verify, is
+// published by the canonical Quality Gate after its full verification suite; running
+// it again in CI Mirror would duplicate the same 989-entry test chain.
+for (const contextName of ["config-guard", "application-build-docs", "android-release-draft"]) {
   assert.ok(
-    ciMirrorWorkflow.includes('"ci/github: ' + contextName + '"'),
-    "the CI mirror must publish the required gate context: " + contextName,
+    ciMirrorWorkflow.includes('STATUS_CONTEXT: "ci/github: ' + contextName + '"'),
+    "the CI mirror must publish the required operational gate context: " + contextName,
   );
   assert.ok(
     releaseWorkflow.includes("ci/github: " + contextName),
     "the production release must accept the CI mirror context: " + contextName,
   );
 }
+assert.ok(
+  qualityGateWorkflow.includes('STATUS_CONTEXT: "ci/github: source-verify"'),
+  "the canonical Quality Gate must publish source-verify after its full verification suite",
+);
+assert.ok(
+  releaseWorkflow.includes("ci/github: source-verify"),
+  "the production release must accept the canonical Quality Gate source-verify context",
+);
+assert.ok(
+  !ciMirrorWorkflow.includes('STATUS_CONTEXT: "ci/github: source-verify"'),
+  "CI Mirror must not re-publish or re-run the canonical source-verify gate",
+);
 assert.match(gate, /required check/);
 assert.match(gate, /pending/);
 
