@@ -10,7 +10,14 @@ import { PRODUCTION_URL } from "@/lib/site";
  * account has to be re-authorised afterwards. Keeping the URIs in one place is
  * what makes that a checklist instead of a hunt through the handlers.
  */
+export const OAUTH_REDIRECT_PATHS = {
+  youtubeCreator: "/api/social/publish/youtube/callback",
+  facebookCreator: "/api/social/publish/facebook/callback",
+} as const;
+
 export const OAUTH_REDIRECT_URIS = {
+  googleYouTubeCreator: PRODUCTION_URL + OAUTH_REDIRECT_PATHS.youtubeCreator,
+  facebookCreator: PRODUCTION_URL + OAUTH_REDIRECT_PATHS.facebookCreator,
   googleYouTube: PRODUCTION_URL + "/api/admin/social/youtube/callback",
   googleGa4: PRODUCTION_URL + "/api/admin/analytics/ga4/callback",
   facebook: PRODUCTION_URL + "/api/admin/social/facebook/callback",

@@ -29,6 +29,7 @@ The canonical variable-name source is `.env.example`. This list is generated fro
 | `YOUTUBE_UPLOAD_PRIVACY` | Server/worker | Social & Integrations | Server-side operational configuration | `.env.example` |
 | `FACEBOOK_APP_ID` | Server/worker | Social & Integrations | Public identifier / flag | `.env.example` |
 | `FACEBOOK_APP_SECRET` | Server/worker | Social & Integrations | Secret / credential | `.env.example` |
+| `FACEBOOK_LOGIN_CONFIG_ID` | Server/worker | Social & Integrations | Server-side operational configuration | `.env.example` |
 | `FACEBOOK_PAGE_ID` | Server/worker | Social & Integrations | Public identifier / flag | `.env.example` |
 | `FACEBOOK_PAGE_ACCESS_TOKEN` | Server/worker | Social & Integrations | Secret / credential | `.env.example` |
 | `SOCIAL_PUBLISH_FACEBOOK_ENABLED` | Server/worker | Social & Integrations | Server-side operational configuration | `.env.example` |
