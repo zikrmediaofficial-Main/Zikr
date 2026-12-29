@@ -36,7 +36,7 @@ function createMemoryD1() {
                     ? previous.requestCount + 1
                     : 1;
                 rows.set(actorId, { windowStartedAt, requestCount, updatedAt });
-                return { request_count: requestCount } as T;
+                return { request_count: requestCount } as unknown as T;
               },
             };
           }
