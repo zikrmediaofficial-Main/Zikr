@@ -20,13 +20,18 @@ assert.ok(
   "CI Mirror must not own a second invocation of the canonical verification suite",
 );
 
-assert.equal(
-  gate.permissions?.statuses,
-  "write",
-  "Quality Gate needs status-write permission to publish the source-verify release alias",
-);
 const verify = gate.jobs?.verify;
 assert.ok(verify, "the canonical Quality Gate job must exist");
+assert.equal(
+  verify.permissions?.statuses,
+  "write",
+  "only the canonical Quality Gate job needs status-write permission to publish the source-verify release alias",
+);
+assert.equal(
+  verify.permissions?.contents,
+  "read",
+  "the canonical Quality Gate must retain read-only contents access",
+);
 
 const suiteIndex = verify.steps.findIndex((step) =>
   step.name === "Run canonical source and architecture gate" &&
