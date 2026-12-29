@@ -14,8 +14,11 @@
  *     a cat and has no mouth sheet; the page says four of five instead of showing a block that
  *     does not exist.
  *
- * The cards are 480x640 WebP cut from the front view of each turnaround by
- * scripts/characters/cutcastcards.py, which also says which sheet each one came from. The full sheets stay where they are
+ * The cards are 480x640 WebP cut by scripts/characters/cutcastcards.py from the first block the
+ * canonical order finds present (turnaround, poses, expressions, speech_shapes, blink, head_turn),
+ * read out of content/studio/character-blocks.json - the same manifest the readiness table reads.
+ * A character may name its card there instead: ليل does, because his neutral standing render is the
+ * card and his expressions block is a grid of heads, not a figure. The full sheets stay where they are
  * and are not shipped to a reader: a turnaround is 1672x941 and about a megabyte, and sixteen of
  * them on one page is a phone bill, not a gallery.
  */
@@ -68,6 +71,8 @@ export type CastCharacter = {
   card: string;
   /** Which of the five blocks exist on disk for this character. */
   states: readonly CharacterStateKey[];
+  /** Blocks the art deliberately does not have. A cat does not speak; that is not a gap. */
+  notApplicable?: readonly CharacterStateKey[];
   /** Something the art or the scripts say about the character, when they say anything. */
   noteAr?: string;
   noteEn?: string;
@@ -155,8 +160,9 @@ export const CAST_CHARACTERS: readonly CastCharacter[] = [
     seriesId: "nour-wa-filfil",
     card: "/video/shows/characters/filfil/filfil-card.webp",
     states: ["turnaround", "expressions", "poses", "blinkTurn"],
-    noteAr: "قطة نور. مفيش ورقة بوق لأن البوق مش بيتحرك بالكلام.",
-    noteEn: "Nour's cat. No mouth sheet, because a cat's mouth does not carry speech.",
+    notApplicable: ["mouths"],
+    noteAr: "قطة نور. ورقة البوق مش ناقصة، هي مش موجودة بالتصميم: قطة مش بتتكلم.",
+    noteEn: "Nour's cat. The mouth sheet is not missing, it does not exist by design: a cat does not speak.",
   },
   {
     slug: "zeynab",
@@ -257,8 +263,8 @@ export const CAST_CHARACTERS: readonly CastCharacter[] = [
     seriesId: "layl",
     card: "/video/shows/characters/layl/layl-card.webp",
     states: ALL_STATES,
-    noteAr: "مقدّم البرنامج، ومعه مجموعة الحالات كاملة تحت public/video/shows/layl/ ومعها الريج.",
-    noteEn: "The presenter, with his full state set under public/video/shows/layl/ and the rig beside it.",
+    noteAr: "مقدّم البرنامج، ومعه مجموعة الحالات كاملة ومعها الريج اللي بيحرّكه.",
+    noteEn: "The presenter, with his full state set and the rig that animates him.",
   },
   {
     slug: "fathi",
@@ -294,6 +300,12 @@ export function charactersForSeries(seriesId: CastSeriesId): CastCharacter[] {
   return CAST_CHARACTERS.filter((character) => character.seriesId === seriesId);
 }
 
-export function isCharacterComplete(character: Pick<CastCharacter, "states">): boolean {
-  return character.states.length === CHARACTER_STATE_ORDER.length;
+/** The blocks this character is actually expected to have: the five, less the deliberate absences. */
+export function requiredStates(character: Pick<CastCharacter, "notApplicable">): CharacterStateKey[] {
+  const absent = character.notApplicable ?? [];
+  return CHARACTER_STATE_ORDER.filter((state) => !absent.includes(state));
+}
+
+export function isCharacterComplete(character: Pick<CastCharacter, "states" | "notApplicable">): boolean {
+  return character.states.length === requiredStates(character).length;
 }

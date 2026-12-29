@@ -11,6 +11,7 @@ import {
   CHARACTER_STATE_ORDER,
   charactersForSeries,
   isCharacterComplete,
+  requiredStates,
 } from '@/features/videos/data/character-cast';
 
 // resource-gate: cost requests=0 bytes=52000
@@ -89,6 +90,8 @@ export default async function CharactersPage() {
               <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
                 {characters.map((character) => {
                   const complete = isCharacterComplete(character);
+                  const required = requiredStates(character);
+                  const absent = character.notApplicable ?? [];
                   return (
                     <li
                       key={character.slug}
@@ -128,13 +131,14 @@ export default async function CharactersPage() {
                           ].join(' ')}
                         >
                           {complete
-                            ? t(`المجموعة كاملة ${character.states.length}/${CHARACTER_STATE_ORDER.length}`, `Full set ${character.states.length}/${CHARACTER_STATE_ORDER.length}`)
-                            : t(`ناقصة ${character.states.length}/${CHARACTER_STATE_ORDER.length}`, `Partial ${character.states.length}/${CHARACTER_STATE_ORDER.length}`)}
+                            ? t(`المجموعة كاملة ${character.states.length}/${required.length}`, `Full set ${character.states.length}/${required.length}`)
+                            : t(`ناقصة ${character.states.length}/${required.length}`, `Partial ${character.states.length}/${required.length}`)}
                         </p>
 
                         <ul className="flex flex-wrap gap-1.5">
                           {CHARACTER_STATE_ORDER.map((state) => {
                             const present = character.states.includes(state);
+                            const deliberate = absent.includes(state);
                             return (
                               <li
                                 key={state}
@@ -142,8 +146,17 @@ export default async function CharactersPage() {
                                   'rounded-md px-1.5 py-1 text-[10px] font-semibold leading-4',
                                   present
                                     ? 'bg-ink/5 text-ink'
-                                    : 'bg-transparent text-ink-faint line-through',
+                                    : deliberate
+                                      ? 'border border-dashed border-ink-faint/50 text-ink-faint'
+                                      : 'bg-transparent text-ink-faint line-through',
                                 ].join(' ')}
+                                title={
+                                  deliberate
+                                    ? t('مش موجودة بالتصميم', 'Deliberately absent')
+                                    : present
+                                      ? undefined
+                                      : t('ناقصة', 'Missing')
+                                }
                               >
                                 {isEnglish ? CHARACTER_STATE_LABELS[state].en : CHARACTER_STATE_LABELS[state].ar}
                               </li>

@@ -5,6 +5,10 @@
       "name_ar": "ليل",
       "dir": "public/video/shows/layl",
       "note": "ليل is the presenter and the only character in the 3D register. His state set was never in characters/layl/ - that directory holds the rig (build_presenter.py, manifests, mouth tracks) and no sheets at all - so the readiness table read 0 of 6 while the art sat one directory away. This maps the six rows onto the files that exist, without moving or copying anything: a second copy would be a second truth.",
+      "card": {
+        "file": "public/video/shows/layl/layl-serene-full-1024.png",
+        "note": "the card is his neutral standing render: front-on, arms down, no prop, level, feet together. It is inside the poses block, so the readiness rows still name it. The eight heads on the face sheet are not the card: a cast head is about a seventh of its tile, so a head crop fills the whole card with a face and reads as a portrait among figures. His resting pose holds a lantern and his hands pose presents with a wider stance, so neither is the catalogue stance."
+      },
       "blocks": {
         "expressions": {
           "file": "public/video/shows/layl/layl-face-sheet-4096.png",
