@@ -14,7 +14,11 @@ or two pixels wide that the splitter could not see.
 A block file is looked for at <root>/<slug>/<slug>-<block>.png and then at <root>/<slug>-<block>.png,
 so the same command reads the repository layout and a staging directory.
 
-Exit status is 0 only when every block of every character passes.
+Exit status is 0 only when every block of every character passes, 1 when a block fails, and 2 when an
+input could not be read (the states file, the root directory, or a slug with no entry in the states
+file). The last case is not a gate result: a typo in a path must stop the run and name the file, not
+print a column of red rows that reads as broken art. One wrong map path cost an hour between two
+lanes tonight and nearly went into a pull request as thirteen broken characters.
 """
 import argparse
 import json
@@ -65,6 +69,12 @@ def gate_one(path, kind, slug):
     raise SystemExit("unknown block kind %s" % kind)
 
 
+def die(message):
+    """Stop on an input the gate could not read, and say which one. Exit 2, not a gate result."""
+    sys.stderr.write("gatecast: %s\n" % message)
+    return 2
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--root", default=DEFAULT_ROOT)
@@ -73,7 +83,29 @@ def main(argv=None):
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
 
-    states_path = args.states or os.path.join(args.root, "blink-states.json")
+    # Every input the gate resolves from a path is read here, once, and a failure to read it stops
+    # the run. "I could not read this" and "the thing I read is wrong" are different answers, and a
+    # gate that reports the second when it means the first teaches people to ignore its red rows.
+    if not os.path.isdir(args.root):
+        return die("cannot read the root directory: %s" % args.root)
+    states_path = os.path.abspath(args.states or os.path.join(args.root, "blink-states.json"))
+    if not os.path.isfile(states_path):
+        return die("cannot read the states file: %s" % states_path)
+    try:
+        with open(states_path) as fh:
+            states = json.load(fh)
+    except Exception as exc:
+        return die("cannot read the states file %s: %s" % (states_path, exc))
+    if not isinstance(states, dict):
+        return die("the states file is not an object of characters: %s" % states_path)
+    if args.slugs:
+        slugs = [s.strip() for s in args.slugs.split(",") if s.strip()]
+    else:
+        slugs = sorted(k for k in states if k != "_doc")
+    absent = [s for s in slugs if s not in states]
+    if absent:
+        return die("no entry in %s for: %s" % (states_path, ", ".join(absent)))
+
     # The blink check reads its map from castpatches.MAP_PATH, which defaults to the stage tree.
     # Point it at the same file this run took its slugs from: otherwise a run in the repo gates the
     # blink block against a stale map and refuses every character with "no map entry", which reads
@@ -84,12 +116,6 @@ def main(argv=None):
     # object with its own MAP_PATH. Point that one at the same file too.
     if getattr(vb, "cp", None) is not None:
         vb.cp.MAP_PATH = states_path
-    if args.slugs:
-        slugs = [s.strip() for s in args.slugs.split(",") if s.strip()]
-    else:
-        with open(states_path) as fh:
-            slugs = sorted(k for k in json.load(fh) if k != "_doc")
-
     os.environ.setdefault("BLINK_STATES", states_path)
 
     rows = []

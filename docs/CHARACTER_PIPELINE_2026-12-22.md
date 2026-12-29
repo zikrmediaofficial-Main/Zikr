@@ -133,8 +133,11 @@ numbers it measured.
 The cast-wide table is `gatecast.py`: one row per character, five blocks across, PASS or the number that
 is out, and a non-zero exit if anything fails. Run it with `--states public/video/shows/characters/blink-states.json`;
 the command points the blink check at that same file itself, so no environment variable is needed.
-Run without it and every character refuses with "no map entry", which reads as five art failures
-instead of one wrong path. A character is done when its row is all PASS, and the row is
+The command reads that file before it gates anything: if the path is wrong it stops with one line
+naming the file and exits 2, and a slug with no entry in the map stops the same way. Exit 1 means a
+block failed; exit 2 means an input could not be read. Those are different answers and the gate does
+not report the second as the first, because a column of red rows that means "typo" teaches people to
+ignore red rows. A character is done when its row is all PASS, and the row is
 the record; a picture that looks right is not one.
 
 A PASS is a statement about the gate that ran, not a permanent property of the file. When a
