@@ -10,6 +10,7 @@ import { OMNIS_AGENTS, isOmnisAgentsEnabled } from "@/features/admin/omnis/agent
 import { listProposals, type StoredProposal } from "@/features/admin/omnis/agent-store";
 import { fileProposalAction, reviewProposalAction } from "./actions";
 
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 export const metadata: Metadata = { title: "الوكلاء ومراجعة الاقتراحات | ZIKR OMNIS" };
 
 const input = "w-full rounded-lg border border-brand-gold/15 bg-black/30 px-3 py-2 text-sm";
@@ -27,13 +28,11 @@ export default async function OmnisAgentsPage({ searchParams }: { searchParams: 
   }
   return (
     <Container className="space-y-7 py-8 md:py-10" dir="rtl">
-      <header className="space-y-3">
-        <Link href="/admin/omnis" className="text-xs text-brand-gold/70 hover:text-brand-gold">← OMNIS</Link>
-        <h1 className="text-3xl font-bold text-brand-gold">الوكلاء ومراجعة الاقتراحات</h1>
-        <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">
-          الوكلاء {isOmnisAgentsEnabled() ? "مفعّلون" : "متوقفون (OMNIS_AGENTS_ENABLED)"}. الوكيل يقرأ بنطاقه ويقترح فقط؛ لا يطبّق شيئًا. المراجعة بشرية بصلاحية الوكيل، والتطبيق الفعلي يتم يدويًا خارج هذه الصفحة ثم يُعلَّم "طُبّق". لا يوجد بعد مشغّل يستدعي نموذجًا لتوليد الاقتراحات تلقائيًا: الاقتراحات تُسجَّل عبر هذا النموذج أو واجهة الخادم.
-        </p>
-      </header>
+      <AdminPageHeader
+      back={{ href: "/admin/omnis", label: "OMNIS" }}
+      title="الوكلاء ومراجعة الاقتراحات"
+      description={<>الوكلاء {isOmnisAgentsEnabled() ? "مفعّلون" : "متوقفون (OMNIS_AGENTS_ENABLED)"}. الوكيل يقرأ بنطاقه ويقترح فقط؛ لا يطبّق شيئًا. المراجعة بشرية بصلاحية الوكيل، والتطبيق الفعلي يتم يدويًا خارج هذه الصفحة ثم يُعلَّم "طُبّق". لا يوجد بعد مشغّل يستدعي نموذجًا لتوليد الاقتراحات تلقائيًا: الاقتراحات تُسجَّل عبر هذا النموذج أو واجهة الخادم.</>}
+/>
       {ok ? <p role="status" className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3 text-sm text-brand-cream/60">{ok}</p> : null}
       {error || loadError ? <p role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-sm text-brand-cream/60">{error ?? loadError}</p> : null}
 

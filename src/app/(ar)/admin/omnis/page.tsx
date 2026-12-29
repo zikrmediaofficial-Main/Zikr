@@ -20,6 +20,7 @@ import { runOmnisSafeCommandAction } from "./actions";
 import { OMNIS_INCIDENT_SEVERITY_LABELS, OMNIS_INCIDENT_STATE_LABELS, getOmnisModuleLabel } from "@/features/admin/omnis/incidents";
 import { canResolveOmnisIncident, OMNIS_INCIDENT_LIFECYCLE_LABELS } from "@/features/admin/omnis/incident-lifecycle";
 
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 export const metadata: Metadata = {
   title: "ZIKR OMNIS | مركز القيادة والتحكم",
   description: "مركز القيادة وسجل التنفيذ الموحد لمنصة ذِكرٌ",
@@ -51,17 +52,14 @@ export default async function AdminOmnisPage() {
 
   return (
     <Container className="space-y-8 py-8 md:py-10" dir="rtl">
-      <header className="space-y-3">
-        <div className="flex flex-wrap items-center gap-2">
+      <AdminPageHeader
+      title="ZIKR OMNIS"
+      description={<>مركز القيادة وسجل التنفيذ الموحد. يوضح ما هو قائم بالفعل، وما هو متكامل جزئيًا، وما زال ضمن خطة البناء. لا تُعرض أي وحدة مخططة على أنها مكتملة.</>}
+  meta={<><div className="flex flex-wrap items-center gap-2">
           <span className="rounded-full border border-emerald-400/20 bg-emerald-400/10 px-3 py-1 text-xs font-semibold text-brand-cream/60">OMNIS Control Plane</span>
           <span className="rounded-full border border-brand-gold/20 bg-brand-gold/5 px-3 py-1 text-xs text-brand-gold">30 مركزًا في السجل المعماري</span>
-        </div>
-        <h1 className="text-3xl font-bold text-brand-gold md:text-4xl">ZIKR OMNIS</h1>
-        <p className="max-w-4xl text-sm leading-8 text-brand-cream/60">
-          مركز القيادة وسجل التنفيذ الموحد. يوضح ما هو قائم بالفعل، وما هو متكامل جزئيًا، وما زال ضمن خطة البناء. لا تُعرض أي وحدة مخططة على أنها مكتملة.
-        </p>
-        <p className="text-xs text-ink-faint" dir="ltr">Branch: main</p>
-      </header>
+        </div><p className="text-xs text-ink-faint" dir="ltr">Branch: main</p></>}
+/>
 
       <section className="space-y-4 rounded-2xl border border-brand-gold/10 bg-black/15 p-5 md:p-6">
         <div className="flex flex-wrap items-end justify-between gap-3">
