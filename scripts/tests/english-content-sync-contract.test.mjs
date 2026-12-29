@@ -17,7 +17,7 @@ assert.equal(assertCanonicalSupabaseProjectUrl(canonicalSupabaseUrl + "/"), cano
 // The project this repository moved off on 2026-12-29. The guard must refuse it as firmly as it
 // refused the replacement before the lock moved, so this is an assertion, not a comment.
 assert.throws(
-  () => assertCanonicalSupabaseProjectUrl("https://ntflviervzcsrxndbpuk.supabase.co"),
+  () => assertCanonicalSupabaseProjectUrl(`https://${RETIRED_SUPABASE_PROJECT_REF}.supabase.co`),
   /canonical ZIKR production Supabase project/,
   "the retired Supabase project must not pass the canonical guard",
 );
