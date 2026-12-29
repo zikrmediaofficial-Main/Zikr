@@ -43,8 +43,8 @@ assert.deepEqual(
 );
 
 const mobileReadiness = readFileSync(join(root, "scripts", "verify-mobile-readiness.mjs"), "utf8");
-assert.match(mobileReadiness, /"public\\/manifest\\.webmanifest"/, "mobile readiness must require the same shipped static manifest");
-assert.doesNotMatch(mobileReadiness, /"src\\/app\\/manifest\\.ts"/, "mobile readiness must not require a removed Next metadata route");
+assert.ok(mobileReadiness.includes('"public/manifest.webmanifest"'), "mobile readiness must require the same shipped static manifest");
+assert.ok(!mobileReadiness.includes('"src/app/manifest.ts"'), "mobile readiness must not require a removed Next metadata route");
 
 const rootDocument = readFileSync(rootDocumentPath, "utf8");
 assert.match(rootDocument, /<link rel="manifest" href="\/manifest\.webmanifest"\s*\/>/);
