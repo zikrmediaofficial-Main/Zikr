@@ -223,11 +223,34 @@ export function describeMainRedReasons(verdict: MainCheckVerdict): string[] {
  * ("expand", "health", "publish") appears in a dozen workflows and naming the job without its workflow
  * is how a monitor failure came to read as a code failure.
  */
+/**
+ * The workflow name behind each Actions run id, from the /actions/runs payload.
+ *
+ * That endpoint answers with an object, `{ total_count, workflow_runs: [...] }`, not with an array.
+ * Reading it as an array is not a slow failure or a partial one: the report died on
+ * "actionsRuns.map is not a function" on every run from 2026-12-22, so rule 3 reported nothing at
+ * all while main was red. The shape is checked here, once, with a message that says which shape
+ * arrived, so the next change to that payload fails as a sentence and not as a stack trace.
+ */
+export function workflowNamesByRunId(payload: unknown): Map<string, string> {
+  const runs = (payload as { workflow_runs?: unknown } | null)?.workflow_runs;
+  if (!Array.isArray(runs)) {
+    const shape = Array.isArray(payload) ? "an array of runs" : typeof payload === "object" && payload !== null ? "an object without workflow_runs" : String(typeof payload);
+    throw new Error("/actions/runs answered with " + shape + ", not with the documented { workflow_runs: [...] }");
+  }
+  return new Map(
+    runs.map((run) => {
+      const entry = run as { id?: number; name?: string };
+      return [String(entry.id), String(entry.name)];
+    }),
+  );
+}
+
 export async function mainHealth(): Promise<{ sha: string; runs: CheckRun[]; verdict: MainCheckVerdict }> {
   const tip = await api<{ sha: string }>("/commits/main");
   const runs = await api<{ check_runs: CheckRun[] }>("/commits/" + tip.sha + "/check-runs?per_page=100");
-  const actionsRuns = await api<Array<{ id: number; name: string }>>("/actions/runs?head_sha=" + tip.sha + "&per_page=100");
-  const workflowByRunId = new Map(actionsRuns.map((run) => [String(run.id), run.name]));
+  const actionsRuns = await api<unknown>("/actions/runs?head_sha=" + tip.sha + "&per_page=100");
+  const workflowByRunId = workflowNamesByRunId(actionsRuns);
   const enriched = (runs.check_runs ?? []).map((run) => {
     const match = run.html_url?.match(/\/actions\/runs\/(\d+)/);
     const workflow = match ? workflowByRunId.get(match[1]) ?? null : null;
