@@ -101,7 +101,7 @@ export default async function AdminAutomationPage() {
     ? settings.video_automation_run_now as { requestedAt?: string; dispatchedAt?: string | null; failedAt?: string | null; error?: string | null; dispatchPending?: boolean; fallbackMessage?: string | null }
     : null;
   const urgentRunStatus = !settingsRes.ok
-    ? "غير متاح"
+    ? "تعذر قراءة إعدادات الأتمتة، فلا يمكن قول حالة الطلب العاجل"
     : !urgentRun
       ? "لا يوجد طلب عاجل"
       : urgentRun.dispatchPending
@@ -239,6 +239,11 @@ export default async function AdminAutomationPage() {
               </div>
             ))}
           </div>
+          {!sitePublishRes.ok ? (
+            <p className="mt-3 text-xs leading-6 text-amber-200/70">
+              تعذر قراءة طابور النشر الداخلي، فلا تُقرأ الأرقام أعلاه كأصفار. أعد تحميل الصفحة، وإن تكرر تعذر القراءة فافحص اتصال قاعدة البيانات.
+            </p>
+          ) : null}
         </AdminCard>
       </section>
 

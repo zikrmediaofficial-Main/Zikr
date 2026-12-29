@@ -197,7 +197,7 @@ export async function AdminPlatformCommandCenter() {
             <ShieldCheck size={15} className="text-brand-gold/80" /> <span>الدور: {roleLabels[role] ?? role}</span>
           </div>
           <div className="flex items-center gap-2 rounded-xl border border-brand-gold/15 bg-paper-sunk px-3 py-2.5 text-xs text-ink-soft">
-            <Activity size={15} className="text-sky-300/80" /> <span>{queueTotal.toLocaleString("ar-EG-u-nu-latn")} عنصر في الطوابير · {failedQueueTotal === null ? "فاشل: غير متاح" : `${failedQueueTotal.toLocaleString("ar-EG-u-nu-latn")} فاشل`}</span>
+            <Activity size={15} className="text-sky-300/80" /> <span>{queueTotal.toLocaleString("ar-EG-u-nu-latn")} عنصر في الطوابير · {failedQueueTotal === null ? (canReadVideoQueue ? "فاشل: لم يُقرأ العدد" : "فاشل: غير مرئي بصلاحيتك") : `${failedQueueTotal.toLocaleString("ar-EG-u-nu-latn")} فاشل`}</span>
           </div>
         </div>
       </header>
@@ -308,6 +308,11 @@ export async function AdminPlatformCommandCenter() {
             ))}
           </div>
           {queueEntries.length === 0 ? <p className="mt-3 text-xs text-brand-cream/40">لا توجد طوابير متاحة لصلاحيات حسابك.</p> : null}
+          {queueEntries.some(([, value]) => value === null) ? (
+            <p className="mt-3 text-xs leading-6 text-amber-200/70">
+              تعذر قراءة الطوابير المعلَّمة «غير متاح» في هذه الصفحة، فلا تُقرأ كأصفار. أعد تحميل الصفحة، وإن تكرر تعذر القراءة فافحص اتصال قاعدة البيانات من صفحة صحة النظام.
+            </p>
+          ) : null}
         </div>
 
         {canReadAudit ? (
