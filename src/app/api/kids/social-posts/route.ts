@@ -23,6 +23,12 @@ const UUID_PATTERN = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const PUBLIC_FEED_CACHE_CONTROL =
   "public, max-age=60, s-maxage=300, stale-while-revalidate=600";
 
+// The feed has always answered with twelve posts. Keeping the number in one place is what lets the
+// build loop stop at twelve instead of building every queued row and slicing the result.
+const PUBLIC_FEED_LIMIT = 12;
+
+type PublicFeedItem = NonNullable<ReturnType<typeof buildPublicKidsWrittenPost>>;
+
 export async function GET() {
   // Preview and Development intentionally omit the production service-role key.
   // Keep those environments quiet, but surface a production misconfiguration instead of
@@ -69,14 +75,23 @@ export async function GET() {
       "Kids story visibility query",
     );
     const sourceById = new Map(sources.map((source) => [source.id, source]));
-    const items = rows.flatMap((row) => {
+    // Build twelve and stop. This used to map every queued row - up to sixty - through
+    // buildPublicKidsWrittenPost and then hand the result to items.slice(0, 12), so up to
+    // forty-eight posts were assembled per request and discarded: most of this route's
+    // per-request work went into bodies no reader ever received, on the CPU budget that
+    // terminated 123 of its 124 requests. The order is unchanged, because the queue query is
+    // ordered by published_at descending and the loop takes the first twelve rows that survive
+    // the source check, which are the same twelve the slice used to keep.
+    const items: PublicFeedItem[] = [];
+    for (const row of rows) {
+      if (items.length >= PUBLIC_FEED_LIMIT) break;
       const source = row.content_id ? sourceById.get(row.content_id) : undefined;
-      if (!source) return [];
+      if (!source) continue;
       const item = buildPublicKidsWrittenPost(row, source);
-      return item ? [item] : [];
-    });
+      if (item) items.push(item);
+    }
 
-    return NextResponse.json(items.slice(0, 12), {
+    return NextResponse.json(items, {
       headers: { "Cache-Control": PUBLIC_FEED_CACHE_CONTROL },
     });
   } catch (error) {
