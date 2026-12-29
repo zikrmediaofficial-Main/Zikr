@@ -48,7 +48,7 @@ const cloudinaryWorkflow = readFileSync(".github/workflows/cloudinary-private-up
 assert.match(cloudinaryWorkflow, /^  workflow_dispatch:/m);
 assert.doesNotMatch(cloudinaryWorkflow, /^  push:/m, "Cloudinary smoke must not upload on an implicit push");
 assert.match(cloudinaryWorkflow, /upload, verify, and immediately delete one authenticated smoke-test asset/);
-const cloudinarySmoke = readFileSync("scripts/tests/cloudinary-private-video-smoke-upload.mjs", "utf8");
+const cloudinarySmoke = stripComments(readFileSync("scripts/tests/cloudinary-private-video-smoke-upload.mjs", "utf8"));
 assert.match(cloudinarySmoke, /\/video\/destroy/);
 assert.match(cloudinarySmoke, /cleanup_result: deletionPayload\.result/);
 assert.match(cloudinarySmoke, /Manual cleanup is required/);
@@ -347,7 +347,7 @@ assert.doesNotMatch(timingVerifier, /^  schedule:/m, "the 4-hour known-failing t
 assert.match(timingVerifier, /^    if: github\.ref == ['"]refs\/heads\/main['"]$/m);
 
 
-const timingCommit = readFileSync("scripts/quran/commit-timing-allowlist.mjs", "utf8");
+const timingCommit = stripComments(readFileSync("scripts/quran/commit-timing-allowlist.mjs", "utf8"));
 assert.match(timingCommit, /const pushBranch = arg\("push-branch"/);
 assert.match(timingCommit, /HEAD:refs\/heads\/\$\{pushBranch\}/);
 assert.match(timingCommit, /"gh",\s*\[/);
@@ -417,7 +417,7 @@ assert.match(purgeWorkflow, /Worker cache purge was partial/);
 assert.match(purgeWorkflow, /\.result\.id/);
 assert.match(purgeWorkflow, /Cloudflare accepted all/);
 assert.doesNotMatch(purgeWorkflow, /\.result\.files/);
-const purgeValidator = readFileSync("scripts/validate-cache-purge-paths.mjs", "utf8");
+const purgeValidator = stripComments(readFileSync("scripts/validate-cache-purge-paths.mjs", "utf8"));
 assert.match(purgeValidator, /MAX_PATHS = 20/);
 assert.match(purgeValidator, /PUBLIC_SECTIONS/);
 assert.match(purgeValidator, /origin !== base\.origin/);
@@ -453,9 +453,9 @@ assert.doesNotMatch(supabaseConfig, /zikrmediaofficial\.vercel\.app/);
 const exampleEnv = readFileSync(".env.example", "utf8");
 assert.match(exampleEnv, /NEXT_PUBLIC_SITE_URL=https:\/\/zikrmediaofficial\.dpdns\.org/);
 assert.match(exampleEnv, /AUTH_CALLBACK_URL=https:\/\/zikrmediaofficial\.dpdns\.org\/auth\/callback/);
-const authVerifier = readFileSync("scripts/verify-auth-config.mjs", "utf8");
+const authVerifier = stripComments(readFileSync("scripts/verify-auth-config.mjs", "utf8"));
 assert.match(authVerifier, /const production = "https:\/\/zikrmediaofficial\.dpdns\.org"/);
-const canonicalVerifier = readFileSync("scripts/verify-canonical-config.mjs", "utf8");
+const canonicalVerifier = stripComments(readFileSync("scripts/verify-canonical-config.mjs", "utf8"));
 assert.match(canonicalVerifier, /const production = "https:\/\/zikrmediaofficial\.dpdns\.org"/);
 assert.ok(canonicalOrigin.includes("dpdns.org"));
 
