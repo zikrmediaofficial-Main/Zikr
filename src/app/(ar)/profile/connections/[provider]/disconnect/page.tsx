@@ -1,3 +1,8 @@
+// resource-gate: cost requests=2 bytes=90000
+// Two reads, both needed to name what is about to be deleted: the session's user, then that
+// user's own publish-account row. The bytes are the served HTML for a page this shape,
+// measured on 2026-12-29 against comparable card pages (82,697 for /access-unavailable,
+// 92,782 for /kids/adventures), and resource-usage.mjs corrects the number once this ships.
 export const dynamic = "force-dynamic";
 
 import type { Metadata } from "next";
