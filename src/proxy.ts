@@ -3,7 +3,6 @@ import { createMiddlewareClient } from "@/lib/supabase/middleware";
 import { copyResponseCookies } from "@/lib/supabase/copy-response-cookies";
 import { carriesSupabaseSession, withRefreshedCookies } from "@/lib/supabase/forward-refreshed-cookies";
 import { getCanonicalAuthBaseUrl } from "@/lib/auth-enhanced";
-import { signedInLandingPath } from "@/lib/auth/signed-in-landing";
 import { PRODUCTION_URL } from "@/lib/site";
 import { buildContentSecurityPolicy } from "@/lib/csp";
 import { classifyRequest } from "@/lib/request-class";
@@ -134,17 +133,10 @@ export async function proxy(request: NextRequest) {
   }
 
   if (user && isAuthOnlyPage) {
-    // Keep the request the visitor already had. This branch used to answer /profile
-    // unconditionally, so an admin who was bounced to /auth/login?next=/admin/video by a
-    // refresh that lost its race landed on their own profile instead of the page they
-    // clicked - half of admin navigations on 2026-12-29.
     return copyResponseCookies(
       response,
       NextResponse.redirect(
-        new URL(
-          signedInLandingPath(request.nextUrl.searchParams.get("next")),
-          getCanonicalAuthBaseUrl(request.nextUrl.origin),
-        ),
+        new URL("/profile", getCanonicalAuthBaseUrl(request.nextUrl.origin)),
       ),
     );
   }
