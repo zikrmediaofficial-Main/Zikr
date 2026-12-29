@@ -21,7 +21,7 @@ const copy = {
     metaDescription:
       "سياسة خصوصية منصة ZIKR وبيان التعامل مع البيانات والحسابات والكوكيز والإعلانات وخدمات الطرف الثالث.",
     heading: "سياسة الخصوصية",
-    updated: "آخر تحديث: 16 ديسمبر 2026",
+    updated: "آخر تحديث: 29 ديسمبر 2026",
     sections: [
       {
         title: "البيانات التي قد نعالجها",
@@ -41,6 +41,15 @@ const copy = {
         paragraphs: [
           "عند ربط حساب TikTok من لوحة الإدارة، تتلقى المنصة معرّف الحساب المفتوح واسم العرض والصلاحيات التي منحها صاحب الحساب، وهي حاليًا user.info.basic، ويُضاف video.publish عند تفعيل النشر. يُخزَّن رمز التحديث على الخادم فقط، ولا يُعرض في الواجهة ولا يُشارك مع أي طرف.",
           "عند النشر تُرسل المنصة ملف الفيديو ووصفه إلى TikTok عبر Content Posting API. لا تتلقى المنصة رسائل TikTok الخاصة ولا قائمة المتابعين، ولا تبيع أي بيانات مستمدة من TikTok.",
+        ],
+      },
+      {
+        title: "أداء فيديوهات TikTok (Data Portability API)",
+        paragraphs: [
+          "بعد ربط حساب TikTok من صفحة حسابك، تقرأ المنصة عبر TikTok Data Portability API قائمة الفيديوهات المنشورة على ذلك الحساب، ومقاييس كل فيديو: المشاهدات والإعجابات والتعليقات والمشاركات ومتوسط مدة المشاهدة، وعدد متابعي الحساب ونموّهم. لا تقرأ المنصة فيديوهات حساب آخر، ولا رسائل TikTok، ولا بيانات حساب لا يملك المستخدم صلاحية عليه.",
+          "تُستخدم هذه البيانات لغرض واحد: أن يرى صاحب الحساب أداء فيديوهاته المنشورة داخل المنصة، ويقارن ما ينشره من تلاوات وأذكار وقصص، فيقرر ما ينشره تاليًا. لا تُستخدم للإعلانات، ولا لاستهداف أحد بسبب معتقده، ولا تُشارك مع أي طرف آخر.",
+          "تُخزَّن هذه البيانات مرتبطةً بحسابك وبسجل ربط TikTok الخاص بك، وتُحدَّث دوريًا ما دام الربط قائمًا، ولا تبقى بعد فصله. ورمز الوصول يُخزَّن على الخادم وحده، ولا يُعرض في الواجهة.",
+          "فصل الحساب يحذف سجل الربط ورمز الوصول وما خُزّن من بيانات الأداء فورًا: افتح صفحة حسابك، ثم بطاقة «الحسابات المتصلة»، ثم «فصل الحساب» في صف TikTok وأكّد الحذف. وقبل الحذف تطلب المنصة من TikTok إلغاء تصريح التطبيق. ويمكنك كذلك طلب الحذف بالبريد الموضح أدناه.",
         ],
       },
       {
@@ -76,7 +85,7 @@ const copy = {
     metaDescription:
       "ZIKR's privacy policy: how data, accounts, cookies, advertising and third-party services are handled.",
     heading: "Privacy Policy",
-    updated: "Last updated: 16 December 2026",
+    updated: "Last updated: 29 December 2026",
     sections: [
       {
         title: "Data we may process",
@@ -96,6 +105,15 @@ const copy = {
         paragraphs: [
           "When a TikTok account is connected from the admin panel, the platform receives the account's open ID, its display name and the scopes the account holder granted - currently user.info.basic, plus video.publish when publishing is enabled. The refresh token is stored on the server only; it is never shown in the interface and never shared with anyone.",
           "When publishing, the platform sends the video file and its description to TikTok through the Content Posting API. The platform does not receive TikTok direct messages or follower lists, and does not sell any data obtained from TikTok.",
+        ],
+      },
+      {
+        title: "TikTok video performance (Data Portability API)",
+        paragraphs: [
+          "When a TikTok account is connected from your profile page, the platform reads through the TikTok Data Portability API the list of videos published on that account and each video's metrics: views, likes, comments, shares and average watch time, together with the account's follower count and growth. It does not read another account's videos, TikTok messages, or any account the user has no authority over.",
+          "This data is used for one purpose: to let the account holder see how the videos they publish are performing inside the platform, and compare recitations, remembrances and stories, so they can decide what to publish next. It is not used for advertising, not used to target anyone for their belief, and not shared with anyone else.",
+          "It is stored against your account and your TikTok connection record, refreshed periodically while the connection is active, and it does not outlive that connection. The access token is held on the server only and is never shown in the interface.",
+          "Disconnecting deletes the connection record, the access token and any stored performance data immediately: open your profile page, the \"Connected accounts\" card, press \"Disconnect\" on the TikTok row and confirm. Before deleting, the platform asks TikTok to revoke the app's authorisation. You can also request deletion by email at the address below.",
         ],
       },
       {
