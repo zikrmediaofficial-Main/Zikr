@@ -435,7 +435,7 @@ const releaseGate = read("scripts/verify-release-gates.mjs");
 assert.ok(ciMirror.includes("statuses: write"), "the GitHub CI mirror must be allowed to publish its operational commit statuses");
 assert.ok(
   !ciMirror.includes("pnpm verify:pr") &&
-    !/^  source-verify:/m.test(ciMirror) &&
+    !ciMirror.includes("\n  source-verify:\n") &&
     ciMirror.includes("pnpm build") &&
     ciMirror.includes("pnpm ci:build:report") &&
     ciMirror.includes("node scripts/verify-android-release-draft.mjs") &&
