@@ -32,7 +32,19 @@ function collectSpecifiers(filePath: string, source: string): string[] {
     ast as ts.SourceFile & { parseDiagnostics: readonly ts.Diagnostic[] }
   ).parseDiagnostics;
   if (parseDiagnostics.length) {
-    throw new Error("Import graph parse error in " + filePath + ": " + parseDiagnostics.length + " syntax diagnostic(s).");
+    const details = parseDiagnostics.map((diagnostic) => {
+      const location = diagnostic.start === undefined
+        ? "unknown location"
+        : (() => {
+            const position = ast.getLineAndCharacterOfPosition(diagnostic.start!);
+            return (position.line + 1) + ":" + (position.character + 1);
+          })();
+      return location + ": " + ts.flattenDiagnosticMessageText(diagnostic.messageText, " ");
+    });
+    throw new Error(
+      "Import graph parse error in " + filePath + ": " +
+      parseDiagnostics.length + " syntax diagnostic(s): " + details.join("; "),
+    );
   }
   const specifiers = new Set<string>();
   const visit = (node: ts.Node) => {
