@@ -214,6 +214,23 @@ const NOT_PUBLIC = ['/admin/', '/api/', '/auth/'];
 // visitor to the login route, or it reads the current profile or the current user's settings
 // before rendering. Detected from the source, so a new signed-in page does not have to be added
 // to a list here to be counted correctly.
+/**
+ * The forms a sign-in gate is written in.
+ *
+ * A page is public unless one of these appears in it, and "public" is what makes a force-dynamic or
+ * a time-based revalidate a cost rather than the only correct answer. So this list is not a list of
+ * pages: it is the set of shapes this repository's gates are allowed to take.
+ *
+ * If you write a gate in a shape that is not here, add the shape to this list. Do not add the page
+ * to a baseline and do not exclude it - both of those leave the guard unable to see the next page
+ * written the same way, and the failure it produces is a red gate on a page that is correct. That
+ * teaches the next person that the guard is wrong, which costs more than the guard is worth.
+ *
+ * Recognising by literal is why the computed form below had to be added by hand: the first gate
+ * written as `redirect(loginHrefFor(...))` matched nothing, and a correct page was told to stop
+ * being dynamic. The general shape - a href assigned to a variable and then redirected - is not
+ * covered here yet; if it starts appearing, this is where it goes.
+ */
 const AUTH_REQUIRED_MARKERS = [
   'redirect("/auth/login',
   "redirect('/auth/login",
