@@ -91,7 +91,9 @@ export type SocialAnalytics = {
   capturedAt: string;
 };
 type AutomationStatus = {
-  enabled: boolean;
+  /** null means the payload has not said. "Not read" is not "off", and on this card it is
+   *  certainly not "on". */
+  enabled: boolean | null;
   provider: string;
   trigger: string;
   approvalRequired: boolean;
@@ -132,12 +134,16 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
   // read as "nothing is queued, nothing published, nothing failed".
   const [platformStats, setPlatformStats] = useState<PlatformStats | null>(null);
   const [socialAnalytics, setSocialAnalytics] = useState<SocialAnalytics | null>(null);
+  // Starts unknown, not enabled. The default used to assert that publishing was ON, with a note
+  // describing which videos publish automatically - so the card told the owner the factory was
+  // running before anything had been read. The TikTok badge on this same page had the mirror bug
+  // (it asserted off); both are the same rule: a state renders from a payload that contains it.
   const [automation, setAutomation] = useState<AutomationStatus>({
-    enabled: true,
+    enabled: null,
     provider: "GitHub Actions",
     trigger: "after_video_generation_or_manual",
     approvalRequired: false,
-    note: "الفيديوهات العامة المؤهلة تنتقل للنشر تلقائيًا، وفيديوهات الأطفال تعتمد تلقائيًا بعد اجتياز فحوص الجودة الخمسة وفحص أمان الأطفال والتحقق من المصدر وبصمة الوسائط.",
+    note: "",
   });
   const [oldestQueuedAt, setOldestQueuedAt] = useState<string | null>(null);
   const [filter, setFilter] = useState<"all" | Status>("all");
@@ -176,11 +182,11 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
       setPlatformStats(payload.platformStats ?? null);
       setSocialAnalytics(payload.socialAnalytics ?? null);
       setAutomation(payload.automation ?? {
-        enabled: false,
+        enabled: null,
         provider: "GitHub Actions",
         trigger: "after_video_generation_or_manual",
         approvalRequired: false,
-        note: "تعذر التحقق من حالة النشر؛ يظل النشر متوقفًا بأمان.",
+        note: "تعذر التحقق من حالة النشر التلقائي.",
       });
       setOldestQueuedAt(payload.oldestQueuedAt ?? null);
       setReadiness(payload.readiness ?? { approvalPending: 0, approvalPendingWithFile: 0, approvalPendingNoFile: 0, queuedEligible: 0 });
@@ -1035,15 +1041,15 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="text-sm font-semibold text-brand-cream">حالة النشر التلقائي</p>
-              <p className={`mt-1 text-sm font-semibold ${automation.enabled ? "text-emerald-300" : "text-amber-300"}`}>
-                {automation.enabled ? "مفعّل" : "متوقف بأمان"}
+              <p className={`mt-1 text-sm font-semibold ${automation.enabled === null ? "text-brand-cream/45" : automation.enabled ? "text-emerald-300" : "text-amber-300"}`}>
+                {automation.enabled === null ? "جارٍ التحقق" : automation.enabled ? "مفعّل" : "متوقف بأمان"}
               </p>
               <p className="mt-1 text-xs leading-5 text-brand-cream/55">
-                {automation.note}
+                {automation.enabled === null ? "لم تُقرأ حالة النشر التلقائي بعد." : automation.note}
               </p>
             </div>
             <span className="inline-flex w-fit items-center rounded-full border border-brand-gold/15 px-3 py-1 text-xs text-brand-gold/80">
-              {automation.enabled ? "بعد توليد الفيديو أو تشغيل يدوي — بموافقة الجودة" : "النشر متوقف"}
+              {automation.enabled === null ? "جارٍ التحقق" : automation.enabled ? "بعد توليد الفيديو أو تشغيل يدوي — بموافقة الجودة" : "النشر متوقف"}
             </span>
           </div>
         </div>
