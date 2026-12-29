@@ -18,6 +18,8 @@ const connect = readFileSync("src/app/api/profile/publish/[provider]/connect/rou
 const disconnect = readFileSync("src/app/api/profile/publish/[provider]/disconnect/route.ts", "utf8");
 const callback = readFileSync("src/app/api/social/publish/[provider]/callback/route.ts", "utf8");
 const card = readFileSync("src/features/profile/components/connected-accounts.tsx", "utf8");
+const stateModule = readFileSync("src/features/social/services/oauth-state.ts", "utf8");
+const redirectModule = readFileSync("src/features/social/services/oauth-redirect-uris.ts", "utf8");
 const migration = readFileSync(
   "supabase/migrations/20261221010000_creator_publish_accounts_three_platforms.sql",
   "utf8",
@@ -67,6 +69,18 @@ for (const [name, source] of [["connect", connect], ["disconnect", disconnect]] 
     `the ${name} route must not accept a user id as a parameter`,
   );
 }
+
+// Creator state cookies are unique per attempt, and authorization and exchange share callback URIs.
+assert.match(stateModule, /createHash\("sha256"\)/);
+assert.match(connect, /creatorOAuthStateCookieName\("youtube", state\)/);
+assert.match(connect, /creatorOAuthStateCookieName\("facebook", state\)/);
+assert.match(connect, /OAUTH_REDIRECT_URIS\.googleYouTubeCreator/);
+assert.match(connect, /OAUTH_REDIRECT_URIS\.facebookCreator/);
+assert.match(callback, /creatorOAuthStateCookieName\(provider, state\)/);
+assert.match(callback, /OAUTH_REDIRECT_URIS\.googleYouTubeCreator/);
+assert.match(callback, /OAUTH_REDIRECT_URIS\.facebookCreator/);
+assert.match(redirectModule, /googleYouTubeCreator: PRODUCTION_URL \+ OAUTH_REDIRECT_PATHS\.youtubeCreator/);
+assert.match(redirectModule, /facebookCreator: PRODUCTION_URL \+ OAUTH_REDIRECT_PATHS\.facebookCreator/);
 
 // The callback writes the person named inside the signed state, and checks the
 // state against the cookie this browser was given before it writes anything.
