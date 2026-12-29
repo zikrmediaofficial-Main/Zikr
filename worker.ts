@@ -561,10 +561,14 @@ export default {
     // Three independent reasons a reader-specific page cannot be stored: it has to be a
     // public route from the allowlist, the request must carry no reader identity, and the
     // response must pass storable().
+    // The PWA manifest is generated only from static siteConfig and contains no reader data.
+    // Browsers request it with same-origin credentials, so this one immutable metadata route
+    // is safe to cache even when the request carries a signed-in reader cookie.
+    const publicStaticMetadata = url.pathname === "/manifest.webmanifest";
     if (
       request.method === "GET" &&
       cacheablePublicPath(url.pathname) &&
-      !carriesReaderIdentity(request)
+      (!carriesReaderIdentity(request) || publicStaticMetadata)
     ) {
       return finish(await servePublicWithCache(request, url, env, ctx));
     }
