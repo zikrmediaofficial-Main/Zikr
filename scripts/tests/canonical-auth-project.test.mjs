@@ -15,7 +15,6 @@ const files = [
   "wrangler.jsonc",
   "wrangler.admin.jsonc",
   ".env.example",
-  ".github/workflows/deploy-cloudflare.yml",
   ".github/workflows/quality-gate.yml",
 ];
 
@@ -23,6 +22,18 @@ for (const path of files) {
   const content = readFileSync(path, "utf8");
   assert.doesNotMatch(content, retired, `${path} must not target the retired Supabase project`);
 }
+
+const deployWorkflow = readFileSync(".github/workflows/deploy-cloudflare.yml", "utf8");
+assert.ok(deployWorkflow.includes(canonical), "the Cloudflare deploy must target the canonical Supabase project");
+assert.ok(
+  deployWorkflow.includes('retired = "zqtssvlvmkzeeyqghqfk"') ||
+    deployWorkflow.includes('retired="zqtssvlvmkzeeyqghqfk"'),
+  "the deploy must continue refusing the retired project as a negative guard",
+);
+assert.ok(
+  deployWorkflow.includes("Validate and provision the canonical service-role key on both Workers"),
+  "the deploy must sync only the validated canonical service-role key to both Workers",
+);
 
 const guide = readFileSync("docs/AUTH_SYSTEM_GUIDE.md", "utf8");
 assert.ok(guide.includes(canonical + "/auth/v1/callback"));
