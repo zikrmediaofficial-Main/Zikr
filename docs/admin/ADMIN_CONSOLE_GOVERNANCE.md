@@ -40,6 +40,8 @@
 | `/admin/occasions` | المناسبات | `content.read` |
 | `/admin/relations` | الربط بين المحتوى | `content.read` |
 | `/admin/sections` | الأقسام وترتيبها | `sections.read` |
+| `/admin/omnis/studio` | استوديو الموقع والتطبيق | `system.read` |
+| `/admin/omnis/pages` | منشئ الصفحات | `system.read` |
 | `/admin/search` | البحث والفهرسة | `content.read` |
 
 ### المصادر والسيرة
@@ -107,6 +109,7 @@
 | `/admin/notifications` | التنبيهات | `notifications.read` |
 | `/admin/reminders` | التذكيرات | `notifications.read` |
 | `/admin/automation` | التشغيل الآلي | `system.read` |
+| `/admin/omnis/workflows` | مصمم سير العمل | `system.read` |
 | `/admin/omnis/cloud` | مركز الخدمات السحابية | `system.read` |
 | `/admin/analytics` | تحليلات المنصة | `analytics.read` |
 
@@ -119,27 +122,13 @@
 | `/admin/audit` | سجل التدقيق | `audit.read` |
 | `/admin/release` | مركز الإصدار | `release.read` |
 | `/admin/android` | إصدار أندرويد | `android.read` |
+| `/admin/omnis/project` | مستكشف المشروع | `system.read` |
 | `/admin/users` | المستخدمون والأدوار | `users.read` |
 | `/admin/security` | أمن لوحة الإدارة | `security.read` |
 | `/admin/settings` | إعدادات الإدارة | `settings.read` |
 | `/admin/free-tier` | حدود الخطط المجانية | `system.read` |
 | `/admin/secrets` | متغيرات التشغيل والأسرار | `settings.read` |
 | `/admin/omnis/experience` | تجربة الموقع | `system.read` |
-
-### أدوات البناء
-
-أدوات أومنيس وتجربة الموقع. خرجت من التنقل اليومي إلى قسمها الخاص لأنها تُلمس عند البناء لا عند التشغيل.
-
-| المسار | الصفحة | الصلاحية المطلوبة |
-|---|---|---|
-| `/admin/omnis` | مركز القيادة والتحكم | `system.read` |
-| `/admin/omnis/project` | مستكشف المشروع | `system.read` |
-| `/admin/omnis/studio` | استوديو الموقع والتطبيق | `system.read` |
-| `/admin/omnis/pages` | منشئ الصفحات | `system.read` |
-| `/admin/omnis/workflows` | مصمم سير العمل | `system.read` |
-| `/admin/omnis/database` | استوديو قاعدة البيانات | `system.read` |
-| `/admin/omnis/agents` | وكلاء أومنيس | `system.read` |
-| `/admin/omnis/code` | مركز تطوير الكود | `system.read` |
 
 ## 2. نطاق الأدوار
 

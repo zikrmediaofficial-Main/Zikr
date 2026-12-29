@@ -93,13 +93,15 @@ for (const group of groups) {
   }
 }
 const items = groups.flatMap((group) => group.items);
-if (groups.length !== 8) failures.push("expected exactly eight canonical admin navigation zones");
-for (const label of ["المحتوى", "المصادر والسيرة", "الإنتاج", "النشر", "عالم الأطفال", "التشغيل", "النظام", "أدوات البناء"]) {
+// Seven, not eight: the build-tools zone was dissolved. Its pages moved to the section whose job they
+// serve, or left the navigation as build surfaces reachable by URL.
+if (groups.length !== 7) failures.push("expected exactly seven canonical admin navigation zones");
+for (const label of ["المحتوى", "المصادر والسيرة", "الإنتاج", "النشر", "عالم الأطفال", "التشغيل", "النظام"]) {
   if (!groups.some((group) => group.label === label)) failures.push("missing canonical admin navigation zone: " + label);
 }
 const routeInventorySection = docs.split("## 1. جرد المسارات والصلاحيات")[1]?.split("## 2. نطاق الأدوار")[0] ?? "";
 const documentedGroups = [...routeInventorySection.matchAll(/^### (.+)$/gm)].map((match) => match[1].trim());
-const canonicalGroupLabels = ["المحتوى", "المصادر والسيرة", "الإنتاج", "النشر", "عالم الأطفال", "التشغيل", "النظام", "أدوات البناء"];
+const canonicalGroupLabels = ["المحتوى", "المصادر والسيرة", "الإنتاج", "النشر", "عالم الأطفال", "التشغيل", "النظام"];
 if (documentedGroups.join("|") !== canonicalGroupLabels.join("|")) {
   failures.push("admin governance headings must match the canonical navigation zones in the same order");
 }

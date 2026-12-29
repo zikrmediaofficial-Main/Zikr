@@ -115,18 +115,6 @@ export const ADMIN_MODULES: readonly AdminModuleDefinition[] = [
     ownerRole: "super_admin",
     status: "active",
   },
-  {
-    key: "build",
-    label: "أدوات البناء",
-    description: "أدوات أومنيس للمشروع والصفحات وسير العمل وقاعدة البيانات والوكلاء والكود وتجربة الموقع.",
-    basePath: "/admin/omnis",
-    routes: routesFor("build"),
-    permission: "system.read",
-    permissions: ["system.read", "system.manage"],
-    sourceTables: ["admin_settings", "omnis_plan_entries", "admin_audit_events"],
-    ownerRole: "super_admin",
-    status: "active",
-  },
 ] as const;
 
 // Legacy admin route files are retired; ADMIN_NAVIGATION is the only route registry.
