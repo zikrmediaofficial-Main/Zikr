@@ -27,6 +27,23 @@ const PROFILE_ERRORS: Record<string, string> = {
   admin_access_unavailable: "تعذّر التحقق من صلاحياتك في هذه اللحظة، ولم يتغيّر شيء في حسابك. أعد المحاولة بعد قليل.",
 };
 
+/**
+ * The line a reader sees after a publishing account was disconnected.
+ *
+ * The disconnect route has always redirected with `?publish=<provider>_disconnected`
+ * and nothing read it, so a completed deletion looked exactly like a page that had
+ * simply reloaded. The sentence has to say what was actually removed: the link and
+ * the stored token, not the videos.
+ */
+const PUBLISH_DISCONNECTED: Record<string, string> = {
+  tiktok_disconnected:
+    "تم فصل حساب TikTok: أُزيل الربط وحُذف رمز الوصول من حسابك، ولم يبقَ للمنصة وصول إلى حسابك عليه. الفيديوهات المنشورة هناك لم تُحذف.",
+  youtube_disconnected:
+    "تم فصل قناة YouTube: أُزيل الربط وحُذف رمز الوصول من حسابك. الفيديوهات المنشورة هناك لم تُحذف.",
+  facebook_disconnected:
+    "تم فصل صفحة Facebook: أُزيل الربط وحُذف رمز الوصول من حسابك. المنشورات هناك لم تُحذف.",
+};
+
 export const metadata: Metadata = pageMetadata({
   title: "الملف الشخصي",
   description: "إدارة بيانات حسابك وتفضيلات القراءة في منصة ذِكر.",
@@ -77,7 +94,7 @@ function getUserMetadataValue(
 export default async function ProfilePage({
   searchParams,
 }: {
-  searchParams?: Promise<{ error?: string; success?: string }>;
+  searchParams?: Promise<{ error?: string; success?: string; publish?: string }>;
 }) {
   const params = (await searchParams) ?? {};
   const [data, reciters, settings] = await Promise.all([
@@ -126,6 +143,11 @@ export default async function ProfilePage({
       {params.success === "profile_saved" && (
         <div role="status" className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">
           تم حفظ بيانات الحساب بنجاح.
+        </div>
+      )}
+      {params.publish && PUBLISH_DISCONNECTED[params.publish] && (
+        <div role="status" className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">
+          {PUBLISH_DISCONNECTED[params.publish]}
         </div>
       )}
       {params.error && (

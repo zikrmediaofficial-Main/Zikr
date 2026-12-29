@@ -18,11 +18,24 @@ const contactEmail = "zikrmediaofficial@gmail.com";
 const copy = {
   ar: {
     metaTitle: "حذف بيانات المستخدم",
-    metaDescription: "كيفية طلب حذف البيانات المرتبطة باستخدام Facebook مع منصة ZIKR.",
-    updated: "آخر تحديث: 21 أكتوبر 2026",
+    metaDescription:
+      "كيفية حذف البيانات المرتبطة باستخدام TikTok أو Facebook مع منصة ZIKR: بيانات TikTok تُحذف من صفحة حسابك، وبيانات Facebook بالطلب الموضح هنا.",
+    updated: "آخر تحديث: 29 ديسمبر 2026",
     intro:
-      "يمكنك طلب حذف البيانات المرتبطة باستخدام Facebook مع منصة ZIKR من خلال الخطوات الموضحة في هذه الصفحة.",
-    howTitle: "كيفية تقديم طلب الحذف",
+      "تحتفظ منصة ZIKR ببيانات محدودة عن حسابك وعن الحسابات التي تربطها بها. بيانات TikTok تُحذف مباشرة من صفحة حسابك، وبيانات Facebook بالطلب الموضح في هذه الصفحة. وفي الحالتين يمكنك مراسلتنا بالبريد أدناه.",
+    tiktokTitle: "حذف بيانات TikTok",
+    tiktokSteps: [
+      "سجّل الدخول إلى ZIKR، ثم افتح صفحة حسابك.",
+      "ابحث عن بطاقة «الحسابات المتصلة»، ثم صف TikTok.",
+      "اضغط «فصل الحساب»، ثم راجع ما سيُحذف واضغط «تأكيد الفصل».",
+    ],
+    tiktokWhatTitle: "ما الذي يُحذف ومتى",
+    tiktokWhat:
+      "يُحذف فور التأكيد صف الربط الذي يحمل رمز الوصول ومعرّف حساب TikTok واسمه والصلاحيات الممنوحة وتاريخ الربط، وأي بيانات أداء مخزّنة عن الحساب. وقبل الحذف تطلب ZIKR من TikTok إلغاء تصريح التطبيق، فيختفي التطبيق من قائمة التطبيقات المصرّح لها عندك. لا يبقى لدى ZIKR ما يعيدها إلى حسابك.",
+    tiktokAfter:
+      "فصل الحساب من ZIKR لا يحذف بياناتك من TikTok نفسه. لإدارة ما تحتفظ به TikTok، استخدم إعدادات الخصوصية والأمان هناك، أو أزل وصول التطبيق من قائمة التطبيقات المصرّح لها.",
+    tiktokLinkLabel: "افتح صفحة حسابك",
+    emailTitle: "طلب حذف بيانات Facebook بالبريد",
     steps: [
       "اضغط على زر «إرسال طلب حذف البيانات» لفتح رسالة بريد إلكتروني جاهزة.",
       "اذكر البريد الإلكتروني المرتبط بحسابك إن وجد، ورابط صفحة Facebook أو معرّفها إن كان الطلب متعلقًا بربط الصفحة.",
@@ -39,20 +52,34 @@ const copy = {
     footerMore: "لمزيد من التفاصيل، راجع",
     privacyLink: "سياسة الخصوصية",
     footerContact: "للتواصل المباشر:",
-    mailSubject: "طلب حذف بيانات Facebook من ZIKR",
+    mailSubject: "طلب حذف بيانات من ZIKR",
     mailBody:
-      "أرغب في طلب حذف البيانات المرتبطة باستخدام Facebook مع منصة ZIKR.\n\n" +
+      "أرغب في طلب حذف البيانات التي تحتفظ بها منصة ZIKR عن استخدامي TikTok أو Facebook.\n\n" +
+      "المنصة المعنية (TikTok أو Facebook):\n" +
       "البريد الإلكتروني المرتبط بحساب ZIKR (إن وجد):\n" +
-      "رابط صفحة Facebook أو معرّفها (إن وجد):\n" +
+      "رابط صفحة Facebook أو معرّفها (إن كان الطلب متعلقًا بها):\n" +
       "تفاصيل إضافية تساعد في التحقق من الطلب:\n",
   },
   en: {
     metaTitle: "Data Deletion",
-    metaDescription: "How to ask ZIKR to delete the data linked to your use of Facebook.",
-    updated: "Last updated: 21 October 2026",
+    metaDescription:
+      "How to delete the data linked to your use of TikTok or Facebook with ZIKR: TikTok data is deleted from your profile page, Facebook data through the request on this page.",
+    updated: "Last updated: 29 December 2026",
     intro:
-      "You can ask ZIKR to delete the data linked to your use of Facebook by following the steps on this page.",
-    howTitle: "How to send a deletion request",
+      "ZIKR keeps limited data about your account and about the accounts you connect to it. TikTok data is deleted straight from your profile page, and Facebook data through the request on this page. Either way you can also write to us at the address below.",
+    tiktokTitle: "Deleting TikTok data",
+    tiktokSteps: [
+      "Sign in to ZIKR, then open your profile page.",
+      "Find the \"Connected accounts\" card, then the TikTok row.",
+      "Press \"Disconnect\", review what will be deleted, then press \"Confirm disconnect\".",
+    ],
+    tiktokWhatTitle: "What is deleted, and when",
+    tiktokWhat:
+      "Confirming deletes the connection row straight away: the access token, the TikTok account id and name, the permissions granted and the connection date, plus any performance data stored for the account. Before deleting, ZIKR asks TikTok to revoke the app's authorisation, so the app disappears from your list of authorised apps. Nothing is left that could take ZIKR back to your account.",
+    tiktokAfter:
+      "Disconnecting from ZIKR does not delete your data from TikTok itself. To manage what TikTok holds, use its privacy and security settings, or remove the app from its list of authorised apps.",
+    tiktokLinkLabel: "Open your profile page",
+    emailTitle: "Requesting deletion of Facebook data by email",
     steps: [
       "Press the \"Send a data deletion request\" button to open a ready-made email.",
       "Include the email address linked to your account if there is one, and the Facebook page link or ID if the request concerns a linked page.",
@@ -69,11 +96,12 @@ const copy = {
     footerMore: "For more detail, see",
     privacyLink: "the privacy policy",
     footerContact: "To contact us directly:",
-    mailSubject: "Facebook data deletion request for ZIKR",
+    mailSubject: "Data deletion request for ZIKR",
     mailBody:
-      "I would like to request deletion of the data linked to my use of Facebook with ZIKR.\n\n" +
+      "I would like to request deletion of the data ZIKR holds about my use of TikTok or Facebook.\n\n" +
+      "Platform concerned (TikTok or Facebook):\n" +
       "Email linked to my ZIKR account (if any):\n" +
-      "Facebook page link or ID (if any):\n" +
+      "Facebook page link or ID (if the request concerns it):\n" +
       "Anything else that helps you verify this request:\n",
   },
 } as const satisfies Record<Locale, unknown>;
@@ -106,7 +134,27 @@ export default async function DataDeletionPage() {
       </header>
 
       <Card className="space-y-4 p-6 leading-8">
-        <h2 className="text-2xl font-semibold text-brand-gold">{text.howTitle}</h2>
+        <h2 className="text-2xl font-semibold text-brand-gold">{text.tiktokTitle}</h2>
+        <ol className="list-decimal space-y-2 pe-6 arabic-muted">
+          {text.tiktokSteps.map((step) => (
+            <li key={step}>{step}</li>
+          ))}
+        </ol>
+        <p className="arabic-muted">
+          <strong className="font-semibold">{text.tiktokWhatTitle}: </strong>
+          {text.tiktokWhat}
+        </p>
+        <p className="arabic-muted">{text.tiktokAfter}</p>
+        <Link
+          href="/profile"
+          className="inline-flex min-h-12 items-center justify-center rounded-xl border border-brand-gold/40 px-5 py-3 font-semibold text-brand-gold transition hover:bg-brand-gold/10"
+        >
+          {text.tiktokLinkLabel}
+        </Link>
+      </Card>
+
+      <Card className="space-y-4 p-6 leading-8">
+        <h2 className="text-2xl font-semibold text-brand-gold">{text.emailTitle}</h2>
         <ol className="list-decimal space-y-2 pe-6 arabic-muted">
           {text.steps.map((step) => (
             <li key={step}>{step}</li>
