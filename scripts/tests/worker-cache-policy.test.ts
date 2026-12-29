@@ -9,10 +9,13 @@ import {
 // explicitly declares a 15-minute public cache window; the Worker must honour it.
 assert.equal(cacheablePublicPath("/sitemap-index.xml"), true);
 assert.equal(cacheTtlSeconds("/sitemap-index.xml"), 900);
+assert.equal(cacheablePublicPath("/manifest.webmanifest"), true);
+assert.equal(cacheTtlSeconds("/manifest.webmanifest"), 900);
 
 // Keep private and API surfaces outside the public HTML cache allowlist.
 for (const path of [
   "/api/search",
+  "/api/admin/health",
   "/api/prayer-times",
   "/admin/settings",
   "/profile",
