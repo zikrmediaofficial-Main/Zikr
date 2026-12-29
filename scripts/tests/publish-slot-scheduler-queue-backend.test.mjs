@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { stripComments } from "../lib/source-code.mjs";
+import { stripComments, stripCommentsForFile } from "../lib/source-code.mjs";
 
 /**
  * The publish slot scheduler must reach the queue the way the publisher does, not through REST.
@@ -18,7 +18,7 @@ import { stripComments } from "../lib/source-code.mjs";
 
 // Stripped, so a paragraph explaining the fix cannot satisfy a check that the code is there.
 const scheduler = stripComments(readFileSync("scripts/jobs/publish-slot-scheduler.ts", "utf8"));
-const workflow = stripComments(readFileSync(".github/workflows/video-publish-scheduler.yml", "utf8"));
+const workflow = stripCommentsForFile(".github/workflows/video-publish-scheduler.yml", readFileSync(".github/workflows/video-publish-scheduler.yml", "utf8"));
 const schema = stripComments(readFileSync("src/lib/queue-gateway/schema.ts", "utf8"));
 const client = stripComments(readFileSync("src/lib/queue-pg/client.ts", "utf8"));
 

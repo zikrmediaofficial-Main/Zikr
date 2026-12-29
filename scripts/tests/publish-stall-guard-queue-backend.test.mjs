@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { stripComments } from "../lib/source-code.mjs";
+import { stripComments, stripCommentsForFile } from "../lib/source-code.mjs";
 
 /**
  * The stall guard must install the queue backend before its first queue read.
@@ -18,7 +18,7 @@ import { stripComments } from "../lib/source-code.mjs";
 
 // Stripped, so a paragraph about installQueueBackend cannot satisfy a check that the call is there.
 const guard = stripComments(readFileSync("scripts/jobs/publish-stall-guard.ts", "utf8"));
-const workflow = stripComments(readFileSync(".github/workflows/publish-stall-guard.yml", "utf8"));
+const workflow = stripCommentsForFile(".github/workflows/publish-stall-guard.yml", readFileSync(".github/workflows/publish-stall-guard.yml", "utf8"));
 const runner = stripComments(readFileSync("scripts/run-background-jobs.ts", "utf8"));
 
 // Scoped to main(): the test file imports evaluateStall and friends, and an install call at module

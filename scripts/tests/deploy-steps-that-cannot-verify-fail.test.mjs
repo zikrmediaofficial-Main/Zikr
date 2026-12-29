@@ -19,7 +19,7 @@
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { stripComments } from "../lib/source-code.mjs";
+import { stripComments, stripCommentsForFile } from "../lib/source-code.mjs";
 
 // Comments stripped: a guard that matches source text without stripping them can be satisfied by
 // writing about the thing instead of doing it, and this file asserts on the text of the deploy
@@ -27,8 +27,9 @@ import { stripComments } from "../lib/source-code.mjs";
 // The workflow is YAML, so its `#` lines go first and by hand: an apostrophe in a YAML comment
 // ("next build's workers") would open a single-quoted string in the JavaScript scanner that
 // never closes, blanking the rest of the file. Same pattern as deploy-bump-fails-the-step.
-const workflow = stripComments(
-  readFileSync(".github/workflows/deploy-cloudflare.yml", "utf8").replace(/^[ \t]*#.*$/gm, ""),
+const workflow = stripCommentsForFile(
+  ".github/workflows/deploy-cloudflare.yml",
+  readFileSync(".github/workflows/deploy-cloudflare.yml", "utf8"),
 );
 
 /** The lines of the branch that starts at the first line containing `marker`, up to its `fi`/`}`. */
