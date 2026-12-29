@@ -255,8 +255,33 @@ export function inspectEntryCitations(file, siblingSlugs = []) {
     }
   }
 
-  return { file: relative(ROOT, file), checked, hadithOnly, unlocated, unregistered, failures, skipped: false };
+  const relativeFile = relative(ROOT, file).split(/[\\/]/).join("/");
+  const allowedUnlocated = UNLOCATED_BASELINE.get(relativeFile) ?? 0;
+  if (unlocated > allowedUnlocated) {
+    failures.push(
+      `${relativeFile}: ${unlocated} إحالة بلا صفحة ولا رقم حديث، والمسموح ${allowedUnlocated} ` +
+        `(خط الأساس 2026-12-29) — الإحالة الجديدة يجب أن تسمّي صفحتها أو رقم حديثها`,
+    );
+  }
+  return { file: relativeFile, checked, hadithOnly, unlocated, unregistered, failures, skipped: false };
 }
+
+/**
+ * خط الأساس لفئة «إحالة بلا صفحة ولا رقم حديث»، بتاريخ 2026-12-29: خمس إحالات في أربعة مداخل.
+ *
+ * هذه الإحالات قائمة قبل الفحص، فإفشالها اليوم يُحمّر مداخل لا يحرّرها أحد الآن. لكن الفحص
+ * لا يمرّرها صامتًا: كل مدخل مسموح له بعدده المسجَّل هنا فقط، وأي إحالة جديدة بلا موضع تُفشل
+ * المدخل، وأي مدخل خارج هذه القائمة يُشترط أن يكون صفرًا. حين يُعاد تحرير مدخل، يُخفَّض رقمه
+ * أو يُحذف من القائمة، فالعدد ينقص ولا يزيد.
+ *
+ * العدد الحالي: 5 إحالات في 4 مداخل. التاريخ أعلاه هو تاريخ قياسه، لا تاريخ آخر مراجعة.
+ */
+const UNLOCATED_BASELINE = new Map([
+  ["content/narrative-corpus/seerah/before-the-call.json", 1],
+  ["content/narrative-corpus/seerah/khandaq.json", 2],
+  ["content/narrative-corpus/seerah/persecution.json", 1],
+  ["content/narrative-corpus/seerah/secret-call.json", 1],
+]);
 
 const files = walk(BASE, true).filter((file) => !file.split(/[\\/]/).includes("sources"));
 const slugsByDir = new Map();
