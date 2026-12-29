@@ -80,6 +80,14 @@ const KNOWN_COOKIES: Record<string, { identity: boolean; why: string }> = {
     identity: false,
     why: "CSRF state for the GA4 connect flow, set on /api/admin/analytics/ga4/*. Same as above.",
   },
+  "zikr-auth-retry": {
+    identity: false,
+    why:
+      "A one-shot marker set for ten seconds by the proxy after it has retried a navigation whose " +
+      "session refresh wrote cookies after the request had read them (src/lib/auth/session-recovery.ts). " +
+      "It says 'this request already took the retry', not who the reader is: the value is always \"1\" " +
+      "and it is deleted the next time the proxy answers that reader's login form.",
+  },
 };
 
 const written = writtenCookieNames();
