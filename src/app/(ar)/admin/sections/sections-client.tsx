@@ -5,6 +5,7 @@ import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { countLabel } from "@/lib/i18n/arabic-count";
 import { SITE_CATALOG, getCatalogItemKey } from '@/lib/navigation/catalog';
 
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 // ─── Full site sections list ──────────────────────────────────────────────────
 const ALL_SECTIONS = [
   ...SITE_CATALOG.flatMap((group) =>
@@ -118,18 +119,12 @@ export default function AdminSectionsPage() {
     <div className="py-8 px-4 space-y-8 text-right" dir="rtl">
       <div className="max-w-5xl mx-auto space-y-8">
 
-        {/* Header */}
-        <section className="space-y-1">
-          <nav className="text-xs text-ink-faint flex items-center gap-2 mb-3">
-            <Link href="/admin" className="hover:text-brand-gold transition-colors">لوحة التحكم</Link>
-            <span>/</span>
-            <span className="text-brand-cream/60">ترتيب الأقسام</span>
-          </nav>
-          <h1 className="text-3xl font-bold text-brand-gold">ترتيب وإظهار الأقسام</h1>
-          <p className="text-sm text-brand-cream/45 leading-relaxed">
-            تحكم في ظهور كل قسم وترتيبه في الموقع. الترتيب المحفوظ ينعكس على دليل الأقسام والتنقل والصفحة الرئيسية.
-          </p>
-        </section>
+        <AdminPageHeader
+          back={{ href: "/admin", label: "لوحة التحكم" }}
+          eyebrow="ترتيب الأقسام"
+          title="ترتيب وإظهار الأقسام"
+          description="تحكم في ظهور كل قسم وترتيبه في الموقع. الترتيب المحفوظ ينعكس على دليل الأقسام والتنقل والصفحة الرئيسية."
+        />
 
         {error && (
           <div className="rounded-xl border border-red-500/25 bg-red-500/10 px-4 py-3 text-sm text-brand-cream/60" role="alert">
