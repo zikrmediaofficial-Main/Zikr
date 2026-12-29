@@ -1,8 +1,23 @@
 import "server-only";
 
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 export type SocialOAuthProvider = "facebook" | "youtube" | "ga4";
+
+export type CreatorOAuthProvider = "facebook" | "youtube";
+
+/**
+ * Every creator OAuth attempt gets an independent opaque cookie name. A fixed
+ * provider cookie lets a second tab overwrite the first tab's state.
+ */
+export function creatorOAuthStateCookieName(
+  provider: CreatorOAuthProvider,
+  state: string,
+): string | null {
+  if (!state || state.length > 1024) return null;
+  const fingerprint = createHash("sha256").update(state).digest("hex").slice(0, 24);
+  return `zikr-${provider}-creator-oauth-${fingerprint}`;
+}
 
 const STATE_TTL_MS = 10 * 60 * 1000;
 const MAX_FUTURE_CLOCK_SKEW_MS = 30 * 1000;
