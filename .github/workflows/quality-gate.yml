@@ -41,7 +41,7 @@ jobs:
     timeout-minutes: 50
     env:
       NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
-      NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      NEXT_PUBLIC_SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
       # A gate build never reads the database for the article catalogue. It serves the committed
       # catalogue and the 30-day age rule is what keeps that honest; the refresh workflow is the
       # only reader. On 2026-12-18 the gate was reading ~1,200 PostgREST pages per build, twice per
@@ -530,7 +530,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      NEXT_PUBLIC_SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
       NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpxdHNzdmx2bWt6ZWV5cWdocWZrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM5OTAzNDEsImV4cCI6MjEwOTU2NjM0MX0.jux_q16W3CL3lUFT3P4DvqmnjTYWXTlIF86g2j_AKhw
     steps:
       - uses: actions/checkout@v7
@@ -559,7 +559,7 @@ jobs:
       # Remove with the patch that reads its output; it does nothing unless this is set.
       ZIKR_FETCH_CACHE_PROBE: "1"
       NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
-      NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      NEXT_PUBLIC_SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
       # Same as the gate job: a build serves the committed catalogue, and the refresh workflow is
       # the only thing that reads the database for it.
       ARTICLE_CATALOGUE_SOURCE: committed

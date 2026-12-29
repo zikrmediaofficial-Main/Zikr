@@ -20,7 +20,7 @@ pnpm ci:build:report
 
 `android-rebuild` pins these non-secret build settings in `.circleci/config.yml`:
 
-- `NEXT_PUBLIC_SUPABASE_URL=https://zqtssvlvmkzeeyqghqfk.supabase.co`
+- `NEXT_PUBLIC_SUPABASE_URL=https://ntflviervzcsrxndbpuk.supabase.co`
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY` (the public anon key; it is not a service-role secret)
 - `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are deliberately overridden with empty job-level values; the Android build does not use the service-role credential.
 
@@ -44,7 +44,7 @@ CircleCI owns the recurring English article/Hadith synchronization schedule. Git
 
 The scheduled `english-content-sync` job does not attach the `android-signing` context. It requires these CircleCI **project environment variables**:
 
-- `SUPABASE_URL=https://zqtssvlvmkzeeyqghqfk.supabase.co`
+- `SUPABASE_URL=https://ntflviervzcsrxndbpuk.supabase.co`
 - `SUPABASE_SERVICE_ROLE_KEY`
 - `GEMINI_API_KEY`
 

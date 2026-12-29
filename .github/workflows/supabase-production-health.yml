@@ -48,7 +48,7 @@ jobs:
     runs-on: ubuntu-slim
     timeout-minutes: 5
     env:
-      SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
       # Public anon key for read-only checks; never use the service-role key here.
       SUPABASE_PUBLIC_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpxdHNzdmx2bWt6ZWV5cWdocWZrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM5OTAzNDEsImV4cCI6MjEwOTU2NjM0MX0.jux_q16W3CL3lUFT3P4DvqmnjTYWXTlIF86g2j_AKhw
     steps:
@@ -158,7 +158,7 @@ jobs:
     runs-on: ubuntu-slim
     timeout-minutes: 10
     env:
-      SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
       GH_REPO: ${{ github.repository }}
       # Deliberate, not a ratchet. 41 was the count on 13 December after three manual rediscoveries.
       # A number above this is the publishing pipeline, not a single draft.
