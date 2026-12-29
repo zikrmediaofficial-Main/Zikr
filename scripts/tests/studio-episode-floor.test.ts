@@ -40,7 +40,14 @@ for (const file of files) {
   const text = readFileSync(path.join(DIR, file), "utf8");
   const meta = frontMatter(text);
   const declared = Number(meta.duration_target_seconds);
-  assert.ok(Number.isFinite(declared) && declared >= 120, `${file}: declares at least two minutes (got ${meta.duration_target_seconds})`);
+  // A file transcribed from a finished film records the master's real length, not a written target.
+  // The floor is a rule about what gets written for a render that has not happened yet - the point of
+  // this test, as stated above, is that nothing here may refuse a film that was already made. The 71
+  // Manus prophet films were made first and written down afterwards, so their declared duration is a
+  // measurement (some are 1:36) and only the files still waiting on a render carry the floor.
+  if (meta.status !== "used") {
+    assert.ok(Number.isFinite(declared) && declared >= 120, `${file}: declares at least two minutes (got ${meta.duration_target_seconds})`);
+  }
 
   if (meta.source_kind !== "invented") continue;
   const body = text.split("---").slice(2).join("---");
