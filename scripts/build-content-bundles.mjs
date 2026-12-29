@@ -50,10 +50,22 @@ export async function buildContentBundles() {
   }
   seerahNarratives.sort((a, b) => a.order - b.order);
 
+  // العلماء: every JSON file under content/narrative-corpus/scholars, keyed by slug.
+  // The sources/ directory is the stored page text the entries were written on and checked
+  // against; it is evidence, not copy, so it stays out of the bundle the page reads.
+  const scholarsDir = path.join(root, "content", "narrative-corpus", "scholars");
+  const scholarNarratives = [];
+  for (const file of await walk(scholarsDir)) {
+    if (file.startsWith(`sources${path.sep}`)) continue;
+    scholarNarratives.push(JSON.parse(await readFile(path.join(scholarsDir, file), "utf8")));
+  }
+  scholarNarratives.sort((a, b) => String(a.slug).localeCompare(String(b.slug)));
+
   return {
     "article-files.json": articles,
     "competitions.json": competitions,
     "seerah-narratives.json": seerahNarratives,
+    "scholar-narratives.json": scholarNarratives,
   };
 }
 

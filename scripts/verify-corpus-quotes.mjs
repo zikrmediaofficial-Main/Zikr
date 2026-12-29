@@ -1,0 +1,118 @@
+#!/usr/bin/env node
+/**
+ * فحص الاقتباس في متن المدخل على النص المخزّن الذي كُتب عليه.
+ *
+ * كل ما بين «» في محطات المدخل يُطابَق بنص الصفحات المخزّنة تحت sources/، بعد تجريد التشكيل
+ * وتوحيد الألف والياء والتاء المربوطة وحذف علامات الترقيم. والغرض ليس تجميل النص، بل منع
+ * نقلٍ لم يُقرأ: اقتباسٌ لا يوجد في الصفحة التي تُحيل إليه إحالته عيبٌ يُفشل المدخل.
+ *
+ * الاستعمال: node scripts/verify-corpus-quotes.mjs [--dir content/narrative-corpus] [--json]
+ */
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join, relative } from "node:path";
+
+const ROOT = process.cwd();
+const argDir = process.argv.indexOf("--dir");
+const BASE = argDir > -1 ? join(ROOT, process.argv[argDir + 1]) : join(ROOT, "content", "narrative-corpus");
+const asJson = process.argv.includes("--json");
+
+export function normalise(text) {
+  return String(text ?? "")
+    .normalize("NFKC")
+    .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, "")
+    .replace(/\uFDFA|\uFDFB/g, "")
+    .replace(/[أإآٱ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ة/g, "ه")
+    .replace(/ؤ/g, "و")
+    .replace(/ئ/g, "ي")
+    .replace(/[^\u0621-\u064A0-9 ]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** الاقتباسات: ما بين «» فقط. وعلامة الحذف داخل الاقتباس عيب: النقل الموصول ليس نقلًا. */
+export function quotesIn(text) {
+  const out = [];
+  for (const match of String(text ?? "").matchAll(/«([^»]{4,})»/g)) out.push(match[1]);
+  return out;
+}
+
+function walk(dir, skipSources) {
+  const out = [];
+  for (const name of readdirSync(dir)) {
+    const full = join(dir, name);
+    if (statSync(full).isDirectory()) {
+      if (skipSources && name === "sources") continue;
+      out.push(...walk(full, skipSources));
+    } else if (name.endsWith(".json")) out.push(full);
+  }
+  return out;
+}
+
+function storedText(sourcesDir) {
+  let text = "";
+  let files = [];
+  try {
+    files = walk(sourcesDir, false);
+  } catch {
+    return { text, files };
+  }
+  for (const file of files) {
+    const parsed = JSON.parse(readFileSync(file, "utf8"));
+    for (const page of parsed.pages ?? []) text += ` ${page.text ?? ""}`;
+  }
+  return { text: normalise(text), files };
+}
+
+export function inspectEntryFile(file) {
+  const entry = JSON.parse(readFileSync(file, "utf8"));
+  const dir = join(file, "..");
+  const { text, files } = storedText(join(dir, "sources"));
+  // لا نص مخزّن ⇒ لا فحص. المدخل الذي لم يُخزَّن له مقطع لا يُعدّ فاشلًا، بل خارج نطاق
+  // الفحص حتى يُخزَّن مقطعه؛ والإعلان عن ذلك أصدق من تمرير اقتباس لم يُراجَع.
+  if (files.length === 0) return { file: relative(ROOT, file), quotes: 0, failures: [], sourceFiles: 0, skipped: true };
+  const haystack = text;
+  const failures = [];
+  let total = 0;
+  const bodies = [
+    ...(entry.stations ?? []).map(station => ({ where: `station ${station.order}`, body: station.body })),
+    ...(entry.weak_reports ?? []).map((item, index) => ({ where: `weak ${index + 1}`, body: item.report })),
+  ];
+  for (const { where, body } of bodies) {
+    for (const quote of quotesIn(body)) {
+      total += 1;
+      if (quote.includes("...") || quote.includes("…")) {
+        failures.push(`${where}: اقتباس موصول بعلامة حذف: ${quote.slice(0, 50)}`);
+        continue;
+      }
+      if (!haystack.includes(normalise(quote))) failures.push(`${where}: لم يُوجد في النص المخزّن: ${quote.slice(0, 60)}`);
+    }
+  }
+  return { file: relative(ROOT, file), quotes: total, failures, sourceFiles: files.length, skipped: false };
+}
+
+const files = walk(BASE, true).filter(file => !file.includes(`${join("", "sources")}`));
+const results = files.map(inspectEntryFile);
+const failing = results.filter(result => result.failures.length > 0);
+
+if (asJson) {
+  console.log(JSON.stringify({ entries: results.length, failing: failing.length, results }, null, 2));
+} else {
+  for (const result of results) {
+    if (result.skipped) {
+      console.log(`skip ${result.file} — لا مقطع مخزّن تحت sources/`);
+      continue;
+    }
+    const mark = result.failures.length ? "FAIL" : "ok  ";
+    console.log(`${mark} ${result.file} — ${result.quotes} اقتباسًا، ${result.sourceFiles} ملف مصدر`);
+    for (const failure of result.failures) console.log(`     ${failure}`);
+  }
+  const checked = results.filter(result => !result.skipped);
+  const quotes = checked.reduce((sum, result) => sum + result.quotes, 0);
+  console.log(
+    `corpus quotes: ${checked.length} entries checked · ${results.length - checked.length} without a stored range · ` +
+      `${quotes} quotations · ${failing.length} failing`,
+  );
+}
+process.exit(failing.length ? 1 : 0);

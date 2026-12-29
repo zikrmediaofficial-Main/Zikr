@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { DetailCard, DetailShell } from "@/features/sections/components/detail-shell";
 import { notFound } from "next/navigation";
 import { getAllScholars, getScholarBySlug } from "@/features/scholars/services/scholars";
+import { getScholarNarrative } from "@/features/scholars/services/scholar-narratives";
 import { siteConfig } from "@/lib/site";
 import { ContentReferences, getContentReferences } from "@/components/content/content-references";
 import { getRequestLocale } from "@/lib/i18n/server";
@@ -68,6 +69,9 @@ export default async function ScholarDetailPage({ params }: ScholarPageProps) {
   }
 
   const references = getContentReferences(scholar.metadata);
+  // السرد يُقرأ من أصل البناء لا من الصف: الصف يحمل السيرة المختصرة، والأصل يحمل المحطات
+  // المسندة. وغياب المدخل ليس خطأً: الصفحة ترجع إلى bio_ar كما كانت.
+  const narrative = await getScholarNarrative(slug);
   const locale = await getRequestLocale();
   const isEnglish = locale === "en";
   // One language top to bottom: the Arabic page shows Arabic only, the English
@@ -116,6 +120,81 @@ export default async function ScholarDetailPage({ params }: ScholarPageProps) {
             )}
           </div>
         )}
+
+        {narrative ? (
+          <>
+            {narrative.covers ? (
+              <p className="text-[15px] leading-8 text-brand-emeraldDeep/75">{narrative.covers}</p>
+            ) : null}
+
+            {narrative.stations.map(station => (
+              <section key={station.order} className="space-y-3">
+                <h2 className="text-xl font-bold text-brand-emeraldDeep">
+                  {isEnglish ? station.title_en ?? station.title : station.title}
+                </h2>
+                <div
+                  className="rounded-2xl border border-brand-emeraldDeep/10 bg-white p-6 text-[15px] leading-8 text-brand-emeraldDeep/85"
+                  dir="rtl"
+                >
+                  <span className="whitespace-pre-line">{station.body}</span>
+                </div>
+              </section>
+            ))}
+
+            {narrative.contested.length ? (
+              <section className="space-y-3">
+                <h2 className="text-xl font-bold text-brand-emeraldDeep">مواضع الخلاف بين المصادر</h2>
+                <p className="text-sm text-brand-emeraldDeep/60">
+                  هذه المواضع لا تُحسم في السرد، بل تُعرض بأقوالها حتى يرى القارئ أن في المسألة خلافًا.
+                </p>
+                <ul className="space-y-3">
+                  {narrative.contested.map(item => (
+                    <li key={item.claim} className="rounded-2xl border border-brand-gold/25 bg-white p-5">
+                      <p className="font-bold text-brand-emeraldDeep">{item.claim}</p>
+                      <p className="mt-2 text-sm leading-7 text-brand-emeraldDeep/70">{item.positions}</p>
+                      {item.resolution ? (
+                        <p className="mt-2 text-sm leading-7 text-brand-emeraldDeep/50">
+                          الموقف التحريري: {item.resolution}
+                        </p>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+
+            {narrative.weakReports.length ? (
+              <section className="space-y-3">
+                <h2 className="text-xl font-bold text-brand-emeraldDeep">أخبار منقولة بصيغتها</h2>
+                <ul className="space-y-3">
+                  {narrative.weakReports.map(item => (
+                    <li key={item.report} className="rounded-2xl border border-brand-emeraldDeep/10 bg-white p-5">
+                      <p className="font-bold text-brand-emeraldDeep/80">{item.report}</p>
+                      <p className="mt-2 text-sm leading-7 text-brand-emeraldDeep/60">{item.grading}</p>
+                      <p className="mt-1 text-xs text-brand-emeraldDeep/40">المصدر: {item.source}</p>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+
+            {narrative.notRecorded.length ? (
+              <details className="rounded-2xl border border-brand-emeraldDeep/10 bg-white p-5">
+                <summary className="cursor-pointer text-sm font-bold text-brand-emeraldDeep">
+                  ما لم يُكتب في هذا المدخل، ولماذا
+                </summary>
+                <ul className="mt-3 space-y-2 text-sm leading-7 text-brand-emeraldDeep/60">
+                  {narrative.notRecorded.map(item => (
+                    <li key={item} className="flex gap-2">
+                      <span className="text-brand-gold">·</span>
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            ) : null}
+          </>
+        ) : null}
 
         <ContentReferences references={references} />
 
