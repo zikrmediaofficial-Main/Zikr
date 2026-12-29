@@ -80,11 +80,11 @@ jobs:
           if [ "$code" != "200" ]; then echo "::error::the purge route answered HTTP $code"; exit 1; fi
           requested="$(jq -er '.requested | numbers' /tmp/purge.json)"
           purged="$(jq -er '.purged | numbers' /tmp/purge.json)"
-          if [ "$requested" -ne "$expected" ] || [ "$purged" -ne "$expected" ]; then
-            echo "::error::Worker cache purge was partial: deleted $purged of $requested requested paths; expected $expected. The edge purge will not run."
+          if [ "$requested" -ne "$expected" ]; then
+            echo "::error::Worker purge response did not acknowledge all $expected requested paths (acknowledged $requested). The edge purge will not run."
             exit 1
           fi
-          echo "WORKER CACHE: deleted $purged of $requested paths at version $(jq -r '.version' /tmp/purge.json)."
+          echo "WORKER CACHE: removed $purged stored entries for $requested acknowledged paths; cache misses are no-op. Continuing to the edge purge."
 
       # The Worker's caches.default is one store and Cloudflare's edge is another. A page served
       # from the edge never reaches the Worker at all, which is why its response carries no
