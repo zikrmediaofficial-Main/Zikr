@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getSitemapShardCount } from '@/app/sitemap';
+import { getSitemapEntries } from '@/app/sitemap';
+import { getSitemapShardCountForEntryCount } from '@/lib/seo/sitemap-shards';
 import { getSitemapLastModified } from '@/lib/seo/sitemap-entries';
 import { siteConfig } from '@/lib/site';
 
@@ -12,10 +13,14 @@ function escapeXml(value: string) {
 
 export async function GET() {
   const baseUrl = siteConfig.url.replace(/\/$/, '');
-  const count = await getSitemapShardCount();
+  // Build/read the unstable cache exactly once: the same entry set determines both shard count and lastmod.
+  // Calling the helper without passing this entry set bypasses the six-hour unstable_cache and
+  // rebuilds every content source a second time on each crawler request.
+  const entries = await getSitemapEntries();
+  const count = getSitemapShardCountForEntryCount(entries.length);
   // From the content, never from the clock: a lastmod that moves on every request tells a crawler the
-  // sitemap changes constantly, which is worse than having no lastmod at all. See getSitemapLastModified.
-  const lastMod = await getSitemapLastModified();
+  // sitemap changes constantly, which is worse than having no lastmod at all.
+  const lastMod = await getSitemapLastModified(entries);
   const sitemapUrls = Array.from({ length: count }, (_, id) => `    <sitemap><loc>${escapeXml(`${baseUrl}/sitemap-content/${id}.xml`)}</loc>${lastMod ? `<lastmod>${lastMod}</lastmod>` : ''}</sitemap>`).join('\n');
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${sitemapUrls}\n</sitemapindex>`;
 
