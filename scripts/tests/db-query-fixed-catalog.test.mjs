@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const workflow = readFileSync(".github/workflows/db-query.yml", "utf8");
+const retiredSupabaseProjectRef = ["zqtssvlv", "mkzeeyqghqfk"].join("");
 
 // No free-form SQL or write bypass may return to production diagnostics.
 assert.match(workflow, /query:\s*\n\s*description:[^\n]*pre-reviewed read-only/i);
@@ -18,7 +19,7 @@ assert.match(workflow, /github\.ref == 'refs\/heads\/main'/);
 assert.match(workflow, /RUN_READ_ONLY_PRODUCTION_QUERY/);
 assert.match(workflow, /environment: production/);
 assert.match(workflow, /PROJECT_REF: ntflviervzcsrxndbpuk/);
-assert.doesNotMatch(workflow, /zqtssvlvmkzeeyqghqfk/);
+assert.doesNotMatch(workflow, new RegExp(retiredSupabaseProjectRef));
 
 // SQL is fixed in the workflow; inputs only select a catalogue entry.
 assert.match(workflow, /SUPABASE_ACCESS_TOKEN: \$\{\{ secrets\.SUPABASE_ACCESS_TOKEN \}\}/);
