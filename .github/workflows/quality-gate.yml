@@ -479,8 +479,8 @@ jobs:
 
       # The release gate still requires ci/github: source-verify, but the Quality Gate
       # above is now the single execution of the canonical suite on main. Publish the
-      # legacy status context from that result instead of running the same 983 tests
-      # again in ci-mirror.yml. Pull requests use the required ZIKR / Quality Gate
+      # legacy status context from that result instead of running the canonical suite
+      # a second time in ci-mirror.yml. Pull requests use the required ZIKR / Quality Gate
       # check directly; the release alias is only for main/manual release runs.
       - name: Publish canonical source-verify release status
         if: always() && github.event_name != 'pull_request'
