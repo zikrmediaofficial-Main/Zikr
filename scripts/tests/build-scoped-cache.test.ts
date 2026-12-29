@@ -40,6 +40,22 @@ await withPhase(undefined, async () => {
   assert.equal(loads, 2, "outside a production build every read must reach the database");
 });
 
+// ── Simultaneous reads share one in-flight request during build ───────────────
+await withPhase("phase-production-build", async () => {
+  resetBuildScopedCacheForTests();
+  let loads = 0;
+  const read = () => buildScopedFetch("public-content public-service /rest/v1/site_settings?select=key,value", async () => {
+    loads += 1;
+    await new Promise(resolve => setTimeout(resolve, 10));
+    return { seo: { title: "ZIKR" } };
+  });
+
+  const results = await Promise.all(Array.from({ length: 32 }, () => read()));
+  assert.equal(loads, 1, "simultaneous prerender reads for the same public query share one origin request");
+  assert.equal(results.length, 32);
+  assert.ok(results.every(result => result.seo?.title === "ZIKR"));
+});
+
 // ── Inside a build, one row is read once ─────────────────────────────────────
 await withPhase("phase-production-build", async () => {
   resetBuildScopedCacheForTests();
@@ -110,14 +126,14 @@ await withPhase("phase-production-build", async () => {
   assert.equal(loads, 2, "an anon read never receives the service-scoped cached body");
 });
 
-// The request wrapper must apply the build memo only after the public cache allowlist
-// and role scope have been established. This source contract prevents the helper test
-// above from passing while production reads bypass it.
+// The request wrapper must apply the build memo only to explicitly opted-in
+// public GET reads, after determining the real role and before reaching the origin.
 const supabaseServerSource = readFileSync("src/lib/supabase/server.ts", "utf8");
 assert.ok(
-  supabaseServerSource.includes("public-content ${scope} ${path}") &&
-    supabaseServerSource.includes("() => cachedContentRead<T>("),
-  "allowlisted public Supabase reads must pass through buildScopedFetch",
+  supabaseServerSource.includes('init?.contentCache === "public"') &&
+    supabaseServerSource.includes("public-content ${roleScope} ${path}") &&
+    supabaseServerSource.includes("return buildScopedFetch("),
+  "only opted-in public GET reads must pass through the build-scoped memo",
 );
 
 // ── A Supabase quota refusal is not retried for every prerendered route ────────
