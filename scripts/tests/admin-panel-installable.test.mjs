@@ -37,11 +37,12 @@ assert.ok(
   "the admin layout must link the admin manifest, not inherit the public one",
 );
 
-const siteManifest = stripComments(readFileSync("src/app/manifest.ts", "utf8"));
-assert.ok(
-  siteManifest.includes("scope: '/'"),
-  "the public site manifest must keep the root scope so the two installs stay separate",
-);
+const siteManifestPath = "public/manifest.webmanifest";
+assert.ok(existsSync(siteManifestPath), "the public site manifest must be shipped as a static public asset");
+const siteManifest = JSON.parse(readFileSync(siteManifestPath, "utf8"));
+assert.equal(siteManifest.scope, "/", "the public site manifest must keep the root scope");
+assert.equal(siteManifest.start_url, "/?utm_source=pwa", "the public site manifest must keep its own start URL");
+assert.notEqual(siteManifest.scope, manifest.scope, "the public site and admin installs must remain separate");
 
 const serviceWorker = readFileSync("public/sw.js", "utf8");
 const privatePrefixesLine = serviceWorker
@@ -55,4 +56,4 @@ for (const prefix of ['"/admin"', '"/api"', '"/auth"']) {
   );
 }
 
-console.log("Admin panel installable contract passed: standalone manifest, admin scope, and no cached admin route.");
+console.log("Admin panel installable contract passed: standalone admin manifest, separate static public manifest, and no cached admin route.");
