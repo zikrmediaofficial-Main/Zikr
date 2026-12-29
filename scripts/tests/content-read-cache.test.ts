@@ -225,10 +225,28 @@ const SERVICE = "service-key";
 const ANON = "anon-key";
 const KEYS = { serviceKey: SERVICE, anonKey: ANON };
 const publicInit = { contentCache: "public" as const, cache: "force-cache", next: { revalidate: 900 } };
+const publicD1TtlInit = {
+  contentCache: "public" as const,
+  cache: "force-cache",
+  contentCacheTtlSeconds: CONTENT_READ_CACHE_FRESH_SECONDS,
+};
 
 // The wrapper marks a public read; nothing else does.
 assert.equal(contentCacheScope(publicInit, SERVICE, KEYS), "public-service", "a marked service read is cacheable");
 assert.equal(contentCacheScope(publicInit, ANON, KEYS), "public-anon", "a marked anon read is cacheable, in its own scope");
+// A D1 freshness override must work without setting Next's route/ISR revalidate.
+assert.equal(contentCacheScope(publicD1TtlInit, SERVICE, KEYS), "public-service", "a public D1-only TTL is cacheable");
+assert.equal(contentCacheScope(publicD1TtlInit, ANON, KEYS), "public-anon", "a public D1-only TTL remains role isolated");
+assert.equal(
+  contentCacheScope({ ...publicD1TtlInit, contentCacheTtlSeconds: 0 }, SERVICE, KEYS),
+  null,
+  "a zero D1 TTL must not enable caching",
+);
+assert.equal(
+  contentCacheScope({ contentCache: "public", cache: "force-cache" }, SERVICE, KEYS),
+  null,
+  "a public marker without any freshness window must not enable caching",
+);
 
 // An admin read is not marked, and the same service key must not make it look public.
 const adminInit = { cache: "force-cache", next: { revalidate: 900 } };
