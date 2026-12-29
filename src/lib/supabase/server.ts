@@ -340,23 +340,30 @@ async function restRequest<T>(
   apiKey?: string
 ): Promise<T> {
   const method = (init?.method ?? "GET").toUpperCase();
+  const { serviceKey } = getSupabaseConfig();
+  const roleScope = serviceKey && apiKey === serviceKey ? "service" : "anon";
+
   if (method === "GET" && isPerItemRead(path)) {
-    const scope = apiKey ? "service" : "anon";
-    return buildScopedFetch(`${scope} ${path}`, () => restRequestUncached<T>(path, init, apiKey));
+    return buildScopedFetch(`${roleScope} ${path}`, () => restRequestUncached<T>(path, init, apiKey));
   }
-  if (method === "GET") {
-    const scope = cacheableReadScope(path, init, apiKey);
-    if (scope) {
-      // A production build prerenders many routes that ask for the same public dataset.
-      // React cache only dedupes within one render; buildScopedFetch shares this exact,
-      // role-scoped request across the build process and is inert at runtime.
-      return buildScopedFetch(
-        `public-content ${scope} ${path}`,
-        () => cachedContentRead<T>(path, init as RestRequestInit, apiKey, scope),
-      );
+
+  const read = () => {
+    if (method === "GET") {
+      const scope = cacheableReadScope(path, init, apiKey);
+      if (scope) return cachedContentRead<T>(path, init as RestRequestInit, apiKey, scope);
     }
+    return restRequestUncached<T>(path, init, apiKey);
+  };
+
+  // This marker is set only by supabaseServerContentRequest, whose contract is
+  // public corpus content. Memoize every exact public GET during build (including
+  // tables outside the deployed Worker D1 allowlist), while leaving all personal,
+  // admin, queue and unmarked reads untouched. buildScopedFetch is a runtime no-op.
+  if (method === "GET" && init?.contentCache === "public") {
+    return buildScopedFetch(`public-content ${roleScope} ${path}`, read);
   }
-  return restRequestUncached<T>(path, init, apiKey);
+
+  return read();
 }
 
 async function restRequestUncached<T>(
