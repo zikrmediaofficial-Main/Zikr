@@ -40,6 +40,10 @@ concurrency:
 
 jobs:
   health:
+    # A completed content publish has its own content-integrity job below. Re-running the
+    # REST health probe on every publish only repeats six quota-denied requests while
+    # Supabase is over its allowance; keep this probe on its schedule, push and manual run.
+    if: github.event_name != 'workflow_run'
     name: Supabase production health
     runs-on: ubuntu-slim
     timeout-minutes: 5
@@ -107,7 +111,9 @@ jobs:
   # quiet, which is the exact failure this pair exists to catch.
   beat:
     needs: health
-    if: always()
+    # No health probe ran for workflow_run, so do not create a heartbeat commit for it.
+    # The independent Published content checks job still runs after each publish.
+    if: always() && github.event_name != 'workflow_run'
     runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions:
