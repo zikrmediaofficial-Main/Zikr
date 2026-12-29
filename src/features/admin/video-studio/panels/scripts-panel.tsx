@@ -4,7 +4,9 @@ import { getAdminSnapshot } from "@/features/admin/services/platform";
 export default async function ScriptsPanel() {
   await requireAdminPermission("video.manage");
   const snapshot = await getAdminSnapshot();
-  const drafts = snapshot.metrics.find((metric) => metric.key === "drafts")?.value ?? 0;
+  // The snapshot sets this metric to null when the content library could not be read. A null here is
+  // a read that failed, not a queue that is empty, so it is not turned into a zero.
+  const drafts = snapshot.metrics.find((metric) => metric.key === "drafts")?.value ?? null;
 
   return (
     <div className="space-y-7 text-right" dir="rtl">
@@ -17,7 +19,7 @@ export default async function ScriptsPanel() {
       </header>
 
       <section className="grid gap-4 md:grid-cols-3">
-        <div className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5"><p className="text-xs text-ink-faint">محتوى يحتاج مراجعة</p><p className="mt-2 text-3xl font-bold text-brand-gold">{drafts}</p></div>
+        <div className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5"><p className="text-xs text-ink-faint">محتوى يحتاج مراجعة</p><p className="mt-2 text-3xl font-bold text-brand-gold">{drafts === null ? "لم تُقرأ" : drafts}</p>{drafts === null ? <p className="mt-1 text-[11px] leading-5 text-brand-cream/45">تعذّر قراءة مكتبة المحتوى في هذه الصفحة، فلا يمكن القول إنه لا شيء بانتظار المراجعة.</p> : null}</div>
         <div className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5"><p className="text-xs text-ink-faint">القاعدة الدينية</p><p className="mt-2 text-sm font-semibold text-emerald-200">Source-locked</p></div>
         <div className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5"><p className="text-xs text-ink-faint">كتابة AI</p><p className="mt-2 text-sm font-semibold text-brand-cream/75">للعنوان والكابشن والمشهد فقط</p></div>
       </section>
