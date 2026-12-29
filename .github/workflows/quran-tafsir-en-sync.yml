@@ -28,7 +28,7 @@ jobs:
     environment: production
     timeout-minutes: 30
     env:
-      SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
     steps:
       - uses: actions/checkout@v7
       - name: Validate Supabase credentials before installing dependencies

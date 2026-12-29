@@ -27,7 +27,7 @@ jobs:
     environment: production
     timeout-minutes: 20
     env:
-      SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
     steps:
       - name: Checkout canonical main branch
         uses: actions/checkout@v7
