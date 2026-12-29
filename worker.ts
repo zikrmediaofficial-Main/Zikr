@@ -20,7 +20,12 @@ import { handleQueueRequest } from "./src/lib/queue-gateway";
 import { readD1CacheVersion } from "./src/lib/cache-version-d1";
 import { cacheToken, usableCommit } from "./src/lib/worker-cache-token";
 import { publicPageCacheKey, readStoredPage, storePageUnlessUnavailable, unavailableKeyFor } from "./src/lib/worker-cache-store";
-import { canStorePublicSearchResponse, preparePublicSearchCacheResponse, publicSearchCacheKey } from "./src/lib/worker-api-cache";
+import {
+  canStorePublicApiResponse,
+  preparePublicApiCacheResponse,
+  publicApiCacheKey,
+  publicApiCacheTtlSeconds,
+} from "./src/lib/worker-api-cache";
 import { hadithFallbackHealth } from "./src/features/hadith/services/hadith-fallback-health";
 import { BUILD_COMMIT } from "./src/lib/build-commit.generated";
 import {
@@ -313,21 +318,30 @@ async function servePublicWithCache(
 }
 
 /**
- * Cache successful, anonymous search responses at the edge.
+ * Cache a public JSON endpoint at the edge.
  *
- * The route's in-memory Map only helps while one isolate is warm. Repeated searches routed
- * to other isolates still pay the complete search cost. This narrow Cache API layer reuses
- * the route's explicitly public response for 60 seconds per colo. It does not cache errors,
- * reader-identified requests or any response that stops opting into public JSON caching.
+ * A route whose module graph and database reads run on a cold isolate pays for them again on
+ * every request, and on the Free plan that per-request setup is the CPU budget itself: these
+ * are the endpoints whose requests were terminated with 1102 while the pages around them
+ * answered. A stored response is answered without invoking the origin at all, which is the
+ * only version of this that helps a route nobody requests often enough to stay warm.
+ *
+ * The key carries the page cache's version token (the static base, this build's commit and the
+ * public.content_cache_version row a publish bumps), so a deploy or a publish retires these
+ * entries without a purge and the TTL is the backstop. Only paths in PUBLIC_API_CACHE_TTLS are
+ * eligible, only anonymous GETs are stored, and a response that stops opting into public
+ * caching - an error, a private header, a cookie - passes through untouched.
  */
-async function servePublicSearchApiWithCache(
+async function servePublicJsonApiWithCache(
   request: Request,
+  url: URL,
   env: Record<string, unknown>,
   ctx: ExecutionContext,
 ): Promise<Response> {
-  const key = publicSearchCacheKey(request, carriesReaderIdentity(request));
   const handler = (openNextWorker as { fetch: ExportedHandlerFetchHandler }).fetch;
-  if (!key) {
+  const ttlSeconds = publicApiCacheTtlSeconds(url.pathname);
+  const key = publicApiCacheKey(request, carriesReaderIdentity(request));
+  if (!key || ttlSeconds === null) {
     return withSourceHeader(
       await withResponseSource(() => handler(request, env, ctx)),
       getResponseSource(),
@@ -335,23 +349,24 @@ async function servePublicSearchApiWithCache(
   }
 
   const cache = caches.default;
+  const versionedKey = cacheKeyFor(new URL(key.url), await cacheVersion(env));
   try {
-    const stored = await cache.match(key);
+    const stored = await cache.match(versionedKey);
     if (stored) {
       const headers = new Headers(stored.headers);
       headers.set("x-zikr-api-cache", "hit");
       return new Response(stored.body, { status: stored.status, statusText: stored.statusText, headers });
     }
   } catch {
-    // A cache read failure must fall through to the origin, never fail search.
+    // A cache read failure must fall through to the origin, never fail the endpoint.
   }
 
   const rendered = await withResponseSource(() => handler(request, env, ctx));
   const sourced = withSourceHeader(rendered, getResponseSource());
-  if (canStorePublicSearchResponse(sourced)) {
+  if (canStorePublicApiResponse(sourced)) {
     try {
-      const storedCopy = preparePublicSearchCacheResponse(sourced.clone());
-      ctx.waitUntil(cache.put(key, storedCopy).catch(() => undefined));
+      const storedCopy = preparePublicApiCacheResponse(sourced.clone(), ttlSeconds);
+      ctx.waitUntil(cache.put(versionedKey, storedCopy).catch(() => undefined));
     } catch {
       // Cache write failures are invisible to the reader; the origin response still wins.
     }
@@ -556,7 +571,9 @@ export default {
     if (url.pathname === HEALTH_PATH && request.method === "GET") return finish(healthResponse(env));
     if (url.pathname === PURGE_PATH) return finish(await handlePurge(request, url, env));
     if (url.pathname === QUEUE_PATH) return finish(await handleQueue(request, env));
-    if (url.pathname === "/api/search") return finish(await servePublicSearchApiWithCache(request, env, ctx));
+    if (publicApiCacheTtlSeconds(url.pathname) !== null) {
+      return finish(await servePublicJsonApiWithCache(request, url, env, ctx));
+    }
 
     // Three independent reasons a reader-specific page cannot be stored: it has to be a
     // public route from the allowlist, the request must carry no reader identity, and the

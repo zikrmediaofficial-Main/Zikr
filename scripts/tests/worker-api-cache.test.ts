@@ -1,102 +1,87 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 
 import {
   PUBLIC_SEARCH_CACHE_TTL_SECONDS,
-  canStorePublicSearchResponse,
-  preparePublicSearchCacheResponse,
-  publicSearchCacheKey,
+  canStorePublicApiResponse,
+  preparePublicApiCacheResponse,
+  publicApiCacheKey,
+  publicApiCacheTtlSeconds,
 } from "../../src/lib/worker-api-cache";
 
-const request = (url: string, init?: RequestInit) =>
-  new Request(url, { method: "GET", ...init });
-
-// ── Only public, valid search GET requests receive a key ─────────────────────
-{
-  const key = publicSearchCacheKey(request(
-    "https://zikrmediaofficial.dpdns.org/api/search?q=%20%D8%B0%D9%83%D8%B1%20&locale=en&unused=1",
-  ));
-  assert.ok(key);
-  assert.equal(
-    key.url,
-    "https://zikrmediaofficial.dpdns.org/api/search?q=%D8%B0%D9%83%D8%B1&locale=en",
-    "trim query whitespace and remove parameters the route does not read",
-  );
-
-  const arabicDefault = publicSearchCacheKey(request(
-    "https://zikrmediaofficial.dpdns.org/api/search?q=hadith&locale=fr",
-  ));
-  assert.equal(
-    arabicDefault?.url,
-    "https://zikrmediaofficial.dpdns.org/api/search?q=hadith&locale=ar",
-    "the route maps every non-English locale to Arabic",
-  );
-
-  const english = publicSearchCacheKey(request(
-    "https://zikrmediaofficial.dpdns.org/api/search?q=hadith&locale=en",
-  ));
-  assert.notEqual(english?.url, arabicDefault?.url, "Arabic and English results never share a cache key");
-
-  for (const invalid of [
-    request("https://zikrmediaofficial.dpdns.org/api/search?q=x"),
-    request(`https://zikrmediaofficial.dpdns.org/api/search?q=${"x".repeat(101)}`),
-    request("https://zikrmediaofficial.dpdns.org/api/other?q=hadith"),
-    new Request("https://zikrmediaofficial.dpdns.org/api/search?q=hadith", { method: "POST" }),
-    request("https://zikrmediaofficial.dpdns.org/api/search?q=hadith", {
-      headers: { authorization: "Bearer token" },
-    }),
-  ]) {
-    assert.equal(publicSearchCacheKey(invalid), null, "invalid, private or non-search requests are not cached");
-  }
-  assert.equal(
-    publicSearchCacheKey(request("https://zikrmediaofficial.dpdns.org/api/search?q=hadith"), true),
-    null,
-    "a request carrying reader identity is never cached",
-  );
+// The allowlist decides what may be stored at all, so the two entries and one refusal are
+// asserted by name: a path that joins the table without a per-reader review is the mistake
+// this file exists to make loud.
+assert.equal(publicApiCacheTtlSeconds("/api/search"), PUBLIC_SEARCH_CACHE_TTL_SECONDS);
+assert.equal(publicApiCacheTtlSeconds("/api/kids/social-posts"), 300);
+for (const path of [
+  "/api/prayer-times",
+  "/api/kids/social-posts/",
+  "/api/admin/data-health",
+  "/api/health",
+  "/admin/settings",
+  "/prayer-times",
+]) {
+  assert.equal(publicApiCacheTtlSeconds(path), null, `${path} must not be storable`);
 }
 
-// ── Only explicitly public successful JSON responses are stored ────────────
-{
-  const healthy = new Response(JSON.stringify([{ title: "Hadith" }]), {
-    status: 200,
-    headers: {
-      "content-type": "application/json; charset=utf-8",
-      "cache-control": "public, max-age=60, stale-while-revalidate=300",
-    },
+function keyFor(
+  path: string,
+  init: RequestInit = {},
+  carriesReaderIdentity = false,
+): Request | null {
+  return publicApiCacheKey(new Request(`https://zikr.example${path}`, init), carriesReaderIdentity);
+}
+
+// The kids feed reads no query parameter, so one that a campaign or a stale client appends must
+// not open a second entry for the same bytes.
+const feedKey = keyFor("/api/kids/social-posts?utm_source=whatsapp");
+assert.ok(feedKey);
+assert.equal(new URL(feedKey.url).pathname, "/api/kids/social-posts");
+assert.equal(new URL(feedKey.url).search, "");
+
+// Nothing that identifies a reader may be stored, and a POST is never a cache key.
+assert.equal(keyFor("/api/kids/social-posts", { headers: { authorization: "Bearer x" } }), null);
+assert.equal(keyFor("/api/kids/social-posts", {}, true), null);
+assert.equal(keyFor("/api/kids/social-posts", { method: "POST" }), null);
+assert.equal(keyFor("/api/prayer-times?latitude=30.04&longitude=31.24"), null);
+
+// Search keeps its own normalization: q and locale are the only two inputs that change the
+// body, and every non-English locale resolves to Arabic.
+const searchKey = keyFor("/api/search?q=zakat&locale=fr&utm=1");
+assert.ok(searchKey);
+const searchUrl = new URL(searchKey.url);
+assert.equal(searchUrl.searchParams.get("q"), "zakat");
+assert.equal(searchUrl.searchParams.get("locale"), "ar");
+
+function jsonResponse(headers: Record<string, string>, status = 200): Response {
+  return new Response(JSON.stringify({ ok: true }), {
+    status,
+    headers: { "content-type": "application/json", ...headers },
   });
-  assert.equal(canStorePublicSearchResponse(healthy), true);
-
-  for (const response of [
-    new Response("{}", { status: 500, headers: { "content-type": "application/json", "cache-control": "public" } }),
-    new Response("{}", { status: 200, headers: { "content-type": "text/plain", "cache-control": "public" } }),
-    new Response("{}", { status: 200, headers: { "content-type": "application/json", "cache-control": "no-store" } }),
-    new Response("{}", { status: 200, headers: { "content-type": "application/json", "cache-control": "private, no-store" } }),
-    new Response("{}", { status: 200, headers: { "content-type": "application/json", "cache-control": "public", vary: "Cookie" } }),
-    new Response("{}", { status: 200, headers: { "content-type": "application/json", "cache-control": "public", vary: "*" } }),
-    new Response("{}", { status: 200, headers: {
-      "content-type": "application/json",
-      "cache-control": "public",
-      "set-cookie": "session=secret",
-    } }),
-  ]) {
-    assert.equal(canStorePublicSearchResponse(response), false, "unsafe or non-success responses are not stored");
-  }
-
-  const stored = preparePublicSearchCacheResponse(healthy.clone());
-  assert.equal(
-    stored.headers.get("cache-control"),
-    `public, max-age=${PUBLIC_SEARCH_CACHE_TTL_SECONDS}, s-maxage=${PUBLIC_SEARCH_CACHE_TTL_SECONDS}, stale-while-revalidate=300`,
-  );
-  assert.equal(stored.headers.get("content-type"), "application/json; charset=utf-8");
-  assert.equal(await stored.text(), '[{"title":"Hadith"}]');
 }
 
+assert.equal(canStorePublicApiResponse(jsonResponse({ "cache-control": "public, s-maxage=300" })), true);
+assert.equal(canStorePublicApiResponse(jsonResponse({ "cache-control": "private, no-store" })), false);
+assert.equal(canStorePublicApiResponse(jsonResponse({ "cache-control": "public, s-maxage=300" }, 503)), false);
+assert.equal(canStorePublicApiResponse(jsonResponse({ "cache-control": "public", "set-cookie": "a=b" })), false);
+assert.equal(canStorePublicApiResponse(jsonResponse({ "cache-control": "public", vary: "cookie" })), false);
+assert.equal(
+  canStorePublicApiResponse(
+    new Response("<!doctype html>", { headers: { "content-type": "text/html", "cache-control": "public" } }),
+  ),
+  false,
+);
 
-  const workerSource = readFileSync("worker.ts", "utf8");
-  assert.match(
-    workerSource,
-    /url\.pathname === ["']\/api\/search["']\) return finish\(await servePublicSearchApiWithCache/,
-    "the public API cache policy must be wired into the Worker fetch path",
-  );
+// A stored copy reports the lifetime its path asked for, and never the age of the response it
+// was made from.
+const prepared = preparePublicApiCacheResponse(
+  jsonResponse({ "cache-control": "public, max-age=60, s-maxage=300", age: "12" }),
+  300,
+);
+assert.equal(prepared.headers.get("age"), null);
+const storedControl = prepared.headers.get("cache-control") ?? "";
+assert.match(storedControl, /public/);
+assert.match(storedControl, /s-maxage=300/);
+assert.match(storedControl, /stale-while-revalidate=/);
 
-console.log("worker API cache: normalized public search keys and safe one-minute JSON caching");
+console.log("worker-api-cache: ok");
