@@ -17,6 +17,27 @@ A character is finished when it has, as separate gated files:
 A source sheet that contains the four angles is not the four angles. The block exists when the
 file exists and has been through the gate for its own block type.
 
+### Looking right is not a pass
+
+A sheet that reads correctly to the eye can still be unusable, and the gate is the only thing that
+says which. Three measured examples, all found on sheets a person had already looked at and approved:
+
+- **Cells that never split.** The generator finds cells at empty columns. Four blink sheets had been
+  drawn head to head with no gutter: three of them read as one cell and one read as four, so no
+  anchor could be measured on them at all and the files could not carry a blink. A magenta gutter
+  between heads is part of the drawing, not whitespace to be trimmed.
+- **Registration drift.** The same four sheets came back with head widths varying by 2.08% and 3.58%
+  across their cells, against a 2% limit. Both were fixed by compositing each cell to the median head
+  width and one head line, iterated to 0.00% and 0 px, rather than by moving the anchor.
+- **A sclera predicate that matches hair.** The blink gate counts any bright, low-saturation pixel as
+  sclera. On a character with white hair and a white moustache, 9,370 of the 12,372 "sclera" pixels in
+  his open cell were hair, so an iris-centred anchor reported 57% uncovered whatever the ellipse size.
+  That anchor was found by searching the gate's own coverage. The detector is what needs fixing.
+
+So a block is finished when its gate passes on the file that will ship, and the run is recorded with
+the numbers it measured. A person looking at the picture is a separate check and a later one: the eye
+cannot see a cell boundary that did not separate or a 2% head-width spread, and it will pass both.
+
 ## The one command
 
 ```

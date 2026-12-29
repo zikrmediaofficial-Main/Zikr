@@ -76,7 +76,7 @@ const DRAWN_SHEETS = {
   "يوسف": "yusuf",
   "سلمى": "salma",
   "كريم": "karim",
-  "عم سيد": "om-sayed",
+  "عم سيد": "omsayed",
 };
 
 // ORDERING, for whoever lands art next: a row here whose directory does not exist yet is SAFE. The
