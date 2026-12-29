@@ -53,6 +53,20 @@ assert.equal(parsed.record.runId, "1");
 const response = (status, value = {}) => new Response(JSON.stringify(value), { status });
 const headers = { authorization: "Bearer test-token", accept: "application/vnd.github+json" };
 
+// An existing heartbeat ref is left alone; no main lookup or ref creation is attempted.
+const existingBranchCalls = [];
+await ensureHeartbeatBranch({
+  repository: "zikrmediaofficial-Main/Zikr",
+  accessToken: "test-token",
+  request: async (url, init = {}) => {
+    existingBranchCalls.push({ url, init });
+    if (url.endsWith("/git/ref/heads/ops/heartbeat")) return response(200, { ref: "refs/heads/ops/heartbeat" });
+    throw new Error(`unexpected request for an existing branch: ${url}`);
+  },
+});
+assert.equal(existingBranchCalls.length, 1);
+assert.deepEqual(existingBranchCalls[0].init.headers, headers);
+
 // A deleted heartbeat ref is restored from main before the contents API writes its file.
 const restoreCalls = [];
 await ensureHeartbeatBranch({
