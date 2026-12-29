@@ -63,9 +63,17 @@ def uid(kind: str, slug: str, order: int) -> str:
     return f"{h[0:8]}-{h[8:12]}-5{h[13:16]}-a{h[17:20]}-{h[20:32]}"
 
 
+# The corpus file is named for the page; the row is keyed by the slug the database already uses.
+# abu-hurayrah's row has been `abu-huraira` since the companion was first loaded, and a load that
+# addresses it as `abu-hurayrah` matches nothing. The replay of this chain caught it: the guard
+# below stopped the migration on an empty database, where the difference is visible instead of
+# silent.
+DB_SLUG = {"companions": {"abu-hurayrah": "abu-huraira"}}
+
+
 def load(folder: str) -> list[dict]:
     files = sorted((CORPUS / folder).glob("*.json"))
-    return [(p.stem, json.loads(p.read_text())) for p in files]
+    return [(DB_SLUG.get(folder, {}).get(p.stem, p.stem), json.loads(p.read_text())) for p in files]
 
 
 def narrative(entry: dict) -> str:
