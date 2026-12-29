@@ -10,7 +10,7 @@
 // monitor that has found nothing wrong both produce no output, and the absence read as health.
 
 import assert from "node:assert/strict";
-import { parseHeartbeat, staleness } from "../heartbeat.mjs";
+import { ensureHeartbeatBranch, parseHeartbeat, staleness } from "../heartbeat.mjs";
 
 const now = Date.parse("2026-12-18T21:30:00Z");
 const record = (lastRunAt) => JSON.stringify({ name: "gate", lastRunAt, runId: "1" });
@@ -49,5 +49,56 @@ assert.equal(skewed.stale, false);
 const parsed = parseHeartbeat(record("2026-12-18T21:00:00Z"));
 assert.equal(parsed.ok, true);
 assert.equal(parsed.record.runId, "1");
+
+const response = (status, value = {}) => new Response(JSON.stringify(value), { status });
+const headers = { authorization: "Bearer test-token", accept: "application/vnd.github+json" };
+
+// A deleted heartbeat ref is restored from main before the contents API writes its file.
+const restoreCalls = [];
+await ensureHeartbeatBranch({
+  repository: "zikrmediaofficial-Main/Zikr",
+  accessToken: "test-token",
+  request: async (url, init = {}) => {
+    restoreCalls.push({ url, init });
+    if (url.endsWith("/git/ref/heads/ops/heartbeat")) return response(404);
+    if (url.endsWith("/git/ref/heads/main")) return response(200, { object: { sha: "main-commit-sha" } });
+    if (url.endsWith("/git/refs")) return response(201);
+    throw new Error(`unexpected request: ${url}`);
+  },
+});
+assert.equal(restoreCalls.length, 3);
+assert.deepEqual(restoreCalls[0].init.headers, headers);
+assert.equal(restoreCalls[2].init.method, "POST");
+assert.deepEqual(JSON.parse(restoreCalls[2].init.body), {
+  ref: "refs/heads/ops/heartbeat",
+  sha: "main-commit-sha",
+});
+
+// If another writer restores the ref between our GET and POST, accept only the confirmed ref.
+let raceBranchReads = 0;
+await ensureHeartbeatBranch({
+  repository: "zikrmediaofficial-Main/Zikr",
+  accessToken: "test-token",
+  request: async (url) => {
+    if (url.endsWith("/git/ref/heads/ops/heartbeat")) {
+      raceBranchReads += 1;
+      return response(raceBranchReads === 1 ? 404 : 200);
+    }
+    if (url.endsWith("/git/ref/heads/main")) return response(200, { object: { sha: "main-commit-sha" } });
+    if (url.endsWith("/git/refs")) return response(422, { message: "Reference already exists" });
+    throw new Error(`unexpected request: ${url}`);
+  },
+});
+assert.equal(raceBranchReads, 2);
+
+// An authorization or API failure is not treated as a missing branch and must remain visible.
+await assert.rejects(
+  ensureHeartbeatBranch({
+    repository: "zikrmediaofficial-Main/Zikr",
+    accessToken: "test-token",
+    request: async () => response(403, { message: "forbidden" }),
+  }),
+  /checking the heartbeat branch answered 403/,
+);
 
 console.log("heartbeat: a missing or unreadable heartbeat is stale, and the allowance is a threshold rather than a guess");
