@@ -60,10 +60,16 @@ alter table public.prophet_sections
     'death',
     'virtues',
     'weak_reports',
-    'contested'
+    'contested',
+    -- Added 2026-12-29: the 20261214 corpus batch carries an israiliyyat station (ilyas) and
+    -- events stations (zakariya, dawud). This migration recreates the constraint, so it has to
+    -- name them too - otherwise it re-narrows the column after those rows exist and fails
+    -- validating them.
+    'israiliyyat',
+    'events'
   ));
 
 comment on constraint prophet_sections_section_type_check on public.prophet_sections is
-  'Nine station types. The first five came with the table; death, virtues, weak_reports and contested were added for the prophets narrative corpus, which labels a station by what it is about (a death, a set of virtues, a graded report, a point of dispute) rather than forcing it into a lesson. Page labels: src/app/(ar)/prophets/[slug]/page.tsx.';
+  'Eleven station types. The first five came with the table; death, virtues, weak_reports and contested were added for the prophets narrative corpus, which labels a station by what it is about (a death, a set of virtues, a graded report, a point of dispute) rather than forcing it into a lesson. Page labels: src/app/(ar)/prophets/[slug]/page.tsx.';
 
 commit;

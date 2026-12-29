@@ -57,7 +57,13 @@ export const ACCEPTED_WORKS = [
   "تذكرة الحفاظ",
   "الدرر الكامنة في أعيان المائة الثامنة",
   "الدرر الكامنة",
+  "تفسير ابن كثير",
+  "تفسير القرآن العظيم",
+  "جامع البيان",
 ];
+
+/** كتب التفسير: مقبولة لقسم القصص وحده، لأن مصدر القصة القرآنية تفسيرها (STANDARD §1). */
+export const STORY_ONLY_WORKS = ["تفسير ابن كثير", "تفسير القرآن العظيم", "جامع البيان"];
 
 export const TAKHRIJ_WORKS = ["مسند أحمد", "سنن أبي داود", "سنن الترمذي", "سنن النسائي", "سنن ابن ماجه", "الموطأ"];
 
@@ -69,6 +75,7 @@ const DIALECTS = {
   battles: { nameKey: "title", stationKey: "section_type", kind: "battle" },
   companions: { nameKey: "name", stationKey: "event_type", kind: "companion" },
   scholars: { nameKey: "name", stationKey: "event_type", kind: "scholar" },
+  stories: { nameKey: "title", stationKey: "section_type", kind: "story" },
   seerah: { nameKey: null, stationKey: "section_type", kind: "seerah" },
 };
 
@@ -161,6 +168,15 @@ export function inspectEntry(entry, label = "entry") {
     const accepted = [...ACCEPTED_WORKS, ...TAKHRIJ_WORKS].some((candidate) => work.includes(candidate));
     if (!accepted) findings.push(`${label}: المصدر «${work}» ليس من الأعمال المذكورة في المعيار §1`);
   });
+
+  // كتب التفسير لا تُقبل مصدرًا للسيرة ولا للغزوات ولا للصحابة: بابها القصص وحده.
+  if (entry.kind !== "story") {
+    for (const source of sources) {
+      const work = String(source?.work ?? "");
+      const tafsir = STORY_ONLY_WORKS.find((candidate) => work.includes(candidate));
+      if (tafsir) fail(`المصدر «${work}» مقبول في القصص وحده، وهذا المدخل kind=${entry.kind ?? "seerah"}`);
+    }
+  }
 
   const named = sources.map((source) => String(source?.work ?? ""));
   let citations = 0;

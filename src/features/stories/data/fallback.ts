@@ -16,39 +16,52 @@ import type { StorySourceReference, Story } from "@/features/stories/types/stori
 export const PRIMARY_STORY_SOURCES: Record<string, StorySourceReference[]> = {
   "quran-reflection-ashab-al-kahf": [
     { label: "القرآن الكريم", url: "https://quran.com/18/9", type: "quran" },
+    { label: "تفسير ابن كثير، ج٥ ص١٢٤-١٣٤", url: "https://shamela.ws/book/23604/2138", type: "history" },
   ],
   "quran-reflection-believer-pharaoh": [
     { label: "القرآن الكريم", url: "https://quran.com/40/28", type: "quran" },
+    { label: "تفسير ابن كثير، ج٧ ص١٢٦-١٣٥", url: "https://shamela.ws/book/23604/3104", type: "history" },
   ],
   "quran-reflection-dhul-qarnayn": [
     { label: "القرآن الكريم", url: "https://quran.com/18/83", type: "quran" },
+    { label: "تفسير ابن كثير، ج٥ ص١٦٨-١٧٩", url: "https://shamela.ws/book/23604/2181", type: "history" },
   ],
   "quran-reflection-luqman-wisdom": [
     { label: "القرآن الكريم", url: "https://quran.com/31/12", type: "quran" },
+    { label: "تفسير ابن كثير، ج٦ ص٢٩٦-٣٠٦", url: "https://shamela.ws/book/23604/2746", type: "history" },
   ],
   "quran-reflection-maryam-palm": [
     { label: "القرآن الكريم", url: "https://quran.com/19/16", type: "quran" },
+    { label: "تفسير ابن كثير، ج٥ ص١٩٠-٢٠٠", url: "https://shamela.ws/book/23604/2211", type: "history" },
   ],
   "quran-reflection-people-trench": [
     { label: "القرآن الكريم", url: "https://quran.com/85/4", type: "quran" },
+    { label: "تفسير ابن كثير، ج٨ ص٣٥٧-٣٦٥", url: "https://shamela.ws/book/23604/3804", type: "history" },
   ],
   "quran-reflection-qarun-wealth": [
     { label: "القرآن الكريم", url: "https://quran.com/28/76", type: "quran" },
+    { label: "تفسير ابن كثير، ج٦ ص٢٢٦-٢٣٣", url: "https://shamela.ws/book/23604/2675", type: "history" },
   ],
   "quran-reflection-sabbath-exam": [
     { label: "القرآن الكريم", url: "https://quran.com/7/163", type: "quran" },
+    { label: "تفسير ابن كثير، ج٣ ص٤٤٣-٤٥٠", url: "https://shamela.ws/book/23604/1444", type: "history" },
+    { label: "تفسير ابن كثير، ج١ ص١٨٤-١٨٩", url: "https://shamela.ws/book/23604/181", type: "history" },
   ],
   "quran-reflection-talut-jalut": [
     { label: "القرآن الكريم", url: "https://quran.com/2/246", type: "quran" },
+    { label: "تفسير ابن كثير، ج١ ص٥٠٢-٥١٤", url: "https://shamela.ws/book/23604/499", type: "history" },
   ],
   "quran-reflection-two-gardens": [
     { label: "القرآن الكريم", url: "https://quran.com/18/32", type: "quran" },
+    { label: "تفسير ابن كثير، ج٥ ص١٤١-١٤٩", url: "https://shamela.ws/book/23604/2155", type: "history" },
   ],
   "quran-reflection-wife-pharaoh": [
     { label: "القرآن الكريم", url: "https://quran.com/66/11", type: "quran" },
+    { label: "تفسير ابن كثير، ج٨ ص١٩٢-١٩٥", url: "https://shamela.ws/book/23604/3639", type: "history" },
   ],
   "quran-reflection-zakariya-hope": [
     { label: "القرآن الكريم", url: "https://quran.com/3/38", type: "quran" },
+    { label: "تفسير ابن كثير، ج٢ ص٣٠-٣٧", url: "https://shamela.ws/book/23604/600", type: "history" },
   ],
   "zikr-story-01": [
     { label: "ذِكر — قصة تربوية متخيلة", url: "https://zikrmediaofficial.vercel.app/editorial-policy", type: "history" },
