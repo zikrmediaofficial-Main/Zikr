@@ -102,9 +102,12 @@
       "fathi-eyepatches.png",
       "fathi-mouths-eight-legacy.png",
       "fathi-sheet-1400.jpg",
-      "fathi-turn.png"
+      "fathi-turn.png",
+      "fathi-card.webp"
     ],
-    "hamada": [],
+    "hamada": [
+      "hamada-card.webp"
+    ],
     "hasan": [
       "hasan-LAYOUT.json",
       "hasan-blink-closed.png",
@@ -118,11 +121,18 @@
       "hasan-mouths-eight-legacy.png",
       "hasan-mouths-grey.png",
       "hasan-sheet-1400.jpg",
-      "hasan-turn.png"
+      "hasan-turn.png",
+      "hasan-card.webp"
     ],
-    "huda": [],
-    "layl": [],
-    "mostafa": [],
+    "huda": [
+      "huda-card.webp"
+    ],
+    "layl": [
+      "layl-card.webp"
+    ],
+    "mostafa": [
+      "mostafa-card.webp"
+    ],
     "nour": [
       "nour-LAYOUT.json",
       "nour-blink-closed.png",
@@ -133,7 +143,8 @@
       "nour-eye-patch-half.png",
       "nour-eyepatches.png",
       "nour-sheet-source.jpg",
-      "nour-turn.png"
+      "nour-turn.png",
+      "nour-card.webp"
     ],
     "omkhalil": [
       "omkhalil-LAYOUT.json",
@@ -151,7 +162,8 @@
       "omkhalil-mouths-grey-legacy.png",
       "omkhalil-poses-grey-legacy.png",
       "omkhalil-turn-grey-legacy.png",
-      "omkhalil-turn.png"
+      "omkhalil-turn.png",
+      "omkhalil-card.webp"
     ],
     "rajab": [
       "rajab-LAYOUT.json",
@@ -165,7 +177,8 @@
       "rajab-eyepatches.png",
       "rajab-mouths-eight-legacy.png",
       "rajab-sheet-1400.jpg",
-      "rajab-turn.png"
+      "rajab-turn.png",
+      "rajab-card.webp"
     ],
     "ruwad": [
       "ruwad-LAYOUT.json",
@@ -184,9 +197,12 @@
       "ruwad-turn-two.png",
       "ruwad-turn.png",
       "ruwad-turnaround-group.png",
-      "ruwad-turnaround-two.png"
+      "ruwad-turnaround-two.png",
+      "ruwad-card.webp"
     ],
-    "salem": [],
+    "salem": [
+      "salem-card.webp"
+    ],
     "seif": [
       "seif-LAYOUT.json",
       "seif-blink-closed.png",
@@ -198,7 +214,8 @@
       "seif-eye-patch-half.png",
       "seif-eyepatches.png",
       "seif-sheet-source.jpg",
-      "seif-turn.png"
+      "seif-turn.png",
+      "seif-card.webp"
     ],
     "yasin": [
       "yasin-LAYOUT.json",
@@ -213,8 +230,17 @@
       "yasin-mouths-eight-legacy.png",
       "yasin-mouths-grey.png",
       "yasin-sheet-1400.jpg",
-      "yasin-turn.png"
+      "yasin-turn.png",
+      "yasin-card.webp"
     ],
-    "zeynab": []
+    "zeynab": [
+      "zeynab-card.webp"
+    ],
+    "filfil": [
+      "filfil-card.webp"
+    ],
+    "soliman": [
+      "soliman-card.webp"
+    ]
   }
 }
