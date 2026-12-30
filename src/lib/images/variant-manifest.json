@@ -648,6 +648,14 @@
     "width": 1086,
     "height": 1448
   },
+  "/video/shows/characters/fathi/fathi-card.webp": {
+    "widths": [
+      320,
+      390
+    ],
+    "width": 480,
+    "height": 640
+  },
   "/video/shows/characters/fathi/fathi-expressions.png": {
     "widths": [
       320,
@@ -778,6 +786,14 @@
     "width": 1916,
     "height": 821
   },
+  "/video/shows/characters/filfil/filfil-card.webp": {
+    "widths": [
+      320,
+      390
+    ],
+    "width": 480,
+    "height": 640
+  },
   "/video/shows/characters/filfil/filfil-expressions.png": {
     "widths": [
       320,
@@ -829,6 +845,14 @@
     ],
     "width": 1916,
     "height": 821
+  },
+  "/video/shows/characters/hamada/hamada-card.webp": {
+    "widths": [
+      320,
+      390
+    ],
+    "width": 480,
+    "height": 640
   },
   "/video/shows/characters/hamada/hamada-expressions.png": {
     "widths": [
@@ -943,6 +967,14 @@
     ],
     "width": 1086,
     "height": 1448
+  },
+  "/video/shows/characters/hasan/hasan-card.webp": {
+    "widths": [
+      320,
+      390
+    ],
+    "width": 480,
+    "height": 640
   },
   "/video/shows/characters/hasan/hasan-expressions.png": {
     "widths": [
@@ -1089,6 +1121,14 @@
     "width": 1536,
     "height": 827
   },
+  "/video/shows/characters/huda/huda-card.webp": {
+    "widths": [
+      320,
+      390
+    ],
+    "width": 480,
+    "height": 640
+  },
   "/video/shows/characters/huda/huda-expressions.png": {
     "widths": [
       320,
@@ -1155,6 +1195,14 @@
     "width": 2090,
     "height": 710
   },
+  "/video/shows/characters/karim/karim-card.webp": {
+    "widths": [
+      320,
+      390
+    ],
+    "width": 480,
+    "height": 640
+  },
   "/video/shows/characters/karim/karim-expressions.png": {
     "widths": [
       320,
@@ -1165,8 +1213,8 @@
       1080,
       1280
     ],
-    "width": 1536,
-    "height": 1024
+    "width": 1585,
+    "height": 1196
   },
   "/video/shows/characters/karim/karim-mouths.png": {
     "widths": [
@@ -1176,10 +1224,11 @@
       750,
       828,
       1080,
-      1280
+      1280,
+      1920
     ],
-    "width": 1536,
-    "height": 1024
+    "width": 1945,
+    "height": 1206
   },
   "/video/shows/characters/karim/karim-poses.png": {
     "widths": [
@@ -1207,6 +1256,14 @@
     "width": 1536,
     "height": 1024
   },
+  "/video/shows/characters/layl/layl-card.webp": {
+    "widths": [
+      320,
+      390
+    ],
+    "width": 480,
+    "height": 640
+  },
   "/video/shows/characters/maryam/maryam-blink-turn.png": {
     "widths": [
       320,
@@ -1220,6 +1277,14 @@
     "width": 1916,
     "height": 821
   },
+  "/video/shows/characters/maryam/maryam-card.webp": {
+    "widths": [
+      320,
+      390
+    ],
+    "width": 480,
+    "height": 640
+  },
   "/video/shows/characters/maryam/maryam-expressions.png": {
     "widths": [
       320,
@@ -1230,8 +1295,8 @@
       1080,
       1280
     ],
-    "width": 1536,
-    "height": 1024
+    "width": 1558,
+    "height": 1198
   },
   "/video/shows/characters/maryam/maryam-mouths.png": {
     "widths": [
@@ -1243,8 +1308,8 @@
       1080,
       1280
     ],
-    "width": 1536,
-    "height": 1024
+    "width": 1423,
+    "height": 1186
   },
   "/video/shows/characters/maryam/maryam-poses.png": {
     "widths": [
@@ -1269,8 +1334,8 @@
       1080,
       1280
     ],
-    "width": 1536,
-    "height": 1024
+    "width": 1404,
+    "height": 1092
   },
   "/video/shows/characters/mostafa/mostafa-blink-turn.png": {
     "widths": [
@@ -1284,6 +1349,14 @@
     ],
     "width": 1916,
     "height": 821
+  },
+  "/video/shows/characters/mostafa/mostafa-card.webp": {
+    "widths": [
+      320,
+      390
+    ],
+    "width": 480,
+    "height": 640
   },
   "/video/shows/characters/mostafa/mostafa-expressions.png": {
     "widths": [
@@ -1383,6 +1456,14 @@
     ],
     "width": 1890,
     "height": 552
+  },
+  "/video/shows/characters/nour/nour-card.webp": {
+    "widths": [
+      320,
+      390
+    ],
+    "width": 480,
+    "height": 640
   },
   "/video/shows/characters/nour/nour-expressions.png": {
     "widths": [
@@ -1558,6 +1639,14 @@
     "width": 676,
     "height": 624
   },
+  "/video/shows/characters/omkhalil/omkhalil-card.webp": {
+    "widths": [
+      320,
+      390
+    ],
+    "width": 480,
+    "height": 640
+  },
   "/video/shows/characters/omkhalil/omkhalil-expressions-grey-legacy.png": {
     "widths": [
       320,
@@ -1727,6 +1816,14 @@
     "width": 1916,
     "height": 821
   },
+  "/video/shows/characters/omsayed/omsayed-card.webp": {
+    "widths": [
+      320,
+      390
+    ],
+    "width": 480,
+    "height": 640
+  },
   "/video/shows/characters/omsayed/omsayed-expressions.png": {
     "widths": [
       320,
@@ -1737,8 +1834,8 @@
       1080,
       1280
     ],
-    "width": 1536,
-    "height": 1024
+    "width": 1645,
+    "height": 1196
   },
   "/video/shows/characters/omsayed/omsayed-mouths.png": {
     "widths": [
@@ -1750,8 +1847,8 @@
       1080,
       1280
     ],
-    "width": 1536,
-    "height": 1024
+    "width": 1606,
+    "height": 1186
   },
   "/video/shows/characters/omsayed/omsayed-poses.png": {
     "widths": [
@@ -1837,6 +1934,14 @@
     ],
     "width": 1086,
     "height": 1448
+  },
+  "/video/shows/characters/rajab/rajab-card.webp": {
+    "widths": [
+      320,
+      390
+    ],
+    "width": 480,
+    "height": 640
   },
   "/video/shows/characters/rajab/rajab-expressions.png": {
     "widths": [
@@ -2028,6 +2133,14 @@
     "width": 1672,
     "height": 941
   },
+  "/video/shows/characters/ruwad/ruwad-card.webp": {
+    "widths": [
+      320,
+      390
+    ],
+    "width": 480,
+    "height": 640
+  },
   "/video/shows/characters/ruwad/ruwad-expressions.png": {
     "widths": [
       320,
@@ -2210,6 +2323,14 @@
     "width": 1916,
     "height": 821
   },
+  "/video/shows/characters/salem/salem-card.webp": {
+    "widths": [
+      320,
+      390
+    ],
+    "width": 480,
+    "height": 640
+  },
   "/video/shows/characters/salem/salem-expressions.png": {
     "widths": [
       320,
@@ -2276,6 +2397,14 @@
     "width": 2050,
     "height": 585
   },
+  "/video/shows/characters/salma/salma-card.webp": {
+    "widths": [
+      320,
+      390
+    ],
+    "width": 480,
+    "height": 640
+  },
   "/video/shows/characters/salma/salma-expressions.png": {
     "widths": [
       320,
@@ -2286,8 +2415,8 @@
       1080,
       1280
     ],
-    "width": 1536,
-    "height": 1024
+    "width": 1768,
+    "height": 1198
   },
   "/video/shows/characters/salma/salma-mouths.png": {
     "widths": [
@@ -2299,8 +2428,8 @@
       1080,
       1280
     ],
-    "width": 1536,
-    "height": 1024
+    "width": 1759,
+    "height": 1162
   },
   "/video/shows/characters/salma/salma-poses.png": {
     "widths": [
@@ -2325,8 +2454,8 @@
       1080,
       1280
     ],
-    "width": 1536,
-    "height": 1024
+    "width": 1848,
+    "height": 1004
   },
   "/video/shows/characters/seif/seif-blink-closed.png": {
     "widths": [
@@ -2390,6 +2519,14 @@
     ],
     "width": 1815,
     "height": 553
+  },
+  "/video/shows/characters/seif/seif-card.webp": {
+    "widths": [
+      320,
+      390
+    ],
+    "width": 480,
+    "height": 640
   },
   "/video/shows/characters/seif/seif-expressions.png": {
     "widths": [
@@ -2511,6 +2648,14 @@
     "width": 1536,
     "height": 807
   },
+  "/video/shows/characters/soliman/soliman-card.webp": {
+    "widths": [
+      320,
+      390
+    ],
+    "width": 480,
+    "height": 640
+  },
   "/video/shows/characters/soliman/soliman-expressions.png": {
     "widths": [
       320,
@@ -2621,6 +2766,14 @@
     ],
     "width": 1086,
     "height": 1448
+  },
+  "/video/shows/characters/yasin/yasin-card.webp": {
+    "widths": [
+      320,
+      390
+    ],
+    "width": 480,
+    "height": 640
   },
   "/video/shows/characters/yasin/yasin-expressions.png": {
     "widths": [
@@ -2765,6 +2918,14 @@
     "width": 1916,
     "height": 821
   },
+  "/video/shows/characters/yusuf/yusuf-card.webp": {
+    "widths": [
+      320,
+      390
+    ],
+    "width": 480,
+    "height": 640
+  },
   "/video/shows/characters/yusuf/yusuf-expressions.png": {
     "widths": [
       320,
@@ -2775,8 +2936,8 @@
       1080,
       1280
     ],
-    "width": 1536,
-    "height": 1024
+    "width": 1693,
+    "height": 1200
   },
   "/video/shows/characters/yusuf/yusuf-mouths.png": {
     "widths": [
@@ -2788,8 +2949,8 @@
       1080,
       1280
     ],
-    "width": 1536,
-    "height": 1024
+    "width": 1690,
+    "height": 1196
   },
   "/video/shows/characters/yusuf/yusuf-poses.png": {
     "widths": [
@@ -2829,6 +2990,14 @@
     ],
     "width": 1916,
     "height": 821
+  },
+  "/video/shows/characters/zeynab/zeynab-card.webp": {
+    "widths": [
+      320,
+      390
+    ],
+    "width": 480,
+    "height": 640
   },
   "/video/shows/characters/zeynab/zeynab-expressions.png": {
     "widths": [
