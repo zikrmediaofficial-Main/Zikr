@@ -254,7 +254,12 @@ async function main() {
       filmHash: filmHash || null,
       durationSeconds: request.duration ?? null,
       category: request.category ?? null,
-      templateVersion: (request as { template_version?: string | null }).template_version ?? null,
+      // The version is on the request row when it was written there and in content.templateVersion when it
+      // was not - the render writes the second, and it is what names a long-form template.
+      templateVersion: (request as { template_version?: string | null }).template_version
+        ?? (typeof (request.content as Record<string, unknown> | null | undefined)?.["templateVersion"] === "string"
+          ? String((request.content as Record<string, unknown>)["templateVersion"])
+          : null),
       siblingRequestIds,
       publishedSomewhere: await publishedSomewhere(request.id),
     };
