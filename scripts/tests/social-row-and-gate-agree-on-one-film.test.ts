@@ -21,6 +21,7 @@ import {
   buildSocialClaimRejectionRecord,
 } from "../../src/features/social/services/social-claim-rejection-record";
 import { isVideoQueueItemApprovedForPublishing } from "../../src/features/videos/services/video-publish-approval";
+import { renderEnvelopeSeconds } from "../../src/features/videos/services/duration-ceilings";
 
 const VIDEO_URL = "https://res.cloudinary.com/zikr/video/upload/v1/films/346b9e99.mp4";
 
@@ -105,13 +106,20 @@ assert.ok(agrees(gateSaysApproved(otherRequest), rowSays(otherFailure).rejection
 
 // --- 3. a film longer than the ceiling in force: both refuse ---------------------------------
 
+// One second past the ceiling in force, whatever that is: the fixture used to name 200 against a
+// 180-second ceiling, and the ceiling moved, so the case stopped being a case.
+const pastTheCeiling = renderEnvelopeSeconds("layl") + 1;
 const tooLong = {
   ...laylContent,
-  render: { durationSeconds: 200 },
+  render: { durationSeconds: pastTheCeiling },
   automatedVideoQa: { visualFailures: ["durationWithinReviewedCeiling"], reviewedCeilingSeconds: 60 },
 };
 const tooLongRequest = requestWith(tooLong);
-assert.equal(gateSaysApproved(tooLongRequest), false, "200s is still past the 180s layl ceiling");
+assert.equal(
+  gateSaysApproved(tooLongRequest),
+  false,
+  `${pastTheCeiling}s is still past the ${renderEnvelopeSeconds("layl")}s layl ceiling`,
+);
 assert.equal(rowSays(tooLong).rejection, "blocked", "and the row agrees");
 assert.ok(agrees(gateSaysApproved(tooLongRequest), rowSays(tooLong).rejection), "and the two agree");
 
