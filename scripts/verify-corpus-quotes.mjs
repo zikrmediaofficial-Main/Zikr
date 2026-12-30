@@ -212,45 +212,47 @@ export function inspectEntryFile(file, siblingSlugs = []) {
   return { file: relative(ROOT, file), quotes: total, failures, sourceFiles: files.length, skipped: false, spacingOnly };
 }
 
-const files = walk(BASE, true).filter(file => !file.includes(`${join("", "sources")}`));
-const slugsByDir = new Map();
-for (const file of files) {
-  const dir = join(file, "..");
-  let slug = basename(file, ".json");
-  try {
-    slug = String(JSON.parse(readFileSync(file, "utf8")).slug ?? slug);
-  } catch {
-    // مدخل غير صالح يُفشل نفسه في الفحص الآخر؛ هنا يكفي اسم الملف.
-  }
-  if (!slugsByDir.has(dir)) slugsByDir.set(dir, []);
-  slugsByDir.get(dir).push(slug);
-}
-const results = files.map(file => inspectEntryFile(file, slugsByDir.get(join(file, "..")) ?? []));
-const failing = results.filter(result => result.failures.length > 0);
-
-if (asJson) {
-  console.log(JSON.stringify({ entries: results.length, failing: failing.length, results }, null, 2));
-} else {
-  for (const result of results) {
-    if (result.skipped) {
-      console.log(`FAIL ${result.file} — لا مقطع مخزّن تحت sources/`);
-      for (const failure of result.failures) console.log(`     ${failure}`);
-      continue;
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const files = walk(BASE, true).filter(file => !file.includes(`${join("", "sources")}`));
+  const slugsByDir = new Map();
+  for (const file of files) {
+    const dir = join(file, "..");
+    let slug = basename(file, ".json");
+    try {
+      slug = String(JSON.parse(readFileSync(file, "utf8")).slug ?? slug);
+    } catch {
+      // مدخل غير صالح يُفشل نفسه في الفحص الآخر؛ هنا يكفي اسم الملف.
     }
-    const mark = result.failures.length ? "FAIL" : "ok  ";
-    console.log(`${mark} ${result.file} — ${result.quotes} اقتباسًا، ${result.sourceFiles} ملف مصدر`);
-    for (const failure of result.failures) console.log(`     ${failure}`);
+    if (!slugsByDir.has(dir)) slugsByDir.set(dir, []);
+    slugsByDir.get(dir).push(slug);
   }
-  const checked = results.filter(result => !result.skipped);
-  const noRange = results.length - checked.length;
-  const unknownRange = results.filter(result => result.noRange && !NO_RANGE_DEBT.has(result.file)).length;
-  const quotes = checked.reduce((sum, result) => sum + result.quotes, 0);
-  const spacingOnlyTotal = checked.reduce((sum, result) => sum + (result.spacingOnly ?? 0), 0);
-  console.log(
-    `corpus quotes: ${checked.length} entries checked · ${noRange} without a stored range ` +
-      `(${noRange - unknownRange} known debt, ${unknownRange} new) · ${quotes} quoted spans · ` +
-      `${spacingOnlyTotal} matched only after ignoring word division · ${failing.length} failing · ` +
-      `المعدود: مقاطع من ٤ أحرف فأكثر في متن المحطات والتقارير الضعيفة، ولا يُقرأ المتن الإنجليزي`,
-  );
+  const results = files.map(file => inspectEntryFile(file, slugsByDir.get(join(file, "..")) ?? []));
+  const failing = results.filter(result => result.failures.length > 0);
+
+  if (asJson) {
+    console.log(JSON.stringify({ entries: results.length, failing: failing.length, results }, null, 2));
+  } else {
+    for (const result of results) {
+      if (result.skipped) {
+        console.log(`FAIL ${result.file} — لا مقطع مخزّن تحت sources/`);
+        for (const failure of result.failures) console.log(`     ${failure}`);
+        continue;
+      }
+      const mark = result.failures.length ? "FAIL" : "ok  ";
+      console.log(`${mark} ${result.file} — ${result.quotes} اقتباسًا، ${result.sourceFiles} ملف مصدر`);
+      for (const failure of result.failures) console.log(`     ${failure}`);
+    }
+    const checked = results.filter(result => !result.skipped);
+    const noRange = results.length - checked.length;
+    const unknownRange = results.filter(result => result.noRange && !NO_RANGE_DEBT.has(result.file)).length;
+    const quotes = checked.reduce((sum, result) => sum + result.quotes, 0);
+    const spacingOnlyTotal = checked.reduce((sum, result) => sum + (result.spacingOnly ?? 0), 0);
+    console.log(
+      `corpus quotes: ${checked.length} entries checked · ${noRange} without a stored range ` +
+        `(${noRange - unknownRange} known debt, ${unknownRange} new) · ${quotes} quoted spans · ` +
+        `${spacingOnlyTotal} matched only after ignoring word division · ${failing.length} failing · ` +
+        `المعدود: مقاطع من ٤ أحرف فأكثر في متن المحطات والتقارير الضعيفة، ولا يُقرأ المتن الإنجليزي`,
+    );
+  }
+  process.exit(failing.length ? 1 : 0);
 }
-process.exit(failing.length ? 1 : 0);
