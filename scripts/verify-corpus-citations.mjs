@@ -344,7 +344,17 @@ export function inspectEntryCitations(file, siblingSlugs = []) {
 const UNLOCATED_BASELINE = new Map([
 ]);
 
-const files = walk(BASE, true).filter((file) => !file.split(/[\\/]/).includes("sources"));
+const files = walk(BASE, true)
+  .filter((file) => !file.split(/[\\/]/).includes("sources"))
+  // ملفات البيانات ليست مداخل: خريطة أرقام الحديث تحمل .json ولا محطات فيها، فعدّها مدخلًا بلا
+  // نطاق مخزّن يعلن فشلًا كاذبًا. نفس القاعدة في فاحص الاقتباس والمدقق: المدخل ما له محطات.
+  .filter((file) => {
+    try {
+      return Array.isArray(JSON.parse(readFileSync(file, "utf8"))?.stations);
+    } catch {
+      return false;
+    }
+  });
 const slugsByDir = new Map();
 for (const file of files) {
   const dir = join(file, "..");
