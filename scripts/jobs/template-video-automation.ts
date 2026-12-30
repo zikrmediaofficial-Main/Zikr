@@ -118,6 +118,7 @@ import {
   slotTypeFallbackCandidates,
   type SlotTypeFallback,
 } from "../../src/features/videos/services/slot-type-fallback";
+import { ADHKAR_SOURCE_REUSE_DAYS, pickAdhkarWithReuse } from "../../src/features/videos/services/adhkar-reuse";
 import { familyForMinute, familyForMode, gridForWeekday, gridMinutesForWeekday, gridModesForWeekday, modeForFamily } from "../../src/features/videos/services/video-day-grid";
 import { quranPipelineAudioReciter, quranPipelineReciterNameAr, quranReciterArabicNameForCode, quranReciterAttribution, quranReciterAuditTrail, resolveQuranVideoReciter, writableQuranReciterSource, type QuranVideoReciter } from "../../src/features/videos/services/quran-reciter";
 import { BUNDLED_QURAN_RECITER, BUNDLED_QURAN_SURAH_IDS, bundledQuranAudioUrl, bundledQuranAyahCount, bundledQuranCaptionCredit, bundledQuranCardText, bundledQuranDurationSeconds, bundledQuranLocalPath, bundledQuranSurahIdFromAudioUrl } from "../../src/features/videos/services/bundled-quran-audio";
@@ -3234,19 +3235,44 @@ async function requestsHoldingFilm(filmHash: string, category: string, signal?: 
  * bounded query instead of a query per dhikr. A failed film is not in the set - it may be seeded again.
  */
 async function filmedFilmHashes(category: string, signal?: AbortSignal): Promise<Set<string>> {
+  return new Set((await filmedFilmDates(category, signal)).keys());
+}
+
+/**
+ * Every film a category already has, keyed by film hash, with the day it was filmed.
+ *
+ * A set answers "has this been filmed"; the queue needs "when". Two dhikr both filmed is not the
+ * same state as two dhikr filmed yesterday and two filmed three weeks ago, and the channel shows
+ * the difference: a repeat three weeks old is invisible, yesterday's is glaring. The date kept here
+ * is the newest request that carries the hash, because that is the film a viewer would have seen
+ * most recently.
+ */
+async function filmedFilmDates(category: string, signal?: AbortSignal): Promise<Map<string, string>> {
   throwIfVideoLeaseAborted(signal);
-  const rows = await supabaseServerAdminRequest<Array<{ film_hash: string | null; status: string | null }>>(
-    `/rest/v1/video_generation_requests?category=eq.${encodeURIComponent(category)}&film_hash=not.is.null&select=film_hash,status&limit=1000`,
+  const rows = await supabaseServerAdminRequest<Array<{ film_hash: string | null; status: string | null; created_at: string | null }>>(
+    `/rest/v1/video_generation_requests?category=eq.${encodeURIComponent(category)}&film_hash=not.is.null&select=film_hash,status,created_at&order=created_at.desc&limit=1000`,
     signal ? { signal } : undefined,
   );
-  const filmed = new Set<string>();
+  const filmed = new Map<string, string>();
   for (const row of rows ?? []) {
-    if (typeof row.film_hash === "string" && row.film_hash.trim() && isLiveFilmStatus(row.status)) {
-      filmed.add(row.film_hash.trim());
-    }
+    const hash = typeof row.film_hash === "string" ? row.film_hash.trim() : "";
+    if (!hash || !isLiveFilmStatus(row.status)) continue;
+    const at = typeof row.created_at === "string" ? row.created_at : "";
+    if (!filmed.has(hash) || (at && at > (filmed.get(hash) ?? ""))) filmed.set(hash, at);
   }
   return filmed;
 }
+
+/**
+ * How long a dhikr rests before it may be filmed again.
+ *
+ * The pool is small and the channel wants two adhkar films a day, so a repeat is going to happen.
+ * The question is which repeat: the same dhikr three weeks apart reads as a series, the same dhikr
+ * two days apart reads as a mistake. Fourteen days is the owner's line, set on 30 December 2026
+ * when he ruled out lowering the media gate's floor and ruled out back-to-back repeats in the same
+ * breath - the pool had to be widened, and until it was, the queue had to choose better from what
+ * it already had rather than open on yesterday's film.
+ */
 
 /**
  * The film an adhkar candidate would become, read the way the request itself will be read.
@@ -3376,31 +3402,28 @@ function declaredSlotContentMode(): number | null {
  * Shared by the adhkar branch and the supply probe so the two cannot answer differently: a probe that
  * said "there is a dhikr" while the branch refused every candidate would fill nothing and record nothing.
  */
-function pickAdhkarCandidate<T>(
+export function pickAdhkarCandidate<T>(
   pool: readonly T[],
   filmed: ReadonlySet<string>,
   candidates: readonly number[],
-): { row: T | undefined; repetitions: number; filmedAtHead: number; tooShortForFloor: number } {
-  let filmedAtHead = 0;
-  let tooShortForFloor = 0;
-  for (const candidateIndex of candidates) {
-    const candidate = pool[candidateIndex];
-    if (filmed.has(adhkarCandidateFilmHash(candidate as { id?: unknown; text?: unknown }))) {
-      filmedAtHead += 1;
-      continue;
-    }
-    const repetitions = adhkarRepetitionsToClearFloor({
-      text: String((candidate as { text?: unknown }).text ?? ""),
-      statedCount: Number((candidate as { count?: number }).count ?? 1),
-      floorSeconds: AUTO_FILM_MIN_SECONDS,
-    });
-    if (repetitions === null) {
-      tooShortForFloor += 1;
-      continue;
-    }
-    return { row: candidate, repetitions, filmedAtHead, tooShortForFloor };
-  }
-  return { row: undefined, repetitions: 1, filmedAtHead, tooShortForFloor };
+  options: { filmedAt?: ReadonlyMap<string, string>; reuseAfterDays?: number; now?: Date } = {},
+) {
+  // The decision itself lives in adhkar-reuse.ts, where it can be tested on its boundary. This
+  // wrapper supplies the two things only the worker knows: which film a dhikr becomes, and whether
+  // its stated count carries it past the media gate's floor.
+  const filmedAt = options.filmedAt ?? new Map([...filmed].map((hash) => [hash, new Date().toISOString()] as const));
+  return pickAdhkarWithReuse(pool, candidates, {
+    filmHash: (row) => adhkarCandidateFilmHash(row as { id?: unknown; text?: unknown }),
+    filmedAt,
+    repetitionsFor: (row) =>
+      adhkarRepetitionsToClearFloor({
+        text: String((row as { text?: unknown }).text ?? ""),
+        statedCount: Number((row as { count?: number }).count ?? 1),
+        floorSeconds: AUTO_FILM_MIN_SECONDS,
+      }),
+    ...(options.reuseAfterDays === undefined ? {} : { reuseAfterDays: options.reuseAfterDays }),
+    ...(options.now === undefined ? {} : { now: options.now }),
+  });
 }
 
 /**
@@ -4267,7 +4290,8 @@ export async function seedAutomatedVideoRequests(
       // and the channel got the same dhikr twice. The walk starts where the rotation says and takes
       // the first dhikr with no film, so the slot still gets a film: a different one, not the same one
       // twice. Only when every eligible dhikr has been filmed is the slot left empty, and it says so.
-      const filmedAdhkar = await filmedFilmHashes("adhkar", signal);
+      const filmedAdhkarAt = await filmedFilmDates("adhkar", signal);
+      const filmedAdhkar = new Set(filmedAdhkarAt.keys());
       const adhkarCandidates = adhkarSlotCandidates(pool as never, day, slotPosition, adhkarType);
       // A dhikr too short to clear the media gate's floor cannot become a film that passes, and the
       // render used to spend a full encode plus three attempts discovering that. On 2026-12-23 both
@@ -4278,9 +4302,10 @@ export async function seedAutomatedVideoRequests(
       //
       // The walk itself is pickAdhkarCandidate, shared with the supply probe that decides whether this
       // slot can be filled by adhkar at all: two copies of it would disagree the first time either moved.
-      const adhkarPick = pickAdhkarCandidate(pool, filmedAdhkar, adhkarCandidates);
+      const adhkarPick = pickAdhkarCandidate(pool, filmedAdhkar, adhkarCandidates, { filmedAt: filmedAdhkarAt });
       const row = adhkarPick.row;
       const filmedAtHead = adhkarPick.filmedAtHead;
+      const reusedAfterDays = adhkarPick.reusedDays;
       const tooShortForFloor = adhkarPick.tooShortForFloor;
       // From the dhikr's own stated count; see adhkar-repetition.ts.
       const adhkarRepetitions = adhkarPick.repetitions;
@@ -4291,16 +4316,21 @@ export async function seedAutomatedVideoRequests(
           cause: tooShortForFloor > 0 ? "no-content" : "duplicate",
           reasonAr: tooShortForFloor > 0
             ? `لا يوجد ذكر في هذه الفتحة يبلغ ${AUTO_FILM_MIN_SECONDS} ثانية من التلاوة ولو بتكراره العدد الذي يذكره نصه: ${tooShortForFloor} ذكر لا يبلغ حد الفيلم، فلا يُولَّد فيلم يرفضه البوّاب بعد التوليد.`
-            : `كل أذكار هذه الفتحة (${adhkarCandidates.length}) لها فيلم بالفعل؛ الفتحة تُترك بلا فيلم بدل نشر الذكر نفسه مرة ثانية بمعرّف محتوى جديد.`,
+            : `كل أذكار هذه الفتحة (${adhkarCandidates.length}) لها فيلم بالفعل، وكلها صُوّرت خلال ${ADHKAR_SOURCE_REUSE_DAYS} يومًا؛ الفتحة تُترك بلا فيلم بدل نشر الذكر نفسه مرة ثانية بمعرّف محتوى جديد.`,
           refusedIds: [],
           publishSlotId: slotStamp.publish_slot_id ?? null,
         });
         console.warn(
           tooShortForFloor > 0
             ? `[video-worker] ${key}: ${tooShortForFloor} eligible dhikr cannot reach the ${AUTO_FILM_MIN_SECONDS}s media-gate floor even repeated to the count their own text states; the slot is left empty rather than rendered into a refusal.`
-            : `[video-worker] ${key}: all ${adhkarCandidates.length} eligible dhikr already have a film; the slot is left empty rather than filming one of them twice.`,
+            : `[video-worker] ${key}: all ${adhkarCandidates.length} eligible dhikr have a film and every one of them was filmed within ${ADHKAR_SOURCE_REUSE_DAYS} days; the slot is left empty rather than filming one of them twice.`,
         );
         continue;
+      }
+      if (reusedAfterDays !== null) {
+        console.info(
+          `[video-worker] ${key}: every dhikr in this slot has a film; the slot takes the one that has rested longest (${reusedAfterDays} days) rather than the last one used.`,
+        );
       }
       if (filmedAtHead > 0) {
         console.info(
@@ -4329,6 +4359,9 @@ export async function seedAutomatedVideoRequests(
           // Recorded on the row rather than derived at the render, so the film's record says how many
           // times the dhikr was said and a re-render cannot silently change it.
           adhkarRepetitions,
+          // Null when the dhikr had no film; a number when the slot had to reach back to a rested one.
+          // Recorded so a repeat is visible in the film's own row rather than only in a log line.
+          ...(reusedAfterDays === null ? {} : { adhkarReusedAfterDays: reusedAfterDays }),
           gradeAr: row.grade,
           additionalSources: row.additionalSources ?? [],
           publicPath: "/adhkar",
