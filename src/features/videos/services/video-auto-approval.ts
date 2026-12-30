@@ -278,13 +278,10 @@ function durationEnvelope(
   lengthClass: RenderLengthClass,
   quran?: { span: boolean },
 ): { min: number; max: number; words: string } {
-  if (lengthClass === "long") {
-    return {
-      min: 0,
-      max: MEDIA_MAX_LONG_FORM_SECONDS,
-      words: `long-form film: at most ${MEDIA_MAX_LONG_FORM_SECONDS}s (the ${AUTO_FILM_MIN_SECONDS}-${AUTO_FILM_MAX_SECONDS}s shorts envelope does not apply)`,
-    };
-  }
+  // The quran window is asked first, and that order is the rule: a quran span's floor is about how much
+  // recitation a film carries, not about what length class the row declares. A 15-second span is too short
+  // whether or not its row is long-form - and the studio renders quran films with the same episode template
+  // it renders episodes with, so asking the class first let long-form swallow the floor.
   if (quran) {
     // The quran window is not the shorts window and it is not a quality judgement either: the recitation
     // floor puts a quran film past 25-30s by construction, so the film is measured against the render
@@ -300,6 +297,13 @@ function durationEnvelope(
           max: QURAN_FILM_MAX_SECONDS,
           words: `quran chapter up to ${QURAN_FILM_MAX_SECONDS}s (a whole chapter is filmed whole, so the ${QURAN_FILM_MIN_SECONDS}s span floor does not apply)`,
         };
+  }
+  if (lengthClass === "long") {
+    return {
+      min: 0,
+      max: MEDIA_MAX_LONG_FORM_SECONDS,
+      words: `long-form film: at most ${MEDIA_MAX_LONG_FORM_SECONDS}s (the ${AUTO_FILM_MIN_SECONDS}-${AUTO_FILM_MAX_SECONDS}s shorts envelope does not apply)`,
+    };
   }
   return {
     min: AUTO_FILM_MIN_SECONDS,
