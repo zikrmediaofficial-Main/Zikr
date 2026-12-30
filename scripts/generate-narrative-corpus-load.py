@@ -58,10 +58,11 @@ NARRATIVE_KEYS = (
     "page_refs",
 )
 
-# prophet_sections.section_type carries a CHECK of nine values, widened in
-# 20261215990000_prophet_sections_section_type_widen.sql, and the page labels those nine in
-# src/features/prophets/section-type-labels.json. A tenth value renders a station with no tag, so
-# the loader refuses to write one.
+# prophet_sections.section_type carries a CHECK widened twice —
+# 20261215990000_prophet_sections_section_type_widen.sql (israiliyyat, events) and
+# 20261229180000_prophet_sections_section_type_lessons.sql (lessons) — and every value here has a
+# label in src/features/prophets/section-type-labels.json. A value the page cannot label renders a
+# station with no tag, so the loader refuses to write one.
 PROPHET_SECTION_TYPES = {
     "biography",
     "miracles",
@@ -72,6 +73,9 @@ PROPHET_SECTION_TYPES = {
     "virtues",
     "weak_reports",
     "contested",
+    "israiliyyat",
+    "events",
+    "lessons",
 }
 
 
