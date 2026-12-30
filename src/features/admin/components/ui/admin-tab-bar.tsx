@@ -25,8 +25,30 @@ export function AdminTabBar({
   items: readonly AdminTabItem[];
   active: string | null | undefined;
   hrefFor: (key: string) => string;
-  variant?: "pill" | "underline";
+  variant?: "pill" | "underline" | "segmented";
 }) {
+  if (variant === "segmented") {
+    return (
+      <nav aria-label={label} className="grid grid-cols-3 gap-2 rounded-2xl border border-brand-gold/10 bg-black/20 p-1.5">
+        {items.map((item) => {
+          const selected = item.key === active;
+          return (
+            <Link
+              key={item.key}
+              href={hrefFor(item.key)}
+              aria-current={selected ? "page" : undefined}
+              className={`rounded-xl px-3 py-3 text-center text-sm font-semibold transition ${
+                selected ? "bg-brand-gold text-brand-emeraldDeep" : "text-brand-cream/60 hover:bg-white/5"
+              }`}
+            >
+              {item.label}
+            </Link>
+          );
+        })}
+      </nav>
+    );
+  }
+
   if (variant === "underline") {
     return (
       <nav aria-label={label} className="border-b border-brand-gold/10 pb-px">
