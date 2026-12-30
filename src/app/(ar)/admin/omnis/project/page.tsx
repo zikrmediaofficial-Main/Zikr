@@ -2,9 +2,9 @@ export const dynamic = "force-dynamic";
 
 import type { Metadata } from "next";
 import { formatAdminDateTime } from "@/features/admin/lib/format-date";
-import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
 import { AdminCard } from "@/features/admin/components/ui/admin-card";
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 import { AdminTable, type AdminColumn } from "@/features/admin/components/ui/admin-table";
 import { BreakableValue } from "@/features/admin/components/ui/breakable-value";
 import { requireAdminPermission } from "@/features/admin/services/admin";
@@ -62,11 +62,11 @@ export default async function OmnisProjectExplorerPage({ searchParams }: PagePro
 
   return (
     <Container className="space-y-7 py-8 md:py-10" dir="rtl">
-      <header className="space-y-3">
-        <Link href="/admin/omnis" className="text-xs text-brand-gold/70 hover:text-brand-gold">← العودة إلى مركز القيادة</Link>
-        <h1 className="text-3xl font-bold text-brand-gold">مستكشف المشروع</h1>
-        <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">فهرس مباشر من GitHub للصفحات والمكونات والخدمات وواجهات API وملفات CI والترحيلات والاختبارات. تُولَّد خريطة الاستيراد من ملفات TypeScript وJavaScript في نفس Commit أثناء البناء، وتُعرض الاختبارات التي تستورد المورد بصورة مباشرة أو انتقالية.</p>
-      </header>
+      <AdminPageHeader
+        back={{ href: "/admin/omnis", label: "العودة إلى مركز القيادة" }}
+        title="مستكشف المشروع"
+        description={`فهرس مباشر من GitHub للصفحات والمكونات والخدمات وواجهات API وملفات CI والترحيلات والاختبارات. تُولَّد خريطة الاستيراد من ملفات TypeScript وJavaScript في نفس Commit أثناء البناء، وتُعرض الاختبارات التي تستورد المورد بصورة مباشرة أو انتقالية.`}
+      />
 
       {!index.available ? (
         <div role="alert" className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-4 text-sm text-brand-cream/60">{index.error}</div>
