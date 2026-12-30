@@ -120,13 +120,23 @@ const placement = (over: Record<string, unknown> = {}) => ({
   const writes: Array<{ path: string; init?: RequestInit }> = [];
   const adminRequest = async (path: string, init?: RequestInit): Promise<any> => {
     writes.push({ path, init });
-    if (path.startsWith("/rest/v1/social_publish_queue?content_id=eq.")) return [{ id: "row-1", status: "queued" }];
+    if (path.startsWith("/rest/v1/social_publish_queue?metadata->>fileSha256=eq.")) return [{ id: "row-1", status: "queued" }];
     return null;
   };
   const result = await placeManualEpisodeForPublish(placement(), adminRequest);
   assert.equal(result.status, "already_queued");
   assert.equal(result.queueRowId, "row-1");
   assert.equal(writes.filter(w => w.init?.method === "POST").length, 0, "no second row for a film already queued");
+  // The lookup is by the film, not by the request that carried it: two placements of the same bytes
+  // with different request ids are the same film, and the row that holds it is the one to report.
+  assert.ok(
+    writes[0]?.path.includes("metadata->>fileSha256=eq."),
+    "the existing row must be found by the film hash, the one thing a re-placement cannot change",
+  );
+  assert.ok(
+    !writes[0]?.path.includes("content_id=eq."),
+    "a request id must not decide whether two placements are the same film",
+  );
 }
 
 // 3. A first placement inserts exactly one row, with the approval on it.
@@ -155,7 +165,9 @@ const placement = (over: Record<string, unknown> = {}) => ({
   const writes: Array<{ path: string; init?: RequestInit }> = [];
   const adminRequest = async (path: string, init?: RequestInit): Promise<any> => {
     writes.push({ path, init });
-    if (path.startsWith("/rest/v1/social_publish_queue?video_url=eq.")) return [];
+    // No row holds this film, and none holds the request it has not made yet. Both lookups answer
+    // empty rather than null: an empty queue is a read that succeeded, and null is a read that failed.
+    if (path.startsWith("/rest/v1/social_publish_queue?")) return [];
     // The request row is written through createVideoGenerationRequest, so the path is the table
     // itself, not a hand-built query string with its own select list.
     if (path === "/rest/v1/video_generation_requests") return [{ id: "req-made" }];
@@ -174,15 +186,21 @@ const placement = (over: Record<string, unknown> = {}) => ({
   const queueBody = JSON.parse(String(queuePost.init?.body));
   assert.equal(queueBody.content_id, "req-made", "the queue row points at the request that was made for it");
   assert.notEqual(queueBody.content_id, null, "a null content_id would be rejected by the database guard");
-  assert.equal(queueBody.automation_key, "manual-episode:req-made:facebook+youtube");
+  // The key names the film, not the request that was just made for it. A request id is minted here
+  // and now, so a key built from it would change on every placement and the row it is meant to find
+  // again would be unreachable.
+  assert.equal(queueBody.automation_key, `manual-episode:${FILM_SHA}:facebook+youtube`);
 }
 
-// 4. A row without a request id is looked up by media URL, so a re-placement still finds it.
+// 4. A film placed without a request id is still looked up by its bytes, so a re-placement finds
+// the row the first placement wrote. The film hash is the key, not the request and not the URL: a
+// request id is what changes between two placements of the same film.
 {
   const writes: Array<{ path: string }> = [];
   const adminRequest = async (path: string): Promise<any> => {
     writes.push({ path });
-    if (path.startsWith("/rest/v1/social_publish_queue?video_url=eq.")) return [{ id: "row-3", status: "published" }];
+    if (path.startsWith("/rest/v1/social_publish_queue?metadata->>fileSha256=eq.")) return [{ id: "row-3", status: "published" }];
+    if (path.startsWith("/rest/v1/social_publish_queue?")) return [];
     return null;
   };
   const result = await placeManualEpisodeForPublish(placement({ requestId: null }), adminRequest);
