@@ -45,7 +45,13 @@
 // at all. It joins the hand-written English auth set beside /en/auth/login.
 // The newest are the two disconnect confirmation pages: /profile/connections/[provider]/disconnect and
 // its English mirror, added on 2026-12-29 so a reader sees what is about to be deleted before it is.
-export const EXPECTED_PLATFORM_PAGES = 243;
+// This branch adds /kids/characters and its English mirror, the public cast page.
+//
+// 245, not 243 and not 254: the count is the tree's, not either side's. 243 was main after the nine
+// retired admin stubs went, and 254 was this branch measured before that retirement landed. Both
+// numbers were right about the tree they were written against and neither describes the merge, so
+// the value was counted from src/app after the merge rather than picked from the conflict.
+export const EXPECTED_PLATFORM_PAGES = 245;
 // 95 Next.js route handlers. The three newest are the TikTok trio: the webhook
 // receiver the console requires, the connect entry point and the OAuth callback.
 // The last four are the video default rows the studio edits:
