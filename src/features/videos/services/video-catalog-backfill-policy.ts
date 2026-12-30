@@ -16,6 +16,24 @@ export type CatalogBackfillCandidate = {
   status: string | null;
   video_url: string | null;
   content: Record<string, unknown> | null;
+  /**
+   * The film's own identity, read from the request row.
+   *
+   * A catalog row records the request that registered it, never the hash, so a film already in the
+   * catalog under a different request is invisible to a check that compares only request ids and
+   * media URLs. On 30 December 2026 that was two films: cb68798e and c13857b2 are one Badr film, and
+   * 365820a9 and 5081c2ac are one Yunus film. Registering both sides puts one film on the site twice.
+   */
+  filmHash?: string | null;
+  /** The other requests that carry the same film hash. */
+  siblingRequestIds?: readonly string[];
+  /**
+   * Whether a platform has published this film: a queue row that went out carrying a remote id.
+   *
+   * A queued or scheduled row is not a publication. Only a published row whose platform results
+   * carry a remote id means the film is out there and a page for it is owed.
+   */
+  publishedSomewhere?: boolean;
 };
 
 /** A catalog row that may already describe this film. */
@@ -63,6 +81,19 @@ export function catalogBackfillDecision(
       reason: `the same media is already served by catalog row ${byMedia.id}${byMedia.requestId ? ` (request ${byMedia.requestId})` : ""}, so this is a re-render of a registered film, not a gap`,
     };
   }
+  // The same film under a different request. Checked before the "more than one row" refusal so the
+  // reason names the hash rather than sending a person to compare rows by hand.
+  const filmHash = String(candidate.filmHash ?? "").trim();
+  const siblings = new Set((candidate.siblingRequestIds ?? []).map((id) => String(id ?? "").trim()).filter(Boolean));
+  if (filmHash && siblings.size > 0) {
+    const byHash = existing.find((row) => row.requestId !== null && siblings.has(row.requestId));
+    if (byHash) {
+      return {
+        action: "skip",
+        reason: `the film hash ${filmHash} is already registered as catalog row ${byHash.id} under request ${byHash.requestId}, so this is the same film, not a gap`,
+      };
+    }
+  }
   if (existing.length > 0) {
     return { action: "skip", reason: `the request maps to ${existing.length} catalog rows already; a person has to say which one is the film` };
   }
@@ -78,5 +109,10 @@ export function catalogBackfillDecision(
 /** Whether the row this pass would write should be public on the site afterwards. */
 export function catalogBackfillPublishes(candidate: CatalogBackfillCandidate): boolean {
   const content = candidate.content ?? {};
-  return content.workflow !== "layl-program";
+  // A Layl episode waits for a human, as the render path leaves it.
+  if (content.workflow === "layl-program") return false;
+  // A film no platform has published has no page owed to it yet. Queuing one would put a live site
+  // page in front of a film the channel has not released - a worse defect than the missing page this
+  // pass repairs, and one nobody would see until a viewer opened it.
+  return candidate.publishedSomewhere === true;
 }

@@ -31,7 +31,7 @@ import {
   type GeneratedRequest,
 } from "./template-video-automation";
 
-type RequestRow = GeneratedRequest & { id: string; status: string; video_url: string | null; content: Record<string, unknown> | null };
+type RequestRow = GeneratedRequest & { id: string; status: string; video_url: string | null; content: Record<string, unknown> | null; film_hash?: string | null };
 
 function readArgs(argv: string[]) {
   const ids: string[] = [];
@@ -67,7 +67,7 @@ async function loadRequest(id: string): Promise<RequestRow | null> {
  * serves. The third is what catches a re-render: the film is registered, under an earlier request, and
  * registering this one again would mint a second page for it.
  */
-async function existingCatalogRows(request: RequestRow): Promise<ExistingCatalogRow[]> {
+async function existingCatalogRows(request: RequestRow, siblingRequestIds: readonly string[] = []): Promise<ExistingCatalogRow[]> {
   const slug = "zikr-" + request.id.toLowerCase().replace(/[^a-z0-9-]/g, "");
   const found = new Map<string, ExistingCatalogRow>();
   const collect = (rows: Array<{ id: string; metadata: Record<string, unknown> | null }> | null) => {
@@ -88,6 +88,15 @@ async function existingCatalogRows(request: RequestRow): Promise<ExistingCatalog
   collect(await supabaseServerAdminRequest<Array<{ id: string; metadata: Record<string, unknown> | null }>>(
     "/rest/v1/videos?metadata->>videoGenerationRequestId=eq." + encodeURIComponent(request.id) + "&select=id,metadata&limit=5",
   ));
+  // The row that holds this film under a different request. Without this read the hash rule can
+  // never fire: the three identities above all point at this request, and the row that already
+  // serves the film records the sibling's id, not this one.
+  const siblings = siblingRequestIds.map((id) => String(id ?? "").trim()).filter(Boolean);
+  if (siblings.length > 0) {
+    collect(await supabaseServerAdminRequest<Array<{ id: string; metadata: Record<string, unknown> | null }>>(
+      "/rest/v1/videos?metadata->>videoGenerationRequestId=in.(" + siblings.map(encodeURIComponent).join(",") + ")&select=id,metadata&limit=10",
+    ));
+  }
   const videoUrl = (request.video_url ?? "").trim();
   if (videoUrl) {
     collect(await supabaseServerAdminRequest<Array<{ id: string; metadata: Record<string, unknown> | null }>>(
@@ -106,6 +115,45 @@ async function findCandidates(limit: number): Promise<Array<{ id: string }>> {
   return Array.isArray(rows) ? rows.map((row) => ({ id: String(row.id) })) : [];
 }
 
+/**
+ * Other requests that carry the same film.
+ *
+ * The catalog row records the request that registered it, not the hash, so a film registered under a
+ * different request is invisible to a check that only compares request ids and media. The hash is the
+ * identity the render path already uses to stop filming the same thing twice; here it answers "is this
+ * film already in the catalog under another request".
+ */
+async function filmSiblingRequestIds(filmHash: string, selfId: string): Promise<string[]> {
+  const hash = filmHash.trim();
+  if (!hash) return [];
+  const rows = await supabaseServerAdminRequest<Array<{ id: string }>>(
+    `/rest/v1/video_generation_requests?film_hash=eq.${encodeURIComponent(hash)}&select=id&limit=50`,
+  );
+  return (rows ?? []).map((row) => String(row.id ?? "")).filter((id) => id.length > 0 && id !== selfId);
+}
+
+/**
+ * Whether a platform has published this film: a queue row that went out carrying a remote id.
+ *
+ * A queued, processing or scheduled row is not a publication. Only a published (or partially
+ * published) row whose platform results say ok with a remote id means the film is out there.
+ */
+async function publishedSomewhere(requestId: string): Promise<boolean> {
+  const rows = await supabaseServerAdminRequest<Array<{ status: string | null; metadata: Record<string, unknown> | null }>>(
+    `/rest/v1/social_publish_queue?content_id=eq.${encodeURIComponent(requestId)}&select=status,metadata&limit=20`,
+  );
+  for (const row of rows ?? []) {
+    if (row.status !== "published" && row.status !== "partial") continue;
+    const results = row.metadata?.platformResults;
+    if (!Array.isArray(results)) continue;
+    if (results.some((entry) => {
+      const result = entry as { ok?: unknown; remoteId?: unknown };
+      return result?.ok === true && typeof result.remoteId === "string" && result.remoteId.trim().length > 0;
+    })) return true;
+  }
+  return false;
+}
+
 async function main() {
   await installQueueBackend("[register-missing-video-catalog]");
   const { ids, apply, missing, limit } = readArgs(process.argv.slice(2));
@@ -122,12 +170,17 @@ async function main() {
       skipped.push({ id: target.id, reason: "the request row does not exist" });
       continue;
     }
-    const existing = await existingCatalogRows(request);
+    const filmHash = String(request.film_hash ?? "").trim();
+    const siblingRequestIds = await filmSiblingRequestIds(filmHash, request.id);
+    const existing = await existingCatalogRows(request, siblingRequestIds);
     const candidate: CatalogBackfillCandidate = {
       id: request.id,
       status: request.status ?? null,
       video_url: request.video_url ?? null,
       content: request.content ?? null,
+      filmHash: filmHash || null,
+      siblingRequestIds,
+      publishedSomewhere: await publishedSomewhere(request.id),
     };
     const decision = catalogBackfillDecision(candidate, existing);
     if (decision.action === "skip") {
@@ -144,7 +197,7 @@ async function main() {
       registered.push(request.id);
       continue;
     }
-    const result = await registerGeneratedVideoOnSite(request, renderedFactsFromCompletedRequest(request), {});
+    const result = await registerGeneratedVideoOnSite(request, renderedFactsFromCompletedRequest(request), { publish: publishes });
     console.log(
       `[catalog-backfill] REGISTERED ${request.id} «${request.title}» → catalog row ${result.videoId || "(none)"}` +
         `${result.queued ? ", queued for the site" : ", not queued"}${decision.note ? ` — ${decision.note}` : ""}`,

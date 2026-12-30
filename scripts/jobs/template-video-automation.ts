@@ -7719,7 +7719,14 @@ export async function registerGeneratedVideoOnSite(
     contentHash: string;
     templateVersion: string;
   },
-  options: { recoverPurgedRecord?: boolean } = {},
+  options: {
+    recoverPurgedRecord?: boolean;
+    /**
+     * Whether the site may queue this row for publication. False holds the row unpublished, which is
+     * what a caller registering a film that no platform has released yet must ask for.
+     */
+    publish?: boolean;
+  } = {},
   signal?: AbortSignal,
 ) {
   const adminRequest = <T>(path: string, init?: RequestInit) => {
@@ -8089,7 +8096,12 @@ export async function registerGeneratedVideoOnSite(
 
   // Layl videos remain unpublished and outside the site-publication queue until a
   // human explicitly approves them from the Admin video review flow.
-  if (request.content.workflow === "layl-program" && request.content.programId === LAYL_PROGRAM_ID) {
+  // The same hold, for the same reason, when a caller says the film has not gone out: a page waits for
+  // the film rather than the film arriving after a page nobody asked for.
+  if (
+    options.publish === false ||
+    (request.content.workflow === "layl-program" && request.content.programId === LAYL_PROGRAM_ID)
+  ) {
     return { videoId, published: false, queued: false };
   }
 
