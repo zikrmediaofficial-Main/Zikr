@@ -216,6 +216,7 @@ export const ENGLISH_TITLES: Record<string, EnglishTitle> = {
   "/faq": { title: "Frequently asked questions", description: "Answers to the questions ZIKR is asked most." },
   "/kids": { title: "Kids", description: "Stories, games and learning content for children, without comparison or pressure." },
   "/kids/adventures": { title: "Kids Adventures", description: "Short adventures that teach a child one value at a time." },
+  "/kids/characters": { title: "The drawn cast", description: "The characters of the ZIKR kids series, grouped by the series the scripts give them." },
   "/kids/parent-dashboard": { title: "Parent Dashboard", description: "Follow a child's progress in ZIKR Kids without comparison or punishment." },
   "/kids/puzzle": { title: "Kids Puzzles", description: "Ordering puzzles for children: the pillars of Islam, wudu, the caliphs and more." },
   "/occasions": { title: "Islamic Occasions", description: "Islamic dates and occasions through the year, with their sources." },

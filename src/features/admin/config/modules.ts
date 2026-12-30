@@ -34,13 +34,17 @@ export const ADMIN_MODULES: readonly AdminModuleDefinition[] = [
   {
     key: "content",
     label: "المحتوى",
-    description: "المحتوى والمكتبة والتحرير والتصنيفات والمناسبات والربط والأقسام والبحث.",
+    description: "المحتوى والمكتبة والتحرير والتصنيفات والمناسبات والربط والأقسام وبنية الموقع ومنشئ الصفحات والبحث.",
     basePath: "/admin/content",
     routes: routesFor("content"),
     permission: "content.read",
-    permissions: ["content.read", "content.manage", "library.manage", "knowledge.read", "knowledge.manage", "sections.read", "sections.manage"],
+    // system.read is carried in with /admin/omnis/studio and /admin/omnis/pages: those two pages guard
+    // themselves with it, and a module list that omitted it would describe a catalog nobody can open.
+    permissions: ["content.read", "content.manage", "library.manage", "knowledge.read", "knowledge.manage", "sections.read", "sections.manage", "system.read"],
     sourceTables: ["content_library", "articles", "stories", "content_publish_queue", "content_translation_queue", "content_relations", "categories"],
-    ownerRole: "content_manager",
+    // No delegated role holds both the content permissions and system.read, so the owner is the super
+    // admin, exactly as production and publishing already are. Access itself is still decided per page.
+    ownerRole: "super_admin",
     status: "active",
   },
   {
@@ -94,11 +98,11 @@ export const ADMIN_MODULES: readonly AdminModuleDefinition[] = [
   {
     key: "operations",
     label: "التشغيل",
-    description: "لوحة التحكم والطوابير وصحة النظام والتنبيهات والتذكيرات والتشغيل الآلي والسحابة وحدود الخطط.",
+    description: "لوحة التحكم والطوابير وصحة النظام والتنبيهات والتذكيرات والتشغيل الآلي وسير العمل والسحابة والتحليلات.",
     basePath: "/admin",
     routes: routesFor("operations"),
     permission: "dashboard.view",
-    permissions: ["dashboard.view", "system.read", "system.manage", "notifications.read", "notifications.manage"],
+    permissions: ["dashboard.view", "system.read", "system.manage", "notifications.read", "notifications.manage", "analytics.read"],
     sourceTables: ["admin_audit_events", "admin_queue_alert_deliveries", "admin_queue_alert_rules", "admin_settings"],
     ownerRole: "super_admin",
     status: "active",
@@ -106,24 +110,12 @@ export const ADMIN_MODULES: readonly AdminModuleDefinition[] = [
   {
     key: "system",
     label: "النظام",
-    description: "التدقيق والإصدار وأندرويد والمستخدمون والأمن وإعدادات النظام ومتغيرات التشغيل.",
+    description: "التدقيق والإصدار وأندرويد وحالة المشروع والمستخدمون والأمن وإعدادات النظام وحدود الخطط ومتغيرات التشغيل وتجربة الموقع.",
     basePath: "/admin/audit",
     routes: routesFor("system"),
     permission: "audit.read",
-    permissions: ["audit.read", "release.read", "release.manage", "android.read", "android.manage", "users.read", "users.roles", "security.read", "security.manage", "settings.read", "settings.manage"],
+    permissions: ["audit.read", "release.read", "release.manage", "android.read", "android.manage", "users.read", "users.roles", "security.read", "security.manage", "settings.read", "settings.manage", "system.read"],
     sourceTables: ["profiles", "admin_role_assignments", "admin_settings", "admin_audit_events"],
-    ownerRole: "super_admin",
-    status: "active",
-  },
-  {
-    key: "build",
-    label: "أدوات البناء",
-    description: "أدوات أومنيس للمشروع والصفحات وسير العمل وقاعدة البيانات والوكلاء والكود وتجربة الموقع.",
-    basePath: "/admin/omnis",
-    routes: routesFor("build"),
-    permission: "system.read",
-    permissions: ["system.read", "system.manage"],
-    sourceTables: ["admin_settings", "omnis_plan_entries", "admin_audit_events"],
     ownerRole: "super_admin",
     status: "active",
   },

@@ -5,6 +5,10 @@
       "name_ar": "ليل",
       "dir": "public/video/shows/layl",
       "note": "ليل is the presenter and the only character in the 3D register. His state set was never in characters/layl/ - that directory holds the rig (build_presenter.py, manifests, mouth tracks) and no sheets at all - so the readiness table read 0 of 6 while the art sat one directory away. This maps the six rows onto the files that exist, without moving or copying anything: a second copy would be a second truth.",
+      "card": {
+        "file": "public/video/shows/layl/layl-serene-full-1024.png",
+        "note": "the card is his neutral standing render: front-on, arms down, no prop, level, feet together. It is inside the poses block, so the readiness rows still name it. The eight heads on the face sheet are not the card: a cast head is about a seventh of its tile, so a head crop fills the whole card with a face and reads as a portrait among figures. His resting pose holds a lantern and his hands pose presents with a wider stance, so neither is the catalogue stance."
+      },
       "blocks": {
         "expressions": {
           "file": "public/video/shows/layl/layl-face-sheet-4096.png",
@@ -98,9 +102,12 @@
       "fathi-eyepatches.png",
       "fathi-mouths-eight-legacy.png",
       "fathi-sheet-1400.jpg",
-      "fathi-turn.png"
+      "fathi-turn.png",
+      "fathi-card.webp"
     ],
-    "hamada": [],
+    "hamada": [
+      "hamada-card.webp"
+    ],
     "hasan": [
       "hasan-LAYOUT.json",
       "hasan-blink-closed.png",
@@ -114,11 +121,18 @@
       "hasan-mouths-eight-legacy.png",
       "hasan-mouths-grey.png",
       "hasan-sheet-1400.jpg",
-      "hasan-turn.png"
+      "hasan-turn.png",
+      "hasan-card.webp"
     ],
-    "huda": [],
-    "layl": [],
-    "mostafa": [],
+    "huda": [
+      "huda-card.webp"
+    ],
+    "layl": [
+      "layl-card.webp"
+    ],
+    "mostafa": [
+      "mostafa-card.webp"
+    ],
     "nour": [
       "nour-LAYOUT.json",
       "nour-blink-closed.png",
@@ -129,7 +143,8 @@
       "nour-eye-patch-half.png",
       "nour-eyepatches.png",
       "nour-sheet-source.jpg",
-      "nour-turn.png"
+      "nour-turn.png",
+      "nour-card.webp"
     ],
     "omkhalil": [
       "omkhalil-LAYOUT.json",
@@ -147,7 +162,8 @@
       "omkhalil-mouths-grey-legacy.png",
       "omkhalil-poses-grey-legacy.png",
       "omkhalil-turn-grey-legacy.png",
-      "omkhalil-turn.png"
+      "omkhalil-turn.png",
+      "omkhalil-card.webp"
     ],
     "rajab": [
       "rajab-LAYOUT.json",
@@ -161,7 +177,8 @@
       "rajab-eyepatches.png",
       "rajab-mouths-eight-legacy.png",
       "rajab-sheet-1400.jpg",
-      "rajab-turn.png"
+      "rajab-turn.png",
+      "rajab-card.webp"
     ],
     "ruwad": [
       "ruwad-LAYOUT.json",
@@ -180,9 +197,12 @@
       "ruwad-turn-two.png",
       "ruwad-turn.png",
       "ruwad-turnaround-group.png",
-      "ruwad-turnaround-two.png"
+      "ruwad-turnaround-two.png",
+      "ruwad-card.webp"
     ],
-    "salem": [],
+    "salem": [
+      "salem-card.webp"
+    ],
     "seif": [
       "seif-LAYOUT.json",
       "seif-blink-closed.png",
@@ -194,7 +214,8 @@
       "seif-eye-patch-half.png",
       "seif-eyepatches.png",
       "seif-sheet-source.jpg",
-      "seif-turn.png"
+      "seif-turn.png",
+      "seif-card.webp"
     ],
     "yasin": [
       "yasin-LAYOUT.json",
@@ -209,8 +230,32 @@
       "yasin-mouths-eight-legacy.png",
       "yasin-mouths-grey.png",
       "yasin-sheet-1400.jpg",
-      "yasin-turn.png"
+      "yasin-turn.png",
+      "yasin-card.webp"
     ],
-    "zeynab": []
+    "zeynab": [
+      "zeynab-card.webp"
+    ],
+    "filfil": [
+      "filfil-card.webp"
+    ],
+    "soliman": [
+      "soliman-card.webp"
+    ],
+    "karim": [
+      "karim-card.webp"
+    ],
+    "maryam": [
+      "maryam-card.webp"
+    ],
+    "omsayed": [
+      "omsayed-card.webp"
+    ],
+    "salma": [
+      "salma-card.webp"
+    ],
+    "yusuf": [
+      "yusuf-card.webp"
+    ]
   }
 }

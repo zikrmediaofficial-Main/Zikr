@@ -108,9 +108,8 @@ assert.ok(videoRequestsClient.includes("offset=${safePage * PAGE_SIZE}"), "Video
 assert.ok(videoRequestsClient.includes("من أصل"), "Video requests client must show the exact total");
 const videoAutomation = read("src/features/videos/services/video-automation.ts");
 assert.ok(videoAutomation.includes("getAllVideoRequests(limit = 200, offset = 0)"), "Video request inventory must accept pagination params");
-const omnisPipeline = read("src/app/(ar)/admin/omnis/video-pipeline/page.tsx");
-assert.ok(omnisPipeline.includes('supabaseServerAdminCount("video_generation_requests")'), "OMNIS pipeline must read the exact request total");
-assert.ok(omnisPipeline.includes("من أصل"), "OMNIS pipeline must show the exact total next to the sample summary");
+// The OMNIS pipeline page was retired: it showed what the video studio shows, and its exact request
+// total is asserted where it lives now, on the video requests client above.
 const kidsGamesPage = read("src/app/(ar)/admin/kids/games/page.tsx");
 const kidsLevelsPage = read("src/app/(ar)/admin/kids/levels/page.tsx");
 assert.ok(kidsGamesPage.includes('supabaseServerAdminCount("kids_games", { column: "published"'), "Kids games published counter must be exact");

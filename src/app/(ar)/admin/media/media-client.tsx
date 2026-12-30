@@ -219,6 +219,12 @@ export default function AdminMediaPage() {
         <AdminCard><p className="text-xs text-ink-faint">منشور ضمن أحدث 300 أصل</p><p className="mt-2 text-3xl font-bold text-emerald-200">{published}</p></AdminCard>
       </AdminCardGrid>
 
+      {totalCount === null && !error ? (
+        <p className="text-xs leading-6 text-amber-200/70">
+          لم يُقرأ إجمالي الأصول في هذه الصفحة، فلا يُعرض صفرًا. أعد تحميل الصفحة، وإن تكرر تعذر القراءة فافحص اتصال قاعدة البيانات.
+        </p>
+      ) : null}
+
       <AdminCard title="رفع أصل جديد" className="space-y-4">
         <div className="grid gap-3 md:grid-cols-2">
           <input value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} placeholder="عنوان الأصل" className="rounded-xl border border-brand-gold/15 bg-black/30 p-3 text-brand-cream" />
