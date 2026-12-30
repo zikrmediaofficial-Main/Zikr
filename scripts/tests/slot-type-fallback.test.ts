@@ -8,23 +8,41 @@ import {
   slotTypeFallbackCandidates,
 } from "../../src/features/videos/services/slot-type-fallback";
 
-// The programme's four minutes, in the order the worker holds them (PROGRAM_PUBLISH_SLOTS).
-const PROGRAMME_MINUTES = [8 * 60, 6 * 60 + 30, 20 * 60, 18 * 60];
 const MODES = allTypeModes(true);
 
 assert.deepEqual(MODES, [0, 3, 0, 3], "the series programme makes Quran and adhkar on four positions");
 
-const modeAt = (minuteOfDay: number) =>
-  intendedModeForPublishMinute({ minuteOfDay, programmeMinutes: PROGRAMME_MINUTES, modes: MODES });
+// The family is a property of the minute AND the weekday, and this test used to assert a positional
+// table instead: four minutes in the worker's own order, indexed against allTypeModes(). That is the
+// mapping the change removed, so these assertions moved with it rather than being deleted. The evening
+// slot is the one that has no supply on 2026-12-28, so the mapping is the difference between a fallback
+// and an empty slot.
+const modeAt = (minuteOfDay: number, weekday: number) =>
+  intendedModeForPublishMinute({ minuteOfDay, weekday });
 
-// 08:00 and 20:00 are the Quran slots; 06:30 and 18:00 are the adhkar ones. The evening adhkar slot is
-// the one that has no supply on 2026-12-28, so this mapping is the difference between a fallback and an
-// empty slot - and it is the mapping a dispatched run used to ignore by always making position 0.
-assert.equal(programmeModeType(modeAt(480) ?? -1), "quran");
-assert.equal(programmeModeType(modeAt(390) ?? -1), "adhkar");
-assert.equal(programmeModeType(modeAt(1200) ?? -1), "quran");
-assert.equal(programmeModeType(modeAt(1080) ?? -1), "adhkar");
-assert.equal(modeAt(13 * 60), null, "a minute the programme does not hold has no type");
+// Sunday: 06:30 adhkar, 08:00 quran, 16:00 kids, 18:00 hadith, 20:00 dua.
+assert.equal(programmeModeType(modeAt(390, 0) ?? -1), "adhkar");
+assert.equal(programmeModeType(modeAt(480, 0) ?? -1), "quran");
+assert.equal(programmeModeType(modeAt(960, 0) ?? -1), "kids");
+assert.equal(programmeModeType(modeAt(1080, 0) ?? -1), "hadith");
+assert.equal(programmeModeType(modeAt(1200, 0) ?? -1), "dua");
+
+// Friday: 11:30 hadith, 13:30 dua, 16:00 kids, 18:00 dua, 20:00 quran.
+assert.equal(programmeModeType(modeAt(690, 5) ?? -1), "hadith");
+assert.equal(programmeModeType(modeAt(810, 5) ?? -1), "dua");
+assert.equal(programmeModeType(modeAt(960, 5) ?? -1), "kids");
+assert.equal(programmeModeType(modeAt(1080, 5) ?? -1), "dua");
+assert.equal(programmeModeType(modeAt(1200, 5) ?? -1), "quran");
+
+// The same minute is a different family on a different day. This is the assertion no positional table
+// could make, and it is the reason the mapping was replaced.
+assert.notEqual(modeAt(1080, 0), modeAt(1080, 5), "18:00 is hadith on Sunday and dua on Friday");
+assert.notEqual(modeAt(1200, 0), modeAt(1200, 5), "20:00 is dua on Sunday and quran on Friday");
+
+// A minute the grid does not name has no type, on every day of the week.
+for (let weekday = 0; weekday < 7; weekday += 1) {
+  assert.equal(modeAt(13 * 60, weekday), null, `13:00 has no type on weekday ${weekday}`);
+}
 
 // The chain never offers the type the slot already is: a fallback that re-tries the empty pool is the
 // empty slot with extra reads.
