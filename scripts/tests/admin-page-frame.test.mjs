@@ -178,7 +178,17 @@ function proveDetector() {
 proveDetector();
 
 const pages = pageFiles(ADMIN).sort();
-assert.ok(pages.length >= 60, `expected the admin tree to hold its pages; found ${pages.length}`);
+
+// A floor, not a census. This number was 60 and the tree held exactly 60, so the first section move
+// to retire a page turned it into a failure about arithmetic rather than about a frame - the same
+// shape as every other red tonight, a guard asserting on a literal that changed. What the floor
+// exists to catch is a walker that found nothing: a renamed directory, a broken walk. It sits well
+// below the real count and says so; the per-page assertions below are the check that measures.
+const MIN_ADMIN_PAGES = 50;
+assert.ok(
+  pages.length >= MIN_ADMIN_PAGES,
+  `the admin page walk found ${pages.length} pages, below the floor of ${MIN_ADMIN_PAGES}: that is the walker failing, not the tree shrinking`,
+);
 
 // A redirect stub renders nothing, so it has no frame to wear. It is reported as skipped, not
 // silently dropped, until the phase that deletes those routes lands.
