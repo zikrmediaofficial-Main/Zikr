@@ -10,11 +10,11 @@ import { supabaseServerAdminRequest } from "@/lib/supabase/admin-rest";
 
 import { templatePinVerdict } from "@/features/videos/services/video-template-selection";
 import {
-  allTypeModes,
   dayModes,
   resolveProgrammeSlotTime,
   typedMinutesForWeekday,
 } from "@/features/videos/services/studio-slot-schedule";
+import { gridMinutesForWeekday, gridModesForWeekday } from "@/features/videos/services/video-day-grid";
 
 import { publishTimesFromRows, type TypePublishTime } from "./type-settings";
 
@@ -330,7 +330,9 @@ function buildProgrammeDay(input: {
 
   const rows = input.types.value ?? [];
   const nameBySlug = new Map(rows.map((row) => [row.type_slug, row.name_ar]));
-  const modes = allTypeModes(process.env.DAILY_VIDEO_PROGRAM === "quran-adhkar-series");
+  // The day's plan comes from the grid, so this screen shows the day the worker will actually make: five
+  // slots, seven on Friday, in the grid's order and at the grid's minutes.
+  const modes = gridModesForWeekday(input.weekday);
   const slotsInDay = modes.length;
   const storedTypes = input.programmeRow.value?.[0]?.type_slugs ?? null;
   const dayTypes = dayModes({ modes, slotsInDay, dayTypes: storedTypes });
@@ -345,9 +347,10 @@ function buildProgrammeDay(input: {
     input.weekday,
   );
 
-  // The programme's own minutes, in the order PROGRAM_PUBLISH_SLOTS holds them. Kept here as a list rather than
-  // imported from the worker: the worker owns the schedule it seeds, and this is the screen reading it back.
-  const programmeMinutes = [8 * 60, 6 * 60 + 30, 20 * 60, 18 * 60];
+  // The day's minutes, in the same order as the modes above. This was a copy of the worker's array, written
+  // out here so the screen could read the schedule back - and a copy is what let the two disagree about which
+  // minute belongs to which type. It comes from the grid now, the same call the worker makes.
+  const programmeMinutes = gridMinutesForWeekday(input.weekday);
   const taken = new Map<string, number>();
   const slots: ProgrammeDaySlot[] = dayTypes.map((mode, index) => {
     const resolved = resolveProgrammeSlotTime({

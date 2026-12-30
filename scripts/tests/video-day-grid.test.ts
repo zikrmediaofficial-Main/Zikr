@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
 import { stripComments } from "../lib/source-code.mjs";
 import {
   GRID_FAMILIES,
@@ -9,37 +10,47 @@ import {
   familyForMode,
   familyMixForWeek,
   gridForWeekday,
+  gridMinutesForWeekday,
+  gridModesForWeekday,
   modeForFamily,
   weeklyGridCounts,
 } from "../../src/features/videos/services/video-day-grid";
 
-// One table, two readers.
+// One table, every reader.
 //
 // The scheduler and the worker each held their own minute-to-family mapping and the two disagreed: the
 // scheduler indexed the modes by a slot's position in the list sorted by minute (06:30 quran, 08:00 hadith),
 // the worker by a slot's position in its own array that listed 08:00 first (08:00 quran, 06:30 hadith). So
 // every minute was two families depending on which side asked, and no mix could be designed.
 //
-// These are two kinds of assertion, and both are needed. The pure ones say what the grid answers. The source
-// ones say that both readers ask it, because a shared table that one side ignores is the same defect with a
-// nicer file name.
+// These are three kinds of assertion. The pure ones say what the grid answers. The source ones say that every
+// reader asks it. The last one is a walk over the whole codebase, because the defect is a shape of code -
+// a mode array indexed by position - and the only assertion that closes that class is one that fails when
+// the shape comes back anywhere.
 
 // ---- what the grid says ------------------------------------------------------------------------
 
-assert.equal(VIDEO_DAY_GRID.length, 10, "ten rows: three daily, seven that vary by weekday");
+assert.equal(VIDEO_DAY_GRID.length, 12, "twelve rows: five daily, two Friday-only, five that vary by weekday");
 
 const counts = weeklyGridCounts();
-assert.deepEqual(counts, { quran: 9, hadith: 3, dua: 4, adhkar: 7, story: 5, kids: 7 }, "the week's mix");
+assert.deepEqual(counts, { quran: 9, hadith: 4, dua: 5, adhkar: 7, story: 5, kids: 7 }, "the week's mix");
 const total = GRID_FAMILIES.reduce((sum, family) => sum + counts[family], 0);
-assert.equal(total, 35, "five publish times a day, seven days, and the mix has to add up to them");
+assert.equal(total, 37, "five publish times a day plus Friday's two, and the mix has to add up to them");
 
 for (let weekday = 0; weekday < 7; weekday += 1) {
   const day = gridForWeekday(weekday);
-  assert.equal(day.length, 5, `weekday ${weekday} must have five publish times`);
+  const friday = weekday === 5;
+  assert.equal(day.length, friday ? 7 : 5, `weekday ${weekday} must have ${friday ? 7 : 5} publish times`);
   assert.deepEqual(
     day.map((slot) => slot.minuteOfDay),
-    [390, 480, 960, 1080, 1200],
-    `weekday ${weekday} publishes at 06:30, 08:00, 16:00, 18:00 and 20:00`,
+    friday ? [390, 480, 690, 810, 960, 1080, 1200] : [390, 480, 960, 1080, 1200],
+    `weekday ${weekday} publishes at the grid's times, in order`,
+  );
+  assert.deepEqual(gridMinutesForWeekday(weekday), day.map((slot) => slot.minuteOfDay), "the minutes line up with the day");
+  assert.deepEqual(
+    gridModesForWeekday(weekday),
+    day.map((slot) => modeForFamily(slot.family)),
+    "the modes line up with the minutes: one list, one order",
   );
 }
 
@@ -57,6 +68,15 @@ assert.equal(familyForMinute(1200, 5), "quran", "20:00 on Friday is quran");
 assert.equal(familyForMinute(1200, 6), "quran", "20:00 on Saturday is quran");
 assert.equal(familyForMinute(1000, 1), null, "a minute the grid does not name is answered with null, not a guess");
 assert.equal(familyForMinute(390, 9), "adhkar", "a weekday outside 0-6 wraps rather than throwing");
+
+// Friday's two times published films before the grid named them, from an array inside the worker. They are
+// rows now, and they are Friday's alone: another day at 11:30 is not a slot, it is an unanswerable minute.
+assert.equal(familyForMinute(690, 5), "hadith", "Friday 11:30 makes hadith, the family the week is shortest of");
+assert.equal(familyForMinute(810, 5), "dua", "Friday 13:30 makes dua, right after the prayer");
+for (const weekday of [0, 1, 2, 3, 4, 6]) {
+  assert.equal(familyForMinute(690, weekday), null, `11:30 is not a slot on weekday ${weekday}`);
+  assert.equal(familyForMinute(810, weekday), null, `13:30 is not a slot on weekday ${weekday}`);
+}
 
 // Story and kids must be reachable from a slot at all. Before the 16:00 slot, kids was mode 5 with no
 // minute, so no slot could ever dispatch it: the family existed and the schedule could not reach it.
@@ -102,46 +122,62 @@ assert.equal(byFamily.kids.published, 1);
 assert.equal(byFamily.story.published, 0, "a family that published nothing shows as zero, not as missing");
 assert.equal(mix.length, 6, "every family is a row, so a gap is visible");
 
-// ---- both readers read it ----------------------------------------------------------------------
+// ---- every reader reads it ---------------------------------------------------------------------
 const scheduler = stripComments(readFileSync("scripts/jobs/publish-slot-scheduler.ts", "utf8"));
 const worker = stripComments(readFileSync("scripts/jobs/template-video-automation.ts", "utf8"));
 const fallback = stripComments(readFileSync("src/features/videos/services/slot-type-fallback.ts", "utf8"));
+const panel = stripComments(readFileSync("src/features/admin/video-types/load-type-panel.ts", "utf8"));
+const swapRoute = stripComments(readFileSync("src/app/api/admin/video/programme-day/route.ts", "utf8"));
 
-assert.ok(
-  scheduler.includes('from "../../src/features/videos/services/video-day-grid"'),
-  "the scheduler must import the grid",
-);
-assert.ok(
-  scheduler.includes("familyForMinute(slot.minute_of_day"),
-  "the scheduler must ask the grid by the slot's own minute",
-);
-assert.ok(
-  !scheduler.includes("programmeModeType(modes["),
-  "the scheduler must not index a mode list by a slot's position: that is the mapping the grid replaced",
-);
+assert.ok(scheduler.includes('from "../../src/features/videos/services/video-day-grid"'), "the scheduler must import the grid");
+assert.ok(scheduler.includes("familyForMinute(slot.minute_of_day"), "the scheduler must ask the grid by the slot's own minute");
+assert.ok(!scheduler.includes("programmeModeType(modes["), "the scheduler must not index a mode list by a slot's position");
 
-assert.ok(
-  worker.includes('from "../../src/features/videos/services/video-day-grid"'),
-  "the worker must import the grid",
-);
-assert.ok(
-  worker.includes("familyForMinute(dispatchedSlot.minuteOfDay"),
-  "the worker must ask the grid by the dispatched slot's minute",
-);
-assert.ok(
-  !worker.includes("modes: fridayProgramEnabled ? ([0, 1, 2, 2] as const)"),
-  "the worker must not pass its own mode array as the mapping",
-);
+assert.ok(worker.includes('from "../../src/features/videos/services/video-day-grid"'), "the worker must import the grid");
+assert.ok(worker.includes("familyForMinute(dispatchedSlot.minuteOfDay"), "the dispatched path must ask the grid by the slot's minute");
+// The autonomous run: the same table, read as a day rather than by position.
+assert.ok(worker.includes("gridForWeekday(cairoWeekdayFor(now))"), "the autonomous run must take the day from the grid");
+assert.ok(worker.includes("modeForFamily(gridDay[i].family)"), "the type at a position must be the grid's family at that position");
+assert.ok(worker.includes("gridModesForWeekday(cairoWeekdayFor(now))"), "the owner's swapped day must be built on the grid's day");
 
-assert.ok(
-  fallback.includes("familyForMinute(input.minuteOfDay"),
-  "the fallback module's minute question must be the grid's",
-);
-assert.ok(
-  !fallback.includes("programmeMinutes.indexOf"),
-  "the fallback module must not map a minute through a positional list",
-);
-assert.ok(
-  fallback.includes("fallbackFamilyOrder"),
-  "the fallback chain must come from the grid, not a list of two modes",
-);
+assert.ok(fallback.includes("familyForMinute(input.minuteOfDay"), "the fallback module's minute question must be the grid's");
+assert.ok(!fallback.includes("programmeMinutes.indexOf"), "the fallback module must not map a minute through a positional list");
+assert.ok(fallback.includes("fallbackFamilyOrder"), "the fallback chain must come from the grid, not a list of two modes");
+
+assert.ok(panel.includes("gridModesForWeekday(input.weekday)"), "the types screen must show the day the worker makes");
+assert.ok(panel.includes("gridMinutesForWeekday(input.weekday)"), "and its minutes, from the same table");
+assert.ok(swapRoute.includes("gridModesForWeekday(cairoWeekdayOf(day))"), "a day's swap must be applied to the grid's day");
+
+// ---- the shape that caused this, anywhere in the codebase ---------------------------------------
+// A mode array indexed by position is the defect, not a particular line: it is how a position became a
+// family in the first place. Each pattern below was a real line on 30 December 2026.
+const POSITIONAL_MODE_PATTERNS = [
+  "ALL_TYPE_VIDEO_MODES[",
+  "PROGRAM_PUBLISH_SLOTS[",
+  "FRIDAY_PROGRAM_PUBLISH_SLOTS[",
+  "programmeModeType(modes[",
+  "modes[index]",
+  "[0, 1, 2, 2][",
+];
+
+function walk(directory: string, found: string[] = []): string[] {
+  for (const entry of readdirSync(directory)) {
+    if (entry === "node_modules" || entry.startsWith(".")) continue;
+    const path = join(directory, entry);
+    const stats = statSync(path);
+    if (stats.isDirectory()) walk(path, found);
+    else if (/\.(ts|tsx)$/.test(entry)) found.push(path);
+  }
+  return found;
+}
+
+const offenders: string[] = [];
+for (const path of [...walk("scripts"), ...walk("src")]) {
+  // This file holds the patterns as data; it is the one place they are supposed to appear.
+  if (path.endsWith("scripts/tests/video-day-grid.test.ts")) continue;
+  const source = stripComments(readFileSync(path, "utf8"));
+  for (const pattern of POSITIONAL_MODE_PATTERNS) {
+    if (source.includes(pattern)) offenders.push(`${path}: ${pattern}`);
+  }
+}
+assert.deepEqual(offenders, [], `no code may index a mode array by position; found:\n${offenders.join("\n")}`);

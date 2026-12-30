@@ -12,12 +12,18 @@ import { recordAdminAuditEvent } from "@/features/admin/services/audit";
 import { requireAdminApi } from "@/features/admin/services/admin";
 import { supabaseServerAdminRequest } from "@/lib/supabase/admin-rest";
 import {
-  allTypeModes,
   dayModes,
   swappedDayTypes,
 } from "@/features/videos/services/studio-slot-schedule";
+import { gridModesForWeekday } from "@/features/videos/services/video-day-grid";
 
 export const dynamic = "force-dynamic";
+
+/** The weekday of a `yyyy-mm-dd` Cairo date. Noon UTC keeps the date from crossing a zone boundary. */
+function cairoWeekdayOf(day: string): number {
+  const parsed = new Date(`${day}T12:00:00Z`);
+  return Number.isNaN(parsed.getTime()) ? new Date().getUTCDay() : parsed.getUTCDay();
+}
 
 /** The Cairo date, which is the day a swap applies to. */
 function cairoDateKey(value: Date): string {
@@ -66,7 +72,9 @@ export async function POST(request: NextRequest) {
     ? payload.day.trim()
     : cairoDateKey(new Date());
 
-  const modes = allTypeModes(process.env.DAILY_VIDEO_PROGRAM === "quran-adhkar-series");
+  // The day the swap applies to, from the grid: its length is the number of types that day has, and a stored
+  // list of another length falls back to the default rather than emptying the day.
+  const modes = gridModesForWeekday(cairoWeekdayOf(day));
   const slotsInDay = modes.length;
 
   let currentTypes: string[] | null = null;

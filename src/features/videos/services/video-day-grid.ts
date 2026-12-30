@@ -43,16 +43,21 @@ const SATURDAY: readonly Weekday[] = [6];
 /**
  * The grid, as the owner approved it on 30 December 2026.
  *
- * Five publish times a day, seven days: 35 films a week. The 16:00 slot is his answer to the kids
+ * Five publish times a day, and seven on Friday: 37 films a week. The 16:00 slot is his answer to the kids
  * question - «١ نفس القناه» - so kids publishes daily on the same channel rather than on a second one.
- * Friday keeps the same five times as every other day and takes its own families at 18:00 and 20:00.
+ * Friday keeps the five times every other day has, takes its own families at 18:00 and 20:00, and adds the
+ * two times only it ever published at, 11:30 and 13:30. Those two were an array in the worker and nothing
+ * else knew they existed; naming them here is what lets the autonomous run read the same table as the
+ * dispatched run without the channel losing two films a week.
  *
  * Weekly totals, computed from this table by `weeklyGridCounts()` and asserted in the test:
- * quran 9, adhkar 7, kids 7, story 5, dua 4, hadith 3. Thirty-five.
+ * quran 9, adhkar 7, kids 7, dua 5, story 5, hadith 4. Thirty-seven.
  */
 export const VIDEO_DAY_GRID: readonly GridSlot[] = [
   { minuteOfDay: 390, days: EVERY_DAY, family: "adhkar" }, // 06:30
   { minuteOfDay: 480, days: EVERY_DAY, family: "quran" }, // 08:00
+  { minuteOfDay: 690, days: FRIDAY, family: "hadith" }, // 11:30, Friday only
+  { minuteOfDay: 810, days: FRIDAY, family: "dua" }, // 13:30, Friday only
   { minuteOfDay: 960, days: EVERY_DAY, family: "kids" }, // 16:00
   { minuteOfDay: 1080, days: SUN_TO_TUE, family: "hadith" }, // 18:00
   { minuteOfDay: 1080, days: WED_THU_SAT, family: "story" }, // 18:00
@@ -89,6 +94,19 @@ export function gridForWeekday(weekday: number): Array<{ minuteOfDay: number; fa
     .filter((slot) => slot.days.includes(day as Weekday))
     .map((slot) => ({ minuteOfDay: slot.minuteOfDay, family: slot.family }))
     .sort((left, right) => left.minuteOfDay - right.minuteOfDay);
+}
+
+/**
+ * The families one weekday publishes, in publish order, as the mode numbers the worker and the studio
+ * tables already speak. A day's plan, not a list of positions: the caller reads the day it is seeding.
+ */
+export function gridModesForWeekday(weekday: number): number[] {
+  return gridForWeekday(weekday).map((slot) => modeForFamily(slot.family));
+}
+
+/** The minutes one weekday publishes at, in order. The same list the modes above line up with. */
+export function gridMinutesForWeekday(weekday: number): number[] {
+  return gridForWeekday(weekday).map((slot) => slot.minuteOfDay);
 }
 
 /** How many films of each family a full week owes. The number the mix is measured against. */
