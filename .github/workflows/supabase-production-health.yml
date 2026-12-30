@@ -173,6 +173,7 @@ jobs:
           node-version: 22
 
       - name: Published articles without an English body
+        id: english
         if: github.event_name != 'push' && github.event.schedule != '52 4 * * 1'
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
@@ -241,7 +242,12 @@ jobs:
 
       - name: The search fold answers the same for both spellings
         id: hamza
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event.schedule == '52 4 * * 1'
+        # The condition must carry every trigger the job can arrive on. It did not carry workflow_run, and
+        # on 2026-12-30 that produced run #1138: a green health run whose log shows this step skipped. The
+        # quota reason for skipping work belongs to the six REST probes in the health and beat jobs, not to
+        # a three-pair RPC comparison - and a content publish is exactly when the corpus behind the index
+        # has changed, so it is the moment this check means most.
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_run' || github.event.schedule == '52 4 * * 1'
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
@@ -269,4 +275,27 @@ jobs:
             gh issue create --title "$title" --body "$body"
           else
             echo "An open issue for this regression already exists; not creating a duplicate."
+          fi
+
+      # A run that reports green must be able to say what it ran. The condition above can be edited again by
+      # someone adding a trigger and forgetting a step - that is exactly how #1138 became green with nothing
+      # asserted - so this counts the checks that actually executed and fails when the count is zero. It has
+      # no condition of its own: a guard that can be skipped is the same trap one level up.
+      - name: Refuse a run that asserted nothing
+        if: always()
+        env:
+          ENGLISH_OUTCOME: ${{ steps.english.outcome }}
+          HAMZA_OUTCOME: ${{ steps.hamza.outcome }}
+        run: |
+          set -eu
+          ran=0
+          for outcome in "${ENGLISH_OUTCOME:-}" "${HAMZA_OUTCOME:-}"; do
+            case "$outcome" in
+              success|failure) ran=$((ran + 1)) ;;
+            esac
+          done
+          echo "checks that actually ran: ${ran} (english=${ENGLISH_OUTCOME:-<none>} hamza=${HAMZA_OUTCOME:-<none>})"
+          if [ "$ran" -eq 0 ]; then
+            echo "::error::this run executed no assertion at all, so a green result would mean nothing was checked."
+            exit 1
           fi
