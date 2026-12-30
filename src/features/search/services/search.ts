@@ -8,7 +8,7 @@ import { getPublishedCompanions } from "@/features/companions/services/companion
 import { getStories } from "@/features/stories/services/stories";
 import { hadithResultHref } from "@/features/search/services/hadith-result-link";
 import { hadithSearchTitle } from "@/features/search/public-search-results";
-import { searchLocalQuran } from "@/features/quran/services/quran-server";
+import { searchLocalQuran, searchLocalQuranOutcome } from "@/features/quran/services/quran-server";
 import { setResponseSource } from "@/lib/response-source";
 import { surahs as fallbackSurahs } from "@/features/quran/data/fallback";
 import { searchScholars } from "@/features/scholars/services/scholars";
@@ -376,20 +376,40 @@ async function bundledArticleResults(needle: string, answeredSlugs: Set<string>)
  * Deliberately small. It answers when the index cannot, and it is the only path that keeps
  * working when the database is restricted, so it must not reach for the database on the way.
  */
-async function localOnlySearch(query: string, locale: SearchLocale): Promise<PublicSearchResult[]> {
+async function localOnlySearch(
+  query: string,
+  locale: SearchLocale,
+): Promise<{ results: PublicSearchResult[]; unreadable: boolean }> {
   const needle = normalizeArabicSearchText(query);
   const [quran, index] = await Promise.all([
-    searchLocalQuran(query, "ar").catch(() => [] as LocalQuranMatch[]),
+    searchLocalQuranOutcome(query, "ar").catch(() => ({ rows: [] as LocalQuranMatch[], unreadable: true })),
     getArticleSearchIndex().catch(() => null),
   ]);
-  const verses = ayahResults(quran, locale).slice(0, MAX_VERSE_RESULTS[locale]);
+  const verses = ayahResults(quran.rows, locale).slice(0, MAX_VERSE_RESULTS[locale]);
   const articles = index ? matchArticleSearchIndex(index, needle, new Set(), MAX_RESULTS_PER_TYPE) : [];
-  return normalizeSurahRows([...verses, ...articles]).slice(0, 40);
+  return {
+    results: normalizeSurahRows([...verses, ...articles]).slice(0, 40),
+    // The Quran corpus is the part of this corpus that can fail to load at all. When it could not be
+    // read, the answer is not "the build-time corpus had nothing that matched" - it is "there was no
+    // corpus". The articles are a build artifact that ships in the same bundle, so an answer carrying
+    // them and no verses is a partial answer wearing the shape of a complete one; it is reported as
+    // unreadable too, one level quieter than the empty array was.
+    unreadable: quran.unreadable,
+  };
 }
 
 export type SearchPageOutcome = {
   results: PublicSearchResult[];
   capped: boolean;
+  /**
+   * True when the search could not run at all, so the empty result says nothing about the query.
+   *
+   * The page renders this as "search is not available right now" and the API answers it as a 503
+   * that must not be cached. Without it, an unreadable corpus and a query with no matches were the
+   * same 200 with the same empty array, and the route stored the first one for a minute with the
+   * header a real answer carries - the 16b2945e deploy at 05:37Z, where three attempts five seconds
+   * apart all read one isolate's failed corpus load as three empty answers.
+   */
   unavailable?: boolean;
   /**
    * True when the answer came from the text that ships with the build rather than from the index.
@@ -433,10 +453,18 @@ export async function searchPage(
     // corpus is narrower than the index's.
     console.error("[search] The index did not answer; answering from the local corpus and labelling the result.");
     const local = await localOnlySearch(cleanQuery, locale);
+    if (local.unreadable) {
+      // Neither the index nor the text that ships with the build could be read. That is not a search
+      // that found nothing, and it must not be served or cached as one: it is reported as
+      // unavailable so the page says the search did not run and the API answers 503 with no-store.
+      // Nothing is remembered, so the next request tries the corpus again.
+      console.error("[search] The index did not answer and the local corpus could not be read; reporting the search as unavailable rather than as an empty answer.");
+      return { results: [], capped: false, unavailable: true };
+    }
     // This is the one place that knows the reader is getting the build-time corpus rather than the
     // index, so it is the one place that can say so on the response.
     setResponseSource("local-index");
-    return { results: local, capped: false, local: true };
+    return { results: local.results, capped: false, local: true };
   }
 
   if (indexed !== null) {

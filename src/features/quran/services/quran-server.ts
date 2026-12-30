@@ -355,26 +355,48 @@ function localAyahFolds(row: LocalQuranRow): { strip: string; mapped: string } {
   return folds;
 }
 
-export async function searchLocalQuran(
+/**
+ * Verse matches, and whether the empty ones are empty because nothing matched or because the text
+ * could not be read.
+ *
+ * Those two states used to be the same value. An unreadable corpus and a query with no matches both
+ * came back as `[]`, so the caller could not tell them apart, and /api/search cached the first as if
+ * it were the second - a 200 with an empty array, a minute of it, served with the same source header
+ * a real answer carries. The 16b2945e deploy at 05:37Z is what that looks like: three attempts five
+ * seconds apart, one cold isolate, one failed corpus load, three empty answers. A caller cannot
+ * refuse to cache a state it cannot see, so the read names it.
+ */
+export type LocalQuranSearchOutcome = {
+  rows: Ayah[];
+  /** True when the text could not be read at all, so an empty result says nothing about the query. */
+  unreadable: boolean;
+};
+
+export async function searchLocalQuranOutcome(
   query: string,
   locale: Locale = "ar",
-): Promise<Ayah[]> {
+): Promise<LocalQuranSearchOutcome> {
   const cleanQuery = normalizeArabicSearchText(query);
-  if (!cleanQuery) return [];
+  if (!cleanQuery) return { rows: [], unreadable: false };
 
   if (locale === "en") {
     // The same condition the content index checks: while the database is not there this read pays
     // its own failure on top of the index's, which is the cost this function was supposed to avoid.
-    if (databaseReadsDisabled()) return [];
+    //
+    // Reported as unreadable rather than as no matches, and that is the difference between the two
+    // defects this file was carrying. The English verse text lives only in the database; the local
+    // corpus is Arabic, so an English reader whose read is skipped has no second source. Answering
+    // `[]` told them the Quran does not contain the word.
+    if (databaseReadsDisabled()) return { rows: [], unreadable: true };
     try {
       const encoded = encodeURIComponent(query.trim().replace(/[%_*]/g, " "));
       const rows = await quranDbRequest<DbAyah[]>(
         `/rest/v1/quran_ayahs?and=(text_en.not.is.null,text_en.ilike.*${encoded}*)&limit=50&order=surah_id.asc,ayah_number.asc&select=${AYAH_SEARCH_COLUMNS}`,
       );
-      return (rows ?? []).map((row) => mapDbAyah(row, "en"));
+      return { rows: (rows ?? []).map((row) => mapDbAyah(row, "en")), unreadable: false };
     } catch (error) {
       console.error("[quran-server] English Quran search unavailable:", error);
-      return [];
+      return { rows: [], unreadable: true };
     }
   }
 
@@ -401,7 +423,7 @@ export async function searchLocalQuran(
       );
       const rows = mergeAyahPages(pages);
       if (rows.length > 0) {
-        return rows.map((row) => mapDbAyah(row, "ar"));
+        return { rows: rows.map((row) => mapDbAyah(row, "ar")), unreadable: false };
       }
 
       const plainRows = await quranDbRequest<DbAyah[]>(
@@ -412,7 +434,8 @@ export async function searchLocalQuran(
       // which is backwards - a miss is the cheapest thing a search should return. Only a read
       // that threw (the catch above) or one that came back null reaches the corpus below.
       if (Array.isArray(plainRows)) {
-        return plainRows.map((row) => mapDbAyah(row, "ar"));
+        // The database answered. An empty answer here is an answer, and it is marked as one.
+        return { rows: plainRows.map((row) => mapDbAyah(row, "ar")), unreadable: false };
       }
     }
   } catch (error) {
@@ -430,17 +453,31 @@ export async function searchLocalQuran(
     // this corpus on 2026-12-19: the strip fold answers «الصبر» (19 ayahs) and the mapped fold
     // answers «الصلاة» (61) and «الزكاة» (28) where the strip fold answers 0 for both. Neither
     // fold answers alone, which is exactly what the database found on 2026-12-14.
-    return corpus
-      .filter((row) => {
-        const folds = localAyahFolds(row);
-        return folds.strip.includes(cleanQuery) || folds.mapped.includes(cleanQuery);
-      })
-      .slice(0, 50)
-      .map((row) => mapLocalAyah(row, locale));
+    return {
+      rows: corpus
+        .filter((row) => {
+          const folds = localAyahFolds(row);
+          return folds.strip.includes(cleanQuery) || folds.mapped.includes(cleanQuery);
+        })
+        .slice(0, 50)
+        .map((row) => mapLocalAyah(row, locale)),
+      unreadable: false,
+    };
   } catch (error) {
+    // The corpus could not be read: an asset subrequest that failed, a missing binding, or an
+    // isolate cut short parsing 6,236 rows. The corpus is memoised only after a successful load,
+    // so the next request tries again - which is what makes this recoverable instead of sticky.
     console.error("[quran-server] Local Quran search unavailable:", error);
-    return [];
+    return { rows: [], unreadable: true };
   }
+}
+
+/** The rows alone, for callers that merge verse matches into a larger answer. */
+export async function searchLocalQuran(
+  query: string,
+  locale: Locale = "ar",
+): Promise<Ayah[]> {
+  return (await searchLocalQuranOutcome(query, locale)).rows;
 }
 
 export async function getAyahFromDb(
