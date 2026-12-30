@@ -168,12 +168,17 @@ export function AdminVideoClipsClient({ canManage }: { canManage: boolean }) {
 
   return (
     <section className="mx-auto w-full max-w-6xl space-y-6 px-4 py-6" dir="rtl">
-      <AdminPageHeader
-  eyebrow={<>VIDEO FACTORY V2</>}
-        title="مكتبة المقاطع الجاهزة"
-        description={<>سجّل المقاطع التي رفعتها يدويًا إلى Cloudinary، مثل مقاطع Google Flow. لا يتم رفع الفيديو من هذه الصفحة،
-          ولا يدخل أي مقطع إلى التوليد قبل توثيق الحقوق واعتماده.</>}
-      />
+      <header className="space-y-2">
+        <p className="text-xs font-semibold tracking-wide text-brand-gold">VIDEO FACTORY V2</p>
+        {/* Section heading, not the page heading: this panel renders inside /admin/video/library,
+            whose own AdminPageHeader is the page's one h1. It was an h1 when this component was a
+            page of its own. */}
+        <h2 className="text-2xl font-bold text-brand-cream">مكتبة المقاطع الجاهزة</h2>
+        <p className="max-w-3xl text-sm leading-7 text-brand-cream/70">
+          سجّل المقاطع التي رفعتها يدويًا إلى Cloudinary، مثل مقاطع Google Flow. لا يتم رفع الفيديو من هذه الصفحة،
+          ولا يدخل أي مقطع إلى التوليد قبل توثيق الحقوق واعتماده.
+        </p>
+      </header>
 
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-xl border border-brand-cream/10 bg-brand-cream/5 p-4">

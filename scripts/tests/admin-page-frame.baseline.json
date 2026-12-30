@@ -19,5 +19,8 @@
     "src/app/(ar)/admin/social/social-client.tsx",
     "src/features/admin/video-studio/components/quran-verse-picker.tsx",
     "src/features/admin/video-studio/components/studio-panel-tabs.tsx"
-  ]
+  ],
+  "reasons": {
+    "src/features/admin/video-studio/components/admin-video-studio-client.tsx - an inline <h1> element": "The studio carries its own surface tokens (--s-ink, --s-accent-strong, --s-ground) so the same markup measures on the deep-green admin shell and on the paper surface, and it has a documented light theme where brand gold on paper falls under the contrast floor that --s-accent-strong exists to meet. Converting its title to the shared frame's brand tokens would recolour the heading on one of those two surfaces. It keeps its own heading until someone converts the studio's whole surface, not just its title."
+  }
 }

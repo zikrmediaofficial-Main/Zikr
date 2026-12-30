@@ -196,6 +196,7 @@ const noHeader = [];
 const noContainer = [];
 const unresolvedImports = [];
 const handWrittenTabs = [];
+const doubledHeaders = [];
 
 for (const page of pages) {
   const rel = relative(ROOT, page);
@@ -205,6 +206,10 @@ for (const page of pages) {
   unresolvedImports.push(...unresolved);
   if (!isFramed(page, HEADER_MARK)) noHeader.push(rel);
   if (!isFramed(page, CONTAINER_MARK)) noContainer.push(rel);
+  // Two frames on one page is a page wearing two headers - the shape a panel picks up when the
+  // route it used to be is folded into another page. It is always a defect, so it is not ratcheted.
+  const frames = [...files].filter((file) => HEADER_MARK.test(stripComments(readFileSync(file, "utf8"))));
+  if (frames.length > 1) doubledHeaders.push(`${rel} - ${frames.map((file) => relative(ROOT, file)).join(", ")}`);
 
   const seen = new Set();
   for (const file of files) {
@@ -269,6 +274,19 @@ assert.deepEqual(newWriters, [], `these modules write a page heading instead of 
 assert.deepEqual(newHeaders, [], `these admin pages do not render AdminPageHeader:\n  ${newHeaders.join("\n  ")}`);
 assert.deepEqual(newContainers, [], `these admin pages render outside a Container:\n  ${newContainers.join("\n  ")}`);
 assert.deepEqual(newTabs, [], `these modules draw their own tab bar instead of using AdminTabBar:\n  ${newTabs.join("\n  ")}`);
+assert.deepEqual(
+  doubledHeaders,
+  [],
+  `these admin pages render two page headers at once:\n  ${doubledHeaders.join("\n  ")}`,
+);
+
+// Offenders that are a decision rather than a debt. The reason is written down where the decision is,
+// so the next person finds it instead of re-litigating it.
+for (const [entry, reason] of Object.entries(baseline.reasons ?? {})) {
+  if (current.headingWriters.includes(entry) || current.pagesWithoutHeader.includes(entry)) {
+    console.log(`admin-page-frame: documented exception - ${entry}: ${reason}`);
+  }
+}
 
 console.log(
   `admin-page-frame: ${pages.length} pages (${stubs.size} redirect stubs skipped); ` +
