@@ -586,12 +586,19 @@ export async function POST(request: NextRequest) {
     if (content.workflow === "layl-program") {
       const episodeNumber = Number(submittedContent.episodeNumber);
       const episode = LAYL_EPISODES.find((item) => item.number === episodeNumber);
+      // A label is the key a queued film is matched by, and a label can be corrected. When it is, the
+      // films already seeded from the old one must still match, or they are orphaned and lose the
+      // program's ceiling. referenceHistory is where a corrected label is kept for exactly this, so the
+      // request is checked against every label the episode has ever carried - the same list the
+      // automation job reads. A label that was never this episode's still fails.
+      const acceptedLabels = episode ? [episode, ...(episode.referenceHistory ?? [])] : [];
       const validEpisodeRequest =
         category === "other" &&
         submittedContent.seriesId === LAYL_PROGRAM_ID &&
         Boolean(episode) &&
-        submittedContent.sourceLabel === episode?.referenceLabel &&
-        submittedContent.sourceUrl === episode?.referenceUrl &&
+        acceptedLabels.some(
+          (entry) => submittedContent.sourceLabel === entry.referenceLabel && submittedContent.sourceUrl === entry.referenceUrl,
+        ) &&
         submittedContent.visualBackground === episode?.visualBackground;
       if (!validEpisodeRequest || !episode) {
         return NextResponse.json(
