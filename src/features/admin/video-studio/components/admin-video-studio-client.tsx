@@ -1167,14 +1167,14 @@ export default function AdminVideoStudioClient({
       dir="rtl"
     >
       <div className="space-y-6">
+        {/* The page above this island already carries the title «استوديو الفيديو» with the same
+            kicker, so this block is a section heading, not a second page title: one h1 per page,
+            and the studio's own name is not repeated as an eyebrow two lines under itself. */}
         <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <p className="text-[11px] uppercase tracking-[0.3em]" style={{ color: "var(--s-ink-faint)" }}>
-              ZIKR VIDEO STUDIO
-            </p>
-            <h1 className="mt-2 text-3xl font-bold md:text-4xl" style={{ color: "var(--s-accent-strong)" }}>
+            <h2 className="text-xl font-bold md:text-2xl" style={{ color: "var(--s-accent-strong)" }}>
               استوديو إنتاج الفيديو
-            </h1>
+            </h2>
             <p className="mt-2 max-w-2xl text-sm leading-7" style={{ color: "var(--s-ink-soft)" }}>
               ست خطوات بالترتيب: نوع الفيديو، ثم السيناريو، ثم القالب، ثم الصوت،
               ثم المشهد، ثم الإرسال. النص الديني يُقرأ من مصدره ولا يُكتب هنا.
