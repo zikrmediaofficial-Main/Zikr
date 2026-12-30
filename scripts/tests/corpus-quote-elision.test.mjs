@@ -45,4 +45,12 @@ assert.match(verse.out, /1 اقتباسًا/, "the verse must not be counted as 
 const hamza = run("قال فيهم: «وقال في ءَالِ فرعون ما قال» (ابن هشام، ج١ ص١).");
 assert.equal(hamza.code, 0, "quranic orthography (ءَال) must match the page's آل after normalisation");
 
+
+// The comparison ignores word division («يابن الخطاب» vs «يا ابن الخطاب») because the printed text's
+// spacing is not stable. It must not ignore letters: one wrong letter still fails.
+const spaced = run("قال: «ثم أغار كرز بن جابر على سرح المدينة» (ابن هشام، ج١ ص١).");
+assert.equal(spaced.code, 0, `a quote matching the page must pass:\n${spaced.out}`);
+const letter = run("قال: «ثم أغار كرو بن جابر على سرح المدينة» (ابن هشام، ج١ ص١).");
+assert.equal(letter.code, 1, "one wrong letter must fail even though word division is ignored");
+
 console.log("corpus-quote-elision tests passed");

@@ -56,6 +56,21 @@ export function quotesIn(text) {
  * يختصر الحديث فيكتب «...» — فمنعُه يمنع نقل اختصاره الأمين. فالعلاج أن يُفحص كل جزء على حِدة:
  * الحذف يبقى، وما بينه وبين طرفيه يُطابَق بالنص المخزّن، فاقتباس فيه جزءٌ ليس في الصفحة يسقط.
  */
+/**
+ * هل النص المخزّن يحمل هذا الاقتباس؟
+ *
+ * المقارنة الأولى حرفية على النص المطبَّع. فإن لم تصدق، تُعاد بلا فواصل: فصل الكلمات في المطبوع
+ * وفي الرسم القديم غير مستقر — «يابن الخطاب» في الصفحة و«يا ابن الخطاب» في النقل شيء واحد،
+ * وحروفه هي هي بالترتيب. وإسقاط الفواصل لا يُمرّر حرفًا واحدًا مختلفًا، ولا كلمةً في غير موضعها،
+ * وإنما يُسقط تفصيلًا لا يحمله النص: أين ينتهي الحرف وأين يبدأ الذي بعده.
+ */
+export function holdsQuote(haystack, needle) {
+  if (!needle) return false;
+  if (haystack.includes(needle)) return true;
+  const flat = (text) => text.replace(/ /g, "");
+  return flat(haystack).includes(flat(needle));
+}
+
 export function quoteSegments(quote) {
   return String(quote ?? "")
     .split(/\.{2,}|…/)
@@ -162,7 +177,7 @@ export function inspectEntryFile(file, siblingSlugs = []) {
     for (const quote of quotesIn(body)) {
       total += 1;
       const segments = quoteSegments(quote);
-      const missing = segments.filter((part) => !haystack.includes(normalise(part)));
+      const missing = segments.filter((part) => !holdsQuote(haystack, normalise(part)));
       if (missing.length > 0) {
         const which = missing.length === segments.length ? "لم يُوجد في النص المخزّن" : "جزء من الاقتباس لم يُوجد في النص المخزّن";
         failures.push(`${where}: ${which}: ${missing[0].slice(0, 60)}`);

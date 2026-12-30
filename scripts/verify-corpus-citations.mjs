@@ -39,6 +39,19 @@ export function normalise(text) {
 }
 
 /** الاقتباسات مع القوس الذي يحمل الإحالة بعدها. */
+/**
+ * مطابقة الاقتباس بالصفحة: حرفية أولًا، ثم بلا فواصل.
+ *
+ * فصل الكلمات في المطبوع غير مستقر («يابن الخطاب» و«يا ابن الخطاب»)، وحروف الكلمة هي هي.
+ * وإسقاط الفواصل لا يُمرّر حرفًا مختلفًا ولا ترتيبًا مختلفًا.
+ */
+export function holdsQuote(haystack, needle) {
+  if (!needle) return false;
+  if (haystack.includes(needle)) return true;
+  const flat = (text) => text.replace(/ /g, "");
+  return flat(haystack).includes(flat(needle));
+}
+
 /** أجزاء الاقتباس الموصول بعلامة حذف: كل جزء يُطابَق بالصفحة المُحالة على حِدة. */
 export function quoteSegments(quote) {
   return String(quote ?? "")
@@ -234,7 +247,7 @@ export function inspectEntryCitations(file, siblingSlugs = []) {
       }
       const needles = quoteSegments(quote).map((part) => normalise(part));
       const needle = needles[0] ?? normalise(quote);
-      const containsAll = (text) => needles.every((part) => text.includes(part));
+      const containsAll = (text) => needles.every((part) => holdsQuote(text, part));
       if (parsed.pages.length === 0) {
         // إحالة برقم حديث: يُقرأ رقم الحديث من خريطة الملف المخزّن (hadiths)، فتُفحص صفحته.
         const registered = [];
