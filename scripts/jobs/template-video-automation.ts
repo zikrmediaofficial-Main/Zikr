@@ -118,6 +118,7 @@ import {
   slotTypeFallbackCandidates,
   type SlotTypeFallback,
 } from "../../src/features/videos/services/slot-type-fallback";
+import { familyForMinute, familyForMode } from "../../src/features/videos/services/video-day-grid";
 import { quranPipelineAudioReciter, quranPipelineReciterNameAr, quranReciterArabicNameForCode, quranReciterAttribution, quranReciterAuditTrail, resolveQuranVideoReciter, writableQuranReciterSource, type QuranVideoReciter } from "../../src/features/videos/services/quran-reciter";
 import { BUNDLED_QURAN_RECITER, BUNDLED_QURAN_SURAH_IDS, bundledQuranAudioUrl, bundledQuranAyahCount, bundledQuranCaptionCredit, bundledQuranCardText, bundledQuranDurationSeconds, bundledQuranLocalPath, bundledQuranSurahIdFromAudioUrl } from "../../src/features/videos/services/bundled-quran-audio";
 import { BUNDLED_QURAN_AYAH_RECITER, bundledQuranAyahLocalPath, parseBundledQuranAyahUrl } from "../../src/features/videos/services/bundled-quran-ayah-audio";
@@ -3319,6 +3320,12 @@ function declaredSlotContentMode(): number | null {
   for (const [mode, value] of Object.entries(PROGRAMME_MODE_TYPES)) {
     if (value === slug) return Number(mode);
   }
+  // The scheduler sends the grid's family name, and kids has no studio type row to find it by. Without
+  // this line a kids slot's declared type was dropped and the run fell back to the minute - which now
+  // answers the same thing, but only by luck, and a dispatch that carries a type should be obeyed.
+  for (const candidate of [0, 1, 2, 3, 4, 5]) {
+    if (familyForMode(candidate) === slug) return candidate;
+  }
   return null;
 }
 
@@ -3370,7 +3377,7 @@ async function slotTypeSupply(input: {
   slotPosition: number;
   publishMinuteOfDay: number;
   signal?: AbortSignal;
-}): Promise<{ available: boolean; reasonAr: string }> {
+}): Promise<{ available: boolean | null; reasonAr: string }> {
   const seriesProgram = process.env.DAILY_VIDEO_PROGRAM === "quran-adhkar-series";
   if (input.mode === 0) {
     const fridayProgram = seriesProgram && isCairoFriday(new Date());
@@ -3424,9 +3431,30 @@ async function slotTypeSupply(input: {
         : `كل أذكار هذه الفتحة (${candidates.length}) لها فيلم بالفعل`,
     };
   }
-  // A type this worker has no supply probe for keeps the behaviour it had: it is asked to make its film
-  // and says why not on its own card. Guessing here would be worse than not answering.
-  return { available: true, reasonAr: "" };
+  // Hadith, dua and story are asked the one question this worker can answer for them without copying
+  // their branch's rules: does the family still hold a pool with an entry in it? Their branches pick by
+  // rotation rather than by film hash, so "has anything left to film" is not something a probe here can
+  // answer without being a second copy of the branch - and the branch records its own skip when it finds
+  // nothing, so an optimistic answer costs a recorded skip rather than a silent empty slot.
+  const probeCategory = input.mode === 1 ? "hadith" : input.mode === 2 ? "dua" : input.mode === 4 ? "story" : null;
+  if (probeCategory) {
+    const sources = await listVideoSources(probeCategory);
+    const curated = sources.length ? null : await narratableCuratedSources(probeCategory);
+    const rows = sources.length ? sources : (curated?.usable ?? []);
+    const pool = probeCategory === "story" ? filterGeneralStorySources(rows as never) : rows;
+    if (!pool.length) {
+      return {
+        available: false,
+        reasonAr: curated && curated.refused.length
+          ? `كل مداخل ${probeCategory} المتاحة لا تصلح لفيلم (${curated.refused.length} مرفوض)`
+          : `مكتبة ${probeCategory} فارغة`,
+      };
+    }
+    return { available: true, reasonAr: "" };
+  }
+  // Kids has no probe here, and "I cannot tell" is its own answer: the branch makes the film or records
+  // why it could not, and nothing is invented to fill the slot. Null means exactly that - not "no".
+  return { available: null, reasonAr: "" };
 }
 
 /**
@@ -3443,10 +3471,16 @@ async function resolveSlotTypeFallback(input: {
   signal?: AbortSignal;
 }): Promise<SlotTypeFallback | null> {
   const supply = await slotTypeSupply({ ...input, mode: input.intendedMode });
-  if (supply.available) return null;
+  // "No" is the only answer that moves the slot. A family whose supply this worker cannot establish keeps
+  // its slot: its own branch will make the film or record why it could not, and a substitute chosen on a
+  // guess would change what the channel publishes without anyone deciding it.
+  if (supply.available !== false) return null;
   for (const candidate of slotTypeFallbackCandidates(input.intendedMode)) {
     const candidateSupply = await slotTypeSupply({ ...input, mode: candidate });
-    if (!candidateSupply.available) continue;
+    // Only a family that answered "there is something to film" may fill the slot. "I cannot tell" is not a
+    // yes: the old chain was Quran and adhkar only, so a slot that ran out fell back to Quran by default,
+    // and a default is what put a Quran film in another family's slot without anyone choosing it.
+    if (candidateSupply.available !== true) continue;
     return describeSlotTypeFallback({
       fromMode: input.intendedMode,
       toMode: candidate,
@@ -3619,10 +3653,21 @@ export async function seedAutomatedVideoRequests(
       const position = dispatchMinutes.indexOf(dispatchedSlot.minuteOfDay);
       if (position >= 0) slotPosition = position;
       const declaredMode = declaredSlotContentMode();
+      // The family comes from the grid, by the slot's minute and today's Cairo weekday. It used to come from
+      // the slot's position in this worker's own array of times, which listed 08:00 first while the scheduler
+      // sorted by minute and listed 06:30 first, so every minute was two families depending on which side
+      // asked. The scheduler reads the same function for the same minute.
+      const gridWeekday = cairoWeekdayFor(now);
+      const gridFamily = familyForMinute(dispatchedSlot.minuteOfDay, gridWeekday);
+      if (!declaredMode && !gridFamily) {
+        console.log(
+          `[video-worker] the dispatch is for ${minuteLabel(dispatchedSlot.minuteOfDay)}, which is not on the grid; ` +
+            `the slot keeps the programme's type rather than a guessed one.`,
+        );
+      }
       const intendedMode = declaredMode ?? intendedModeForPublishMinute({
         minuteOfDay: dispatchedSlot.minuteOfDay,
-        programmeMinutes: dispatchMinutes,
-        modes: fridayProgramEnabled ? ([0, 1, 2, 2] as const) : ALL_TYPE_VIDEO_MODES,
+        weekday: gridWeekday,
       });
       if (intendedMode !== null && intendedMode !== mode) {
         console.log(

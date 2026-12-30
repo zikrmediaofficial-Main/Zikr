@@ -7,6 +7,7 @@ import {
 } from "@/features/videos/services/publish-lead";
 import { slotState, type SlotRow, type SlotSkip, type SlotState } from "@/features/videos/services/slot-state";
 import { readPurgeLease, type PurgeLease } from "@/features/videos/services/video-purge-lease";
+import { familyMixForWeek, type GridFamily } from "@/features/videos/services/video-day-grid";
 
 /**
  * The control centre's numbers, gathered in one place so the screen holds no rules.
@@ -94,6 +95,16 @@ export function switchLabelAr(value: boolean | number | null): string {
 }
 
 const WEEKDAYS_AR = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+
+/** The six families, in the owner's words. The grid names them in English; he reads them in Arabic. */
+const FAMILY_LABEL_AR: Record<GridFamily, string> = {
+  quran: "قرآن",
+  hadith: "حديث",
+  dua: "دعاء",
+  adhkar: "أذكار",
+  story: "قصص",
+  kids: "أطفال",
+};
 
 function clockLabel(minuteOfDay: number): string {
   const hours = Math.floor(minuteOfDay / 60);
@@ -287,7 +298,10 @@ export async function loadControlCentre(now = new Date()): Promise<ControlCentre
       .limit(48),
     supabase
       .from("video_generation_requests")
-      .select("status,video_url,publish_slot_id,render_duration_ms")
+      // `category` and `created_at` ride on the read the counts already make: the mix is what each family
+      // published this week against the grid, and a fifth request for two columns would spend the page's
+      // whole read budget on a panel the owner asked for as one number per family.
+      .select("status,video_url,publish_slot_id,render_duration_ms,category,created_at")
       // The counts and the p90 are read from the recent queue rather than the whole history: a page that
       // scanned every request ever made would get slower every day and say the same thing.
       .order("created_at", { ascending: false })
@@ -510,6 +524,24 @@ export async function loadControlCentre(now = new Date()): Promise<ControlCentre
         labelAr: "أوقات قرآن متوقفة (لا تلاوة متاحة)",
         value: quranSkips,
         sourceAr: "video_branch_skips · branch=quran",
+      });
+    }
+  }
+
+  // ---- the week's mix, against the grid --------------------------------------------------------
+  // The grid says how many films of each family a week owes. Without this the page could say how many films
+  // were made and never whether the channel published the mix it was designed to publish, which is the one
+  // question the schedule exists to answer. The arithmetic is `familyMixForWeek` in the grid module, so the
+  // number here and any report written from the same function cannot disagree about what "on the grid" means.
+  if (!queueRead.error) {
+    const weekStart = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString();
+    const mixRows = ((queueRead.data ?? []) as Array<{ category?: string | null; status?: string | null; created_at?: string | null }>)
+      .map((row) => ({ category: row.category, status: row.status, createdAt: row.created_at }));
+    for (const row of familyMixForWeek(mixRows, weekStart)) {
+      counts.push({
+        labelAr: `${FAMILY_LABEL_AR[row.family]}: ${row.published} من ${row.grid} في الأسبوع`,
+        value: row.published,
+        sourceAr: `video_generation_requests · category=${row.family} · آخر ٧ أيام مقابل شبكة اليوم`,
       });
     }
   }

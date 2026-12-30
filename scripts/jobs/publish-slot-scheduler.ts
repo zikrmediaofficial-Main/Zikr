@@ -22,11 +22,8 @@
  */
 import { deriveLeadFromSettingRows } from "../../src/features/videos/services/publish-lead";
 import { dueDispatches, reconcileDispatch, slotDispatchKey, type PublishSlotPlan } from "../../src/features/videos/services/publish-slot-schedule";
-import {
-  allTypeModes,
-  programmeModeType,
-  typedMinutesForWeekday,
-} from "../../src/features/videos/services/studio-slot-schedule";
+import { typedMinutesForWeekday } from "../../src/features/videos/services/studio-slot-schedule";
+import { familyForMinute } from "../../src/features/videos/services/video-day-grid";
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
 import { queueStoreMode } from "../../src/lib/queue-d1/client";
 import { installQueueBackend } from "../lib/install-queue-backend";
@@ -177,12 +174,11 @@ async function main() {
     if (row.active === false) continue;
     if (typeof row.generation_lead_minutes === "number") leadByType.set(row.type_slug, row.generation_lead_minutes);
   }
-  const modes = allTypeModes(process.env.DAILY_VIDEO_PROGRAM === "quran-adhkar-series");
-
-  // The type each slot is scheduled to make, kept beside the plans so the dispatch can name it. The
-  // worker used to make the programme's first position - Quran - for every dispatched slot, because a
-  // dispatch carried an id and a minute and no type; an adhkar slot that had to be dispatched could only
-  // come back as a Quran film. The type is known here already: it is what picks the slot's lead.
+  // The family each slot publishes, kept beside the plans so the dispatch can name it. The worker used to
+  // make the programme's first position - Quran - for every dispatched slot, because a dispatch carried an
+  // id and a minute and no type; an adhkar slot that had to be dispatched could only come back as a Quran
+  // film. The family is not read from this list's order any more: it comes from the grid, by the slot's own
+  // minute and today's weekday, and the worker reads the same function for the same minute.
   const slotTypes = new Map<string, string>();
   const plans: PublishSlotPlan[] = slots.map((slot, index) => {
     const base: PublishSlotPlan = {
@@ -191,8 +187,18 @@ async function main() {
       daysOfWeek: slot.days_of_week,
       enabled: slot.enabled,
     };
-    const typeSlug = programmeModeType(modes[index] ?? -1);
-    if (typeSlug) slotTypes.set(slot.id, typeSlug);
+    const family = familyForMinute(slot.minute_of_day, now.weekday);
+    if (family) slotTypes.set(slot.id, family);
+    else {
+      // A slot the grid does not name still publishes - the owner can add a time - but nothing here can say
+      // what family it is, and a guessed family publishes the wrong content silently. The dispatch carries an
+      // empty type and the worker says the same thing in its own log.
+      console.log(
+        `[publish-slot-scheduler] slot ${index} at ${slot.minute_of_day}m on weekday ${now.weekday} is not on the grid; ` +
+          `it is dispatched with no content type rather than a guessed one.`,
+      );
+    }
+    const typeSlug = family;
     const minutes = typeSlug ? typedMinutes.get(typeSlug) : undefined;
     if (!typeSlug || minutes === undefined) return base;
     const typedMinute = minutes[0];

@@ -1,0 +1,174 @@
+/**
+ * One table: which family publishes at which minute, on which day.
+ *
+ * WHY THIS FILE EXISTS
+ *
+ * The same four publish minutes were mapped to families in two places, and the two disagreed.
+ * `publish-slot-scheduler.ts` took the slot's *position* in the list sorted by minute and indexed
+ * `allTypeModes()` with it - 06:30 quran, 08:00 hadith, 18:00 dua, 20:00 adhkar. The worker took the
+ * minute's position in its own `PROGRAM_PUBLISH_SLOTS` array, which lists 08:00 first - 08:00 quran,
+ * 06:30 hadith, 20:00 dua, 18:00 adhkar. Every minute was two different families depending on which
+ * side was asking, so no mix could be designed, only observed.
+ *
+ * The family is a property of the time of day and the weekday, and of nothing else. It is not a
+ * property of a slot's index, because an index moves when a slot is added, removed or reordered, and
+ * it is not a property of a dispatch, because a dispatch can be late.
+ *
+ * Every reader imports `familyForMinute` from here. `scripts/tests/video-day-grid.test.ts` asserts
+ * that neither reader keeps a mapping of its own, because a shared table one side ignores is the
+ * defect this file exists to remove.
+ */
+
+/** The six families the channel is made of. Kids is a family, not a flag on one. */
+export const GRID_FAMILIES = ["quran", "hadith", "dua", "adhkar", "story", "kids"] as const;
+export type GridFamily = (typeof GRID_FAMILIES)[number];
+
+/** 0 = Sunday, matching `video_publish_slots.days_of_week` and `Date#getUTCDay`. */
+export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+
+export type GridSlot = {
+  /** Cairo wall-clock minutes from midnight, the table's own convention. */
+  minuteOfDay: number;
+  days: readonly Weekday[];
+  family: GridFamily;
+};
+
+const EVERY_DAY: readonly Weekday[] = [0, 1, 2, 3, 4, 5, 6];
+const SUN_TO_TUE: readonly Weekday[] = [0, 1, 2];
+const WED_THU_SAT: readonly Weekday[] = [3, 4, 6];
+const WED_THU: readonly Weekday[] = [3, 4];
+const FRIDAY: readonly Weekday[] = [5];
+const SATURDAY: readonly Weekday[] = [6];
+
+/**
+ * The grid, as the owner approved it on 30 December 2026.
+ *
+ * Five publish times a day, seven days: 35 films a week. The 16:00 slot is his answer to the kids
+ * question - «١ نفس القناه» - so kids publishes daily on the same channel rather than on a second one.
+ * Friday keeps the same five times as every other day and takes its own families at 18:00 and 20:00.
+ *
+ * Weekly totals, computed from this table by `weeklyGridCounts()` and asserted in the test:
+ * quran 9, adhkar 7, kids 7, story 5, dua 4, hadith 3. Thirty-five.
+ */
+export const VIDEO_DAY_GRID: readonly GridSlot[] = [
+  { minuteOfDay: 390, days: EVERY_DAY, family: "adhkar" }, // 06:30
+  { minuteOfDay: 480, days: EVERY_DAY, family: "quran" }, // 08:00
+  { minuteOfDay: 960, days: EVERY_DAY, family: "kids" }, // 16:00
+  { minuteOfDay: 1080, days: SUN_TO_TUE, family: "hadith" }, // 18:00
+  { minuteOfDay: 1080, days: WED_THU_SAT, family: "story" }, // 18:00
+  { minuteOfDay: 1080, days: FRIDAY, family: "dua" }, // 18:00
+  { minuteOfDay: 1200, days: SUN_TO_TUE, family: "dua" }, // 20:00
+  { minuteOfDay: 1200, days: WED_THU, family: "story" }, // 20:00
+  { minuteOfDay: 1200, days: FRIDAY, family: "quran" }, // 20:00
+  { minuteOfDay: 1200, days: SATURDAY, family: "quran" }, // 20:00
+];
+
+/**
+ * The family that publishes at this minute on this weekday, or null.
+ *
+ * Null is an answer, not a failure: a minute the grid does not name is a slot the owner added that the
+ * grid has not caught up with, and the caller says so rather than inventing a family. A wrong family
+ * publishes the wrong content silently; a null is a line in the log.
+ */
+export function familyForMinute(minuteOfDay: number, weekday: number): GridFamily | null {
+  const minute = Math.round(Number(minuteOfDay));
+  if (!Number.isFinite(minute)) return null;
+  const day = ((Math.round(Number(weekday)) % 7) + 7) % 7;
+  for (const slot of VIDEO_DAY_GRID) {
+    if (slot.minuteOfDay !== minute) continue;
+    if (!slot.days.includes(day as Weekday)) continue;
+    return slot.family;
+  }
+  return null;
+}
+
+/** The grid's own answer for one weekday, in publish order. */
+export function gridForWeekday(weekday: number): Array<{ minuteOfDay: number; family: GridFamily }> {
+  const day = ((Math.round(Number(weekday)) % 7) + 7) % 7;
+  return VIDEO_DAY_GRID
+    .filter((slot) => slot.days.includes(day as Weekday))
+    .map((slot) => ({ minuteOfDay: slot.minuteOfDay, family: slot.family }))
+    .sort((left, right) => left.minuteOfDay - right.minuteOfDay);
+}
+
+/** How many films of each family a full week owes. The number the mix is measured against. */
+export function weeklyGridCounts(): Record<GridFamily, number> {
+  const counts = Object.fromEntries(GRID_FAMILIES.map((family) => [family, 0])) as Record<GridFamily, number>;
+  for (let weekday = 0; weekday < 7; weekday += 1) {
+    for (const slot of gridForWeekday(weekday)) counts[slot.family] += 1;
+  }
+  return counts;
+}
+
+/**
+ * The mode number the worker and the studio tables already speak, for a family.
+ *
+ * The mapping is the one `PROGRAMME_MODE_TYPES` has always used; it lives here so the grid can name a
+ * family and the worker can still switch on a number. Kids is mode 5, which has no `studio_types` row -
+ * a type row is what the types screen edits, and kids is an audience rather than an editor's type.
+ */
+export function modeForFamily(family: GridFamily): number {
+  switch (family) {
+    case "quran": return 0;
+    case "hadith": return 1;
+    case "dua": return 2;
+    case "adhkar": return 3;
+    case "story": return 4;
+    case "kids": return 5;
+  }
+}
+
+/** The family a mode number makes, or null for a mode outside the grid. */
+export function familyForMode(mode: number): GridFamily | null {
+  const found = GRID_FAMILIES.find((family) => modeForFamily(family) === mode);
+  return found ?? null;
+}
+
+/**
+ * The families a slot may fall back to, in the order they are tried. Every family, not two.
+ *
+ * The order starts at the family after the slot's own and wraps, so the last family tried is the one just
+ * before it in the grid. That is deliberate: the old chain was `[0, 3]`, which made Quran the automatic
+ * answer for every shortage, and a channel whose answer to every gap is more Quran is not a mix. Starting
+ * next door spreads the substitutes across the families the week is actually short of.
+ */
+export function fallbackFamilyOrder(intended: GridFamily | null): GridFamily[] {
+  if (intended === null) return [...GRID_FAMILIES];
+  const index = GRID_FAMILIES.indexOf(intended);
+  if (index < 0) return [...GRID_FAMILIES];
+  return [...GRID_FAMILIES.slice(index + 1), ...GRID_FAMILIES.slice(0, index)];
+}
+
+export type FamilyMixRow = {
+  family: GridFamily;
+  /** How many films the grid owes for a full week. */
+  grid: number;
+  /** How many of that family actually published in the week being measured. */
+  published: number;
+};
+
+/**
+ * The week's published count per family, against the grid.
+ *
+ * The rows are the generation requests the caller already holds; nothing here reads a database. A row
+ * counts when its category names the family and its status is `completed`, which is the state a film
+ * reaches after QA and before the publisher picks it up. The caller decides the week; this decides the
+ * arithmetic, so the screen and the report cannot disagree about what "on the grid" means.
+ */
+export function familyMixForWeek(
+  rows: ReadonlyArray<{ category?: string | null; status?: string | null; createdAt?: string | null }>,
+  weekStartIso: string,
+): FamilyMixRow[] {
+  const start = Date.parse(weekStartIso);
+  const counts = Object.fromEntries(GRID_FAMILIES.map((family) => [family, 0])) as Record<GridFamily, number>;
+  for (const row of rows) {
+    const category = String(row.category ?? "").trim().toLowerCase();
+    if (!(GRID_FAMILIES as readonly string[]).includes(category)) continue;
+    if (String(row.status ?? "").trim().toLowerCase() !== "completed") continue;
+    const created = Date.parse(String(row.createdAt ?? ""));
+    if (!Number.isFinite(start) || !Number.isFinite(created) || created < start) continue;
+    counts[category as GridFamily] += 1;
+  }
+  const grid = weeklyGridCounts();
+  return GRID_FAMILIES.map((family) => ({ family, grid: grid[family], published: counts[family] }));
+}
