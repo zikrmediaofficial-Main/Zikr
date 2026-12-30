@@ -65,11 +65,21 @@ assert.deepEqual(unlabelledEn, [], `section types with no English label: ${unlab
 // A label with no section type in the corpus is not an error (a type can be reserved),
 // but a type in the corpus with no label is, and the assertions above are that check.
 
-// The database CHECK constraint must allow every type the corpus uses. The widening
-// migration is the one place that list lives, so read it and compare.
-const MIGRATION = "supabase/migrations/20261215990000_prophet_sections_section_type_widen.sql";
-const migration = readFileSync(MIGRATION, "utf8");
-const constraintTypes = [...migration.matchAll(/'([a-z_]+)'/g)].map((match) => match[1]);
+// The database CHECK constraint must allow every type the corpus uses. The list lives in the
+// widening migrations, and there is more than one of them now (20261215990000 added
+// israiliyyat and events, 20261229180000 added lessons), so the union of every migration that
+// recreates prophet_sections_section_type_check is what the column actually allows. Reading one
+// file by name would fail the next widening for the wrong reason: the corpus would be right and
+// the test would be out of date.
+const MIGRATION_DIR = "supabase/migrations";
+const widening = readdirSync(MIGRATION_DIR)
+  .filter((name) => name.endsWith(".sql"))
+  .map((name) => join(MIGRATION_DIR, name))
+  .filter((path) => readFileSync(path, "utf8").includes("prophet_sections_section_type_check"));
+assert.ok(widening.length > 0, "no migration sets prophet_sections_section_type_check");
+const constraintTypes = widening.flatMap((path) =>
+  [...readFileSync(path, "utf8").matchAll(/'([a-z_]+)'/g)].map((match) => match[1]),
+);
 const allowed = new Set(constraintTypes);
 // Only the prophet corpus is constrained by prophet_sections.section_type; battle and
 // story corpora carry their own types and their own constraints.

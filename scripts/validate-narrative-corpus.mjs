@@ -222,7 +222,15 @@ export function walkEntries(dir = DEFAULT_DIR) {
       // دليلٌ لا مدخلًا، فلا يدخل الفحص.
       if (name === "sources" && statSync(full).isDirectory()) continue;
       if (statSync(full).isDirectory()) visit(full);
-      else if (name.endsWith(".json")) out.push(full);
+      else if (name.endsWith(".json")) {
+        // ملفات البيانات ليست مداخل: خريطة أرقام الحديث تحمل .json ولا محطات فيها.
+        try {
+          if (!Array.isArray(JSON.parse(readFileSync(full, "utf8"))?.stations)) continue;
+        } catch {
+          /* ملف غير صالح يُعلن نفسه في مكان آخر */
+        }
+        out.push(full);
+      }
     }
   };
   visit(dir);
