@@ -18,6 +18,35 @@ import { useState } from "react";
  * when another film already holds it. The field is a `datetime-local`, the smallest input that carries
  * a date and a time, and it is read as Cairo wall clock, which is what every publish time here means.
  */
+/**
+ * The chosen minute, written out the way the person who typed it reads it.
+ *
+ * A `datetime-local` shows the browser's own format - 01/02/2027 is 1 February to an Egyptian reader and
+ * 2 January to the browser - and the whole point of this form is publishing at one specific minute. The
+ * value is a wall clock with no zone, so it is read field by field and rendered in UTC: formatting it in
+ * Africa/Cairo would shift it by the server's or browser's offset and name a different minute than the one
+ * typed. Arabic-Indic digits and an Arabic day and month, because this is the Arabic admin.
+ */
+const CAIRO_WALL_CLOCK = new Intl.DateTimeFormat("ar-EG", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+  hour12: true,
+  timeZone: "UTC",
+});
+
+function describeCairoWallClock(value: string): string | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(value);
+  if (!match) return null;
+  const [, year, month, day, hour, minute] = match;
+  const asUtc = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day), Number(hour), Number(minute)));
+  if (Number.isNaN(asUtc.getTime())) return null;
+  return CAIRO_WALL_CLOCK.format(asUtc);
+}
+
 export default function PublishEpisodeButton({
   action,
   episodeId,
@@ -30,6 +59,8 @@ export default function PublishEpisodeButton({
   slotHint: string;
 }) {
   const [armed, setArmed] = useState(false);
+  const [chosenTime, setChosenTime] = useState("");
+  const chosenLabel = chosenTime ? describeCairoWallClock(chosenTime) : null;
 
   if (!armed) {
     return (
@@ -54,9 +85,14 @@ export default function PublishEpisodeButton({
           type="datetime-local"
           name="scheduledAt"
           dir="ltr"
+          value={chosenTime}
+          onChange={(event) => setChosenTime(event.target.value)}
           className="w-full rounded-lg border border-brand-gold/20 bg-black/30 px-2 py-1 text-[11px] text-brand-cream [color-scheme:dark]"
         />
       </label>
+      {chosenLabel ? (
+        <p className="text-[11px] leading-5 font-semibold text-brand-cream/80">سيُنشر: {chosenLabel} بتوقيت القاهرة</p>
+      ) : null}
       <p className="text-[11px] leading-5 text-amber-200/90">{slotHint}</p>
       <div className="flex gap-1.5">
         <button
