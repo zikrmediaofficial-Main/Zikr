@@ -181,10 +181,23 @@ jobs:
     needs: scope
     if: needs.scope.outputs.pages != ''
     runs-on: ubuntu-latest
-    # Twenty-five minutes. The sweep normally finishes in about fifteen; on 2026-12-18 one run took
-    # thirty and looked hung for most of it. Sixty minutes let a required check block every PR for an
-    # hour without ever saying «timed out».
-    timeout-minutes: 25
+    # Forty minutes, raised from twenty-five on 2026-12-30.
+    #
+    # Twenty-five was chosen when the sweep normally finished in about fifteen: the risk being
+    # weighed was a hung run blocking every PR for an hour, so the budget was kept short on purpose.
+    # What that budget did instead, on pull request #2150, was expire in the middle of measuring the
+    # base branch - 25m13s in, with the browser install having taken 10m25s of it - and GitHub
+    # reports a job timeout as "cancelled", not as "timed out". The check therefore read as a
+    # cancellation, the pull request read as unstable, and the contrast comparison it exists to make
+    # never ran at all. A check that stops without saying why is worse than a check that takes
+    # longer: the timeout protects against a hung run, and a hung run is exactly what the step
+    # timeouts below are for.
+    #
+    # Forty is the budget the observed work needs with headroom: install 0-10m, build 3m30, build
+    # and serve the base 3m45, two measurements at about 7m each, plus the gate. The neighbouring
+    # heads that passed did the same work in 20 and 21 minutes, so the spread is real and 25 sat
+    # inside it.
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
         with:
