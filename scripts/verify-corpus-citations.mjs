@@ -375,6 +375,6 @@ if (asJson) {
   const unlocated = results.reduce((sum, result) => sum + (result.unlocated ?? 0), 0);
   const noRange = results.filter((result) => result.noRange).length;
   const unknownRange = results.filter((result) => result.noRange && !NO_RANGE_DEBT.has(result.file)).length;
-  console.log(`corpus citations: ${checked} إحالة بصفحة مخزّنة · ${hadithOnly} برقم حديث بلا خريطة · ${unregistered} غير مسجَّل · ${unlocated} بلا صفحة ولا رقم · ${noRange} بلا نطاق مخزّن (${noRange - unknownRange} دَين معروف، ${unknownRange} جديد) · ${failing.length} مدخلًا فاشلًا`);
+  console.log(`corpus citations: ${checked} إحالة بصفحة مخزّنة مرتبطة باقتباس · ${hadithOnly} برقم حديث بلا خريطة · ${unregistered} غير مسجَّل · ${unlocated} بلا صفحة ولا رقم · ${noRange} بلا نطاق مخزّن (${noRange - unknownRange} دَين معروف، ${unknownRange} جديد) · ${failing.length} مدخلًا فاشلًا`);
 }
 process.exit(failing.length ? 1 : 0);

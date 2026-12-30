@@ -248,8 +248,9 @@ if (asJson) {
   const spacingOnlyTotal = checked.reduce((sum, result) => sum + (result.spacingOnly ?? 0), 0);
   console.log(
     `corpus quotes: ${checked.length} entries checked · ${noRange} without a stored range ` +
-      `(${noRange - unknownRange} known debt, ${unknownRange} new) · ${quotes} quotations · ` +
-      `${spacingOnlyTotal} matched only after ignoring word division · ${failing.length} failing`,
+      `(${noRange - unknownRange} known debt, ${unknownRange} new) · ${quotes} quoted spans · ` +
+      `${spacingOnlyTotal} matched only after ignoring word division · ${failing.length} failing · ` +
+      `المعدود: مقاطع من ٤ أحرف فأكثر في متن المحطات والتقارير الضعيفة، ولا يُقرأ المتن الإنجليزي`,
   );
 }
 process.exit(failing.length ? 1 : 0);
