@@ -11,10 +11,15 @@
 # has no pages at all: every address under it is a redirect and nothing can be shadowed.
 #
 # The companion rules are 301: one address per companion, and the alias is an address the
-# database does not have. The four rules at the top are 308, matching the next.config entries they
-# replace, so a browser keeps its method and a crawler keeps its signal.
+# database does not have. The edge rules are 308, matching the next.config entries they replace, so
+# a browser keeps its method and a crawler keeps its signal.
+#
+# ORDER MATTERS TO CLOUDFLARE, NOT JUST TO MATCHING. A rule with a splat or a placeholder makes
+# every rule after it count as dynamic, and a file may hold 100 of those. So every dynamic rule is
+# emitted last, after all 456 exact surah paths and the companion aliases. Adding one at the top
+# fails the deploy with "Maximum number of dynamic _redirects rules limit of 100 exceeded" and a
+# line number hundreds of lines below the rule that caused it.
 /en/lessons /lessons 308
-/en/lessons/* /lessons/:splat 308
 /youtube /videos 308
 /en/youtube /en/videos 308
 /quran/1 /mushaf/1 307
@@ -476,3 +481,4 @@
 /companions/abu-hurayrah /companions/abu-huraira 301
 /companions/umar-ibn-al-khattab /companions/umar-ibn-khattab 301
 /companions/khalid-ibn-al-walid /companions/khalid-ibn-walid 301
+/en/lessons/* /lessons/:splat 308
