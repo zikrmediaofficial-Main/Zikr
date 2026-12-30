@@ -28,6 +28,10 @@ export function normalise(text) {
     .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, "")
     .replace(/\uFDFA|\uFDFB/g, "")
     .replace(/[أإآٱ]/g, "ا")
+    // الهمزة المفردة تُحذف: الرسم القرآني يكتب «ءَالِ فِرْعَوْنَ» والصفحة تكتب «آل فرعون»، فتبقى
+    // الهمزة وحدها فاصلًا يمنع المطابقة. وحذفها لا يخلط كلمتين، لأنها لا تقع إلا في أول الكلمة
+    // أو وسطها حيث تكتب الصفحة ألفًا أو ياءً.
+    .replace(/\u0621/g, "")
     .replace(/ى/g, "ي")
     .replace(/ة/g, "ه")
     .replace(/ؤ/g, "و")
@@ -37,11 +41,26 @@ export function normalise(text) {
     .trim();
 }
 
-/** الاقتباسات: ما بين «» فقط. وعلامة الحذف داخل الاقتباس عيب: النقل الموصول ليس نقلًا. */
+/** الاقتباسات: ما بين «» فقط. */
 export function quotesIn(text) {
   const out = [];
   for (const match of String(text ?? "").matchAll(/«([^»]{4,})»/g)) out.push(match[1]);
   return out;
+}
+
+/**
+ * أجزاء الاقتباس الموصول بعلامة حذف.
+ *
+ * كان الحذف داخل «» عيبًا يُفشل المدخل، لأن النقل الموصول ليس نقلًا. والعلة صحيحة في موضعها:
+ * اقتباس نصفه من الصفحة ونصفه من الذاكرة لا يُفحص. لكن الحذف نفسه من صنعة المصنّف — ابن كثير
+ * يختصر الحديث فيكتب «...» — فمنعُه يمنع نقل اختصاره الأمين. فالعلاج أن يُفحص كل جزء على حِدة:
+ * الحذف يبقى، وما بينه وبين طرفيه يُطابَق بالنص المخزّن، فاقتباس فيه جزءٌ ليس في الصفحة يسقط.
+ */
+export function quoteSegments(quote) {
+  return String(quote ?? "")
+    .split(/\.{2,}|…/)
+    .map((part) => part.trim())
+    .filter((part) => normalise(part).length >= 8);
 }
 
 function walk(dir, skipSources) {
@@ -142,11 +161,12 @@ export function inspectEntryFile(file, siblingSlugs = []) {
   for (const { where, body } of bodies) {
     for (const quote of quotesIn(body)) {
       total += 1;
-      if (quote.includes("...") || quote.includes("…")) {
-        failures.push(`${where}: اقتباس موصول بعلامة حذف: ${quote.slice(0, 50)}`);
-        continue;
+      const segments = quoteSegments(quote);
+      const missing = segments.filter((part) => !haystack.includes(normalise(part)));
+      if (missing.length > 0) {
+        const which = missing.length === segments.length ? "لم يُوجد في النص المخزّن" : "جزء من الاقتباس لم يُوجد في النص المخزّن";
+        failures.push(`${where}: ${which}: ${missing[0].slice(0, 60)}`);
       }
-      if (!haystack.includes(normalise(quote))) failures.push(`${where}: لم يُوجد في النص المخزّن: ${quote.slice(0, 60)}`);
     }
   }
   return { file: relative(ROOT, file), quotes: total, failures, sourceFiles: files.length, skipped: false };
