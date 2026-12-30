@@ -144,7 +144,11 @@ export const CURATED_KIDS_STORY_SOURCES: CuratedVideoSource[] = Array.from(
  * not something a seeder should improvise.
  */
 export const CURATED_ADHKAR_SOURCES: CuratedVideoSource[] = [
-  { id: "curated-adhkar-subhanallah-100", category: "adhkar", title: "سبحان الله وبحمده — مائة مرة", text: "", corpus: { category: "morning", includes: "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ" }, sourceLabel: "رياض الصالحين 1451 — رواه مسلم", sourceUrl: `${SUNNAH}/riyadussalihin:1451` },
+  // «سبحان الله وبحمده» مائة مرة موضعها الصباح والمساء جميعًا، لا الصباح وحده: مسلم ٢٦٩٢، «من قال
+  // حين يصبح وحين يمسي: سبحان الله وبحمده مائة مرة». والمدونة تحملها في أذكار الصباح فقط، فكان
+  // وقتُها المشتق من المدونة يمنعها من فتحة المساء بغير حق. الوسم هنا صريح لأنه يصحّح المدونة،
+  // وليس لأن أحدًا أراد لها وقتًا آخر.
+  { id: "curated-adhkar-subhanallah-100", category: "adhkar", timeOfDay: "any", title: "سبحان الله وبحمده — مائة مرة", text: "", corpus: { category: "morning", includes: "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ" }, sourceLabel: "رياض الصالحين 1451 — رواه مسلم", sourceUrl: `${SUNNAH}/riyadussalihin:1451` },
   { id: "curated-adhkar-audhu-kalimat", category: "adhkar", title: "أعوذ بكلمات الله التامات من شر ما خلق", text: "", corpus: { category: "morning", includes: "بِكَلِمَاتِ اللَّهِ التَّامَّاتِ" }, sourceLabel: "حصن المسلم 97 — مع تخريج المصادر المذكورة فيه", sourceUrl: `${SUNNAH}/hisn:97` },
   { id: "curated-adhkar-bismillah-protection", category: "adhkar", timeOfDay: "any", title: "بسم الله الذي لا يضر مع اسمه شيء", text: "بسم الله الذي لا يضر مع اسمه شيء في الأرض ولا في السماء وهو السميع العليم.", sourceLabel: "حصن المسلم 86 — تخريج أبي داود والترمذي وابن ماجه", sourceUrl: `${SUNNAH}/hisn:86` },
   { id: "curated-adhkar-tawhid-100", category: "adhkar", title: "لا إله إلا الله وحده لا شريك له", text: "", corpus: { category: "morning", includes: "وَحْدَهُ لَا شَرِيكَ لَهُ" }, sourceLabel: "حصن المسلم 93 — مع الإحالة إلى البخاري ومسلم", sourceUrl: `${SUNNAH}/hisn:93` },
