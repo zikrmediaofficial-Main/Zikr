@@ -61,6 +61,10 @@ export function SocialAnalyticsPanel({ socialAnalytics }: { socialAnalytics: Soc
               </section>
               <Card className="space-y-3">
                 <div className="flex items-center justify-between gap-2"><h3 className="font-bold text-brand-gold">المنشورات المنشورة والتفاعل لكل منشور</h3><span className="text-xs text-brand-cream/40">آخر {socialAnalytics.posts.length} سجل</span></div>
+                {/* An empty table here means no published posts came back, not an unread source: the
+                    parent passes null for a failed fetch, and this whole block renders only when the
+                    payload arrived. If social-client ever passes an empty object instead of null, the
+                    empty state starts claiming a read that did not happen. */}
                 <AdminTable
                   rows={socialAnalytics.posts}
                   getRowKey={(post) => `${post.id}-${post.platform}`}

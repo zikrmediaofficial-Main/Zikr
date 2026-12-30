@@ -281,12 +281,6 @@ export function UsersTable({
         columns={columns}
       />
 
-      {visibleUsers.length === 0 && (
-        <div className="py-8 text-center">
-          <p className="arabic-muted">لا توجد نتائج مطابقة.</p>
-        </div>
-      )}
-
       {pageCount > 1 && (
         <div className="flex items-center justify-center gap-3 pt-2">
           <Button
