@@ -53,4 +53,14 @@ assert.equal(spaced.code, 0, `a quote matching the page must pass:\n${spaced.out
 const letter = run("قال: «ثم أغار كرو بن جابر على سرح المدينة» (ابن هشام، ج١ ص١).");
 assert.equal(letter.code, 1, "one wrong letter must fail even though word division is ignored");
 
+
+// A space change that alters a word must still fail: «إنما» and «إن ما» are not the same text, and
+// the relaxation covers word division, not word identity.
+const merge = run("قال: «ثم أغار كرز بن جابر على سرح المدينة» (ابن هشام، ج١ ص١).");
+assert.equal(merge.code, 0, `the page's own words must pass:\n${merge.out}`);
+const clitic = run("قال: «وَلَمْ يُقِمْ رَسُولُ اللَّهِ بِالْمَدِينَةِ إِلَّا لَيَالِيَ قَلَائِلَ» (ابن هشام، ج١ ص١).");
+assert.equal(clitic.code, 0, `a quote matching word for word must pass:\n${clitic.out}`);
+const split = run("قال: «ثم أ غار كرز بن جابر على سرح المدينة» (ابن هشام، ج١ ص١).");
+assert.equal(split.code, 1, "splitting a word with a space must fail: the letters are no longer one word");
+
 console.log("corpus-quote-elision tests passed");

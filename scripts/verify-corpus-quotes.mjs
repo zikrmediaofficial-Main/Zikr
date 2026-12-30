@@ -59,16 +59,38 @@ export function quotesIn(text) {
 /**
  * هل النص المخزّن يحمل هذا الاقتباس؟
  *
- * المقارنة الأولى حرفية على النص المطبَّع. فإن لم تصدق، تُعاد بلا فواصل: فصل الكلمات في المطبوع
- * وفي الرسم القديم غير مستقر — «يابن الخطاب» في الصفحة و«يا ابن الخطاب» في النقل شيء واحد،
- * وحروفه هي هي بالترتيب. وإسقاط الفواصل لا يُمرّر حرفًا واحدًا مختلفًا، ولا كلمةً في غير موضعها،
- * وإنما يُسقط تفصيلًا لا يحمله النص: أين ينتهي الحرف وأين يبدأ الذي بعده.
+ * المقارنة الأولى حرفية على النص المطبَّع. فإن لم تصدق، جاز أن يكون الفرق في موضع الفصل لا في
+ * الحروف: «يابن الخطاب» في المطبوع و«يا ابن الخطاب» في النقل كلمتان بحروف واحدة.
+ *
+ * والرخصة ضيقة بشروط ثلاثة، لأن الفصل في العربية ليس طباعةً محضة: «إنما» و«إن ما» كلمتان
+ * مختلفتان في المعنى، وحروفهما واحدة. فتُقبل إزاحة الفصل فقط إذا كان الحرف الزائد على أحد
+ * الطرفين **أداةً** من الأدوات التي تُوصل في الرسم: يا، ها، ال، و، ف، ب، ك، ل، س. فإن كان
+ * الزائد غير أداة — مثل «ما» في «إن ما» — لم تُقبل، والاقتباس فاشل.
  */
+const CLITICS = new Set(["يا", "ها", "ال", "و", "ف", "ب", "ك", "ل", "س", "أ"]);
+
 export function holdsQuote(haystack, needle) {
-  if (!needle) return false;
-  if (haystack.includes(needle)) return true;
-  const flat = (text) => text.replace(/ /g, "");
-  return flat(haystack).includes(flat(needle));
+  if (!needle) return { found: false, spacingOnly: false };
+  if (haystack.includes(needle)) return { found: true, spacingOnly: false };
+  const qFlat = needle.replace(/ /g, "");
+  const qTokens = needle.split(" ").filter(Boolean);
+  const words = haystack.split(" ");
+  for (let i = 0; i < words.length; i += 1) {
+    let built = "";
+    let j = i;
+    while (j < words.length && built.length < qFlat.length) {
+      built += words[j];
+      j += 1;
+    }
+    if (built !== qFlat) continue;
+    const windowTokens = words.slice(i, j);
+    if (windowTokens.length === qTokens.length) return { found: true, spacingOnly: false };
+    const longer = windowTokens.length > qTokens.length ? windowTokens : qTokens;
+    const shorter = windowTokens.length > qTokens.length ? qTokens : windowTokens;
+    const kept = longer.filter((token) => !CLITICS.has(token));
+    if (kept.length === shorter.length && kept.join("") === shorter.join("")) return { found: true, spacingOnly: true };
+  }
+  return { found: false, spacingOnly: false };
 }
 
 export function quoteSegments(quote) {
@@ -169,6 +191,7 @@ export function inspectEntryFile(file, siblingSlugs = []) {
   const haystack = text;
   const failures = [];
   let total = 0;
+  let spacingOnly = 0;
   const bodies = [
     ...(entry.stations ?? []).map(station => ({ where: `station ${station.order}`, body: station.body })),
     ...(entry.weak_reports ?? []).map((item, index) => ({ where: `weak ${index + 1}`, body: item.report })),
@@ -177,14 +200,16 @@ export function inspectEntryFile(file, siblingSlugs = []) {
     for (const quote of quotesIn(body)) {
       total += 1;
       const segments = quoteSegments(quote);
-      const missing = segments.filter((part) => !holdsQuote(haystack, normalise(part)));
+      const results = segments.map((part) => holdsQuote(haystack, normalise(part)));
+      const missing = segments.filter((_, index) => !results[index].found);
+      spacingOnly += results.filter((result) => result.spacingOnly).length;
       if (missing.length > 0) {
         const which = missing.length === segments.length ? "لم يُوجد في النص المخزّن" : "جزء من الاقتباس لم يُوجد في النص المخزّن";
         failures.push(`${where}: ${which}: ${missing[0].slice(0, 60)}`);
       }
     }
   }
-  return { file: relative(ROOT, file), quotes: total, failures, sourceFiles: files.length, skipped: false };
+  return { file: relative(ROOT, file), quotes: total, failures, sourceFiles: files.length, skipped: false, spacingOnly };
 }
 
 const files = walk(BASE, true).filter(file => !file.includes(`${join("", "sources")}`));
@@ -220,9 +245,11 @@ if (asJson) {
   const noRange = results.length - checked.length;
   const unknownRange = results.filter(result => result.noRange && !NO_RANGE_DEBT.has(result.file)).length;
   const quotes = checked.reduce((sum, result) => sum + result.quotes, 0);
+  const spacingOnlyTotal = checked.reduce((sum, result) => sum + (result.spacingOnly ?? 0), 0);
   console.log(
     `corpus quotes: ${checked.length} entries checked · ${noRange} without a stored range ` +
-      `(${noRange - unknownRange} known debt, ${unknownRange} new) · ${quotes} quotations · ${failing.length} failing`,
+      `(${noRange - unknownRange} known debt, ${unknownRange} new) · ${quotes} quotations · ` +
+      `${spacingOnlyTotal} matched only after ignoring word division · ${failing.length} failing`,
   );
 }
 process.exit(failing.length ? 1 : 0);
