@@ -60,11 +60,11 @@ export default async function AdminVideoDetailPage({ params }: { params: Promise
   if (!result.ok) {
     return (
       <Container className="py-10 text-right" dir="rtl">
-        <Link href="/admin/video/requests" className="text-xs text-brand-gold/60 hover:text-brand-gold">
-          ← العودة إلى طلبات الفيديو
-        </Link>
-        <h1 className="mt-4 text-2xl font-bold text-brand-gold">تعذر عرض الفيديو</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-7 text-brand-cream/60">{result.reasonAr}</p>
+        <AdminPageHeader
+          back={{ href: "/admin/video/requests", label: "العودة إلى طلبات الفيديو" }}
+          title="تعذر عرض الفيديو"
+          description={<>{result.reasonAr}</>}
+        />
       </Container>
     );
   }

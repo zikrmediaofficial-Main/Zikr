@@ -1,23 +1,18 @@
 {
   "pagesWithoutHeader": [
     "src/app/(ar)/admin/free-tier/page.tsx",
-    "src/app/(ar)/admin/notifications/page.tsx",
     "src/app/(ar)/admin/omnis/experience/page.tsx",
     "src/app/(ar)/admin/omnis/project/page.tsx",
     "src/app/(ar)/admin/omnis/studio/page.tsx",
-    "src/app/(ar)/admin/omnis/video-pipeline/page.tsx",
-    "src/app/(ar)/admin/users/page.tsx"
+    "src/app/(ar)/admin/omnis/video-pipeline/page.tsx"
   ],
   "pagesWithoutContainer": [],
   "headingWriters": [
     "src/app/(ar)/admin/free-tier/page.tsx - an inline <h1> element",
-    "src/app/(ar)/admin/notifications/page.tsx - an inline <h1> element",
     "src/app/(ar)/admin/omnis/experience/page.tsx - an inline <h1> element",
     "src/app/(ar)/admin/omnis/project/page.tsx - an inline <h1> element",
     "src/app/(ar)/admin/omnis/studio/page.tsx - an inline <h1> element",
     "src/app/(ar)/admin/omnis/video-pipeline/page.tsx - an inline <h1> element",
-    "src/app/(ar)/admin/users/page.tsx - an inline <h1> element",
-    "src/app/(ar)/admin/video/requests/[id]/page.tsx - an inline <h1> element",
     "src/features/admin/video-studio/components/admin-video-studio-client.tsx - an inline <h1> element"
   ]
 }

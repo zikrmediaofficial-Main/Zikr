@@ -9,6 +9,7 @@ import { requireAdminPermission } from "@/features/admin/services/admin";
 import { readAdminRows } from "@/features/admin/services/safe-read";
 import { createAdminNotificationAction, markAdminNotificationsReadAction } from "@/app/(ar)/admin/system-actions";
 
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 export const metadata: Metadata = { title: "تنبيهات الإدارة | الأدمن" };
 
 type NotificationRow = { id: string; title: string; body: string; type: string | null; read: boolean; metadata: Record<string, unknown> | null; created_at: string };
@@ -23,14 +24,14 @@ export default async function AdminNotificationsPage() {
 
   return (
     <Container className="py-10 space-y-6" dir="rtl">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="text-xs tracking-[0.2em] text-ink-faint">إدارة التنبيهات</p>
-          <h1 className="mt-2 text-3xl font-bold text-brand-gold">تنبيهات الإدارة</h1>
-          <p className="mt-2 text-sm leading-7 text-brand-cream/50">قناة تشغيلية للتنبيهات العامة الخاصة بالإدارة، مع سجل تدقيق.</p>
-        </div>
-        <form action={markAdminNotificationsReadAction}><button className="rounded-xl border border-brand-gold/20 px-4 py-2 text-sm text-brand-gold hover:bg-brand-gold/10">تحديد الكل كمقروء</button></form>
-      </header>
+      <AdminPageHeader
+        eyebrow="إدارة التنبيهات"
+        title="تنبيهات الإدارة"
+        description="قناة تشغيلية للتنبيهات العامة الخاصة بالإدارة، مع سجل تدقيق."
+        actions={
+          <form action={markAdminNotificationsReadAction}><button className="rounded-xl border border-brand-gold/20 px-4 py-2 text-sm text-brand-gold hover:bg-brand-gold/10">تحديد الكل كمقروء</button></form>
+        }
+      />
 
       <AdminCard>
       <form action={createAdminNotificationAction} className="grid gap-3 md:grid-cols-2">
