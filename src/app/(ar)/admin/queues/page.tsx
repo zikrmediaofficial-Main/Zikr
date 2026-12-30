@@ -8,7 +8,7 @@ import { supabaseServerAdminCount } from "@/lib/supabase/server";
 export const dynamic = "force-dynamic";
 
 type QueueRow = { id?: string; status?: string; created_at?: string; updated_at?: string; error_message?: string | null };
-type QueueCard = { key: string; title: string; href: string; rows: QueueRow[]; ok: boolean; statuses: string[]; table: string; exactCounts: Record<string, number | null> | null };
+type QueueCard = { key: string; title: string; href: string; rows: QueueRow[]; ok: boolean; statuses: string[]; table: string; exactCounts: Record<string, number | null> | null; failedHref: string | null };
 
 async function exactStatusCounts(table: string, statuses: string[]): Promise<Record<string, number | null> | null> {
   try {
@@ -58,7 +58,24 @@ function QueueCard({ queue }: { queue: QueueCard }) {
       ) : (
         <>
           <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {counts.map(([status, count]) => <div key={status} className={`rounded-xl border p-3 ${status === "failed" ? "border-red-400/25 bg-red-400/[0.06] text-brand-cream/60" : "border-brand-gold/8 bg-black/10 text-brand-cream"}`}><p className="text-[11px] opacity-60">{statusLabel(status)}</p><p className="mt-1 text-2xl font-bold tabular-nums">{count.toLocaleString("ar-EG-u-nu-latn")}</p></div>)}
+            {counts.map(([status, count]) => {
+              const value = <p className="mt-1 text-2xl font-bold tabular-nums">{count.toLocaleString("ar-EG-u-nu-latn")}</p>;
+              // A failure count is the one number on this page that leads somewhere: the row that
+              // failed. It used to be as inert as the rest, so the monitor could tell you four had
+              // failed and leave you to find them in another section. Only the queues whose own page
+              // accepts a filter get the link; the others keep the plain number rather than a link
+              // that would land on an unfiltered list and look like it had filtered.
+              return (
+                <div key={status} className={`rounded-xl border p-3 ${status === "failed" ? "border-red-400/25 bg-red-400/[0.06] text-brand-cream/60" : "border-brand-gold/8 bg-black/10 text-brand-cream"}`}>
+                  <p className="text-[11px] opacity-60">{statusLabel(status)}</p>
+                  {status === "failed" && queue.failedHref && count > 0 ? (
+                    <a href={queue.failedHref} className="block hover:underline" title={queue.failedHref.includes("filter=failed") ? "افتح الفاشلة في طابورها" : "افتح العنصر الفاشل"}>
+                      {value}
+                    </a>
+                  ) : value}
+                </div>
+              );
+            })}
           </div>
           <p className={`mt-4 text-xs ${failed ? "text-red-200" : "text-emerald-200/75"}`}>{failed ? `${countLabel(failed, { one: "عنصر واحد يحتاج إلى تدخل", two: "عنصران يحتاجان إلى تدخل", few: "عناصر تحتاج إلى تدخل", many: "عنصرًا يحتاج إلى تدخل" })}` : "لا يوجد فشل مسجل في القراءة الحالية"}</p>
         </>
@@ -92,7 +109,20 @@ export default async function AdminQueuesPage() {
     translation ? { key: "translation", table: "content_translation_queue", title: "طابور الترجمة", href: "/admin/content", rows: translation.ok ? translation.rows : [], ok: translation.ok, statuses: ["queued", "processing", "generated", "approved", "published", "completed", "failed"] } : null,
   ].filter((spec) => spec !== null);
   const exactCountsList = await Promise.all(queueSpecs.map((spec) => exactStatusCounts(spec.table, spec.statuses)));
-  const queues: QueueCard[] = queueSpecs.map((spec, index) => ({ ...spec, exactCounts: exactCountsList[index] }));
+  const queues: QueueCard[] = queueSpecs.map((spec, index) => {
+    const exact = exactCountsList[index];
+    const failedRows = spec.rows.filter((row) => row.status === "failed");
+    const failedCount = exact?.failed ?? (spec.ok ? failedRows.length : 0);
+    // The video queue's page accepts ?filter=failed, so one failure can be opened directly. The
+    // others do not take a filter yet, so they get no link rather than one that lies.
+    const failedHref =
+      spec.key === "video" && failedCount > 0
+        ? failedCount === 1 && failedRows[0]?.id
+          ? `/admin/video/requests/${failedRows[0].id}`
+          : "/admin/video/requests?filter=failed"
+        : null;
+    return { ...spec, exactCounts: exact, failedHref };
+  });
   return <div className="mx-auto max-w-[1800px] space-y-6 p-4 md:p-8" dir="rtl">
     <header><p className="text-xs tracking-[0.18em] text-ink-faint">OPERATIONS QUEUE CENTER</p><h1 className="mt-2 text-3xl font-bold text-brand-gold">مركز الطوابير</h1><p className="mt-2 max-w-3xl text-sm leading-7 text-brand-cream/50">قراءة موحدة للطوابير التشغيلية مع إبقاء حالة البيانات غير المتاحة واضحة.</p></header>
     <div className="grid gap-4 xl:grid-cols-2">{queues.length ? queues.map((queue) => <QueueCard key={queue.key} queue={queue} />) : <p className="rounded-xl border border-brand-gold/10 p-4 text-sm text-brand-cream/55">لا توجد طوابير متاحة حسب صلاحيات هذا الحساب.</p>}</div>

@@ -47,7 +47,10 @@ async function loadAdminSnapshotSafely(): Promise<AdminSnapshot> {
 
 export async function AdminPlatformCommandCenter() {
   const snapshot = await loadAdminSnapshotSafely();
-  const failedVideoJobs = snapshot.queues.videoFailed ?? 0;
+  // The snapshot types these queue counts as numbers, but the fallback snapshot built when the read
+  // throws sets them to null. That null is the truth: a count nobody read is not a zero, so it stays
+  // null here and the cleanup section below says so instead of disappearing.
+  const failedVideoJobs = Number.isFinite(snapshot.queues.videoFailed) ? snapshot.queues.videoFailed : null;
 
   const currentProfile = await getCurrentProfile();
   const role = currentProfile?.role ?? "user";
@@ -116,7 +119,10 @@ export async function AdminPlatformCommandCenter() {
   };
   const outcomeLabels: Record<string, string> = { success: "ناجح", denied: "مرفوض", failed: "فشل" };
   const queueTotal = queueEntries.reduce((sum, [, value]) => sum + (typeof value === "number" ? value : 0), 0);
-  const failedQueueTotal = canReadVideoQueue ? snapshot.queues.videoFailed ?? 0 : 0;
+  // An unread count is not zero. This strip printed «٠ فاشل» before the queue read landed, which
+  // reads as an all-clear on the dashboard's headline line. null now travels to the sentence and
+  // renders «غير متاح», the same word the cards beside it already use for an unread value.
+  const failedQueueTotal = canReadVideoQueue ? snapshot.queues.videoFailed : null;
   const dataStatus = snapshot.unavailable.length ? "جزئية" : "مباشرة";
   const queueAlerts = [
     canReadVideoQueue && snapshot.queues.videoFailed !== null && snapshot.queues.videoFailed > 0
@@ -191,7 +197,7 @@ export async function AdminPlatformCommandCenter() {
             <ShieldCheck size={15} className="text-brand-gold/80" /> <span>الدور: {roleLabels[role] ?? role}</span>
           </div>
           <div className="flex items-center gap-2 rounded-xl border border-brand-gold/15 bg-paper-sunk px-3 py-2.5 text-xs text-ink-soft">
-            <Activity size={15} className="text-sky-300/80" /> <span>{queueTotal.toLocaleString("ar-EG-u-nu-latn")} عنصر في الطوابير · {failedQueueTotal.toLocaleString("ar-EG-u-nu-latn")} فاشل</span>
+            <Activity size={15} className="text-sky-300/80" /> <span>{queueTotal.toLocaleString("ar-EG-u-nu-latn")} عنصر في الطوابير · {failedQueueTotal === null ? (canReadVideoQueue ? "فاشل: لم يُقرأ العدد" : "فاشل: غير مرئي بصلاحيتك") : `${failedQueueTotal.toLocaleString("ar-EG-u-nu-latn")} فاشل`}</span>
           </div>
         </div>
       </header>
@@ -302,6 +308,11 @@ export async function AdminPlatformCommandCenter() {
             ))}
           </div>
           {queueEntries.length === 0 ? <p className="mt-3 text-xs text-brand-cream/40">لا توجد طوابير متاحة لصلاحيات حسابك.</p> : null}
+          {queueEntries.some(([, value]) => value === null) ? (
+            <p className="mt-3 text-xs leading-6 text-amber-200/70">
+              تعذر قراءة الطوابير المعلَّمة «غير متاح» في هذه الصفحة، فلا تُقرأ كأصفار. أعد تحميل الصفحة، وإن تكرر تعذر القراءة فافحص اتصال قاعدة البيانات من صفحة صحة النظام.
+            </p>
+          ) : null}
         </div>
 
         {canReadAudit ? (
@@ -331,7 +342,16 @@ export async function AdminPlatformCommandCenter() {
         )}
       </section>
 
-      {failedVideoJobs > 0 && hasAdminPermission(role, "video.delete") && (
+      {failedVideoJobs === null && hasAdminPermission(role, "video.delete") ? (
+        <section className="rounded-3xl border border-amber-400/15 bg-amber-400/5 p-6">
+          <h2 className="text-lg font-bold text-brand-cream">عدد طلبات الفيديو الفاشلة لم يُقرأ</h2>
+          <p className="mt-2 text-sm leading-7 text-brand-cream/60">
+            تعذّر قراءة طابور توليد الفيديو في هذه الصفحة، فلا يمكن القول إنه صفر. أعد تحميل الصفحة، وإن تكرر تعذّر القراءة فافحص اتصال قاعدة البيانات من صفحة صحة النظام.
+          </p>
+        </section>
+      ) : null}
+
+      {failedVideoJobs !== null && failedVideoJobs > 0 && hasAdminPermission(role, "video.delete") && (
         <section className="rounded-3xl border border-red-500/15 bg-red-500/5 p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>

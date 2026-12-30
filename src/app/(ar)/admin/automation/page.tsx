@@ -101,7 +101,7 @@ export default async function AdminAutomationPage() {
     ? settings.video_automation_run_now as { requestedAt?: string; dispatchedAt?: string | null; failedAt?: string | null; error?: string | null; dispatchPending?: boolean; fallbackMessage?: string | null }
     : null;
   const urgentRunStatus = !settingsRes.ok
-    ? "غير متاح"
+    ? "تعذر قراءة إعدادات الأتمتة، فلا يمكن قول حالة الطلب العاجل"
     : !urgentRun
       ? "لا يوجد طلب عاجل"
       : urgentRun.dispatchPending
@@ -239,17 +239,26 @@ export default async function AdminAutomationPage() {
               </div>
             ))}
           </div>
+          {!sitePublishRes.ok ? (
+            <p className="mt-3 text-xs leading-6 text-amber-200/70">
+              تعذر قراءة طابور النشر الداخلي، فلا تُقرأ الأرقام أعلاه كأصفار. أعد تحميل الصفحة، وإن تكرر تعذر القراءة فافحص اتصال قاعدة البيانات.
+            </p>
+          ) : null}
         </AdminCard>
       </section>
 
       <AdminCard className="text-sm leading-7 text-brand-cream/50">
         {latestRes.rows[0] ? (
+          // A run whose counters were not recorded did not "do nothing": four tiles read 0 from a
+          // column that was never written, which turns an unrecorded run into a quiet one. They
+          // read «غير متاح» now, the same word this page already uses when the log itself is
+          // unreadable.
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
             <div><span className="text-ink-faint">وقت الانتهاء</span><p className="mt-1 text-brand-cream/75">{latestRes.rows[0].finished_at ? formatAdminDateTime(latestRes.rows[0].finished_at) : "غير معروف"}</p></div>
-            <div><span className="text-ink-faint">أُنشئ</span><p className="mt-1 font-bold text-brand-gold">{latestRes.rows[0].created_count ?? 0}</p></div>
-            <div><span className="text-ink-faint">عولج</span><p className="mt-1 font-bold text-brand-gold">{latestRes.rows[0].processed_count ?? 0}</p></div>
-            <div><span className="text-ink-faint">اكتمل</span><p className="mt-1 font-bold text-emerald-300">{latestRes.rows[0].completed_count ?? 0}</p></div>
-            <div><span className="text-ink-faint">فشل</span><p className="mt-1 font-bold text-red-300">{latestRes.rows[0].failed_count ?? 0}</p></div>
+            <div><span className="text-ink-faint">أُنشئ</span><p className="mt-1 font-bold text-brand-gold">{latestRes.rows[0].created_count ?? "غير متاح"}</p></div>
+            <div><span className="text-ink-faint">عولج</span><p className="mt-1 font-bold text-brand-gold">{latestRes.rows[0].processed_count ?? "غير متاح"}</p></div>
+            <div><span className="text-ink-faint">اكتمل</span><p className="mt-1 font-bold text-emerald-300">{latestRes.rows[0].completed_count ?? "غير متاح"}</p></div>
+            <div><span className="text-ink-faint">فشل</span><p className="mt-1 font-bold text-red-300">{latestRes.rows[0].failed_count ?? "غير متاح"}</p></div>
             <div><span className="text-ink-faint">الحالة</span><p className="mt-1 text-brand-cream/75">{latestRes.rows[0].error_summary ? "توجد أخطاء" : "سليم"}</p></div>
           </div>
         ) : (
