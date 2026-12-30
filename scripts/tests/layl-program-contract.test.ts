@@ -91,7 +91,14 @@ assert.ok(api.includes("LAYL_EPISODES, LAYL_PROGRAM_ID"), "the server route must
 assert.ok(api.includes('content.workflow === "layl-program"'), "the server must recognize only the dedicated Layl workflow");
 assert.ok(api.includes('approvalStatus: "awaiting_automated_review"'), "new video requests must wait for automated QA rather than human approval");
 assert.ok(api.includes("reviewRequired: false"), "new video requests must not require routine human review");
-assert.ok(api.includes("submittedContent.sourceUrl === episode?.referenceUrl"), "the server must pin each episode to its canonical reference");
+// Asserted as the property, not the literal: the route checks the request against every label the
+// episode has carried (a corrected reference must not orphan a queued row), so pinning the old
+// `=== episode?.referenceUrl` would fail on a correct change rather than on a wrong one.
+assert.ok(
+  api.includes("submittedContent.sourceUrl === entry.referenceUrl") &&
+    api.includes("[episode, ...(episode.referenceHistory ?? [])]"),
+  "the server must pin each episode to a reference it actually carries",
+);
 assert.ok(api.includes('voiceProfile: "egyptian_male_story"'), "the server must choose the Egyptian male voice profile");
 assert.ok(api.includes("submittedContent.visualBackground === episode?.visualBackground"), "the API must reject a mismatched episode background");
 assert.ok(api.includes("visualBackground: episode.visualBackground"), "the API must pin the canonical episode background server-side");
