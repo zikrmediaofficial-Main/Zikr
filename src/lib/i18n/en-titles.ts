@@ -146,6 +146,12 @@ export const ENGLISH_TITLES: Record<string, EnglishTitle> = {
     description:
       "The Prophetic biography in 22 connected stages, from birth to death, covering Mecca and Medina, sourced to Ibn Hisham.",
   },
+  // The Quranic stories section: station-based entries with citations, separate from /stories.
+  "/qisas": {
+    title: "Quranic Stories",
+    description:
+      "Quranic stories in ordered stations, each station carried on its tafsir page and cited to Ibn Kathir or al-Tabari.",
+  },
   "/stories": {
     title: "Islamic Stories",
     description:
@@ -244,6 +250,7 @@ export const ENGLISH_TITLES: Record<string, EnglishTitle> = {
  */
 const SECTION_LABELS: Record<string, string> = {
   stories: "Story",
+  qisas: "Quranic story",
   dua: "Dua",
   lessons: "Lesson",
   prophets: "Prophet",

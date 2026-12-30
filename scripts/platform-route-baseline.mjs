@@ -54,7 +54,9 @@
 // /kids/characters landed, 245 was main with the cast page and before the pipeline view was retired,
 // and neither describes the merge. The value was counted from src/app after the merge rather than
 // picked from the conflict, and public/manus-routes.json was regenerated from the same tree.
-export const EXPECTED_PLATFORM_PAGES = 244;
+// The four added are /qisas, /qisas/[slug] and their English mirrors: the station-based Quranic
+// stories section, which serves the corpus entries that had no reader page at all.
+export const EXPECTED_PLATFORM_PAGES = 248;
 // 95 Next.js route handlers. The three newest are the TikTok trio: the webhook
 // receiver the console requires, the connect entry point and the OAuth callback.
 // The last four are the video default rows the studio edits:
