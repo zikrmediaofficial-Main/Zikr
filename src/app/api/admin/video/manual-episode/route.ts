@@ -142,6 +142,11 @@ export async function POST(request: NextRequest) {
       targets: Array.isArray(body.targets) ? (body.targets as ManualEpisodePlacement['targets']) : undefined,
       scheduledAt: typeof body.scheduledAt === 'string' && body.scheduledAt.trim() ? body.scheduledAt.trim() : null,
       publicPath: typeof body.publicPath === 'string' && body.publicPath.trim() ? body.publicPath.trim() : null,
+      // Placing a film that is already placed is refused by its sha256 unless this is set, and it
+      // cannot be set without a reason. The refusal comes back as status "already_queued" with the
+      // row that holds the film, which is the answer a person needs rather than an error.
+      allowReupload: body.allow_reupload === true,
+      reuploadReason: typeof body.reupload_reason === 'string' ? body.reupload_reason : '',
     };
 
     let result;

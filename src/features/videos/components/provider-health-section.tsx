@@ -42,7 +42,7 @@ export async function ProviderHealthSection() {
           قراءة فقط من آخر 300 طلب. الأسرار تُعرض بأسمائها الناقصة فقط، ولا تظهر قيمها. الهدف اليومي الحالي للعامل: {flags.dailyLimit} فيديو.
         </p>
         <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">
-          حالة التشغيل كما أبلغها العامل في آخر تشغيل: الترتيب {flags.order.join(" ← ")} · الحد اليومي {flags.dailyLimit}{flags.source === "worker" ? ` · آخر تقرير قبل ${flags.ageMinutes ?? 0} دقيقة` : " · لم يبلّغ العامل بعد"}. المزودون يعملون داخل عامل GitHub Actions، وبيئة الموقع لا تحمل إلا أسماء الأسرار.
+          حالة التشغيل كما أبلغها العامل في آخر تشغيل: الترتيب {flags.order.join(" ← ")} · الحد اليومي {flags.dailyLimit}{flags.source === "worker" ? (flags.ageMinutes === null ? " · وصل آخر تقرير بلا وقت مسجّل، فلا يمكن القول إنه حديث" : ` · آخر تقرير قبل ${flags.ageMinutes} دقيقة`) : " · لم يبلّغ العامل بعد"}. المزودون يعملون داخل عامل GitHub Actions، وبيئة الموقع لا تحمل إلا أسماء الأسرار.
         </p>
       </header>
 

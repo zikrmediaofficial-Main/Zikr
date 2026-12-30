@@ -24,13 +24,20 @@ export function SocialAnalyticsPanel({ socialAnalytics }: { socialAnalytics: Soc
             <>
               <section className="grid gap-3 xl:grid-cols-3">
                 {(["youtube","facebook","facebook_reels"] as const).map(platform => {
-                  const stats = socialAnalytics.platform[platform] ?? { posts:0,views:0,likes:0,comments:0,shares:0 };
+                  // A platform missing from the payload used to become a card of zeros: zero views,
+                  // zero likes, zero comments, zero shares - an all-clear for a platform whose stats were
+                  // never collected. The absence stays an absence.
+                  const stats = socialAnalytics.platform[platform] ?? null;
                   const title = platform === "youtube" ? "YouTube" : platform === "facebook" ? "Facebook Page" : "Facebook Reels";
                   return <Card key={platform} className="space-y-4">
-                    <div className="flex items-center justify-between"><h3 className="font-bold text-brand-gold">{title}</h3><span className="text-xs text-brand-cream/45">{stats.posts} منشور منشور</span></div>
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                      {([["views","مشاهدات"],["likes","إعجابات"],["comments","تعليقات"],["shares","مشاركات"]] as const).map(([key,label]) => <div key={key} className="rounded-xl border border-brand-gold/10 p-3"><p className="text-[11px] text-brand-cream/45">{label}</p><p className="mt-1 text-lg font-bold tabular-nums text-brand-cream">{stats[key].toLocaleString("ar-EG")}</p></div>)}
-                    </div>
+                    <div className="flex items-center justify-between"><h3 className="font-bold text-brand-gold">{title}</h3><span className="text-xs text-brand-cream/45">{stats ? `${stats.posts} منشور منشور` : "لم تُقرأ إحصاءات هذه المنصة"}</span></div>
+                    {stats ? (
+                      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                        {([["views","مشاهدات"],["likes","إعجابات"],["comments","تعليقات"],["shares","مشاركات"]] as const).map(([key,label]) => <div key={key} className="rounded-xl border border-brand-gold/10 p-3"><p className="text-[11px] text-brand-cream/45">{label}</p><p className="mt-1 text-lg font-bold tabular-nums text-brand-cream">{stats[key].toLocaleString("ar-EG")}</p></div>)}
+                      </div>
+                    ) : (
+                      <p className="text-xs leading-6 text-amber-200/70">لم تُقرأ إحصاءات هذه المنصة في آخر تجميع، فلا تُعرض أصفارًا. أعد تحميل الصفحة، وإن تكرر تعذر القراءة فافحص اتصال واجهة المنصة.</p>
+                    )}
                   </Card>;
                 })}
               </section>
@@ -91,7 +98,7 @@ export function SocialAnalyticsPanel({ socialAnalytics }: { socialAnalytics: Soc
                 />
               </Card>
             </>
-          ) : <Card><p className="text-sm text-brand-cream/50">لا تتوفر بيانات التحليلات حاليًا.</p></Card>}
+          ) : <Card><p className="text-sm text-brand-cream/50">لم تُقرأ تحليلات المنصات في آخر تجميع، فلا تُعرض أصفارًا. أعد تحميل الصفحة، وإن تكرر تعذر القراءة فافحص اتصال واجهات المنصات من صفحة صحة النظام.</p></Card>}
         </section>
   );
 }
