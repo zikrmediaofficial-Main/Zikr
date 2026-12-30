@@ -29,19 +29,33 @@ export type LaylEpisode = {
 };
 
 export const LAYL_PROGRAM_ID = "dakitayn-ma3-layl";
-export const LAYL_PROGRAM_TITLE = "دقيقتين مع ليل";
+export const LAYL_PROGRAM_TITLE = "مع ليل";
+/**
+ * The titles this programme has carried, newest first.
+ *
+ * `seriesTitle` is written onto every film row and matched back to the programme by it, so renaming the
+ * show without accepting the old name would orphan every row already queued - the same failure as a
+ * reference label typed by hand. The list is the rename's history, and the matcher accepts any of them.
+ */
+export const LAYL_PROGRAM_TITLES: readonly string[] = ["مع ليل", "دقيقتين مع ليل"];
 export const LAYL_VOICE_PROFILE = "egyptian_male_story";
 export const LAYL_VISUAL_THEME = "layl";
 // Three minutes, not two, since 22 December 00:03: every episode of every series is at least two
 // minutes long, and the two numbers move together or neither does.
 //
-// The word cap is 280, which at the pipeline's measured rate (120 words a minute, narration-rate.ts)
-// is 140 seconds of speech: inside the 180-second ceiling, and exactly the top of Layl's beat sheet.
-// It was written when a second file said 90 words a minute, which made the same cap 187 seconds and
-// put it over the ceiling it was supposed to sit under. The cap is unchanged; the rate it is read
-// against is now the measured one.
-export const LAYL_MAX_DURATION_SECONDS = 180;
-export const LAYL_MAX_NARRATION_WORDS = 280;
+// Five minutes, since 30 December: the owner's answer was «اطول و نغير الاسم» - lengthen it, and change
+// the name - and the show stopped claiming two minutes when it stopped being two minutes.
+//
+// The ceiling is 360 rather than the 300-second target, so a script written slightly long is not
+// trimmed by the thing that is supposed to protect it. The word cap is 720, which at the measured rate
+// (120 words a minute, narration-rate.ts) is exactly 360 seconds: the cap and the ceiling are the same
+// number seen from two sides, which is how they stop drifting apart.
+//
+// What the old 180 protected: nothing. It was raised from 120 to 180 on 22 December so that a 280-word
+// script would fit, and no stored script was ever near 280 words - every episode ran 121 to 127
+// seconds. It was set for a case nobody was in, and the show's real length was decided by the scripts.
+export const LAYL_MAX_DURATION_SECONDS = 360;
+export const LAYL_MAX_NARRATION_WORDS = 720;
 
 export function countLaylNarrationWords(value: string): number {
   return value.match(/[\p{L}\p{N}]+/gu)?.length ?? 0;

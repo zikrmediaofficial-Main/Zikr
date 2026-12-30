@@ -26,7 +26,7 @@ import {
 import { versionedTemplateLabel } from "@/features/videos/services/video-template-version";
 import { resolveVideoResolution } from "@/features/videos/services/video-render-contract";
 import { isReadyAdminNarrationAsset, parseAdminNarrationAssetUrl } from "@/features/media/services/video-audio-source";
-import { LAYL_EPISODES, LAYL_PROGRAM_ID, LAYL_MAX_DURATION_SECONDS } from "@/features/videos/data/layl-program";
+import { LAYL_EPISODES, LAYL_PROGRAM_ID, LAYL_MAX_DURATION_SECONDS, LAYL_PROGRAM_TITLE } from "@/features/videos/data/layl-program";
 import { buildKidsSeriesEpisode, validateCanonicalKidsEpisodeSnapshot } from "@/features/videos/data/kids-story-factory";
 import { buildProphetEpisodeCandidate, validateProphetEpisodeForQueue } from "@/features/videos/data/prophet-story-series";
 import { HADY_SHOW } from "@/features/videos/shows/hady-show";
@@ -613,7 +613,7 @@ export async function POST(request: NextRequest) {
         sourceUrl: episode.referenceUrl,
         editorialNote: episode.editorialNote,
         seriesId: LAYL_PROGRAM_ID,
-        seriesTitle: "دقيقتين مع ليل",
+        seriesTitle: LAYL_PROGRAM_TITLE,
         seasonNumber: 1,
         episodeNumber: episode.number,
         episodeTitle: episode.title,

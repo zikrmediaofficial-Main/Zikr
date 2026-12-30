@@ -54,21 +54,25 @@ export type Beat = {
 /**
  * Layl's five beats, in the order he speaks them.
  *
- * The intent of this sheet is the duration, not the word count: «دقيقتين مع ليل» is a two-minute show and
- * the words are the means to it. When the pipeline was found to hold three different speaking rates, the
- * first correction kept these word budgets and let their seconds fall - 100 to 143 seconds became 75 to
- * 107 - which would have made every episode a third shorter than it was designed to be while claiming
- * nothing had changed. So the budgets are set from the duration at the measured rate instead: 200 to 280
- * words is 100 to 140 seconds at 120 words a minute, inside the two-minute ceiling, and 280 is exactly
- * the narration cap the seeder enforces, so the sheet and the cap now agree by construction rather than
- * by coincidence.
+ * The intent of this sheet is the duration, not the word count: «مع ليل» is a five-minute show and the
+ * words are the means to it. The budgets are set from the duration at the measured rate - 445 to 605
+ * words is 222 to 302 seconds at 120 words a minute - against a 300-second target and a 360-second
+ * ceiling, so a script written slightly long is not trimmed.
+ *
+ * Seven movements, not five stretched. A five-minute episode is a different piece of work from a
+ * two-minute one: it tells a story rather than announcing one, and it needs the turn inside that story
+ * and the meaning drawn out afterwards. `turn` and `meaning` are the two beats that did not exist at two
+ * minutes, and they are where the resolved hadith actually live - Bukhari 4418 alone holds a whole arc,
+ * and the arc is the shape this sheet follows.
  */
 export const LAYL_BEATS: readonly Beat[] = [
-  { id: "hook", labelAr: "الخطّاف", words: [26, 38], movement: "to-camera" },
-  { id: "story", labelAr: "الحكاية", words: [78, 106], movement: "still" },
-  { id: "source", labelAr: "النص والمرجع", words: [34, 50], movement: "lantern" },
-  { id: "step", labelAr: "خطوة عملية", words: [42, 58], movement: "hand-on-chest" },
-  { id: "close", labelAr: "الخاتمة", words: [20, 28], movement: "to-camera" },
+  { id: "hook", labelAr: "الخطّاف", words: [30, 45], movement: "to-camera" },
+  { id: "story", labelAr: "الحكاية", words: [150, 200], movement: "still" },
+  { id: "turn", labelAr: "التحوّل", words: [70, 95], movement: "lantern" },
+  { id: "source", labelAr: "النص والمرجع", words: [40, 55], movement: "lantern" },
+  { id: "meaning", labelAr: "المعنى", words: [80, 105], movement: "hand-on-chest" },
+  { id: "step", labelAr: "خطوة عملية", words: [50, 70], movement: "hand-on-chest" },
+  { id: "close", labelAr: "الخاتمة", words: [25, 35], movement: "to-camera" },
 ];
 
 /**

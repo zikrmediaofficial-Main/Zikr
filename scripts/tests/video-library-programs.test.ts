@@ -20,9 +20,9 @@ const request = (id: string, workflow: string, createdAt: string, extra: Record<
   content: { workflow, ...extra },
 });
 
-const episode = toEpisode(request("a", "layl-program", "2026-12-01T00:00:00Z", { episodeNumber: 4, seriesTitle: "دقيقتين مع ليل" }));
+const episode = toEpisode(request("a", "layl-program", "2026-12-01T00:00:00Z", { episodeNumber: 4, seriesTitle: "مع ليل" }));
 assert.equal(episode?.episodeNumber, 4);
-assert.equal(episode?.seriesTitle, "دقيقتين مع ليل");
+assert.equal(episode?.seriesTitle, "مع ليل");
 assert.equal(toEpisode(request("b", "ai-video-studio", "2026-12-01T00:00:00Z")), null);
 
 const grouped = groupByProgramme([

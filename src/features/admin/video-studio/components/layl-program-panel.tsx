@@ -127,7 +127,7 @@ export default function LaylProgramPanel() {
       <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_180px] md:items-center">
         <div className="space-y-2">
           <p className="text-xs font-semibold tracking-[0.22em] text-brand-gold/75">ZIKR ORIGINAL PROGRAM</p>
-          <h2 className="text-2xl font-bold text-brand-gold md:text-3xl">دقيقتين مع ليل</h2>
+          <h2 className="text-2xl font-bold text-brand-gold md:text-3xl">{LAYL_PROGRAM_TITLE}</h2>
           <p className="max-w-3xl text-sm leading-7 text-brand-cream/75">اختار حلقة من الموسم الأول، راجع النص وعدّله، وبعدها أنشئ التعليق الصوتي المصري والفيديو الرأسي من نفس لوحة التحكم.</p>
           <div className="flex flex-wrap gap-2 text-xs">
             <span className="rounded-full border border-brand-gold/30 px-3 py-1 text-brand-cream/80">8 حلقات في الموسم الأول</span>
@@ -137,7 +137,7 @@ export default function LaylProgramPanel() {
           </div>
         </div>
         <div className="mx-auto flex h-40 w-40 items-center justify-center rounded-3xl border border-brand-gold/30 bg-[#061322] p-3 shadow-xl shadow-black/30">
-          <Image src="/video/templates/layl.svg" alt="ليل، الشخصية الكرتونية لبرنامج دقيقتين مع ليل" width={144} height={144} className="h-full w-full rounded-2xl object-cover" priority />
+          <Image src="/video/templates/layl.svg" alt="ليل، الشخصية الكرتونية لبرنامج مع ليل" width={144} height={144} className="h-full w-full rounded-2xl object-cover" priority />
         </div>
       </div>
 

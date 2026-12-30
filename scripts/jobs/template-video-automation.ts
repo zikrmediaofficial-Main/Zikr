@@ -277,7 +277,7 @@ import { durationCeilingVersion } from "../../src/features/videos/services/qa-du
 import { measuredRequestDurationSeconds, resolveVideoCatalogDuration, resolveVideoResolution } from "../../src/features/videos/services/video-render-contract";
 import { hasCompleteKidsVideoSeriesMetadata, AUTOMATED_VIDEO_QA_ENGINE, AUTOMATED_VIDEO_QA_VERSION, REQUIRED_VIDEO_APPROVAL_CHECKS, createAutomatedVideoQaApproval, type VideoApprovalChecklist } from "../../src/features/videos/services/video-publish-approval";
 import { sameCatalogueValue } from "../../src/lib/search/arabic-normalization";
-import { countLaylNarrationWords, LAYL_EPISODES, LAYL_MAX_DURATION_SECONDS, LAYL_MAX_NARRATION_WORDS, LAYL_PROGRAM_ID, LAYL_PROGRAM_TITLE, LAYL_VOICE_PROFILE, LAYL_VISUAL_THEME } from "../../src/features/videos/data/layl-program";
+import { countLaylNarrationWords, LAYL_EPISODES, LAYL_MAX_DURATION_SECONDS, LAYL_MAX_NARRATION_WORDS, LAYL_PROGRAM_ID, LAYL_PROGRAM_TITLE, LAYL_PROGRAM_TITLES, LAYL_VOICE_PROFILE, LAYL_VISUAL_THEME } from "../../src/features/videos/data/layl-program";
 import { isoWeekKey, resolveNextScheduledLaylEpisode } from "../../src/features/videos/services/layl-program-schedule";
 import { HADY_EPISODE_REVIEWS } from "../../src/features/videos/data/hady-episodes";
 import { approveHadyEpisodeForRender, measureHadySeason, verifyHadyApprovalForRender } from "../../src/features/videos/services/hady-episode-approval";
@@ -7230,7 +7230,9 @@ export function buildAutomatedVideoQaChecklist(
   const laylEpisode = content.workflow === "layl-program" &&
     content.programId === LAYL_PROGRAM_ID &&
     content.seriesId === LAYL_PROGRAM_ID &&
-    content.seriesTitle === LAYL_PROGRAM_TITLE &&
+    // The programme was renamed on 30 December; a queued row still carries the old title and must keep
+    // being a layl film. See LAYL_PROGRAM_TITLES in layl-program.ts.
+    LAYL_PROGRAM_TITLES.includes(String(content.seriesTitle ?? "")) &&
     Number(content.seasonNumber) === 1
     ? LAYL_EPISODES.find((episode) =>
         episode.number === Number(content.episodeNumber) &&

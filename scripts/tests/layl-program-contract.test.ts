@@ -1,14 +1,16 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { stripComments } from "../lib/source-code.mjs";
-import { countLaylNarrationWords, LAYL_EPISODES, LAYL_MAX_DURATION_SECONDS, LAYL_MAX_NARRATION_WORDS, LAYL_PROGRAM_ID, LAYL_PROGRAM_TITLE, LAYL_VOICE_PROFILE, LAYL_VISUAL_THEME } from "../../src/features/videos/data/layl-program";
+import { countLaylNarrationWords, LAYL_EPISODES, LAYL_MAX_DURATION_SECONDS, LAYL_MAX_NARRATION_WORDS, LAYL_PROGRAM_ID, LAYL_PROGRAM_TITLE, LAYL_PROGRAM_TITLES, LAYL_VOICE_PROFILE, LAYL_VISUAL_THEME } from "../../src/features/videos/data/layl-program";
 import { reviewedDurationCeilingSeconds } from "../../scripts/jobs/template-video-automation";
 import { QURAN_MAX_VIDEO_SECONDS, resolveRenderDuration, MAX_AUTO_VIDEO_SECONDS } from "../../src/features/videos/services/render-duration";
 import { isoWeekKey, resolveNextScheduledLaylEpisode } from "../../src/features/videos/services/layl-program-schedule";
 import { resolveVideoCatalogDuration } from "../../src/features/videos/services/video-render-contract";
 
 assert.equal(LAYL_PROGRAM_ID, "dakitayn-ma3-layl");
-assert.equal(LAYL_PROGRAM_TITLE, "دقيقتين مع ليل");
+assert.equal(LAYL_PROGRAM_TITLE, "مع ليل");
+// The old title is still matched, because every film row written before the rename carries it.
+assert.ok(LAYL_PROGRAM_TITLES.includes("دقيقتين مع ليل"), "the rename keeps the old title matchable");
 assert.equal(LAYL_VOICE_PROFILE, "egyptian_male_story");
 assert.equal(LAYL_VISUAL_THEME, "layl");
 assert.equal(LAYL_EPISODES.length, 8);
