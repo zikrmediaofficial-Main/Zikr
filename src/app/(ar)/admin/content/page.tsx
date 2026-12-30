@@ -12,6 +12,7 @@ import { ContentConsole } from './content-console';
 import { ContentLibraryPanel } from '@/features/admin/components/content-library-panel';
 import { ContentEditorialPanel } from '@/features/admin/components/content-editorial-panel';
 
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 export const metadata: Metadata = { title: 'المحتوى | الأدمن' };
 
 type TabKey = 'content' | 'library' | 'editorial';
@@ -41,10 +42,10 @@ export default async function ContentPage({ searchParams }: { searchParams?: Pro
 
   return (
     <Container className="py-10 space-y-8 text-right">
-      <section className="space-y-2">
-        <h1 className="text-3xl font-bold text-brand-gold">المحتوى</h1>
-        <p className="arabic-muted leading-7">جرد المحتوى والمكتبة والسير التحريري في صفحة واحدة: ثلاث طرق للنظر إلى الجدول نفسه بدل ثلاث صفحات منفصلة.</p>
-      </section>
+      <AdminPageHeader
+        title="المحتوى"
+        description="جرد المحتوى والمكتبة والسير التحريري في صفحة واحدة: ثلاث طرق للنظر إلى الجدول نفسه بدل ثلاث صفحات منفصلة."
+      />
 
       <nav aria-label="تبويبات المحتوى" className="flex flex-wrap gap-2">
         {allowed.map((tab) => {

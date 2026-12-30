@@ -14,6 +14,7 @@ import { getAdminHealth } from "@/features/admin/services/platform";
 import { siteConfig } from "@/lib/site";
 import { createAdminClient, isSupabaseConfigured } from "@/lib/supabase/server";
 
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 type Release = GitHubRelease;
 
 type WorkflowState = {
@@ -175,12 +176,10 @@ export default async function AndroidReleaseAdminPage() {
 
   return (
     <Container className="max-w-3xl space-y-8 py-8" dir="rtl">
-      <section className="space-y-2">
-        <h1 className="text-3xl font-bold text-brand-gold">إدارة إصدار تطبيق Android</h1>
-        <p className="text-sm leading-7 text-brand-cream/55">
-          تحكم في الإصدار الذي يفتحه زر «تنزيل أحدث APK الرسمي». الوضع التلقائي يختار أحدث Release مستقر منشور، بينما الوضع اليدوي يثبت إصدارًا محددًا.
-        </p>
-      </section>
+      <AdminPageHeader
+        title="إدارة إصدار تطبيق Android"
+        description="تحكم في الإصدار الذي يفتحه زر «تنزيل أحدث APK الرسمي». الوضع التلقائي يختار أحدث Release مستقر منشور، بينما الوضع اليدوي يثبت إصدارًا محددًا."
+      />
 
       {!settingAvailable && (
         <div role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-4 text-sm leading-6 text-brand-cream/60">
