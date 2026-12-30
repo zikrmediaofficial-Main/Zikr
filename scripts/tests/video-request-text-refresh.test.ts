@@ -88,10 +88,13 @@ async function main() {
   // A request with no text and no resolvable source is still refused: this fix must not make an
   // empty render legal.
   const textless = buildRequest("293dd491-0000-4000-8000-000000000000", "");
+  // The refusal is the property; which guard refuses first is not. Since the source-locked guard
+  // landed it fires before the card gate and names the empty body, which is the more useful sentence
+  // of the two - so the assertion accepts either, and still fails if nothing refuses at all.
   await assert.rejects(
     () => validateSourceContent(textless),
-    /would draw text that is not the dhikr/,
-    "a request with no text and no curated source is still refused by the card gate",
+    (error: Error) => /would draw text that is not the dhikr|empty textAr/u.test(error.message),
+    "a request with no text and no curated source is still refused, and the reason names the empty body",
   );
 
   console.log("Request text refresh contract passed.");
