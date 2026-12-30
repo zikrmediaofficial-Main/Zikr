@@ -93,6 +93,7 @@ import { planAutoApprovalRetry } from "../../src/features/videos/services/auto-a
 import { hadithCardText } from "../../src/features/videos/services/hadith-matn";
 import { assertNotEditorialAdhkarSource, dropEditorialAdhkarSources } from "../../src/features/videos/services/adhkar-source-eligibility";
 import { adhkarCardCaption, assertAdhkarCardText } from "../../src/features/videos/services/adhkar-card-text";
+import { assertCompletableSourceText, refuseEmptyResolvedSource } from "../../src/features/videos/services/source-locked-text";
 import { filterGeneralStorySources, resolveVideoSourceDisclosureLine } from "../../src/features/videos/services/video-source-contract";
 import { buildKidsSeriesEpisode, validateCanonicalKidsEpisodeSnapshot, validateGeneratedKidsEpisode } from "../../src/features/videos/data/kids-story-factory";
 import { buildKidsVideoProductionManifest, validateKidsVideoProductionManifest, buildKidsCharacterSceneSvg, type KidsVideoProductionManifest } from "../../src/features/videos/services/kids-video-production";
@@ -650,12 +651,17 @@ const curatedReaders: ResolveReaders = {
  * An entry that cannot resolve is dropped and named in the log. That is deliberate: narrating a brief is
  * worse than a quiet slot, and a silent drop is worse than both because nobody can fix what nobody sees.
  */
-async function narratableCuratedSources(category: VideoSourceCategory | "other") {
+export async function narratableCuratedSources(
+  category: VideoSourceCategory | "other",
+  // The readers are a parameter so the refusal below can be proven with a reader that answers
+  // nothing. The default is the live set; nothing in production passes one.
+  readers: ResolveReaders = curatedReaders,
+) {
   const entries = listCuratedVideoSources(category);
   const usable: Array<{ id: string; title: string; text: string; sourceUrl: string; sourceLabel: string; grade?: string | null; sourceId?: string; additionalSources?: Array<{ label: string; url: string }> }> = [];
   const refused: Array<{ id: string; reasonAr: string }> = [];
   for (const entry of entries) {
-    const resolved = await resolveCuratedNarration({ id: entry.id, sourceRef: entry.sourceRef, sourceUrl: entry.sourceUrl, corpus: entry.corpus }, curatedReaders);
+    const resolved = await resolveCuratedNarration({ id: entry.id, sourceRef: entry.sourceRef, sourceUrl: entry.sourceUrl, corpus: entry.corpus }, readers);
     if (!resolved.ok) {
       // The third accepted form, and the one #705/#706 use: an entry that carries the dhikr itself
       // needs no reference. The render-time guard is what decides - it refuses a production brief by
@@ -682,10 +688,31 @@ async function narratableCuratedSources(category: VideoSourceCategory | "other")
       refused.push({ id: entry.id, reasonAr: resolved.reasonAr });
       continue;
     }
+    // A resolution that returns no words is a refusal, not a candidate. The resolver already refuses
+    // one; this is the second lock on the same door, because the pool is what the rotation draws from
+    // and a candidate with nothing in it costs a slot before anything further down looks at it.
+    const emptyRefusal = refuseEmptyResolvedSource(resolved.narration.text, entry.id);
+    if (emptyRefusal) {
+      refused.push(emptyRefusal);
+      continue;
+    }
+    const resolvedText = resolved.narration.text.trim();
+    // The same check the inline branch makes, for the same reason: a source that resolved to a
+    // sentence about the video is not the dhikr. Scoped to adhkar because the other categories carry
+    // their own body gate - a story is measured against its span, a quran body against the mushaf -
+    // and this predicate knows nothing about either.
+    if (category === "adhkar") {
+      try {
+        assertAdhkarCardText(resolvedText, `curated:${entry.id}`);
+      } catch (error) {
+        refused.push({ id: entry.id, reasonAr: error instanceof Error ? error.message : String(error) });
+        continue;
+      }
+    }
     usable.push({
       id: entry.id,
       title: entry.title,
-      text: resolved.narration.text,
+      text: resolvedText,
       sourceUrl: resolved.narration.sourceUrl,
       sourceLabel: resolved.narration.sourceLabel,
       grade: resolved.narration.grade ?? undefined,
@@ -5251,6 +5278,10 @@ export async function validateSourceContent(request: GeneratedRequest) {
     text = contentText(request);
   }
   if (!text) throw new Error("Template video requires text/script/narration content.");
+  // The line above asks what the fallbacks can assemble; this asks what the row actually stores. On a
+  // source-locked row an empty `textAr` is the shape both published failures had, and a fallback is
+  // exactly what carried the second one past this point.
+  assertCompletableSourceText(request.category, content, String(request.id ?? request.title ?? "request"));
   if (content.workflow === "hady-program") {
     const episode = content.hadyEpisode as HadyEpisode | undefined;
     const reference = content.hadySourceReference && typeof content.hadySourceReference === "object"
