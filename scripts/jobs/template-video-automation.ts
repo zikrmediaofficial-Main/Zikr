@@ -3792,6 +3792,31 @@ export async function seedAutomatedVideoRequests(
       continue;
     }
     const slotStamp = await publishSlotStampFor(publishMinuteOfDay);
+    // «مع ليل» is a serial, not a render mode. The grid says this minute makes an episode, so the slot is
+    // handed to the episode seeder before any mode is read: the seeder owns the episode, its key and its
+    // own duplicate guards. Nothing else may fill this slot. A story film here would publish in place of
+    // the episode the schedule promised, and a layl slot filled by anything else is a promise the week
+    // does not keep - so the slot is either the next episode or it is empty and named.
+    if (allTypes && familyForMinute(publishMinuteOfDay, cairoWeekdayFor(now)) === "layl") {
+      const seeded = await seedWeeklyLaylEpisodeRequest(now);
+      created += seeded;
+      if (seeded > 0) {
+        console.log(`[video-worker] ${minuteLabel(publishMinuteOfDay)} makes «مع ليل»; the episode is queued.`);
+      } else {
+        console.log(`[video-worker] ${minuteLabel(publishMinuteOfDay)} makes «مع ليل»; nothing was queued for this slot.`);
+        await recordSkip({
+          branch: "layl",
+          automationKey: `layl-slot:${cairoDateKeyFor(now)}:${publishMinuteOfDay}`,
+          cause: "duplicate",
+          reasonAr:
+            "فتحة «مع ليل» لا تُنتج حلقة جديدة: إما أن هذه الفتحة أُنتجت بالفعل، أو أن الحلقة السابقة لم تكتمل بعد. " +
+            "الترتيب لا يُتخطّى، والفتحة تُترك بلا فيلم بدل نشر حلقة خارج ترتيبها.",
+          refusedIds: [],
+          publishSlotId: slotStamp.publish_slot_id ?? null,
+        });
+      }
+      continue;
+    }
     // A minute that already holds a row belongs to that row. A placement is a person's decision and the
     // seeder does not overrule it by arriving first; the skip is recorded so the slot card says why the
     // minute was left alone rather than leaving it to look like a shortage of content.

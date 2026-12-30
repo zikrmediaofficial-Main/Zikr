@@ -102,6 +102,7 @@ const FAMILY_LABEL_AR: Record<GridFamily, string> = {
   hadith: "حديث",
   dua: "دعاء",
   adhkar: "أذكار",
+  layl: "ليل",
   story: "قصص",
   kids: "أطفال",
 };
