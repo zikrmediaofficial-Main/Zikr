@@ -20,9 +20,9 @@ import { pageMetadata } from '@/lib/site';
 export const revalidate = false;
 
 export const metadata: Metadata = pageMetadata({
-  title: 'دقيقتين مع ليل',
+  title: 'مع ليل',
   description:
-    'برنامج «دقيقتين مع ليل»: حلقات قصيرة عن القرآن والذكر والصلاة والأخلاق، كل حلقة بمصدرها ومرجعها.',
+    'برنامج «مع ليل»: حلقات قصيرة عن القرآن والذكر والصلاة والأخلاق، كل حلقة بمصدرها ومرجعها.',
   path: '/layl',
 });
 

@@ -127,7 +127,7 @@ export type VideoDurationCeilingRow = {
 export const VIDEO_DURATION_CEILINGS: Readonly<Record<VideoDurationClass, VideoDurationCeilingRow>> = {
   layl: {
     renderEnvelopeSeconds: LAYL_MAX_DURATION_SECONDS,
-    note: "«دقيقتين مع ليل» - three minutes since 22 December, which is what the programme's own constant says and what the renderer now honours.",
+    note: "«مع ليل» - five minutes since 30 December. The 180-second ceiling before it was set for a 280-word script that never existed: every stored episode ran 121 to 127 seconds.",
   },
   hady: {
     renderEnvelopeSeconds: HADY_MAX_VIDEO_SECONDS,

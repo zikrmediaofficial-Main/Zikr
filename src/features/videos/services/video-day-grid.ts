@@ -20,7 +20,7 @@
  */
 
 /** The six families the channel is made of. Kids is a family, not a flag on one. */
-export const GRID_FAMILIES = ["quran", "hadith", "dua", "adhkar", "story", "kids"] as const;
+export const GRID_FAMILIES = ["quran", "hadith", "dua", "adhkar", "story", "kids", "layl"] as const;
 export type GridFamily = (typeof GRID_FAMILIES)[number];
 
 /** 0 = Sunday, matching `video_publish_slots.days_of_week` and `Date#getUTCDay`. */
@@ -39,6 +39,10 @@ const WED_THU_SAT: readonly Weekday[] = [3, 4, 6];
 const WED_THU: readonly Weekday[] = [3, 4];
 const FRIDAY: readonly Weekday[] = [5];
 const SATURDAY: readonly Weekday[] = [6];
+const SUNDAY: readonly Weekday[] = [0];
+const MON_TUE: readonly Weekday[] = [1, 2];
+const WEDNESDAY: readonly Weekday[] = [3];
+const THURSDAY: readonly Weekday[] = [4];
 
 /**
  * The grid, as the owner approved it on 30 December 2026.
@@ -50,8 +54,14 @@ const SATURDAY: readonly Weekday[] = [6];
  * else knew they existed; naming them here is what lets the autonomous run read the same table as the
  * dispatched run without the channel losing two films a week.
  *
+ * On 30 December 2026 the owner gave «مع ليل» two slots a week, Sunday and Wednesday at 20:00, so
+ * the eight rebuilt episodes are reached in four weeks instead of eight. Both minutes were already
+ * spoken for - Sunday's 20:00 was dua and Wednesday's was story - and the pair that costs least is
+ * the one taken: dua and story each fall from five to four, and hadith, the scarcest of the three at
+ * four, is untouched.
+ *
  * Weekly totals, computed from this table by `weeklyGridCounts()` and asserted in the test:
- * quran 9, adhkar 7, kids 7, dua 5, story 5, hadith 4. Thirty-seven.
+ * quran 9, adhkar 7, kids 7, dua 4, story 4, hadith 4, layl 2. Thirty-seven.
  */
 export const VIDEO_DAY_GRID: readonly GridSlot[] = [
   { minuteOfDay: 390, days: EVERY_DAY, family: "adhkar" }, // 06:30
@@ -62,8 +72,10 @@ export const VIDEO_DAY_GRID: readonly GridSlot[] = [
   { minuteOfDay: 1080, days: SUN_TO_TUE, family: "hadith" }, // 18:00
   { minuteOfDay: 1080, days: WED_THU_SAT, family: "story" }, // 18:00
   { minuteOfDay: 1080, days: FRIDAY, family: "dua" }, // 18:00
-  { minuteOfDay: 1200, days: SUN_TO_TUE, family: "dua" }, // 20:00
-  { minuteOfDay: 1200, days: WED_THU, family: "story" }, // 20:00
+  { minuteOfDay: 1200, days: SUNDAY, family: "layl" }, // 20:00 - the series' first slot
+  { minuteOfDay: 1200, days: MON_TUE, family: "dua" }, // 20:00
+  { minuteOfDay: 1200, days: WEDNESDAY, family: "layl" }, // 20:00 - the series' second slot
+  { minuteOfDay: 1200, days: THURSDAY, family: "story" }, // 20:00
   { minuteOfDay: 1200, days: FRIDAY, family: "quran" }, // 20:00
   { minuteOfDay: 1200, days: SATURDAY, family: "quran" }, // 20:00
 ];
@@ -133,6 +145,9 @@ export function modeForFamily(family: GridFamily): number {
     case "adhkar": return 3;
     case "story": return 4;
     case "kids": return 5;
+    // «مع ليل» is a serial, not a render mode: a layl slot is handed to the episode seeder before a
+    // mode is read, so this number exists only so the grid can name the family it holds.
+    case "layl": return 6;
   }
 }
 
@@ -151,10 +166,13 @@ export function familyForMode(mode: number): GridFamily | null {
  * next door spreads the substitutes across the families the week is actually short of.
  */
 export function fallbackFamilyOrder(intended: GridFamily | null): GridFamily[] {
-  if (intended === null) return [...GRID_FAMILIES];
-  const index = GRID_FAMILIES.indexOf(intended);
-  if (index < 0) return [...GRID_FAMILIES];
-  return [...GRID_FAMILIES.slice(index + 1), ...GRID_FAMILIES.slice(0, index)];
+  // A serial episode is not a substitute for anything. «مع ليل» advances one episode at a time in
+  // order, so a slot that cannot fill must never be filled with episode three out of turn - it is
+  // left empty and named instead.
+  const substitutable: GridFamily[] = GRID_FAMILIES.filter((family) => family !== "layl");
+  if (intended === null || !substitutable.includes(intended)) return substitutable;
+  const index = substitutable.indexOf(intended);
+  return [...substitutable.slice(index + 1), ...substitutable.slice(0, index)];
 }
 
 export type FamilyMixRow = {

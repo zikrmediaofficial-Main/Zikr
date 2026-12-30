@@ -4,6 +4,7 @@ import { ARABIC_MARKS } from "@/lib/search/arabic-marks";
 import { evaluateArabicNarrationText } from "../services/narration-quality";
 import { countEgyptianMarkers, hasFormalOnlyParticles } from "./egyptian-register";
 import { HADY_SHOW, type HadySegmentId } from "./hady-show";
+import { hadyNarrationRate } from "../services/narration-rate";
 import type { HadyApprovalAuthority, HadyEpisodeMeasurement } from "./hady-approval-types";
 
 export type EpisodeSourceRef = {
@@ -66,7 +67,10 @@ function hostWords(segment: EpisodeSegment): number {
 }
 
 export function estimateEpisodeSeconds(episode: Pick<HadyEpisode, "segments">): number {
-  const { wordsPerSecond, pauseSecondsPerSegment, secondsPerQuote } = HADY_SHOW.episode;
+  // The show's own delivery, read from the narration-rate table rather than from the config object
+  // directly, so the one place that says how fast a film is spoken is the place a reader looks.
+  const { pauseSecondsPerSegment, secondsPerQuote } = HADY_SHOW.episode;
+  const wordsPerSecond = hadyNarrationRate().value;
   const words = episode.segments.reduce((sum, segment) => sum + hostWords(segment), 0);
   const quotes = episode.segments.reduce((sum, segment) => sum + (segment.quotes?.length ?? 0), 0);
   return Math.round((words / wordsPerSecond + episode.segments.length * pauseSecondsPerSegment + quotes * secondsPerQuote) * 10) / 10;
