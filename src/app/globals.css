@@ -1649,6 +1649,20 @@ footer {
    kids room.
    ───────────────────────────────────────────────────────────────────────── */
 
+/* The public footer is not part of the panel.
+   Every admin page renders inside the public shell, so the footer's navigation - the
+   section list, the tools, the policies - sat under the admin's own screens: 732
+   characters of it on /admin/content, about a ninth of that page's text, and every
+   link in it leads a signed-in admin out of the panel. The navbar above the admin bar
+   is deliberate (the admin layout documents why); the footer has no such argument.
+   Hidden here rather than removed from the shell, because the shell is static by design
+   and reading the path to drop one element would make every page in the site dynamic.
+   :has() keeps it in CSS with no client script and no flash. Scoped by data-site-footer
+   so the two admin pages that use a <footer> of their own keep theirs. */
+body:has(.admin-surface) [data-site-footer] {
+  display: none;
+}
+
 .admin-surface {
   /* Muted text on the admin's paper. The reading palette's --ink-faint measures 4.05:1 on
      --paper-sunk cards, under the 4.5:1 floor; inside the admin it is darkened until it clears

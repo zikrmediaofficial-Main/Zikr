@@ -175,7 +175,7 @@ export function Footer({ socialLinks, hiddenHrefs = [], sectionOrder = [], inApp
   if (inApp) {
     // App mode: no website-style footer or download card; keep policy links (store requirement).
     return (
-      <footer className="mt-10 border-t border-brand-gold/10 px-4 pb-6 pt-5 text-center text-[11px] text-brand-cream/55">
+      <footer data-site-footer className="mt-10 border-t border-brand-gold/10 px-4 pb-6 pt-5 text-center text-[11px] text-brand-cream/55">
         <nav aria-label={copy.legal} className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
           {legalLinks.map((link) => (
             <Link key={link.href} href={link.href} className="hover:text-brand-gold">{isEnglish ? link.en : link.ar}</Link>
@@ -190,7 +190,7 @@ export function Footer({ socialLinks, hiddenHrefs = [], sectionOrder = [], inApp
   }
 
   return (
-    <footer className="relative mt-16 overflow-hidden border-t border-brand-gold/15 bg-brand-emeraldDeep pb-24 pt-8 sm:mt-20 lg:pb-12 lg:pt-12">
+    <footer data-site-footer className="relative mt-16 overflow-hidden border-t border-brand-gold/15 bg-brand-emeraldDeep pb-24 pt-8 sm:mt-20 lg:pb-12 lg:pt-12">
       <div className="pointer-events-none absolute inset-0 bg-[url('/branding/pattern.svg')] opacity-[0.02]" />
       <Container className="relative">
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">

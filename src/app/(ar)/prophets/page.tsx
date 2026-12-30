@@ -7,7 +7,11 @@ import { getProphetsWithStats } from "@/features/prophets/services/prophets";
 import { pageMetadata } from "@/lib/site";
 import { getRequestLocale } from "@/lib/i18n/server";
 
-export const dynamic = "force-dynamic";
+// ISR, not a render per request. force-dynamic here meant the build never prerendered this page
+// and every visitor paid for a render: measured 2026-12-29, /en/ramadan and /ramadan answered
+// with no cache header at all and 13 to 38 percent of them died as error 1102 under a burst.
+// The prophet hub.
+export const revalidate = 3600;
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getRequestLocale();
