@@ -12,6 +12,7 @@
  */
 
 import type { VideoCompositionProfile } from "./video-composition";
+import { bookendViolations, type FilmBookends } from "./film-bookends";
 
 /** A frame the site has published and would publish again: 1080x1920, 30fps, vertical. */
 export const SPEC_FRAME = { width: 1080, height: 1920, fps: 30 } as const;
@@ -96,7 +97,10 @@ export type SpecViolation = { rule: string; detail: string };
  * every violation, so a render can be refused before a single frame is encoded and a template
  * override can be refused at the point it is saved.
  */
-export function checkCompositionAgainstSpec(profile: VideoCompositionProfile): SpecViolation[] {
+export function checkCompositionAgainstSpec(
+  profile: VideoCompositionProfile,
+  film?: { bookends?: FilmBookends; durationSeconds?: number },
+): SpecViolation[] {
   const violations: SpecViolation[] = [];
   const push = (rule: string, detail: string) => violations.push({ rule, detail });
 
@@ -130,6 +134,11 @@ export function checkCompositionAgainstSpec(profile: VideoCompositionProfile): S
   }
   if (profile.saturation < SPEC_GRADE.saturationMin || profile.saturation > SPEC_GRADE.saturationMax) {
     push("grade", `saturation ${profile.saturation} is outside ${SPEC_GRADE.saturationMin}-${SPEC_GRADE.saturationMax}`);
+  }
+  // The bookends were the spec's own promise and nothing read it. They are checked here, with the rest, so a
+  // film that opens or closes on nothing is refused by the same call that refuses a panel outside the band.
+  if (film?.bookends) {
+    for (const violation of bookendViolations(film.bookends, film.durationSeconds ?? 0)) push(violation.rule, violation.detail);
   }
   return violations;
 }
