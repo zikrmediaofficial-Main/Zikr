@@ -3,9 +3,9 @@
  *
  * The studio printed `video_automation_daily_target` and nothing else, so on 2026-12-22 it said 20
  * while the factory could express 4 publish moments and produced 3. The cap is now shown beside the
- * target, and this file holds it to the worker: the programme moments live in the worker script,
- * which a server component cannot import, so the shared module keeps a copy and this test reads the
- * worker's own source and fails the moment the two disagree.
+ * target, and this file holds it to the schedule: the programme moments come from the day grid, which
+ * the worker seeds from and the migrations describe, so the shared module reads that table and this
+ * test fails the moment the two disagree.
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -18,36 +18,37 @@ import {
   resolveVideoDailyCap,
   targetExceedsCap,
 } from "../../src/features/videos/services/video-daily-cap";
+import { gridMinutesForWeekday } from "../../src/features/videos/services/video-day-grid";
 
 const worker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
 
-/** The literal a named const in the worker is assigned, as [hour, minute] pairs. */
-function momentsFromWorker(name: string): [number, number][] {
-  const start = worker.indexOf(`const ${name} = `);
-  assert.ok(start >= 0, `${name} is not declared in the worker`);
-  const end = worker.indexOf("as const", start);
-  const literal = worker.slice(start, end);
-  return [...literal.matchAll(/\[(\d{1,2}),\s*(\d{1,2})\]/g)].map(
-    (m) => [Number(m[1]), Number(m[2])] as [number, number],
-  );
+/** The grid's minutes for one weekday, as the [hour, minute] pairs this module speaks. */
+function gridMoments(weekday: number): [number, number][] {
+  return gridMinutesForWeekday(weekday).map((minute) => [Math.floor(minute / 60), minute % 60] as [number, number]);
 }
 
-test("the programme moments are the worker's programme moments", () => {
-  assert.deepEqual(
-    [...PROGRAMME_PUBLISH_MOMENTS].map(([h, m]) => [h, m]),
-    momentsFromWorker("PROGRAM_PUBLISH_SLOTS"),
-  );
-  assert.deepEqual(
-    [...FRIDAY_PROGRAMME_PUBLISH_MOMENTS].map(([h, m]) => [h, m]),
-    momentsFromWorker("FRIDAY_PROGRAM_PUBLISH_SLOTS"),
-  );
+test("the programme moments are the grid's programme moments", () => {
+  // The worker's two arrays became the grid on 2026-12-30, so the copy in this module has to be the
+  // grid's own answer. Monday stands for every day that is not Friday; the grid gives them all the
+  // same times, and that is asserted here rather than assumed.
+  for (const weekday of [0, 1, 2, 3, 4, 6]) {
+    assert.deepEqual(gridMoments(weekday), gridMoments(1), `weekday ${weekday} must publish at the same times as Monday`);
+  }
+  assert.deepEqual([...PROGRAMME_PUBLISH_MOMENTS].map(([h, m]) => [h, m]), gridMoments(1));
+  assert.deepEqual([...FRIDAY_PROGRAMME_PUBLISH_MOMENTS].map(([h, m]) => [h, m]), gridMoments(5));
 });
 
-test("the worker's cap is the smaller of the two schedules", () => {
-  // The worker's own expression, asserted as text because the worker cannot be imported here.
+test("the worker's cap is the day the grid names", () => {
+  // The worker's own expression, asserted as text because the worker cannot be imported here. It used
+  // to be the smaller of two arrays' lengths; the arrays are the grid now, so the count is the day the
+  // grid names - five every day, seven on Friday - and the publisher's seed constant is not consulted.
   assert.ok(
-    worker.includes("Math.min(PROGRAM_PUBLISH_SLOTS.length, VIDEO_PUBLISH_SLOTS.length)"),
-    "the worker must keep deriving the cap from both schedules",
+    worker.includes("const gridDay = gridForWeekday(cairoWeekdayFor(now));"),
+    "the worker must read the day it is seeding from the grid",
+  );
+  assert.ok(
+    worker.includes("const expressiblePublishSlots = gridDay.length;"),
+    "the worker's expressible slot count must be the grid's own day length",
   );
   const cap = resolveVideoDailyCap({ publisherMoments: publisherPublishMoments(), target: 20 });
   assert.equal(cap.known, true);
@@ -71,7 +72,7 @@ test("the sentence follows the schedule when it changes", () => {
   assert.equal(three.known, true);
   if (!three.known) return;
   assert.equal(three.cap, 3);
-  assert.match(three.sentenceAr, /٣ مواعيد نشر و٤ مواعيد تشغيل/);
+  assert.match(three.sentenceAr, /٣ مواعيد نشر و٥ مواعيد تشغيل/);
   // More publisher moments than programme moments moves the cap the other way.
   const six = resolveVideoDailyCap({ publisherMoments: 6, target: 5 });
   assert.equal(six.known, true);

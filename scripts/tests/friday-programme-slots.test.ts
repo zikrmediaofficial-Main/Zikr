@@ -6,6 +6,7 @@ import {
   type VideoPublishSlot,
 } from "../../src/features/social/services/video-publishing-schedule";
 import { videoPublishSlotsFromRows } from "../../src/features/social/services/video-publish-slots";
+import { VIDEO_DAY_GRID, gridMinutesForWeekday } from "../../src/features/videos/services/video-day-grid";
 
 // Every hour the worker's programme lists must be an hour the schedule holds.
 //
@@ -14,25 +15,53 @@ import { videoPublishSlotsFromRows } from "../../src/features/social/services/vi
 // that publish. The worker now refuses a time the table does not hold, but a refusal alone would quietly
 // move the Friday programme onto the daily hours, so the table has to carry the programme's hours too.
 //
-// The two programme lists live in the worker and the minutes live in migrations, so the check reads both
-// and compares them. A new hour added to either side fails here before it can fail on the channel.
+// The programme's times used to be two arrays inside the worker and the minutes live in migrations, so
+// this check read the worker's source and compared them. On 2026-12-30 the arrays became the day grid -
+// one table the worker, the scheduler and the migrations all describe - so the check reads the grid and
+// compares it to the migration row by row. A new hour, or a day list that drifts, fails here first.
 
-const worker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
 const seed = readFileSync("supabase/migrations/20261216193000_seed_video_publish_slots.sql", "utf8");
 const friday = readFileSync("supabase/migrations/20261217200000_friday_programme_publish_slots.sql", "utf8");
 
-function minutesFromSource(source: string, name: string): number[] {
-  const match = new RegExp(`const ${name} = (\\[\\[.*?\\]\\]) as const;`).exec(source);
-  assert.ok(match, `${name} must stay a literal list, or this check cannot read it`);
-  const pairs = [...match![1].matchAll(/\[(\d+),\s*(\d+)\]/g)].map((pair) => Number(pair[1]) * 60 + Number(pair[2]));
-  assert.equal(pairs.length, 4, `${name} should hold four hours`);
-  return pairs;
+/** The minutes and days a grid migration states, as the rows it writes. */
+function gridRowsFromMigration(file: string): Map<number, number[]> {
+  const text = readFileSync(file, "utf8");
+  const values = /insert into video_grid_slot_days \(minute_of_day, days_of_week\) values([\s\S]*?);/.exec(text);
+  assert.ok(values, `${file} must state the grid's slot table, or this check cannot read it`);
+  const rows = new Map<number, number[]>();
+  for (const match of values![1].matchAll(/\((\d+),\s*'\{([\d,]+)\}'/g)) {
+    rows.set(Number(match[1]), match[2].split(",").map(Number));
+  }
+  return rows;
 }
 
-const dailyProgramme = minutesFromSource(worker, "PROGRAM_PUBLISH_SLOTS");
-const fridayProgramme = minutesFromSource(worker, "FRIDAY_PROGRAM_PUBLISH_SLOTS");
-assert.deepEqual(dailyProgramme, [480, 390, 1200, 1080], "the daily programme is 08:00, 06:30, 20:00, 18:00 in batch order");
-assert.deepEqual(fridayProgramme, [480, 690, 810, 960], "the Friday programme is 08:00, 11:30, 13:30, 16:00 in batch order");
+/** The days the code's grid gives each minute. */
+function gridDaysByMinute(): Map<number, number[]> {
+  const days = new Map<number, Set<number>>();
+  for (const slot of VIDEO_DAY_GRID) {
+    const set = days.get(slot.minuteOfDay) ?? new Set<number>();
+    for (const day of slot.days) set.add(day);
+    days.set(slot.minuteOfDay, set);
+  }
+  return new Map([...days].map(([minute, set]) => [minute, [...set].sort((a, b) => a - b)]));
+}
+
+const dailyProgramme = gridMinutesForWeekday(1);
+const fridayProgramme = gridMinutesForWeekday(5);
+assert.deepEqual(dailyProgramme, [390, 480, 960, 1080, 1200], "a normal day publishes at 06:30, 08:00, 16:00, 18:00 and 20:00");
+assert.deepEqual(fridayProgramme, [390, 480, 690, 810, 960, 1080, 1200], "Friday keeps those five and adds 11:30 and 13:30");
+
+// The grid in code and the grid in the migration, row by row: every minute, with the days it runs on.
+const gridDays = gridDaysByMinute();
+const statedDays = gridRowsFromMigration("supabase/migrations/20261230130000_add_friday_slots.sql");
+assert.deepEqual(
+  [...statedDays.keys()].sort((left, right) => left - right),
+  [...gridDays.keys()].sort((left, right) => left - right),
+  "the migration must state every minute the grid names, and no minute it does not",
+);
+for (const [minute, days] of gridDays) {
+  assert.deepEqual(statedDays.get(minute), days, `the migration must give ${minute} the days the grid gives it`);
+}
 
 const seededMinutes = [...seed.matchAll(/\((\d{2,4})::smallint/g)].map((match) => Number(match[1]));
 const fridayMinutes = [...friday.matchAll(/\((\d{2,4})::smallint/g)].map((match) => Number(match[1]));
@@ -44,13 +73,10 @@ assert.deepEqual(
   "the table holds every hour either programme can name, and no hour twice",
 );
 
-for (const minute of dailyProgramme) {
-  assert.ok(seededMinutes.includes(minute), `the daily programme hour ${minute} must be a seeded daily slot`);
-}
-for (const minute of fridayProgramme) {
+for (const minute of new Set([...dailyProgramme, ...fridayProgramme])) {
   assert.ok(
-    seededMinutes.includes(minute) || fridayMinutes.includes(minute),
-    `the Friday programme hour ${minute} must exist in the schedule, or the row is refused and the programme silently moves`,
+    statedDays.has(minute),
+    `the grid's ${minute} must be a minute the schedule holds, or the row is refused and the programme silently moves`,
   );
 }
 

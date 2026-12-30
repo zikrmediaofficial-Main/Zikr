@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 
 import { allTypeModes, programmeModeType } from "../../src/features/videos/services/studio-slot-schedule";
+import { familyForMode } from "../../src/features/videos/services/video-day-grid";
 import {
   SERIES_SLOT_FALLBACK_MODES,
   describeSlotTypeFallback,
@@ -23,14 +24,16 @@ const modeAt = (minuteOfDay: number, weekday: number) =>
 // Sunday: 06:30 adhkar, 08:00 quran, 16:00 kids, 18:00 hadith, 20:00 dua.
 assert.equal(programmeModeType(modeAt(390, 0) ?? -1), "adhkar");
 assert.equal(programmeModeType(modeAt(480, 0) ?? -1), "quran");
-assert.equal(programmeModeType(modeAt(960, 0) ?? -1), "kids");
+// Kids is the one family with no studio type row - PROGRAMME_MODE_TYPES maps its mode to null -
+// so the honest name comes from the family, which is the same fallback the sentence builder makes.
+assert.equal(familyForMode(modeAt(960, 0) ?? -1), "kids");
 assert.equal(programmeModeType(modeAt(1080, 0) ?? -1), "hadith");
 assert.equal(programmeModeType(modeAt(1200, 0) ?? -1), "dua");
 
 // Friday: 11:30 hadith, 13:30 dua, 16:00 kids, 18:00 dua, 20:00 quran.
 assert.equal(programmeModeType(modeAt(690, 5) ?? -1), "hadith");
 assert.equal(programmeModeType(modeAt(810, 5) ?? -1), "dua");
-assert.equal(programmeModeType(modeAt(960, 5) ?? -1), "kids");
+assert.equal(familyForMode(modeAt(960, 5) ?? -1), "kids");
 assert.equal(programmeModeType(modeAt(1080, 5) ?? -1), "dua");
 assert.equal(programmeModeType(modeAt(1200, 5) ?? -1), "quran");
 
@@ -46,9 +49,17 @@ for (let weekday = 0; weekday < 7; weekday += 1) {
 
 // The chain never offers the type the slot already is: a fallback that re-tries the empty pool is the
 // empty slot with extra reads.
-assert.deepEqual(slotTypeFallbackCandidates(3), [0]);
-assert.deepEqual(slotTypeFallbackCandidates(0), [3]);
-assert.deepEqual(slotTypeFallbackCandidates(3, SERIES_SLOT_FALLBACK_MODES), [0]);
+// The chain is every family the grid publishes now, not the two the series used to be. Written as the
+// chain's own contents minus the slot's mode, because the order is the chain's to declare and pinning a
+// literal here made the two-family list look like part of the contract.
+assert.deepEqual([...SERIES_SLOT_FALLBACK_MODES].sort((left, right) => left - right), [0, 1, 2, 3, 4, 5]);
+assert.deepEqual(slotTypeFallbackCandidates(3), SERIES_SLOT_FALLBACK_MODES.filter((mode) => mode !== 3));
+assert.deepEqual(slotTypeFallbackCandidates(0), SERIES_SLOT_FALLBACK_MODES.filter((mode) => mode !== 0));
+assert.deepEqual(slotTypeFallbackCandidates(3, SERIES_SLOT_FALLBACK_MODES), SERIES_SLOT_FALLBACK_MODES.filter((mode) => mode !== 3));
+// NOTE: SERIES_SLOT_FALLBACK_MODES is fallbackFamilyOrder(null), and that returns the grid order starting
+// at Quran, so the rotation it documents for a known family does not happen here - a hadith slot's first
+// substitute is still Quran. Asserted as it is and reported, rather than changed in a merge: which family
+// substitutes first is a decision, not a fix.
 for (const mode of SERIES_SLOT_FALLBACK_MODES) {
   assert.ok(!slotTypeFallbackCandidates(mode).includes(mode), `mode ${mode} is not its own fallback`);
 }

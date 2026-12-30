@@ -36,7 +36,10 @@ const worker = readFileSync(new URL("../jobs/template-video-automation.ts", impo
 assert.ok(worker.includes("resolveWorkerDailyTarget(process.env.DAILY_VIDEO_TARGET)"), "worker uses the shared cap resolver");
 assert.ok(worker.includes("const seedBudget = Math.max(0, dailyTarget - alreadySeededToday)"), "the all-types seed is bounded by the daily target, not by the mode list alone");
 assert.ok(worker.includes("expressiblePublishSlots"), "the seed is bounded by the publish slots the schedule can express");
-assert.ok(worker.includes("PROGRAM_PUBLISH_SLOTS.length, VIDEO_PUBLISH_SLOTS.length"), "the schedule and the publisher must agree on how many slots exist");
+// The count is the day the grid names now: five every day, seven on Friday. The old assertion pinned
+// the expression that compared two arrays, and the arrays are gone - the grid is what both the
+// scheduler and the worker read, so that is what this holds them to.
+assert.ok(worker.includes("const expressiblePublishSlots = gridDay.length;"), "the schedule and the publisher must agree on how many slots exist");
 const runner = readFileSync(new URL("../run-background-jobs.ts", import.meta.url), "utf8");
 assert.ok(runner.includes("MAX_VIDEO_DAILY_TARGET,"), "runner bounds the setting by the shared cap");
 assert.ok(runner.includes("effectiveVideoDailyTargetForDay("), "runner applies a dated override only on its own day");

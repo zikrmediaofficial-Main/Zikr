@@ -9,20 +9,31 @@
  * not a promise, and a screen that prints it alone tells the reader the factory is failing when the
  * number was never reachable.
  *
- * The programme moments below mirror PROGRAM_PUBLISH_SLOTS and FRIDAY_PROGRAM_PUBLISH_SLOTS in
- * scripts/jobs/template-video-automation.ts, which is a worker script a server component cannot
- * import. scripts/tests/video-daily-cap.test.ts parses that file and fails if the two ever
- * disagree, so the copy cannot drift quietly; the publisher's moments are read from their own
- * module, which both sides already share.
+ * The programme moments are read from the day grid, which is the same table the worker seeds from
+ * and the migrations describe. They used to be a hand copy of two arrays inside the worker, kept
+ * honest by a test that parsed the worker's source; on 2026-12-30 the arrays became the grid, so the
+ * copy now has one place to come from and the test compares it to the grid rather than to a script.
+ * A hand copy of four moments would have understated every ordinary day by one the moment the grid
+ * gained its fifth, which is the same class of wrong number this module was written to stop.
  */
 
 import { toArabicIndic } from "./arabic-numerals";
 import { VIDEO_PUBLISH_SLOTS } from "@/features/social/services/video-publishing-schedule";
+import { gridMinutesForWeekday } from "./video-day-grid";
 
-/** The four moments the worker can name a programme film's publish time at. */
-export const PROGRAMME_PUBLISH_MOMENTS = [[8, 0], [6, 30], [20, 0], [18, 0]] as const;
-/** Friday's four, which replace the above on that day. Same length, different times. */
-export const FRIDAY_PROGRAMME_PUBLISH_MOMENTS = [[8, 0], [11, 30], [13, 30], [16, 0]] as const;
+/** A grid minute as the [hour, minute] pair the rest of this file and its panel speak. */
+const asMoment = (minuteOfDay: number): [number, number] => [Math.floor(minuteOfDay / 60), minuteOfDay % 60];
+
+/**
+ * The moments the worker can name a programme film's publish time at.
+ *
+ * Monday stands for every day that is not Friday: the grid gives all six of them the same five times,
+ * so reading one of them is reading the schedule rather than picking a day. Friday's seven are here
+ * too, and the cap below counts the weekday five - a Friday can hold two more than the panel says,
+ * which errs towards telling the reader the target is unreachable when it is not, never the reverse.
+ */
+export const PROGRAMME_PUBLISH_MOMENTS = gridMinutesForWeekday(1).map(asMoment);
+export const FRIDAY_PROGRAMME_PUBLISH_MOMENTS = gridMinutesForWeekday(5).map(asMoment);
 
 export type VideoDailyCap =
   | { known: true; cap: number; programmeMoments: number; publisherMoments: number; sentenceAr: string }
