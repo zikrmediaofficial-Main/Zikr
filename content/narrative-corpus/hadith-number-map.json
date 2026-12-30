@@ -1,0 +1,44 @@
+{
+  "note": "أرقام الحديث كما تُقرأ في المطبوع وفي sunnah.com تختلف عن أرقام النسخة المخزّنة في الشجرة (hadith-api). هذا الملف يثبت ما ثبت بالدليل: كل صف عُثر عليه بمطابقة ألفاظ الاقتباس نفسه في المجموعة المخزّنة، بعد أن طابقت ألفاظه الصفحة المعيارية. لا يُملأ بالاستنتاج ولا بالقياس: صفٌّ بلا مطابقة ألفاظ ليس صفًّا.",
+  "checked_at": "2026-12-30",
+  "books": {
+    "muslim": {
+      "standard_to_corpus": {
+        "160": "231",
+        "212": "312",
+        "1162": "2747",
+        "1218": "2951"
+      }
+    }
+  },
+  "evidence": [
+    {
+      "standard": "muslim:160",
+      "corpus_number": "231",
+      "words": "أول ما بدئ به رسول الله ﷺ من الوحي الرؤيا الصادقة",
+      "standard_source": "https://sunnah.com/muslim:160",
+      "corpus_source": "public/offline-content/v1/hadith/muslim.json"
+    },
+    {
+      "standard": "muslim:212",
+      "corpus_number": "312",
+      "words": "أهون أهل النار عذابًا أبو طالب، وهو منتعل بنعلين يغلي منهما دماغه",
+      "standard_source": "https://sunnah.com/muslim:212",
+      "corpus_source": "public/offline-content/v1/hadith/muslim.json"
+    },
+    {
+      "standard": "muslim:1162",
+      "corpus_number": "2747",
+      "words": "ذاك يوم ولدت فيه وأنزل علي فيه",
+      "standard_source": "https://sunnah.com/muslim:1162 (الصفحة لم تُعطِ المتن كاملًا؛ المطابقة على ألفاظ الاقتباس في المخزّن)",
+      "corpus_source": "public/offline-content/v1/hadith/muslim.json"
+    },
+    {
+      "standard": "muslim:1218",
+      "corpus_number": "2951",
+      "words": "انزعوا بني عبد المطلب، فلولا أن يغلبكم الناس على سقايتكم لنزعت معكم",
+      "standard_source": "https://sunnah.com/muslim:1218",
+      "corpus_source": "public/offline-content/v1/hadith/muslim.json"
+    }
+  ]
+}

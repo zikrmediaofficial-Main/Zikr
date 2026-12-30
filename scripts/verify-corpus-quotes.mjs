@@ -213,7 +213,17 @@ export function inspectEntryFile(file, siblingSlugs = []) {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const files = walk(BASE, true).filter(file => !file.includes(`${join("", "sources")}`));
+  const files = walk(BASE, true)
+    .filter(file => !file.includes(`${join("", "sources")}`))
+    // ملفات ليست مداخل: الخريطة وغيرها من ملفات البيانات تحمل .json ولا محطات فيها، فعدّها
+    // مدخلًا بلا نطاق مخزّن يعلن فشلًا كاذبًا.
+    .filter((file) => {
+      try {
+        return Array.isArray(JSON.parse(readFileSync(file, "utf8"))?.stations);
+      } catch {
+        return false;
+      }
+    });
   const slugsByDir = new Map();
   for (const file of files) {
     const dir = join(file, "..");

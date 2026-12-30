@@ -25,6 +25,7 @@ const ROOT = process.cwd();
 const argDir = process.argv.indexOf("--dir");
 const BASE = argDir > -1 ? join(ROOT, process.argv[argDir + 1]) : join(ROOT, "content", "narrative-corpus");
 const HADITH_DIR = join(ROOT, "public", "offline-content", "v1", "hadith");
+const NUMBER_MAP = join(ROOT, "content", "narrative-corpus", "hadith-number-map.json");
 const asJson = process.argv.includes("--json");
 
 const AR_DIGITS = "٠١٢٣٤٥٦٧٨٩";
@@ -52,9 +53,29 @@ export function citedPages(around) {
     .filter(Boolean);
 }
 
+/**
+ * خريطة رقم الحديث المعياري (sunnah.com) إلى رقم النسخة المخزّنة في الشجرة.
+ *
+ * المجموعة المخزّنة بُنيت من hadith-api، وأرقامها ليست أرقام sunnah.com في مسلم (الحديث الأول في
+ * الوحي: ٢٣١ هنا، ١٦٠ هناك). فالاقتباس الذي يذكر رقمًا معياريًا يُحلّ أولًا على النسخة المخزّنة،
+ * فإن لم يوافقه لفظًا بحث في هذه الخريطة. والخريطة لا تُملأ بالاستنتاج: كل صف فيها عُثر عليه
+ * بمطابقة ألفاظ الاقتباس في المخزّن، ومعه دليله في content/narrative-corpus/hadith-number-map.json.
+ */
+let numberMap = null;
+export function mappedNumber(book, number) {
+  if (!numberMap) {
+    try {
+      numberMap = JSON.parse(readFileSync(NUMBER_MAP, "utf8"));
+    } catch {
+      numberMap = { books: {} };
+    }
+  }
+  return numberMap.books?.[book]?.standard_to_corpus?.[String(number)] ?? null;
+}
+
 const hadithCache = new Map();
 /** نص الحديث من المجموعة المخزّنة في الشجرة، أو null إذا لم يكن فيها. */
-export function storedHadith(book, number) {
+export function storedHadithTexts(book, number) {
   if (!hadithCache.has(book)) {
     try {
       const list = JSON.parse(readFileSync(join(HADITH_DIR, `${book}.json`), "utf8"));
@@ -65,8 +86,13 @@ export function storedHadith(book, number) {
       hadithCache.set(book, new Map());
     }
   }
-  const row = hadithCache.get(book).get(String(number));
-  return row ? normalise(row.text_ar ?? "") : null;
+  const texts = [];
+  const direct = hadithCache.get(book).get(String(number));
+  if (direct) texts.push(normalise(direct.text_ar ?? ""));
+  const mapped = mappedNumber(book, number);
+  const viaMap = mapped ? hadithCache.get(book).get(String(mapped)) : null;
+  if (viaMap) texts.push(normalise(viaMap.text_ar ?? ""));
+  return texts;
 }
 
 function walk(dir, skipSources) {
@@ -126,13 +152,13 @@ export function inspectEntry(entry, file = "", stored = "", printedPages = null)
       const around = body.slice(Math.max(0, span.index - 200), span.index + span.text.length + 200);
       const cited = citedHadith(around);
       if (cited) {
-        const text = storedHadith(cited.book, cited.number);
-        if (text && segments.every((part) => holdsQuote(text, normalise(part)).found)) {
+        const texts = storedHadithTexts(cited.book, cited.number);
+        if (texts.some((text) => segments.every((part) => holdsQuote(text, normalise(part)).found))) {
           verifiedByHadith += 1;
           continue;
         }
         failures.push(
-          text
+          texts.length
             ? `${where}: ${cited.book} ${cited.number} resolves, but its words are not this span: ${span.text.slice(0, 60)}`
             : `${where}: cites ${cited.book} ${cited.number}, which is not in the stored hadith corpus, and the words are not on the entry's stored pages: ${span.text.slice(0, 60)}`,
         );
@@ -151,7 +177,14 @@ export function inspectEntry(entry, file = "", stored = "", printedPages = null)
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const files = walk(BASE, true);
+  const files = walk(BASE, true).filter((file) => {
+    try {
+      const doc = JSON.parse(readFileSync(file, "utf8"));
+      return Array.isArray(doc?.stations);
+    } catch {
+      return false;
+    }
+  });
   const slugsByDir = new Map();
   for (const file of files) {
     const dir = join(file, "..");
