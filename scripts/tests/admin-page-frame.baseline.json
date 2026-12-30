@@ -6,8 +6,6 @@
     "src/app/(ar)/admin/omnis/project/page.tsx",
     "src/app/(ar)/admin/omnis/studio/page.tsx",
     "src/app/(ar)/admin/omnis/video-pipeline/page.tsx",
-    "src/app/(ar)/admin/social/page.tsx",
-    "src/app/(ar)/admin/social/written-studio/page.tsx",
     "src/app/(ar)/admin/users/page.tsx"
   ],
   "pagesWithoutContainer": [],
@@ -18,8 +16,6 @@
     "src/app/(ar)/admin/omnis/project/page.tsx - an inline <h1> element",
     "src/app/(ar)/admin/omnis/studio/page.tsx - an inline <h1> element",
     "src/app/(ar)/admin/omnis/video-pipeline/page.tsx - an inline <h1> element",
-    "src/app/(ar)/admin/social/social-client.tsx - an inline <h1> element",
-    "src/app/(ar)/admin/social/written-studio/written-studio-client.tsx - an inline <h1> element",
     "src/app/(ar)/admin/users/page.tsx - an inline <h1> element",
     "src/app/(ar)/admin/video/requests/[id]/page.tsx - an inline <h1> element",
     "src/features/admin/video-studio/components/admin-video-studio-client.tsx - an inline <h1> element"

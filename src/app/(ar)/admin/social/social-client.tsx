@@ -26,6 +26,7 @@ import type {
 } from "@/features/social/services/social-publishing";
 import { LOCAL_SOCIAL_QUEUE_DELETE_BATCH_LIMIT, canDeleteLocalSocialQueueItem, getManualReconciliationPlatforms } from "@/features/social/services/platform-availability";
 
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 export type Status = SocialQueueStatus;
 export type QueueItem = SocialPublishQueueItem & {
   videoApproval?: {
@@ -995,17 +996,11 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
   return (
     <Container className="space-y-6 py-10 text-right">
       <section className="space-y-4">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="mb-1 text-xs font-semibold tracking-wide text-brand-gold/60">النشر الاجتماعي</p>
-            <h1 className="text-2xl font-bold text-brand-gold sm:text-3xl">مركز النشر</h1>
-            <p className="mt-1 max-w-2xl text-sm leading-6 text-brand-cream/60">
-              مكان واحد لحالة الاتصال، ومتابعة العناصر، ومعالجة الأعطال دون تكرار المنشورات الناجحة.
-            </p>
-          </div>
-          {/* Connection actions live on the connection cards below, next to the state
-              they change. This row is navigation and page-level actions only, so the
-              same button never appears twice with two different labels. */}
+        <AdminPageHeader
+          eyebrow="النشر الاجتماعي"
+          title="مركز النشر"
+          description="مكان واحد لحالة الاتصال، ومتابعة العناصر، ومعالجة الأعطال دون تكرار المنشورات الناجحة."
+          actions={
           <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
             {canReviewVideos && (
               <>
@@ -1035,8 +1030,8 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
             <Button disabled={busy} onClick={() => void runWorker()}>
               تشغيل العامل الآن
             </Button>
-          </div>
-        </div>
+          </div>}
+        />
         <div className="rounded-2xl border border-brand-gold/15 bg-black/15 p-3 sm:p-4">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>

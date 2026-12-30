@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { redirectToAdminStepUp } from "@/features/admin/utils/step-up-client";
 
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 type WrittenPost = {
   id: string;
   title: string;
@@ -139,21 +140,17 @@ export default function WrittenStudioClient({ canManageKids }: { canManageKids: 
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-7 px-4 py-8 text-right" dir="rtl">
-      <header className="space-y-3 rounded-3xl border border-brand-gold/20 bg-paper-raised p-6 md:p-8">
-        <p className="text-xs font-semibold tracking-[0.18em] text-brand-cream/45">SOCIAL / WRITTEN CONTENT</p>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-bold text-brand-gold md:text-3xl">مصنع المنشورات المكتوبة</h1>
-            <p className="mt-2 max-w-3xl text-sm leading-7 text-brand-cream/60">
-              إنشاء منشورات مستقلة عن الفيديوهات من مصادر منشورة ومعتمدة، ثم إضافتها إلى طابور ناشر Facebook الحالي.
-            </p>
-            {!canManageKids ? <p className="mt-2 text-xs leading-6 text-brand-cream/45">التنوع التلقائي يقتصر على المصادر العامة؛ إنشاء محتوى الأطفال يتطلب صلاحية إدارة الأطفال.</p> : null}
-          </div>
+      <AdminPageHeader
+        eyebrow="SOCIAL / WRITTEN CONTENT"
+        title="مصنع المنشورات المكتوبة"
+        description="إنشاء منشورات مستقلة عن الفيديوهات من مصادر منشورة ومعتمدة، ثم إضافتها إلى طابور ناشر Facebook الحالي."
+        meta={<>
+          {!canManageKids ? <p className="text-xs leading-6 text-brand-cream/45">التنوع التلقائي يقتصر على المصادر العامة؛ إنشاء محتوى الأطفال يتطلب صلاحية إدارة الأطفال.</p> : null}
           <span className="rounded-full border border-brand-gold/20 bg-black/20 px-3 py-1.5 text-xs text-brand-gold">
             منشورات نصية فقط
           </span>
-        </div>
-      </header>
+        </>}
+      />
 
       <section className="grid gap-3 sm:grid-cols-3">
         <article className="rounded-2xl border border-brand-gold/10 bg-black/15 p-4">
