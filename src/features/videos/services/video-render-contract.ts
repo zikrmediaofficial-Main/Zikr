@@ -72,7 +72,16 @@ export function resolveVideoCatalogDuration(renderedDuration: unknown, maxDurati
   // 135, 120 and the quran ceiling, so the catalog write threw on any film its class allowed but the
   // list did not, failing a render that had already been made.
   const envelopes = allowedRenderEnvelopeSeconds();
-  const maxAllowed = envelopes.includes(maxDurationSeconds) ? maxDurationSeconds : MAX_AUTO_VIDEO_SECONDS;
+  // A class whose envelope this list does not carry used to be recorded at MAX_AUTO_VIDEO_SECONDS, so a
+  // film's ceiling silently became 60 because a list did not mention its class - and 60 is a ceiling for
+  // auto-generated clips, not for a several-minute episode. An unknown envelope is a refusal with a name.
+  if (!envelopes.includes(maxDurationSeconds)) {
+    throw new RangeError(
+      `Duration envelope ${maxDurationSeconds}s is not one the catalog accepts (${envelopes.join(", ")}). ` +
+        `Refusing rather than recording this film at ${MAX_AUTO_VIDEO_SECONDS}s, a ceiling from a different family of film.`,
+    );
+  }
+  const maxAllowed = maxDurationSeconds;
   const duration = Number(renderedDuration);
   if (!Number.isFinite(duration) || duration <= 0 || duration > maxAllowed) {
     throw new RangeError(

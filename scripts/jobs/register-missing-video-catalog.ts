@@ -18,6 +18,8 @@
  * Without --apply it prints what it would do and writes nothing.
  */
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
+import { allowedRenderEnvelopeSeconds, renderEnvelopeSeconds, resolveVideoDurationClass } from "../../src/features/videos/services/duration-ceilings";
+import { measuredRequestDurationSeconds } from "../../src/features/videos/services/video-render-contract";
 import { installQueueBackend } from "../lib/install-queue-backend";
 import {
   catalogBackfillDecision,
@@ -154,6 +156,34 @@ async function publishedSomewhere(requestId: string): Promise<boolean> {
   return false;
 }
 
+/**
+ * Why the catalog cannot record this film's length, or null when it can.
+ *
+ * The discovery pass used to approve every candidate the policy allowed, and the apply then died on the
+ * first one inside the catalog write: the render facts defaulted a missing duration to 0, and a class
+ * whose envelope the catalog does not list was silently given 60 seconds. Both are refusals this pass
+ * has to name before it writes anything - and the discovery pass has to name them too, or "would
+ * register" keeps meaning "passes the policy", not "can be written".
+ */
+function catalogWriteRefusal(request: RequestRow): string | null {
+  const measured = measuredRequestDurationSeconds(request.duration);
+  if (measured === null) {
+    return "the request carries no measured duration, so the catalog row would have no length to record";
+  }
+  const envelope = renderEnvelopeSeconds(
+    resolveVideoDurationClass({
+      category: request.category,
+      content: request.content ?? null,
+      verifiedHadyEditorial: request.content?.workflow === "hady-program",
+    }),
+  );
+  const accepted = allowedRenderEnvelopeSeconds();
+  if (!accepted.includes(envelope)) {
+    return `this film's duration class declares ${envelope}s, which is not one of the catalog's envelopes (${accepted.join(", ")}); refusing rather than recording it at a ceiling from a different family`;
+  }
+  return null;
+}
+
 async function main() {
   await installQueueBackend("[register-missing-video-catalog]");
   const { ids, apply, missing, limit } = readArgs(process.argv.slice(2));
@@ -163,11 +193,18 @@ async function main() {
 
   const registered: string[] = [];
   const skipped: Array<{ id: string; reason: string }> = [];
+  const failures: Array<{ id: string; reason: string }> = [];
 
   for (const target of targets) {
     const request = await loadRequest(target.id);
     if (!request) {
       skipped.push({ id: target.id, reason: "the request row does not exist" });
+      continue;
+    }
+    const writeRefusal = catalogWriteRefusal(request);
+    if (writeRefusal) {
+      skipped.push({ id: request.id, reason: writeRefusal });
+      console.log(`[catalog-backfill] SKIP ${request.id} «${request.title}» — ${writeRefusal}`);
       continue;
     }
     const filmHash = String(request.film_hash ?? "").trim();
@@ -197,18 +234,31 @@ async function main() {
       registered.push(request.id);
       continue;
     }
-    const result = await registerGeneratedVideoOnSite(request, renderedFactsFromCompletedRequest(request), { publish: publishes });
-    console.log(
-      `[catalog-backfill] REGISTERED ${request.id} «${request.title}» → catalog row ${result.videoId || "(none)"}` +
-        `${result.queued ? ", queued for the site" : ", not queued"}${decision.note ? ` — ${decision.note}` : ""}`,
-    );
-    registered.push(request.id);
+    // One row that cannot be written must not cost the others their run, and it must say which row it
+    // was: a failure that stops the pass at the first candidate is a failure nobody can attribute.
+    try {
+      const result = await registerGeneratedVideoOnSite(request, renderedFactsFromCompletedRequest(request), { publish: publishes });
+      console.log(
+        `[catalog-backfill] REGISTERED ${request.id} «${request.title}» → catalog row ${result.videoId || "(none)"}` +
+          `${result.queued ? ", queued for the site" : ", not queued"}${decision.note ? ` — ${decision.note}` : ""}`,
+      );
+      registered.push(request.id);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      failures.push({ id: request.id, reason });
+      console.log(`[catalog-backfill] FAILED ${request.id} «${request.title}» — ${reason}`);
+    }
   }
 
   console.log(`[catalog-backfill] ${apply ? "registered" : "would register"}: ${registered.length}`);
   console.log(`[catalog-backfill] skipped: ${skipped.length}`);
   for (const row of skipped) console.log(`[catalog-backfill]   ${row.id} — ${row.reason}`);
   if (!apply) console.log("[catalog-backfill] dry run: re-run with --apply to write these rows.");
+  if (failures.length > 0) {
+    console.log(`[catalog-backfill] failed: ${failures.length}`);
+    for (const row of failures) console.log(`[catalog-backfill]   ${row.id} — ${row.reason}`);
+    process.exitCode = 1;
+  }
 }
 
 main().catch((error) => {

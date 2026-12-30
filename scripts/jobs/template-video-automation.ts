@@ -7698,7 +7698,9 @@ export function renderedFactsFromCompletedRequest(request: GeneratedRequest) {
     posterUrl: resolveCloudinaryVideoPoster(videoUrl),
     releaseFallback: null,
     scene: String(request.scene ?? "template"),
-    durationSeconds: Number(request.duration) || 0,
+    // The measured length, not a default. A missing duration is not zero seconds, and letting it become
+    // one turned the catalog write into a throw about positivity instead of a refusal that names the row.
+    durationSeconds: measuredRequestDurationSeconds(request.duration) ?? 0,
     renderDurationMs: Number(request.render_duration_ms) || 0,
     sourceHash: String(request.source_hash ?? content.sourceHash ?? ""),
     contentHash: String(request.content_hash ?? content.contentHash ?? ""),
