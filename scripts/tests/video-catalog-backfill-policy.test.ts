@@ -5,7 +5,7 @@ import { catalogBackfillDecision, catalogBackfillDuration, catalogBackfillPublis
 // must not register the ones that are deliberately absent or already present under another identity.
 // On 30 December 2026 that was 24 completed requests, the first studio episode among them.
 
-const film = (over: Partial<{ id: string; status: string | null; video_url: string | null; content: Record<string, unknown> | null; filmHash: string | null; siblingRequestIds: readonly string[]; publishedSomewhere: boolean }> = {}) => ({
+const film = (over: Partial<{ id: string; status: string | null; video_url: string | null; content: Record<string, unknown> | null; filmHash: string | null; siblingRequestIds: readonly string[]; publishedSomewhere: boolean; durationSeconds: number | null; category: string | null }> = {}) => ({
   id: "e7102b13-db0b-4cf7-9ac1-54e13b4a22aa",
   status: "completed",
   video_url: "https://res.cloudinary.com/zikr/video/upload/v1/films/adam-1.mp4",

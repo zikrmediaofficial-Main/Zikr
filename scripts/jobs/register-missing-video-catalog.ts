@@ -17,6 +17,7 @@
  *
  * Without --apply it prints what it would do and writes nothing.
  */
+import { execFileSync } from "node:child_process";
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
 import { measuredRequestDurationSeconds } from "../../src/features/videos/services/video-render-contract";
 import { installQueueBackend } from "../lib/install-queue-backend";
@@ -165,6 +166,35 @@ async function publishedSomewhere(requestId: string): Promise<boolean> {
  * has to name before it writes anything - and the discovery pass has to name them too, or "would
  * register" keeps meaning "passes the policy", not "can be written".
  */
+/**
+ * The film's length, measured from the file itself.
+ *
+ * A request whose duration column is NULL and whose content carries no measurement still has a file, and
+ * the file has a length. ffprobe reads it. A measurement that fails - unreachable file, unreadable format,
+ * a non-zero exit - is a refusal with its reason, never a number filled in from somewhere else: the same
+ * rule as the rest of this pass.
+ */
+function measureFilm(videoUrl: string): { seconds: number } | { reason: string } {
+  const url = videoUrl.trim();
+  if (!url) return { reason: "the request has no video_url, so there is no file to measure" };
+  try {
+    const out = execFileSync(
+      "ffprobe",
+      ["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", url],
+      { encoding: "utf8", timeout: 120_000 },
+    );
+    const text = String(out).trim();
+    const seconds = Number(text);
+    if (!Number.isFinite(seconds) || seconds <= 0) {
+      return { reason: `ffprobe answered "${text}", which is not a duration` };
+    }
+    return { seconds };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return { reason: `ffprobe could not measure the file: ${message.split("\n")[0]}` };
+  }
+}
+
 async function main() {
   await installQueueBackend("[register-missing-video-catalog]");
   const { ids, apply, missing, limit } = readArgs(process.argv.slice(2));
@@ -182,14 +212,25 @@ async function main() {
       skipped.push({ id: target.id, reason: "the request row does not exist" });
       continue;
     }
-    const duration = catalogBackfillDuration({
+    const durationOf = (durationSeconds: number | null) => catalogBackfillDuration({
       id: request.id,
       status: request.status ?? null,
       video_url: request.video_url ?? null,
       content: request.content ?? null,
-      durationSeconds: request.duration ?? null,
+      durationSeconds,
       category: request.category ?? null,
     });
+    let duration = durationOf(request.duration ?? null);
+    if (!duration.ok && /no measured duration/.test(duration.reason)) {
+      // No length anywhere: measure the file rather than refuse a film that plainly has one.
+      const measured = measureFilm(String(request.video_url ?? ""));
+      if ("seconds" in measured) {
+        duration = durationOf(measured.seconds);
+        if (duration.ok) duration = { ...duration, note: `${duration.note ? duration.note + "; " : ""}measured from the file with ffprobe: ${measured.seconds}s` };
+      } else {
+        duration = { ok: false, reason: measured.reason };
+      }
+    }
     if (!duration.ok) {
       skipped.push({ id: request.id, reason: duration.reason });
       console.log(`[catalog-backfill] SKIP ${request.id} «${request.title}» — ${duration.reason}`);
