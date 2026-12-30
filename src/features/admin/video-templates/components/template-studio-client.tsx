@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { redirectToAdminStepUp } from "@/features/admin/utils/step-up-client";
 
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 type Audience = "general" | "kids";
 type Template = {
   id: string; slug: string; title: string; description: string; audience: Audience; asset_key: string;
@@ -244,13 +245,11 @@ export default function TemplateStudioClient({ locale, canManage }: { locale: "a
 
   return (
     <div className="space-y-8" dir={direction}>
-      <header className="space-y-2">
-        <p className="text-xs tracking-[0.2em] text-ink-faint">VIDEO FACTORY / VERSIONED TEMPLATE STUDIO</p>
-        <h1 className="text-3xl font-bold text-brand-gold">{t("استوديو قوالب الفيديو", "Video Template Studio")}</h1>
-        <p className="max-w-4xl text-sm leading-7 text-brand-cream/60">
-          {t("كل تعديل ينشئ إصدارًا جديدًا غير قابل للتعديل. المعاينة تُنفذ بمحرك الفيديو الفعلي وتُحفظ كطلب داخلي مع تعطيل النشر الاجتماعي، ولا يصبح الإصدار نشطًا إلا بعد مراجعة مسؤول آخر.", "Every change creates an immutable version. Previews use the production video renderer and remain internal with social publishing disabled. A version becomes active only after an independent administrator review.")}
-        </p>
-      </header>
+      <AdminPageHeader
+  eyebrow={<>VIDEO FACTORY / VERSIONED TEMPLATE STUDIO</>}
+        title={t("استوديو قوالب الفيديو", "Video Template Studio")}
+        description={<>{t("كل تعديل ينشئ إصدارًا جديدًا غير قابل للتعديل. المعاينة تُنفذ بمحرك الفيديو الفعلي وتُحفظ كطلب داخلي مع تعطيل النشر الاجتماعي، ولا يصبح الإصدار نشطًا إلا بعد مراجعة مسؤول آخر.", "Every change creates an immutable version. Previews use the production video renderer and remain internal with social publishing disabled. A version becomes active only after an independent administrator review.")}</>}
+      />
 
       {message && <p role="status" className="rounded-xl border border-emerald-400/20 bg-emerald-400/5 p-3 text-sm text-brand-cream/85">{message}</p>}
       {warning && <p role="status" className="rounded-xl border border-amber-400/25 bg-amber-400/10 p-3 text-sm text-brand-cream/85">{warning}</p>}

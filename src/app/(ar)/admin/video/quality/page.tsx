@@ -14,6 +14,8 @@ import { requireAdminPermission } from "@/features/admin/services/admin";
 import { VideoQualityPanel } from "@/features/admin/components/video-quality-panel";
 import { VideoPerformancePanel } from "@/features/admin/components/video-performance-panel";
 
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
+import { AdminTabBar } from "@/features/admin/components/ui/admin-tab-bar";
 export const metadata: Metadata = { title: "الجودة والأداء | الأدمن" };
 
 type TabKey = "checks" | "performance";
@@ -40,33 +42,19 @@ export default async function VideoQualityPage({
 
   return (
     <Container className="space-y-6 py-8 text-right" dir="rtl">
-      <header className="space-y-2">
-        <Link href="/admin/video" className="text-xs text-brand-gold/60 hover:text-brand-gold">
-          ← العودة إلى مصنع الفيديو
-        </Link>
-        <p className="mt-2 text-xs tracking-[0.2em] text-ink-faint">VIDEO QUALITY AND PERFORMANCE</p>
-        <h1 className="text-3xl font-bold text-brand-gold">الجودة والأداء</h1>
-        <p className="max-w-3xl text-sm leading-7 text-brand-cream/55">
-          ما يمر به كل فيديو قبل اعتباره مكتملًا، وما تقيسه المشاهدات بعد النشر: الفحوص ونوع الافتتاحية في مكان واحد.
-        </p>
-      </header>
+      <AdminPageHeader
+      back={{ href: "/admin/video", label: "العودة إلى مصنع الفيديو" }}
+      eyebrow={<>VIDEO QUALITY AND PERFORMANCE</>}
+  title="الجودة والأداء"
+  description={<>ما يمر به كل فيديو قبل اعتباره مكتملًا، وما تقيسه المشاهدات بعد النشر: الفحوص ونوع الافتتاحية في مكان واحد.</>}
+/>
 
-      <nav aria-label="تبويبات الجودة والأداء" className="flex flex-wrap gap-2">
-        {TABS.map((tab) => {
-          const isActive = tab.key === active.key;
-          return (
-            <Link
-              key={tab.key}
-              href={`/admin/video/quality?tab=${tab.key}`}
-              aria-current={isActive ? "page" : undefined}
-              className={`rounded-xl border px-4 py-2 text-sm transition-colors ${isActive ? "border-brand-gold/40 bg-brand-gold/15 text-brand-gold" : "border-brand-gold/15 text-brand-cream/60 hover:border-brand-gold/30 hover:text-brand-gold"}`}
-            >
-              <span className="font-semibold">{tab.label}</span>
-              <span className="mr-2 text-[11px] text-brand-cream/40">{tab.description}</span>
-            </Link>
-          );
-        })}
-      </nav>
+      <AdminTabBar
+        label="تبويبات الجودة والأداء"
+        items={TABS}
+        active={active.key}
+        hrefFor={(key) => `/admin/video/quality?tab=${key}`}
+      />
 
       {active.key === "performance" ? <VideoPerformancePanel /> : <VideoQualityPanel />}
     </Container>

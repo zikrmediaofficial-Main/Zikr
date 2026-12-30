@@ -8,6 +8,8 @@ import { readAdminRows } from "@/features/admin/services/safe-read";
 import { supabaseServerAdminCount } from "@/lib/supabase/server";
 import { toggleReminderAction } from "./actions";
 
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
+import { Container } from "@/components/ui/container";
 export const dynamic = "force-dynamic";
 
 type ReminderRow = { id: string; type: string | null; enabled: boolean | null; created_at: string | null; updated_at: string | null };
@@ -55,13 +57,11 @@ export default async function AdminRemindersPage({ searchParams }: { searchParam
   ];
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-4 py-8">
-      <header className="mb-6">
-        <h1 className="text-2xl font-bold text-brand-gold">التذكيرات</h1>
-        <p className="mt-2 text-sm text-brand-cream/60">
-          جدول التذكيرات يحمل جدول كل مستخدم على حدة، فهذه الشاشة تعرض الأعداد والنوع وتفعّل أو توقف التذكير فقط، ولا تعرض أو تعدّل مواعيد أحد.
-        </p>
-      </header>
+    <Container className="max-w-5xl py-8" dir="rtl">
+      <AdminPageHeader
+      title="التذكيرات"
+      description={<>جدول التذكيرات يحمل جدول كل مستخدم على حدة، فهذه الشاشة تعرض الأعداد والنوع وتفعّل أو توقف التذكير فقط، ولا تعرض أو تعدّل مواعيد أحد.</>}
+/>
 
       {error ? (
         <p role="alert" className="mb-4 rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-brand-cream/60">
@@ -140,6 +140,6 @@ export default async function AdminRemindersPage({ searchParams }: { searchParam
       <p className="mt-6 text-xs text-brand-cream/40">
         العودة إلى <Link className="text-brand-gold" href="/admin">لوحة التحكم</Link>
       </p>
-    </main>
+    </Container>
   );
 }

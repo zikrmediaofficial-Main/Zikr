@@ -62,7 +62,6 @@
   "src/app/(ar)/admin/secrets/page.tsx|p|font-bold text-brand-gold",
   "src/app/(ar)/admin/secrets/page.tsx|p|font-bold text-brand-gold",
   "src/app/(ar)/admin/secrets/page.tsx|span|rounded-full border border-brand-gold/30 px-2 py-0.5 text-[11px] text-brand-gold",
-  "src/app/(ar)/admin/security/step-up/page.tsx|h1|mt-2 text-2xl font-bold text-brand-gold",
   "src/app/(ar)/admin/seo/page.tsx|Link|rounded-lg border border-brand-gold/15 px-3 py-2 text-xs text-brand-gold",
   "src/app/(ar)/admin/seo/page.tsx|Link|rounded-lg border border-brand-gold/15 px-3 py-2 text-xs text-brand-gold",
   "src/app/(ar)/admin/seo/page.tsx|h2|text-xl font-bold text-brand-gold",

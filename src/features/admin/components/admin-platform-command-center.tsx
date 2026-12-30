@@ -8,6 +8,7 @@ import { hasAdminPermission } from "@/features/admin/services/permissions";
 import { getVisibleAdminDashboardCountSections } from "@/features/admin/services/admin-dashboard-visibility";
 import { AdminModuleDirectory } from "@/features/admin/components/admin-module-directory";
 
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 type AdminSnapshot = Awaited<ReturnType<typeof getAdminSnapshot>>;
 
 async function loadAdminSnapshotSafely(): Promise<AdminSnapshot> {
@@ -172,19 +173,16 @@ export async function AdminPlatformCommandCenter() {
 
   return (
     <div className="space-y-8" dir="rtl">
-      <header className="rounded-3xl border border-brand-gold/20 bg-paper-raised p-6 shadow-sm md:p-8">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <p className="text-xs tracking-[0.18em] text-ink-soft">مركز إدارة وتشغيل ذِكر</p>
-            <h1 className="mt-2 text-3xl font-bold text-brand-gold">لوحة العمليات الرئيسية</h1>
-            <p className="mt-2 max-w-4xl text-sm leading-7 text-ink-soft">
-              مركز واحد لمراقبة التشغيل الداخلي، المحتوى، الذاكرة، المستخدمين، والأمن دون روابط أو مؤشرات للنشر الخارجي.
-            </p>
-          </div>
+      <AdminPageHeader
+        eyebrow="مركز إدارة وتشغيل ذِكر"
+        title="لوحة العمليات الرئيسية"
+        description="مركز واحد لمراقبة التشغيل الداخلي، المحتوى، الذاكرة، المستخدمين، والأمن دون روابط أو مؤشرات للنشر الخارجي."
+        actions={
           <Link href="/" className="rounded-xl border border-brand-gold/20 px-4 py-2 text-sm text-brand-gold hover:bg-brand-gold/10">
             عرض الموقع
           </Link>
-        </div>
+        }
+        meta={<>
         <div className="mt-6 grid gap-2 border-t border-brand-gold/10 pt-4 sm:grid-cols-3">
           <div className="flex items-center gap-2 rounded-xl border border-emerald-600/20 bg-paper-sunk px-3 py-2.5 text-xs text-ink">
             {/* The mark has to read as a mark: at 15px in the text colour the radio
@@ -200,7 +198,8 @@ export async function AdminPlatformCommandCenter() {
             <Activity size={15} className="text-sky-300/80" /> <span>{queueTotal.toLocaleString("ar-EG-u-nu-latn")} عنصر في الطوابير · {failedQueueTotal === null ? (canReadVideoQueue ? "فاشل: لم يُقرأ العدد" : "فاشل: غير مرئي بصلاحيتك") : `${failedQueueTotal.toLocaleString("ar-EG-u-nu-latn")} فاشل`}</span>
           </div>
         </div>
-      </header>
+      </>}
+      />
 
       {queueAlerts.length > 0 ? (
         <section aria-labelledby="automatic-queue-alerts-heading" className="space-y-3">

@@ -10,6 +10,7 @@ import { CloudinaryImageUploadField } from "@/features/admin/components/cloudina
 import { GAME_REGISTRY } from "@/lib/games/registry";
 import { isKidsContentType, type KidsContentType } from "@/features/kids/services/kids-content-validation";
 
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 const typeLabels: Record<KidsContentType, string> = {
   story: "قصة",
   prayer: "دعاء",
@@ -201,11 +202,10 @@ export async function AdminKidsContentManager({ canPublish, canManageMedia }: Pr
 
   return (
     <Container className="space-y-8 py-10 text-right">
-      <div className="flex flex-wrap items-center gap-4">
-        <Link href="/admin" className="text-brand-gold/60 hover:text-brand-gold text-sm">لوحة التحكم</Link>
-        <span className="text-ink-faint">/</span>
-        <h1 className="text-2xl font-bold text-brand-gold">إدارة محتوى الأطفال</h1>
-      </div>
+      <AdminPageHeader
+        back={{ href: "/admin", label: "لوحة التحكم" }}
+        title="إدارة محتوى الأطفال"
+      />
 
       {!ok && (
         <div role="alert" className="rounded-2xl border border-red-500/25 bg-red-500/10 p-4 text-sm text-brand-cream/85">

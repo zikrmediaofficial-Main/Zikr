@@ -9,6 +9,7 @@ import { requireAdminPermission } from '@/features/admin/services/admin';
 import { getAdminBattles } from '@/features/admin/services/battles';
 import { SEERAH_ERAS, SEERAH_SOURCE, SEERAH_STAGES } from '@/features/seerah/data';
 
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 /**
  * السيرة النبوية: الخيط الذي يربط الأنبياء بالغزوات.
  *
@@ -38,16 +39,10 @@ export default async function AdminSeerahPage() {
 
   return (
     <Container className="max-w-5xl space-y-8 py-8 text-right">
-      <section className="space-y-1">
-        <div className="mb-1 flex items-center gap-3">
-          <div className="h-6 w-1 rounded-full bg-brand-gold" />
-          <h1 className="text-2xl font-bold text-brand-gold">السيرة النبوية</h1>
-        </div>
-        <p className="mr-4 text-sm text-brand-cream/45">
-          {SEERAH_STAGES.length} مرحلة من المولد إلى الوفاة، و{stagesWithBattles.length} منها لها غزوة مسجلة. هذه الصفحة هي الرابط بين
-          الأنبياء والغزوات: تفتح المرحلة، وتفتح غزوتها، ولا تدمج الصفحتين.
-        </p>
-      </section>
+      <AdminPageHeader
+        title="السيرة النبوية"
+        description={<>{SEERAH_STAGES.length} مرحلة من المولد إلى الوفاة، و{stagesWithBattles.length} منها لها غزوة مسجلة. هذه الصفحة هي الرابط بين الأنبياء والغزوات: تفتح المرحلة، وتفتح غزوتها، ولا تدمج الصفحتين.</>}
+      />
 
       <section className="grid gap-3 sm:grid-cols-3">
         <Card className="p-4">

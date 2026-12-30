@@ -17,6 +17,7 @@ import { revalidatePath } from 'next/cache';
 import { recordAdminAuditEvent } from '@/features/admin/services/audit';
 import { runPostCommitAudit } from '@/features/admin/services/post-commit-audit';
 
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 type AdminAuditEvent = Parameters<typeof recordAdminAuditEvent>[0];
 async function recordAdminAuditEventSafely(event: AdminAuditEvent) {
   return runPostCommitAudit(
@@ -83,15 +84,10 @@ export default async function AdminBattlesPage() {
 
   return (
     <Container className="max-w-5xl space-y-8 py-8 text-right">
-      <section className="space-y-1">
-        <div className="flex items-center gap-3 mb-1">
-          <div className="w-1 h-6 rounded-full bg-brand-gold" />
-          <h1 className="text-2xl font-bold text-brand-gold">إدارة الغزوات</h1>
-        </div>
-        <p className="text-sm text-brand-cream/45 mr-4">
-          تحكم في ربط فيديوهات يوتيوب بكل غزوة وضبط حالة النشر.
-        </p>
-      </section>
+      <AdminPageHeader
+        title="إدارة الغزوات"
+        description="تحكم في ربط فيديوهات يوتيوب بكل غزوة وضبط حالة النشر."
+      />
 
       <Card className="p-5 space-y-3 border-brand-gold/25 bg-brand-gold/5">
         <h2 className="font-bold text-brand-gold text-sm">ربط فيديو بغزوة</h2>

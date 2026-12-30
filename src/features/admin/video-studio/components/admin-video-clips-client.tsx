@@ -5,6 +5,7 @@ import { ReadOnlyNote } from "@/features/admin/video-control/read-only-note";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { redirectToAdminStepUp } from "@/features/admin/utils/step-up-client";
 
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 type ClipCategory = "quran" | "hadith" | "dua" | "adhkar" | "story" | "kids" | "general";
 type Clip = {
   id: string;
@@ -169,7 +170,10 @@ export function AdminVideoClipsClient({ canManage }: { canManage: boolean }) {
     <section className="mx-auto w-full max-w-6xl space-y-6 px-4 py-6" dir="rtl">
       <header className="space-y-2">
         <p className="text-xs font-semibold tracking-wide text-brand-gold">VIDEO FACTORY V2</p>
-        <h1 className="text-2xl font-bold text-brand-cream">مكتبة المقاطع الجاهزة</h1>
+        {/* Section heading, not the page heading: this panel renders inside /admin/video/library,
+            whose own AdminPageHeader is the page's one h1. It was an h1 when this component was a
+            page of its own. */}
+        <h2 className="text-2xl font-bold text-brand-cream">مكتبة المقاطع الجاهزة</h2>
         <p className="max-w-3xl text-sm leading-7 text-brand-cream/70">
           سجّل المقاطع التي رفعتها يدويًا إلى Cloudinary، مثل مقاطع Google Flow. لا يتم رفع الفيديو من هذه الصفحة،
           ولا يدخل أي مقطع إلى التوليد قبل توثيق الحقوق واعتماده.

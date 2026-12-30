@@ -8,6 +8,7 @@ import { requireAdminPermission } from "@/features/admin/services/admin";
 import { GAME_REGISTRY } from "@/lib/games/registry";
 import { supabaseServerAdminCount, supabaseServerAdminRequest } from "@/lib/supabase/server";
 
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 export const dynamic = "force-dynamic";
 
 type GameRow = {
@@ -99,14 +100,12 @@ export default async function KidsGamesPage() {
 
   return (
     <Container className="space-y-8 py-10 text-right" dir="rtl">
-      <header className="space-y-2">
-        <Link href="/admin/kids" className="text-xs text-brand-gold/60 hover:text-brand-gold">← مركز الأطفال</Link>
-        <p className="mt-4 text-xs tracking-[0.2em] text-ink-faint">KIDS / GAME CATALOGUE</p>
-        <h1 className="text-3xl font-bold text-brand-gold">سجل الألعاب وربط التشغيل</h1>
-        <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">
-          مقارنة سجل الألعاب في قاعدة البيانات بسجل التشغيل الفعلي في التطبيق. هذه الصفحة للرقابة على الاتساق ولا تغيّر الألعاب أو تنشرها.
-        </p>
-      </header>
+      <AdminPageHeader
+      back={{ href: "/admin/kids", label: "مركز الأطفال" }}
+      eyebrow={<>KIDS / GAME CATALOGUE</>}
+  title="سجل الألعاب وربط التشغيل"
+  description={<>مقارنة سجل الألعاب في قاعدة البيانات بسجل التشغيل الفعلي في التطبيق. هذه الصفحة للرقابة على الاتساق ولا تغيّر الألعاب أو تنشرها.</>}
+/>
 
       {gamesResult.status === "rejected" && (
         <div role="alert" className="rounded-2xl border border-red-500/25 bg-red-500/10 p-4 text-sm text-brand-cream/60">

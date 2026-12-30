@@ -7,6 +7,7 @@ import { requireAdminPermission } from "@/features/admin/services/admin";
 import { getServerEnv } from "@/lib/env";
 import { reviewState, summarizeBranches, summarizePulls, type BranchSummary, type PullSummary } from "@/features/admin/omnis/code-center";
 
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 export const metadata: Metadata = { title: "مركز تطوير الكود | ZIKR OMNIS" };
 
 const REPO = "https://api.github.com/repos/zikrmediaofficial-Main/Zikr";
@@ -33,11 +34,11 @@ export default async function OmnisCodeCenterPage() {
   const branches: BranchSummary[] | null = rawBranches ? summarizeBranches(rawBranches) : null;
   return (
     <Container className="space-y-7 py-8 md:py-10" dir="rtl">
-      <header className="space-y-3">
-        <Link href="/admin/omnis" className="text-xs text-brand-gold/70 hover:text-brand-gold">← OMNIS</Link>
-        <h1 className="text-3xl font-bold text-brand-gold">مركز تطوير الكود</h1>
-        <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">عرض للقراءة فقط للفروع وطلبات الدمج المفتوحة من GitHub. لا دمج ولا إنشاء فروع من هنا: الدمج إلى main يتم يدويًا في GitHub بعد المراجعة. إن لم يكن المستودع عامًا فالعرض يحتاج GITHUB_DISPATCH_TOKEN صالحًا.</p>
-      </header>
+      <AdminPageHeader
+      back={{ href: "/admin/omnis", label: "OMNIS" }}
+      title="مركز تطوير الكود"
+      description={<>عرض للقراءة فقط للفروع وطلبات الدمج المفتوحة من GitHub. لا دمج ولا إنشاء فروع من هنا: الدمج إلى main يتم يدويًا في GitHub بعد المراجعة. إن لم يكن المستودع عامًا فالعرض يحتاج GITHUB_DISPATCH_TOKEN صالحًا.</>}
+/>
       <section className="space-y-2">
         <h2 className="font-bold text-brand-gold">طلبات الدمج المفتوحة</h2>
         {pulls === null ? <p role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-sm text-brand-cream/60">تعذرت قراءة طلبات الدمج من GitHub.</p> : null}

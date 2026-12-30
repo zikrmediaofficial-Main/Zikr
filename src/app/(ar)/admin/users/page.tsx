@@ -13,6 +13,7 @@ import {
 import { UsersTable } from "@/features/admin/components/users-table";
 import { RolePermissionsMatrix } from "@/features/admin/components/role-permissions-matrix";
 
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 interface UserProfile {
   id: string;
   display_name: string | null;
@@ -123,12 +124,10 @@ export default async function AdminUsersPage() {
 
   return (
     <Container className="space-y-8 py-10 text-right">
-      <section className="space-y-3">
-        <h1 className="text-3xl font-bold text-brand-gold">إدارة المستخدمين</h1>
-        <p className="max-w-3xl leading-8 arabic-muted">
-          {canManageRoles ? "عرض وإدارة المستخدمين والأدوار المسموح بها" : "عرض بيانات المستخدمين دون صلاحيات تعديل الأدوار"}
-        </p>
-      </section>
+      <AdminPageHeader
+        title="إدارة المستخدمين"
+        description={<>{canManageRoles ? "عرض وإدارة المستخدمين والأدوار المسموح بها" : "عرض بيانات المستخدمين دون صلاحيات تعديل الأدوار"}</>}
+      />
 
       <section className="grid gap-4 md:grid-cols-3">
         <Card>

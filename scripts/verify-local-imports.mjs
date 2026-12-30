@@ -52,6 +52,35 @@ function resolveImport(specifier, fromFile) {
 
 const importPattern = /(?:import|export)\s+(?:type\s+)?(?:[^'";]+?\s+from\s+)?['"]([^'"]+)['"]|import\(['"]([^'"]+)['"]\)/g;
 
+// Which characters are string or comment text rather than code. A test that exercises an import
+// analyser has to contain import statements as fixture strings, and this check used to read those
+// fixtures as real imports: it reported unresolved modules that the file never imports. The mask
+// says which characters are data. An import statement is only an import when it starts in code.
+function codeMask(text) {
+  const masked = new Uint8Array(text.length);
+  let state = 'code';
+  for (let i = 0; i < text.length; i += 1) {
+    const char = text[i];
+    const next = text[i + 1];
+    if (state === 'code') {
+      if (char === '/' && next === '/') { state = 'lineComment'; masked[i] = 1; continue; }
+      if (char === '/' && next === '*') { state = 'blockComment'; masked[i] = 1; continue; }
+      if (char === "'") { state = 'single'; masked[i] = 1; continue; }
+      if (char === '"') { state = 'double'; masked[i] = 1; continue; }
+      if (char === '`') { state = 'template'; masked[i] = 1; continue; }
+      continue;
+    }
+    masked[i] = 1;
+    if (char === '\\') { if (i + 1 < text.length) { masked[i + 1] = 1; i += 1; } continue; }
+    if (state === 'lineComment') { if (char === '\n') { masked[i] = 0; state = 'code'; } continue; }
+    if (state === 'blockComment') { if (char === '*' && next === '/') { masked[i + 1] = 1; i += 1; state = 'code'; } continue; }
+    if (state === 'single' && char === "'") { state = 'code'; continue; }
+    if (state === 'double' && char === '"') { state = 'code'; continue; }
+    if (state === 'template' && char === '`') { state = 'code'; continue; }
+  }
+  return masked;
+}
+
 const filesToScan = [];
 for (const sourceDir of sourceDirs) {
   const absoluteDir = join(root, sourceDir);
@@ -64,7 +93,10 @@ for (const rootFile of ['src/proxy.ts', 'next.config.ts']) {
 
 for (const file of filesToScan) {
     const text = readFileSync(file, 'utf8');
+    const masked = codeMask(text);
+    let skippedAsData = 0;
     for (const match of text.matchAll(importPattern)) {
+      if (masked[match.index] === 1) { skippedAsData += 1; continue; }
       const specifier = match[1] ?? match[2];
       const resolved = resolveImport(specifier, file);
       if (!resolved) continue;
@@ -78,6 +110,20 @@ for (const file of filesToScan) {
 if (failures.length > 0) {
   for (const failure of failures) console.error(`❌ ${failure}`);
   process.exit(1);
+}
+
+// Self-check on the mask, so a later edit cannot quietly turn fixture strings back into imports or
+// turn the mask into a no-op that skips real ones.
+{
+  const fixture = "const HEAD = 'import { A } from \"./missing\";\n';\nimport { B } from './real';\n";
+  const masked = codeMask(fixture);
+  const starts = [...fixture.matchAll(importPattern)].map((match) => [match.index, masked[match.index] === 1]);
+  const inData = starts.filter(([, isData]) => isData).length;
+  const inCode = starts.filter(([, isData]) => !isData).length;
+  if (inData !== 1 || inCode !== 1) {
+    console.error(`❌ local import scanner self-check failed: expected 1 fixture string and 1 real import, saw ${inData} and ${inCode}`);
+    process.exit(1);
+  }
 }
 
 console.log('✅ Local import smoke check passed');

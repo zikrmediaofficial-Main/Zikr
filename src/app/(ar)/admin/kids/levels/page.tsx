@@ -7,6 +7,7 @@ import { AdminTable, type AdminColumn } from "@/features/admin/components/ui/adm
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { supabaseServerAdminCount, supabaseServerAdminRequest } from "@/lib/supabase/server";
 
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 export const dynamic = "force-dynamic";
 
 type LevelRow = {
@@ -113,12 +114,12 @@ export default async function KidsLevelsPage() {
 
   return (
     <Container className="space-y-8 py-10 text-right" dir="rtl">
-      <header className="space-y-2">
-        <Link href="/admin/kids/games" className="text-xs text-brand-gold/60 hover:text-brand-gold">← سجل الألعاب</Link>
-        <p className="mt-4 text-xs tracking-[0.2em] text-ink-faint">KIDS / LEVEL GOVERNANCE</p>
-        <h1 className="text-3xl font-bold text-brand-gold">مراقبة المستويات والمحتوى</h1>
-        <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">جرد مستويات الألعاب ومراجعة التغطية التعليمية. تعرض القائمة آخر 100 مستوى، بينما أعداد السجلات الإجمالية تُقرأ بصورة منفصلة من قاعدة البيانات.</p>
-      </header>
+      <AdminPageHeader
+      back={{ href: "/admin/kids/games", label: "سجل الألعاب" }}
+      eyebrow={<>KIDS / LEVEL GOVERNANCE</>}
+  title="مراقبة المستويات والمحتوى"
+  description={<>جرد مستويات الألعاب ومراجعة التغطية التعليمية. تعرض القائمة آخر 100 مستوى، بينما أعداد السجلات الإجمالية تُقرأ بصورة منفصلة من قاعدة البيانات.</>}
+/>
 
       {(levelsResult.status === "rejected" || gamesResult.status === "rejected") && (
         <div role="alert" className="rounded-2xl border border-red-500/25 bg-red-500/10 p-4 text-sm text-brand-cream/60">تعذر تحميل تفاصيل المستويات أو الألعاب. لن يتم عرض فشل القراءة كقائمة فارغة سليمة.</div>

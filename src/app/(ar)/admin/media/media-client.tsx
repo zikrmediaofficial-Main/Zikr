@@ -9,6 +9,7 @@ import { PurgeGeneratedVideosControl } from "@/features/admin/components/purge-g
 import { redirectToAdminStepUp } from "@/features/admin/utils/step-up-client";
 import { isAllowedMediaImageType, MAX_MEDIA_IMAGE_BYTES, MEDIA_IMAGE_ACCEPT } from "@/features/media/services/media-asset-limits";
 
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 type Asset = {
   id: string;
   name: string;
@@ -201,11 +202,11 @@ export default function AdminMediaPage() {
 
   return (
     <Container className="py-10 space-y-6" dir="rtl">
-      <header>
-        <p className="text-xs tracking-[0.2em] text-ink-faint">MEDIA LIBRARY</p>
-        <h1 className="mt-2 text-3xl font-bold text-brand-gold">الذاكرة والمكتبة الداخلية</h1>
-        <p className="mt-2 text-sm leading-7 text-brand-cream/50">ذاكرة ملفات الموقع والفيديوهات المولّدة، وأصول الوسائط وحقوق استخدامها. احتفظ بمخرجات التوليد داخل ZIKR وأدر الملفات من مكان واحد.</p>
-      </header>
+      <AdminPageHeader
+  eyebrow={<>MEDIA LIBRARY</>}
+        title="الذاكرة والمكتبة الداخلية"
+        description={<>ذاكرة ملفات الموقع والفيديوهات المولّدة، وأصول الوسائط وحقوق استخدامها. احتفظ بمخرجات التوليد داخل ZIKR وأدر الملفات من مكان واحد.</>}
+      />
 
       {error && <div role="alert" className="rounded-2xl border border-red-500/25 bg-red-500/10 px-4 py-3 text-sm text-brand-cream/60">{error}</div>}
       {warning && <div role="alert" className="rounded-2xl border border-amber-500/25 bg-amber-500/10 px-4 py-3 text-sm text-brand-cream/60">{warning}</div>}
