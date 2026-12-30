@@ -35,16 +35,22 @@ const source = readFileSync("worker.ts", "utf8");
 assert.deepEqual(
   [...CACHEABLE_HUBS].sort(),
   [
-    "/companions", "/competitions", "/dua", "/en/companions", "/en/competitions",
-    "/en/dua", "/en/hadith", "/en/library", "/en/occasions", "/en/prophets",
-    "/en/quran", "/en/search", "/en/sections", "/en/stories", "/en/videos",
-    "/hadith", "/library", "/occasions", "/prophets", "/quran", "/search",
-    "/sections", "/stories", "/videos",
+    "/access-unavailable", "/companions", "/competitions", "/contact", "/dua",
+    "/en/access-unavailable", "/en/companions", "/en/competitions", "/en/contact", "/en/dua",
+    "/en/faq", "/en/hadith", "/en/kids", "/en/kids/videos", "/en/library", "/en/occasions",
+    "/en/prayer-times", "/en/prophets", "/en/qibla", "/en/quran", "/en/ramadan",
+    "/en/reciters", "/en/search", "/en/sections", "/en/spiritual-ai", "/en/stories",
+    "/en/tasbeeh", "/en/tawasheeh", "/en/tawasheeh/poetry", "/en/videos", "/faq", "/hadith",
+    "/kids/videos", "/library", "/occasions", "/prayer-times", "/prophets", "/qibla", "/quran",
+    "/ramadan", "/reciters", "/search", "/sections", "/spiritual-ai", "/stories", "/tasbeeh",
+    "/tawasheeh", "/tawasheeh/poetry", "/videos"
   ],
-  // The section directory joined the list on 2026-12-26. It was the one hub left out: it rendered on
-  // the Worker for every visitor and carried no cf-cache-status at all, while its neighbours were
-  // stored. Its group landings are prerendered files and stay out of both lists.
-  "the hub set must be exactly these twenty-four, in both trees",
+  // Widened on 2026-12-29, from twenty-four to forty-eight. The additions are the hubs that die
+  // under a 16-way burst - /qibla, /prayer-times, /tasbeeh, /reciters, /tawasheeh, /faq, /contact,
+  // /ramadan, /spiritual-ai and their /en twins - because each one rendered on the
+  // Worker for every visitor while a route the cache already held answered in 76 ms with no
+  // invocation at all. The section directory joined on 2026-12-26 for the same reason.
+  "the hub set must be exactly these forty-nine, in both trees",
 );
 
 // ── How long a stored entry lives ───────────────────────────────────────────
@@ -87,6 +93,7 @@ assert.deepEqual(
     ["/kids/", 1, KIDS_PUBLIC_SLUGS], ["/en/kids/", 1, KIDS_PUBLIC_SLUGS],
     ["/quran/", 2, null], ["/en/quran/", 2, null],
     ["/stories/", 1, null], ["/en/stories/", 1, null],
+    ["/reciters/", 1, null], ["/en/reciters/", 1, null],
   ],
   "the detail roots and their depths must be exactly these",
 );
@@ -175,7 +182,10 @@ for (const path of [
   "/kids/parent-dashboard",
   "/kids/progress",
   "/kids/achievements",
-  "/kids/videos",
+  // /kids/videos moved off this list on 2026-12-29. The reason it was here - "renders a child's own
+  // state" - is no longer true: the page is a catalogue of published kids videos and reads no
+  // cookie, no header and no per-child row (getRequestLocale is locale-stable by design). Its
+  // siblings below still render a child's own progress and stay refused.
   "/kids/audio",
   "/kids/games",
   "/kids/adventures",
@@ -187,7 +197,6 @@ for (const path of [
   "/en/kids/parent-dashboard",
   "/en/kids/progress",
   "/en/kids/achievements",
-  "/en/kids/videos",
   "/en/kids/a-screen-nobody-has-written-yet",
   // A deeper kids route is not a content page either.
   "/kids/videos/scene-one",
