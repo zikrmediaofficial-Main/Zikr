@@ -855,18 +855,6 @@ async function requestsCoveringSlot(slotId: string): Promise<SlotCoveringRow[]> 
       "[video-worker] Could not read the rows already carrying this slot:",
       error instanceof Error ? error.message : error,
     );
-    // The two cards, drawn from the same value the check approved. A family whose end card already carries the
-  // credits keeps it; every other family closes on its own source line, and every film opens on the mark.
-  for (const bookend of [bookends.opening, bookends.closing]) {
-    if (bookend.drawnBy === "end-card-style") continue;
-    const lines = bookend.linesAr.filter((line) => line.trim().length > 0);
-    if (!lines.length) continue;
-    events.push(
-      "Dialogue: 10," + assTimestamp(bookend.startSeconds) + "," + assTimestamp(bookend.endSeconds) +
-      ",Brand,,0,0,0,,{\\fad(200,300)\\an2\\pos(" + composition.bodyX + "," + Math.round(height * bookend.anchorY) + ")}" +
-      assEscape(lines.join("\\N")),
-    );
-  }
   return [];
   }
 }
@@ -2274,6 +2262,20 @@ export function makeAss(
     events.push(
       "Dialogue: 9," + assTimestamp(Math.max(0.6, duration - END_CARD_SECONDS)) + "," + assTimestamp(duration) +
       ",EndCard,,0,0,0,,{\\fad(200,300)\\an2\\pos(" + composition.bodyX + "," + creditY(height, clipMode, 1) + ")}" + textCredit,
+    );
+  }
+  // The two cards, drawn from the same value the check approved. A family whose end card already carries the
+  // credits keeps it; every other family closes on its own source line, and every film opens on the mark.
+  // They are pushed last so they sit above every other event: the opening card has to survive a title drawn
+  // at 0.12s, and the closing card is the last thing a viewer reads.
+  for (const bookend of [bookends.opening, bookends.closing]) {
+    if (bookend.drawnBy === "end-card-style") continue;
+    const lines = bookend.linesAr.filter((line) => line.trim().length > 0);
+    if (!lines.length) continue;
+    events.push(
+      "Dialogue: 10," + assTimestamp(bookend.startSeconds) + "," + assTimestamp(bookend.endSeconds) +
+      ",Brand,,0,0,0,,{\\fad(200,300)\\an2\\pos(" + composition.bodyX + "," + Math.round(height * bookend.anchorY) + ")}" +
+      assEscape(lines.join("\\N")),
     );
   }
   return [
