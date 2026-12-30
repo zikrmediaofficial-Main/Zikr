@@ -3,19 +3,43 @@ export const dynamic = "force-dynamic";
 import type { Metadata } from "next";
 import { formatAdminDateTime } from "@/features/admin/lib/format-date";
 import { Container } from "@/components/ui/container";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { AdminCard } from "@/features/admin/components/ui/admin-card";
 import { AdminEmptyState } from "@/features/admin/components/ui/admin-empty-state";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { readAdminRows } from "@/features/admin/services/safe-read";
 import { createAdminNotificationAction, markAdminNotificationsReadAction } from "@/app/(ar)/admin/system-actions";
+import { buildOperationalAlerts } from "@/features/admin/lib/operational-alerts";
+import { getAdminSnapshot } from "@/features/admin/services/platform";
 
 import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 export const metadata: Metadata = { title: "تنبيهات الإدارة | الأدمن" };
 
 type NotificationRow = { id: string; title: string; body: string; type: string | null; read: boolean; metadata: Record<string, unknown> | null; created_at: string };
 
+/**
+ * The state of now, from the same read the dashboard's command centre uses.
+ *
+ * It is deliberately separate from the log below: the log is what a person wrote, this is what the
+ * system can see right now. A failed read returns null and the page says it could not read the
+ * state, rather than rendering "nothing needs attention".
+ */
+async function loadOperationalSnapshot() {
+  try {
+    return await getAdminSnapshot();
+  } catch (error) {
+    console.error("[admin/notifications] operational snapshot unavailable", error);
+    return null;
+  }
+}
+
 export default async function AdminNotificationsPage() {
   await requireAdminPermission("notifications.read");
+  const snapshot = await loadOperationalSnapshot();
+  const operationalAlerts = snapshot
+    ? buildOperationalAlerts({ videoFailed: snapshot.queues.videoFailed, videoRequestsHref: "/admin/video/requests" })
+    : [];
+  const videoQueueRead = snapshot ? snapshot.queues.videoFailed !== null : false;
   const notificationsRead = await readAdminRows<NotificationRow>(
     "/rest/v1/notifications?select=id,title,body,type,read,metadata,created_at&user_id=is.null&order=created_at.desc&limit=100",
   );
@@ -32,6 +56,39 @@ export default async function AdminNotificationsPage() {
           <form action={markAdminNotificationsReadAction}><button className="rounded-xl border border-brand-gold/20 px-4 py-2 text-sm text-brand-gold hover:bg-brand-gold/10">تحديد الكل كمقروء</button></form>
         }
       />
+
+      <section className="space-y-3" aria-labelledby="operational-now-heading">
+        <div>
+          <h2 id="operational-now-heading" className="text-lg font-bold text-brand-gold">حالة الآن</h2>
+          <p className="mt-1 text-xs leading-6 text-brand-cream/45">
+            تُحسب عند فتح الصفحة من نفس القراءة التي يستخدمها مركز الإدارة، وتتغير وحدها مع حالة التشغيل. ما يكتبه إنسان يبقى في السجل أدناه، ولا يختلط بهذا.
+          </p>
+        </div>
+        {!snapshot ? (
+          <AdminCard>
+            <p className="text-sm leading-7 text-amber-200/80">لم تُقرأ حالة التشغيل الآن، فلا يُقال إن كل شيء سليم. السجل أدناه يبقى كما هو.</p>
+          </AdminCard>
+        ) : operationalAlerts.length > 0 ? (
+          operationalAlerts.map((alert) => (
+            <AdminCard key={alert.key}>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h3 className="font-semibold text-red-100">{alert.title}</h3>
+                <span className="rounded-full border border-red-400/30 px-2 py-0.5 text-[11px] text-red-100">{alert.count.toLocaleString("ar-EG-u-nu-latn")}</span>
+              </div>
+              <p className="mt-2 text-sm leading-7 text-brand-cream/55">{alert.description}</p>
+              <Link href={alert.href} className="mt-3 inline-block text-xs text-brand-gold/80 underline underline-offset-4">افتح الطابور</Link>
+            </AdminCard>
+          ))
+        ) : (
+          <AdminCard>
+            <p className="text-sm leading-7 text-brand-cream/55">
+              {videoQueueRead
+                ? "لا شيء يحتاج تدخلًا في طابور الفيديو الآن."
+                : "عدد طلبات الفيديو الفاشلة لم يُقرأ في هذه القراءة، فلا يُعرض صفرًا."}
+            </p>
+          </AdminCard>
+        )}
+      </section>
 
       <AdminCard>
       <form action={createAdminNotificationAction} className="grid gap-3 md:grid-cols-2">
