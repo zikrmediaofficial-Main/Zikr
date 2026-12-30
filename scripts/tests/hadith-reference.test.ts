@@ -64,7 +64,19 @@ const ep4 = LAYL_EPISODES.find((episode) => episode.number === 4);
 assert.deepEqual(ep4?.references, [{ bookSlug: "muslim", number: 7008 }], "episode 4 tells the report at Muslim 7008");
 assert.ok(ep4?.referenceHistory?.some((entry) => entry.referenceLabel.includes("٢٧٦٦")), "and it keeps the old label so queued rows still resolve");
 const ep7 = LAYL_EPISODES.find((episode) => episode.number === 7);
-assert.deepEqual(ep7?.references, [{ bookSlug: "bukhari", number: 6018 }, { bookSlug: "muslim", number: 67 }], "episode 7's speech report is Muslim 67 in this store, not 47");
+// Episode 7 tells two reports: the speech, which both collections carry (Bukhari 6018, Muslim 67),
+// and the backbiting report at Muslim 2589. The pin listed the first two until the episode was
+// rebuilt to tell the second, so it was asserting a citation set the film had outgrown - the same
+// shape as the layl ceiling pin: a literal that outlived the thing it described.
+assert.deepEqual(
+  ep7?.references,
+  [
+    { bookSlug: "bukhari", number: 6018 },
+    { bookSlug: "muslim", number: 67 },
+    { bookSlug: "muslim", number: 2589 },
+  ],
+  "episode 7 tells the speech in both collections (Bukhari 6018, Muslim 67) and the backbiting report at Muslim 2589, not 47",
+);
 
 // The wrong numbers, recorded here so the next reader sees why they are wrong rather than finding a
 // bare correction: both resolve in the corpus, to different hadiths.
