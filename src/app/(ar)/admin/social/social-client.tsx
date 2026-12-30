@@ -1571,6 +1571,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false,
             <AdminTable
               rows={filtered}
               getRowKey={(item) => item.id}
+              unavailable={Boolean(error)}
               minWidthClassName="min-w-[52rem]"
               emptyTitle="لا توجد عناصر مطابقة."
               emptyDescription="غيّر تصفية المنصة أو الحالة لرؤية عناصر أخرى."

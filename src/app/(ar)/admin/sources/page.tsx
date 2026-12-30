@@ -147,6 +147,7 @@ export default async function AdminSourcesPage() {
         <AdminTable
           rows={sources}
           getRowKey={(source) => source.id}
+          unavailable={sourcesUnavailable}
           emptyTitle="لا توجد مصادر مسجلة حاليًا."
           emptyDescription="أضف مصدرًا ليظهر في هذا الجدول."
           columns={columns}
