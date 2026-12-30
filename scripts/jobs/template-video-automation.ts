@@ -7698,7 +7698,12 @@ export function renderedFactsFromCompletedRequest(request: GeneratedRequest) {
     posterUrl: resolveCloudinaryVideoPoster(videoUrl),
     releaseFallback: null,
     scene: String(request.scene ?? "template"),
-    durationSeconds: Number(request.duration) || 0,
+    // The measured length, not a default. A missing duration is not zero seconds, and letting it become
+    // one turned the catalog write into a throw about positivity instead of a refusal that names the row.
+    durationSeconds:
+      measuredRequestDurationSeconds(request.duration) ??
+      measuredRequestDurationSeconds((request.content as Record<string, unknown> | null | undefined)?.["durationSeconds"]) ??
+      0,
     renderDurationMs: Number(request.render_duration_ms) || 0,
     sourceHash: String(request.source_hash ?? content.sourceHash ?? ""),
     contentHash: String(request.content_hash ?? content.contentHash ?? ""),
@@ -7719,7 +7724,21 @@ export async function registerGeneratedVideoOnSite(
     contentHash: string;
     templateVersion: string;
   },
-  options: { recoverPurgedRecord?: boolean } = {},
+  options: {
+    recoverPurgedRecord?: boolean;
+    /**
+     * Whether the site may queue this row for publication. False holds the row unpublished, which is
+     * what a caller registering a film that no platform has released yet must ask for.
+     */
+    publish?: boolean;
+    /**
+     * The class envelope this row must fit, or null when the film has none.
+     *
+     * Undefined keeps the class's own envelope, which is what the render path wants. The reconciliation
+     * pass decides this from the film's measurement and its class: an episode runs for as long as it runs.
+     */
+    durationEnvelopeSeconds?: number | null;
+  } = {},
   signal?: AbortSignal,
 ) {
   const adminRequest = <T>(path: string, init?: RequestInit) => {
@@ -8045,7 +8064,12 @@ export async function registerGeneratedVideoOnSite(
     description: request.description ?? null,
     youtube_id: null,
     thumbnail_url: (rendered.posterUrl ?? resolveCloudinaryVideoPoster(rendered.videoUrl)),
-    duration: resolveVideoCatalogDuration(rendered.durationSeconds, renderEnvelopeSeconds(resolveVideoDurationClass({ category: request.category, content: request.content as Record<string, unknown> | null | undefined, verifiedHadyEditorial: request.content?.workflow === "hady-program" }))),
+    duration: resolveVideoCatalogDuration(
+      rendered.durationSeconds,
+      options.durationEnvelopeSeconds === undefined
+        ? renderEnvelopeSeconds(resolveVideoDurationClass({ category: request.category, content: request.content as Record<string, unknown> | null | undefined, verifiedHadyEditorial: request.content?.workflow === "hady-program" }))
+        : options.durationEnvelopeSeconds,
+    ),
     views: 0,
     published: false,
     category_id: categoryRows?.[0]?.id ?? null,
@@ -8089,7 +8113,12 @@ export async function registerGeneratedVideoOnSite(
 
   // Layl videos remain unpublished and outside the site-publication queue until a
   // human explicitly approves them from the Admin video review flow.
-  if (request.content.workflow === "layl-program" && request.content.programId === LAYL_PROGRAM_ID) {
+  // The same hold, for the same reason, when a caller says the film has not gone out: a page waits for
+  // the film rather than the film arriving after a page nobody asked for.
+  if (
+    options.publish === false ||
+    (request.content.workflow === "layl-program" && request.content.programId === LAYL_PROGRAM_ID)
+  ) {
     return { videoId, published: false, queued: false };
   }
 

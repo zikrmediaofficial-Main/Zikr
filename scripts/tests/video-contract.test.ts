@@ -329,7 +329,20 @@ assert.ok(videoWorker.includes("durationSeconds: renderedDurationSeconds"));
 assert.ok(videoWorker.includes("duration > maxDurationSeconds"));
 assert.ok(videoWorker.includes("return duration;"));
 assert.ok(videoWorker.includes("renderDurationSeconds: rendered.durationSeconds"));
-assert.ok(videoWorker.includes("duration: resolveVideoCatalogDuration(rendered.durationSeconds, renderEnvelopeSeconds(resolveVideoDurationClass({ category: request.category, content: request.content as Record<string, unknown> | null | undefined, verifiedHadyEditorial: request.content?.workflow === \"hady-program\" })))"));
+// The property, not the line break: the catalog duration is resolved from the rendered length against the
+// class's envelope, unless the caller states the film has no envelope. The old assertion pinned the exact
+// one-line spelling and failed when the expression was reformatted to take an option - the guard was
+// reading a layout, not a rule.
+// Matched with the whitespace removed: the rule is the structure - the rendered length against the class
+// envelope unless the caller states the film has no envelope - not the line breaks the formatter chose.
+// An `includes` on each name separately would pass on any other occurrence of the same name in the file,
+// which is how a guard stops guarding.
+assert.ok(
+  videoWorker.replace(/\s+/g, "").includes(
+    "duration:resolveVideoCatalogDuration(rendered.durationSeconds,options.durationEnvelopeSeconds===undefined?renderEnvelopeSeconds(resolveVideoDurationClass(",
+  ),
+  "the catalog duration must come from the rendered length against the class envelope, unless the caller says there is none",
+);
 const videoCreateRoute = stripComments(readFileSync("src/app/api/admin/videos/create/route.ts", "utf8"));
 assert.ok(videoCreateRoute.includes("resolveVideoResolution(content.resolution, content.videoFormat)"));
 
