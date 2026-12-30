@@ -160,7 +160,6 @@
   "scripts/verify-google-search-console.mjs  7 source assertion(s) read raw",
   "scripts/verify-hygiene.mjs  1 source assertion(s) read raw",
   "scripts/verify-kids-analytics.mjs  4 source assertion(s) read raw",
-  "scripts/verify-kids-video-factory.mjs  45 source assertion(s) read raw",
   "scripts/verify-mobile-readiness.mjs  12 source assertion(s) read raw",
   "scripts/verify-offline-content.mjs  16 source assertion(s) read raw",
   "scripts/verify-private-table-grants.mjs  3 source assertion(s) read raw",
