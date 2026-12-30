@@ -64,6 +64,9 @@ const RUNNERS = {
   // Imports the search service, which carries a server-only guard: without the server condition
   // the import throws before any assertion runs, so the breaker test would fail for the wrong reason.
   "search-index-breaker.test.ts": ["node", "--conditions=react-server", "--import", "tsx"],
+  // The same guard, for the same reason: it imports the search service to prove that an unreadable
+  // corpus is reported as unavailable rather than cached as an empty answer.
+  "search-corpus-failure-not-cached.test.ts": ["node", "--conditions=react-server", "--import", "tsx"],
   "control-plane-contracts.test.mjs": ["node", "--test"],
   "mushaf-audio-preload.test.mjs": ["node"],
   "offline-export-parent-scope.test.mjs": ["node", "--test"],

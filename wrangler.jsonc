@@ -49,12 +49,19 @@
     // so a workers.dev or pages.dev mirror of the site cannot be crawled. See worker.ts.
     "ALLOWED_HOSTS": "zikrmediaofficial.dpdns.org,preview.zikrmediaofficial.dpdns.org",
     "NEXT_PUBLIC_SITE_URL": "https://zikrmediaofficial.dpdns.org",
-    // The Supabase project is restricted from 21 December 2026, so public search's index read cannot
-    // succeed: every new query was waiting out the five second client timeout before the local corpus
-    // answered (measured 2026-12-21: cold search 5.5 to 10.8s, warm 0.07s). With this set, search goes
-    // straight to the local corpus. It comes out when the restriction lifts - the circuit breaker in
-    // search.ts is what makes that safe if nobody remembers.
-    "SEARCH_INDEX_DISABLED": "true",
+    // Search's index read is not switched off here, and must not be again. "SEARCH_INDEX_DISABLED":
+    // "true" sat in this block from 21 December 2026, when the Supabase project was restricted and
+    // every new query waited out the five second client timeout before the local corpus answered
+    // (measured 2026-12-21: cold search 5.5 to 10.8s, warm 0.07s). Its own comment named the
+    // condition for taking it out - the index answering again - and that condition was met on
+    // 2026-12-30: direct POSTs to /rest/v1/rpc/search_public_content with this block's anon key
+    // returned rows in 0.27-1.44s (آدم 22, قرآن 40, مسألة 21). So the flag was stale rather than
+    // protective, and it cost readers every English query: with it set, the English verse read
+    // returns nothing and the local corpus is Arabic only, so search answered 200 with zero rows.
+    //
+    // The circuit breaker in src/lib/supabase/read-availability.ts is what makes the index safe to
+    // read with nobody watching: a failed read is remembered for thirty seconds and the answer comes
+    // from the bundled corpus in the meantime. One switch, not two that can drift apart.
     "SUPABASE_URL": "https://ntflviervzcsrxndbpuk.supabase.co",
     // The Worker reads one row with this - the page cache's version token in
     // public.content_cache_version. It is the public anon key, the same value

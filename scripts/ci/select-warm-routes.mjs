@@ -47,6 +47,23 @@ export const LANDING_ROUTES = [
   "/search",
 ];
 
+/**
+ * Route handlers the warm must touch even though they are not pages.
+ *
+ * The selector's input is the build's prerender manifest, so a route handler is invisible to it, and
+ * /api/search is the one handler whose first request after a deploy costs the most. The Worker has no
+ * filesystem: the Quran corpus is fetched through the ASSETS binding and memoised only after a
+ * successful load, so a cold isolate that fails that load answers with an empty array. The deploy's
+ * own search assertion is the first search request of every new deployment by construction, which
+ * made it the coldest search in the system - the shape of the 16b2945e failure at 05:37Z, three
+ * attempts five seconds apart, all inside the sixty-second cache window, all on one isolate.
+ *
+ * One request here loads and memoises the corpus before that assertion runs. It carries a query for
+ * an ordinary reader's word so the warm walks the same branch the assertion does, and it is warmed
+ * first so a route cap can never spend the budget before reaching it.
+ */
+export const API_WARM_ROUTES = ["/api/search?q=%D8%A7%D9%84%D8%B5%D8%A8%D8%B1&locale=ar"];
+
 const SKIP = /^\/(admin|api|auth|en\/admin)(\/|$)/;
 
 function arg(name, fallback = "") {
@@ -78,18 +95,22 @@ export function selectRoutes({ manifestRoutes, changedFiles, maxRoutes = 400, ca
   // Already ordered hubs first by warm-cache-paths.ts. Only routes the build actually prerendered
   // are warmed: a path the manifest does not know is a 404 with a warm copy of nothing.
   const cacheable = cacheableRoutes.filter((route) => available.has(route) && !SKIP.test(route));
-  const routes = [...new Set([...landing, ...changed, ...cacheable])];
-  if (routes.length === 0) {
+  // The declared route handler is not a page and is not in the manifest, so it is added by name and
+  // always first: the cap counts it, and nothing else can displace it.
+  const api = [...API_WARM_ROUTES];
+  const pages = [...new Set([...landing, ...changed, ...cacheable])];
+  if (pages.length === 0) {
     // An empty selection still warms something, and still within the bound: the landing list first,
     // then the rest of the site in a stable order. A cap that only applies to the well-behaved path
     // is a cap that exists on paper - which is how 3701 routes reached a fifteen-minute step.
     const all = [...landing, ...[...available].filter((route) => !landing.includes(route)).sort()];
-    return { routes: all.slice(0, maxRoutes), reason: all.length > maxRoutes ? "empty-selection-capped" : "empty-selection" };
+    const routes = [...api, ...all].slice(0, maxRoutes);
+    return { routes, reason: all.length + api.length > maxRoutes ? "empty-selection-capped" : "empty-selection" };
   }
-  if (routes.length > maxRoutes) {
+  if (pages.length + api.length > maxRoutes) {
     // Landing routes first, then the changed ones, then the allowlist in its own order, so a cap
     // never drops the front page and never reaches the detail pages before the hubs.
-    const capped = routes.slice(0, maxRoutes);
+    const capped = [...api, ...pages].slice(0, maxRoutes);
     return {
       routes: capped,
       reason: "capped",
@@ -97,7 +118,7 @@ export function selectRoutes({ manifestRoutes, changedFiles, maxRoutes = 400, ca
       cacheableKnown: cacheable.length,
     };
   }
-  return { routes, reason: "selected", cacheableWarmed: cacheable.length, cacheableKnown: cacheable.length };
+  return { routes: [...api, ...pages], reason: "selected", cacheableWarmed: cacheable.length, cacheableKnown: cacheable.length };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
@@ -132,10 +153,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     // says so, rather than spending a fifteen-minute budget on a whole sitemap.
     const all = manifestRoutes.filter((route) => !SKIP.test(route));
     const landing = LANDING_ROUTES.filter((route) => all.includes(route));
-    const ordered = [...landing, ...all.filter((route) => !landing.includes(route)).sort()];
+    const ordered = [...API_WARM_ROUTES, ...landing, ...all.filter((route) => !landing.includes(route)).sort()];
     // The allowlist is ordered hubs first, so the fallback still spends its budget on the pages
     // that are read most, then on the detail pages in the policy's own order.
-    const ranked = [...new Set([...landing, ...cacheableRoutes.filter((route) => all.includes(route)), ...ordered])];
+    const ranked = [...new Set([...API_WARM_ROUTES, ...landing, ...cacheableRoutes.filter((route) => all.includes(route)), ...ordered])];
     const chosen = ranked.slice(0, maxRoutes);
     console.error(
       `[warm] ${fallback}: ${ordered.length} routes known, ${cacheableRoutes.length} cacheable, warming ${chosen.length}` +

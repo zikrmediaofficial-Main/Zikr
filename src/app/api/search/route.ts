@@ -10,6 +10,13 @@ const SEARCH_CACHE_HEADERS = {
   "Cache-Control": "public, max-age=60, stale-while-revalidate=300",
 };
 const SEARCH_CACHE_MAX_ENTRIES = 100;
+// A search that could not run is not cached anywhere and does not look like an answer: 503, no-store,
+// and its own source value. The Worker's API cache refuses a non-200 and a no-store response by
+// itself, so the distinction survives to the edge without the route teaching it anything.
+const SEARCH_UNAVAILABLE_HEADERS = {
+  "Cache-Control": "no-store",
+  "x-zikr-search-source": "unavailable",
+};
 const searchCache = new Map<
   string,
   { expiresAt: number; results: Awaited<ReturnType<typeof searchPage>>["results"]; local: boolean }
@@ -45,6 +52,18 @@ export async function GET(request: NextRequest) {
     // searchPage rather than globalSearch: the caller needs to know whether the answer came from
     // the local copy, and globalSearch throws that away.
     const outcome = await searchPage(query, locale);
+    if (outcome.unavailable === true) {
+      // The corpus could not be loaded, so this is not an answer and must not become one: no entry
+      // in this isolate's Map, no 200, and a status the edge cache refuses on its own. Nothing is
+      // remembered, so the next request retries the corpus instead of replaying this one for a
+      // minute - which is what turned one failed load on 16b2945e into three empty answers five
+      // seconds apart. A query that genuinely matched nothing is not this state: it is a 200 with
+      // an empty array, and it is cached below like any other answer.
+      return NextResponse.json(
+        { error: "Search is temporarily unavailable." },
+        { status: 503, headers: SEARCH_UNAVAILABLE_HEADERS },
+      );
+    }
     const results = outcome.results;
     const local = outcome.local === true;
     searchCache.set(cacheKey, {
@@ -65,7 +84,9 @@ export async function GET(request: NextRequest) {
     console.error("[api/search] GET error:", error);
     return NextResponse.json(
       { error: "Failed to search" },
-      { status: 500 },
+      // A thrown failure is the same class as an unreadable corpus: nothing was answered, so
+      // nothing may be held.
+      { status: 500, headers: { "Cache-Control": "no-store" } },
     );
   }
 }
