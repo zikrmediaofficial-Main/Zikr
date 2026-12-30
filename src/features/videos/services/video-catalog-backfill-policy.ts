@@ -12,6 +12,7 @@
  * is registered but held unpublished for a person to approve.
  */
 import { allowedRenderEnvelopeSeconds, renderEnvelopeSeconds, resolveVideoDurationClass } from "./duration-ceilings";
+import { renderLengthClass } from "./legacy-render-envelope";
 
 export type CatalogBackfillCandidate = {
   id: string;
@@ -40,6 +41,8 @@ export type CatalogBackfillCandidate = {
   durationSeconds?: number | null;
   /** The request's category, which is what the duration class is read from. */
   category?: string | null;
+  /** The template version, which is the other place a long-form render declares itself. */
+  templateVersion?: string | null;
 };
 
 /** A catalog row that may already describe this film. */
@@ -142,7 +145,11 @@ export function catalogBackfillDuration(candidate: CatalogBackfillCandidate): Ca
       reason: "the request carries no measured duration in its duration column or in content.durationSeconds, so the catalog row would have no length to record",
     };
   }
-  const longForm = content["longForm"] === true
+  // The repository's own rule, not a flag check: `longForm` when the row declares it, a long-form
+  // template version when it does not. Two of the four films of 30 December carry no longForm in their
+  // content at all and declare themselves through the template version - Lot 7 and the handmade Badr film -
+  // and a flag-only test measured a 256-second episode against a 60-second clip envelope.
+  const longForm = renderLengthClass({ template_version: candidate.templateVersion ?? null, content }) === "long"
     || content["episodeNumber"] !== undefined
     || content["workflow"] === "studio-episode"
     || content["workflow"] === "layl-program";

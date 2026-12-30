@@ -5,7 +5,7 @@ import { catalogBackfillDecision, catalogBackfillDuration, catalogBackfillPublis
 // must not register the ones that are deliberately absent or already present under another identity.
 // On 30 December 2026 that was 24 completed requests, the first studio episode among them.
 
-const film = (over: Partial<{ id: string; status: string | null; video_url: string | null; content: Record<string, unknown> | null; filmHash: string | null; siblingRequestIds: readonly string[]; publishedSomewhere: boolean; durationSeconds: number | null; category: string | null }> = {}) => ({
+const film = (over: Partial<{ id: string; status: string | null; video_url: string | null; content: Record<string, unknown> | null; filmHash: string | null; siblingRequestIds: readonly string[]; publishedSomewhere: boolean; durationSeconds: number | null; category: string | null; templateVersion: string | null }> = {}) => ({
   id: "e7102b13-db0b-4cf7-9ac1-54e13b4a22aa",
   status: "completed",
   video_url: "https://res.cloudinary.com/zikr/video/upload/v1/films/adam-1.mp4",
@@ -113,3 +113,27 @@ assert.match(String((overlongClip as { reason: string }).reason), /clip envelope
 // And a request row's own duration wins over the content copy.
 const fromRow = catalogBackfillDuration(film({ category: "other", durationSeconds: 45, content: { workflow: "auto", durationSeconds: 999 } }));
 assert.equal((fromRow as { seconds: number }).seconds, 45, "the request row's measured duration is the one recorded");
+
+// ---- a long-form film that declares itself by its template, not by the flag ----------------------
+// Lot 7 and the handmade Badr film carry no longForm in their content; they declare themselves through
+// the template version, which is the repository's own rule in legacy-render-envelope.
+const byTemplate = catalogBackfillDuration(film({
+  id: "5cb00d1f-6908-4f32-b57b-910dbde91432",
+  category: "other",
+  durationSeconds: null,
+  templateVersion: "prophet-story-longform-v3",
+  content: { workflow: "prophets", durationSeconds: 256 },
+}));
+assert.equal(byTemplate.ok, true, "a film declared long by its template version is not measured against a clip envelope");
+assert.equal((byTemplate as { seconds: number }).seconds, 256);
+assert.equal((byTemplate as { envelopeSeconds: number | null }).envelopeSeconds, null);
+
+const handmade = catalogBackfillDuration(film({
+  id: "7d877d47-c03f-47f3-9d84-6d6f075c3ef8",
+  category: "other",
+  durationSeconds: 177,
+  templateVersion: "claymation-manual-v1",
+  content: { workflow: "manual" },
+}));
+assert.equal(handmade.ok, true, "a handmade film is long-form by its template, at 177s");
+assert.equal((handmade as { seconds: number }).seconds, 177);
