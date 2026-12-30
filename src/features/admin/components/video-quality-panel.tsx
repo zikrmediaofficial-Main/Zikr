@@ -28,7 +28,20 @@ export async function VideoQualityPanel() {
           ["ترتيب مزودات الفيديو", engine.order.join(" → "), "text-brand-gold"],
           ["AI", engine.aiEnabled ? "مفعل" : "متوقف", engine.aiEnabled ? "text-emerald-300" : "text-amber-200"],
           ["Fallback", engine.order.includes("template") ? "template" : "deterministic template", "text-brand-cream/75"],
-          ["الفشل الحالي", String(snapshot.queues.videoFailed), snapshot.queues.videoFailed ? "text-red-300" : "text-emerald-300"],
+          // A count that was not read is not a failure count and it is not a zero. This card used
+          // to print the literal word "null" on a page about failure, because String(null) is
+          // "null". The house sentence for an unread value already exists in this codebase - audio
+          // and health both print «غير متاح» and say why - so the card uses it, with the amber tone
+          // that means "not known" instead of the green one that means "all clear".
+          [
+            "الفشل الحالي",
+            snapshot.queues.videoFailed === null ? "غير متاح" : String(snapshot.queues.videoFailed),
+            snapshot.queues.videoFailed === null
+              ? "text-amber-200"
+              : snapshot.queues.videoFailed > 0
+                ? "text-red-300"
+                : "text-emerald-300",
+          ],
         ].map(([label, value, cls]) => (
           <div key={label} className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
             <p className="text-xs text-ink-faint">{label}</p>

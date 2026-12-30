@@ -266,8 +266,6 @@ const hubSurfaces = [hub, studioPageSource, studioGroupsSource, adminNavigation]
 for (const [href, route] of [
   ["/admin/video/requests", "src/app/(ar)/admin/video/requests/page.tsx"],
   ["/admin/video/studio", "src/app/(ar)/admin/video/studio/page.tsx"],
-  ["/admin/video/studio/curated", "src/app/(ar)/admin/video/studio/curated/page.tsx"],
-  ["/admin/video/clips", "src/app/(ar)/admin/video/clips/page.tsx"],
   ["/admin/video/templates", "src/app/(ar)/admin/video/templates/page.tsx"],
   ["/admin/video/quality", "src/app/(ar)/admin/video/quality/page.tsx"],
 ]) {
@@ -510,8 +508,6 @@ for (const route of [
   "/admin/video",
   "/admin/video/requests",
   "/admin/video/studio",
-  "/admin/video/studio/curated",
-  "/admin/video/clips",
   "/admin/video/templates",
   "/admin/video/quality",
   "/data-deletion",

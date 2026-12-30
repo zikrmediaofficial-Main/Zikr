@@ -71,7 +71,7 @@ async function recordAdminAuditEventSafely(event: AdminAuditEvent): Promise<bool
 }
 
 export async function changeEditorialReviewStatusAction(formData: FormData) {
-  const admin = await requireAdminStepUp("knowledge.manage", "/admin/editorial");
+  const admin = await requireAdminStepUp("knowledge.manage", "/admin/content?tab=editorial");
   await enforceEditorialRateLimit(admin, "editorial.review", 30, 60);
   const { id, updatedAt } = target(formData);
   const status = String(formData.get("status") ?? "").trim();
@@ -119,13 +119,13 @@ export async function changeEditorialReviewStatusAction(formData: FormData) {
     metadata: { previousStatus: current[0].review_status, nextStatus: status },
   });
 
-  revalidatePath("/admin/editorial");
   revalidatePath("/admin/content");
-  revalidatePath("/admin/library");
+  revalidatePath("/admin/content");
+  revalidatePath("/admin/content");
 }
 
 export async function publishApprovedContentAction(formData: FormData) {
-  const admin = await requireAdminStepUp("content.publish", "/admin/editorial");
+  const admin = await requireAdminStepUp("content.publish", "/admin/content?tab=editorial");
   await enforceEditorialRateLimit(admin, "editorial.publish", 10, 60);
   const { id, updatedAt } = target(formData);
   const current = await supabaseServerAdminRequest<Array<{ id: string; updated_at: string; review_status: string; published: boolean; source_id: string | null; body_ar?: string | null }>>(
@@ -178,14 +178,14 @@ export async function publishApprovedContentAction(formData: FormData) {
     resourceType: "content_library",
     resourceId: id,
   });
-  revalidatePath("/admin/editorial");
   revalidatePath("/admin/content");
-  revalidatePath("/admin/library");
+  revalidatePath("/admin/content");
+  revalidatePath("/admin/content");
 }
 
 /** Rollback: takes published content offline without deleting it. Review status is kept, so it can be republished. */
 export async function unpublishContentAction(formData: FormData) {
-  const admin = await requireAdminStepUp("content.publish", "/admin/editorial");
+  const admin = await requireAdminStepUp("content.publish", "/admin/content?tab=editorial");
   await enforceEditorialRateLimit(admin, "editorial.unpublish", 10, 60);
   const { id, updatedAt } = target(formData);
   const current = await supabaseServerAdminRequest<Array<{ id: string; updated_at: string; published: boolean }>>(
@@ -216,7 +216,7 @@ export async function unpublishContentAction(formData: FormData) {
     resourceType: "content_library",
     resourceId: id,
   });
-  revalidatePath("/admin/editorial");
   revalidatePath("/admin/content");
-  revalidatePath("/admin/library");
+  revalidatePath("/admin/content");
+  revalidatePath("/admin/content");
 }

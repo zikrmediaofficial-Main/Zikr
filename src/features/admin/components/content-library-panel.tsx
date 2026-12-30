@@ -84,7 +84,7 @@ async function mutate(formData: FormData) {
   if (!id && action !== 'create') redirectLibrary({ error: 'معرّف المادة مطلوب.' });
 
   if (id && action === 'status') {
-    const admin = await requireAdminStepUp('knowledge.manage', '/admin/library');
+    const admin = await requireAdminStepUp('knowledge.manage', '/admin/content?tab=library');
     const status = String(formData.get('review_status') ?? 'draft').trim();
     const allowed = new Set(['draft', 'editorial_review', 'scholarly_review', 'approved', 'rejected']);
     if (!allowed.has(status)) redirectLibrary({ error: 'حالة مراجعة غير صالحة.' });
@@ -113,7 +113,7 @@ async function mutate(formData: FormData) {
   }
 
   if (id && action === 'publish') {
-    await requireAdminStepUp('content.publish', '/admin/library');
+    await requireAdminStepUp('content.publish', '/admin/content?tab=library');
     const sourceId = String(formData.get('source_id') ?? '').trim();
     if (!sourceId) redirectLibrary({ error: 'اختر مصدرًا موثوقًا قبل النشر.' });
     try {
@@ -143,7 +143,7 @@ async function mutate(formData: FormData) {
   }
 
   if (id && action === 'unpublish') {
-    await requireAdminStepUp('content.publish', '/admin/library');
+    await requireAdminStepUp('content.publish', '/admin/content?tab=library');
     try {
       await supabaseServerAdminRequest(`/rest/v1/content_library?id=eq.${encodeURIComponent(id)}`, {
         method: 'PATCH',
@@ -163,7 +163,7 @@ async function mutate(formData: FormData) {
   }
 
   if (id && action === 'delete') {
-    await requireAdminStepUp('content.delete', '/admin/library');
+    await requireAdminStepUp('content.delete', '/admin/content?tab=library');
     try {
       const current = await supabaseServerAdminRequest<Array<{ published: boolean }>>(
         `/rest/v1/content_library?select=published&id=eq.${encodeURIComponent(id)}&limit=1`,
@@ -188,7 +188,7 @@ async function mutate(formData: FormData) {
     }
   }
 
-  revalidatePath('/admin/library');
+  revalidatePath('/admin/content');
   revalidatePath('/admin/content');
   updateTag('public-content-library');
   revalidatePath('/library');

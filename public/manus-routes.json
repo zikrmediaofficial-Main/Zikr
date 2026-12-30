@@ -28,9 +28,6 @@
       "path": "/admin/audio"
     },
     {
-      "path": "/admin/audio/adhan"
-    },
-    {
       "path": "/admin/audio/quran"
     },
     {
@@ -52,9 +49,6 @@
       "path": "/admin/content"
     },
     {
-      "path": "/admin/editorial"
-    },
-    {
       "path": "/admin/free-tier"
     },
     {
@@ -62,9 +56,6 @@
     },
     {
       "path": "/admin/kids"
-    },
-    {
-      "path": "/admin/kids/analytics"
     },
     {
       "path": "/admin/kids/assets"
@@ -77,9 +68,6 @@
     },
     {
       "path": "/admin/knowledge"
-    },
-    {
-      "path": "/admin/library"
     },
     {
       "path": "/admin/memory"
@@ -107,9 +95,6 @@
     },
     {
       "path": "/admin/omnis/experience"
-    },
-    {
-      "path": "/admin/omnis/growth"
     },
     {
       "path": "/admin/omnis/pages"
@@ -187,19 +172,10 @@
       "path": "/admin/video"
     },
     {
-      "path": "/admin/video/clips"
-    },
-    {
       "path": "/admin/video/control-centre"
     },
     {
       "path": "/admin/video/library"
-    },
-    {
-      "path": "/admin/video/performance"
-    },
-    {
-      "path": "/admin/video/qa"
     },
     {
       "path": "/admin/video/quality"
@@ -212,9 +188,6 @@
     },
     {
       "path": "/admin/video/studio"
-    },
-    {
-      "path": "/admin/video/studio/curated"
     },
     {
       "path": "/admin/video/templates"

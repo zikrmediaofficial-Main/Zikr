@@ -49,7 +49,7 @@ const requiredRoutes = [
   'src/app/api/admin/videos/[id]/project-copy/route.ts',
   'src/app/api/kids/videos/route.ts',
   'src/app/(ar)/admin/page.tsx',
-  'src/app/(ar)/admin/video/clips/page.tsx',
+  'src/app/(ar)/admin/video/library/page.tsx',
   'src/app/(ar)/admin/analytics/page.tsx',
   'src/app/(ar)/admin/battles/page.tsx',
   'src/app/(ar)/admin/content/page.tsx',
