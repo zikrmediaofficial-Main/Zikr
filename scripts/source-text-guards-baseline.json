@@ -61,7 +61,7 @@
   "scripts/tests/phase21-games.test.ts  migration read: supabase/migrations/20261210120000_sync_alexandria_taxi_metadata.sql",
   "scripts/tests/plan-cloudinary-cleanup-contract.test.mjs  assert.ok(/^on:\\n  workflow_dispatch:/m.test(wf) && /permissions:\\n  contents: read/.test(wf), \"manual and read-only token\");",
   "scripts/tests/plan-cloudinary-cleanup-contract.test.mjs  assert.ok(wf.includes(\"if: github.ref == 'refs/heads/main'\") && wf.includes(\"environment: production\"));",
-  "scripts/tests/platform-route-baseline.test.mjs  assert.ok(routesVerifier.includes(\"src/app/(ar)/admin/video/clips/page.tsx\") && routesVerifier.includes(\"src/app/api/admin/video-clips/route.ts\"), \"the clip library page and admin API must be required by the platform route audit\");",
+  "scripts/tests/platform-route-baseline.test.mjs  assert.ok(routesVerifier.includes(\"src/app/(ar)/admin/video/library/page.tsx\") && routesVerifier.includes(\"src/app/api/admin/video-clips/route.ts\"), \"the video library page and the clip admin API must be required by the platform route audit\");",
   "scripts/tests/prayer-push-cron-guard.test.ts  migration read: supabase/migrations/20261115070000_reconcile_prayer_push_cron_project_ref.sql",
   "scripts/tests/prayer-push-cron-guard.test.ts  migration read: supabase/migrations/20261117050000_guard_prayer_push_cron_without_pg_net.sql",
   "scripts/tests/prayer-reminder-preferences.test.ts  migration read: supabase/migrations/20261116150000_enforce_background_reminder_timezone.sql",

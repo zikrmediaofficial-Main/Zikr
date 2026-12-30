@@ -11,14 +11,25 @@
 # has no pages at all: every address under it is a redirect and nothing can be shadowed.
 #
 # The companion rules are 301: one address per companion, and the alias is an address the
-# database does not have. The edge rules are 308, matching the next.config entries they replace, so
-# a browser keeps its method and a crawler keeps its signal.
+# database does not have. The retired admin rules come first and are 301 for the same reason: the
+# page they named is gone for good, and a tab of another page is its canonical address now. The edge
+# rules are 308, matching the next.config entries they replace, so a browser keeps its method and a
+# crawler keeps its signal.
 #
 # ORDER MATTERS TO CLOUDFLARE, NOT JUST TO MATCHING. A rule with a splat or a placeholder makes
 # every rule after it count as dynamic, and a file may hold 100 of those. So every dynamic rule is
 # emitted last, after all 456 exact surah paths and the companion aliases. Adding one at the top
 # fails the deploy with "Maximum number of dynamic _redirects rules limit of 100 exceeded" and a
 # line number hundreds of lines below the rule that caused it.
+/admin/audio/adhan /admin/site-audio 301
+/admin/editorial /admin/content?tab=editorial 301
+/admin/kids/analytics /admin/analytics?tab=kids 301
+/admin/library /admin/content?tab=library 301
+/admin/omnis/growth /admin/analytics?tab=growth 301
+/admin/video/clips /admin/video/library?tab=clips 301
+/admin/video/performance /admin/video/quality?tab=performance 301
+/admin/video/qa /admin/video/quality?tab=checks 301
+/admin/video/studio/curated /admin/video/library?tab=curated 301
 /en/lessons /lessons 308
 /youtube /videos 308
 /en/youtube /en/videos 308

@@ -48,6 +48,22 @@ const edgeRedirects = [
   "/en/youtube /en/videos 308",
 ];
 
+// The retired admin addresses. Each one was a page whose whole body was redirect(): it answered 200,
+// cost a Worker invocation, and appeared in the route inventory as a page that renders nothing. The
+// page is deleted and the edge answers its address, so the rule is declared here like every other
+// one - a rule nobody wrote still fails the assertion below.
+const retiredAdminRedirects = [
+  "/admin/audio/adhan /admin/site-audio 301",
+  "/admin/editorial /admin/content?tab=editorial 301",
+  "/admin/kids/analytics /admin/analytics?tab=kids 301",
+  "/admin/library /admin/content?tab=library 301",
+  "/admin/omnis/growth /admin/analytics?tab=growth 301",
+  "/admin/video/clips /admin/video/library?tab=clips 301",
+  "/admin/video/performance /admin/video/quality?tab=performance 301",
+  "/admin/video/qa /admin/video/quality?tab=checks 301",
+  "/admin/video/studio/curated /admin/video/library?tab=curated 301",
+];
+
 // Split by what the rule is about, not by what the file is: the surah mapping stays exact, and a
 // rule nobody declared still fails the second assertion. A blanket "the file equals the mapping"
 // would have had to be deleted to let the edge rules in, and that is the guard gone, not moved.
@@ -65,8 +81,8 @@ assert.deepEqual(
 );
 assert.deepEqual(
   [...otherRules].sort(),
-  [...edgeRedirects].sort(),
-  "every rule in public/_redirects that is not a surah address or a companion alias must be one of the retired addresses moved out of next.config.ts",
+  [...edgeRedirects, ...retiredAdminRedirects].sort(),
+  "every rule in public/_redirects that is not a surah address or a companion alias must be one of the retired addresses moved out of next.config.ts or one of the retired admin addresses",
 );
 
 // The probe did its job on 2026-12-12 and does not belong in production.
