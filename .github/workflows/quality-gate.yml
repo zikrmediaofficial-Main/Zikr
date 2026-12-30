@@ -210,6 +210,14 @@ jobs:
       - name: Corpus citations point at the page that holds the words
         run: node scripts/verify-corpus-citations.mjs
 
+      # The reader sorts القصص on the entry's own `order` and falls back to slug after the entries
+      # that carry one, so that the index stayed stable while the corpus was being given orders.
+      # That fallback covers entries that predate the field; it does not cover a new entry whose
+      # author forgot, which would land at the end of the list looking deliberate. This guard is
+      # what makes the fallback safe: a published entry with no order fails here, by slug.
+      - name: Every published القصص entry carries its reading order
+        run: node scripts/verify-corpus-order.mjs
+
       - name: No uploaded file exceeds the host's 25 MiB per-file limit
         run: node scripts/check-upload-asset-sizes.mjs
 
