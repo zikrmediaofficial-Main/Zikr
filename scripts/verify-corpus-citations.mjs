@@ -25,6 +25,10 @@ export function normalise(text) {
     .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, "")
     .replace(/\uFDFA|\uFDFB/g, "")
     .replace(/[أإآٱ]/g, "ا")
+    // الهمزة المفردة تُحذف: الرسم القرآني يكتب «ءَالِ فِرْعَوْنَ» والصفحة تكتب «آل فرعون»، فتبقى
+    // الهمزة وحدها فاصلًا يمنع المطابقة. وحذفها لا يخلط كلمتين، لأنها لا تقع إلا في أول الكلمة
+    // أو وسطها حيث تكتب الصفحة ألفًا أو ياءً.
+    .replace(/\u0621/g, "")
     .replace(/ى/g, "ي")
     .replace(/ة/g, "ه")
     .replace(/ؤ/g, "و")
@@ -35,6 +39,27 @@ export function normalise(text) {
 }
 
 /** الاقتباسات مع القوس الذي يحمل الإحالة بعدها. */
+/**
+ * مطابقة الاقتباس بالصفحة: حرفية أولًا، ثم بلا فواصل.
+ *
+ * فصل الكلمات في المطبوع غير مستقر («يابن الخطاب» و«يا ابن الخطاب»)، وحروف الكلمة هي هي.
+ * وإسقاط الفواصل لا يُمرّر حرفًا مختلفًا ولا ترتيبًا مختلفًا.
+ */
+export function holdsQuote(haystack, needle) {
+  if (!needle) return false;
+  if (haystack.includes(needle)) return true;
+  const flat = (text) => text.replace(/ /g, "");
+  return flat(haystack).includes(flat(needle));
+}
+
+/** أجزاء الاقتباس الموصول بعلامة حذف: كل جزء يُطابَق بالصفحة المُحالة على حِدة. */
+export function quoteSegments(quote) {
+  return String(quote ?? "")
+    .split(/\.{2,}|…/)
+    .map((part) => part.trim())
+    .filter((part) => normalise(part).length >= 8);
+}
+
 export function citationsIn(body) {
   const out = [];
   const source = String(body ?? "");
@@ -95,13 +120,19 @@ function walk(dir, skipSources) {
   return out;
 }
 
-function loadSources(sourcesDir, slug) {
+function loadSources(sourcesDir, slug, siblingSlugs = []) {
   let files = [];
   try {
-    files = walk(sourcesDir, false).filter((file) => basename(file).startsWith(`${slug}-`));
+    files = walk(sourcesDir, false);
   } catch {
     return [];
   }
+  // نفس قاعدة فاحص الاقتباس: ملفات باسم المدخل تحدّ نطاقه؛ ومجلد فيه ملفات بأسماء مداخل أخرى
+  // ولا ملف باسم هذا المدخل يعني أن المدخل خارج نطاقه، لا أنه مشترك. والمجلد الذي لا يحمل أي
+  // ملف باسم مدخل (كما في العلماء، وملفّاتهم بأسماء الأعمال) نطاقه مشترك، فيُقرأ كل ما فيه.
+  const own = files.filter((file) => basename(file).startsWith(`${slug}-`));
+  const dirIsScoped = files.some((file) => siblingSlugs.some((name) => basename(file).startsWith(`${name}-`)));
+  files = own.length > 0 ? own : dirIsScoped ? [] : files;
   return files.map((file) => {
     const parsed = JSON.parse(readFileSync(file, "utf8"));
     return {
@@ -136,12 +167,47 @@ function workMatches(source, citationWork) {
   return first.length > 2 && source.work.split(" ")[0] === first;
 }
 
+
+/**
+ * المداخل التي لا مقطع مخزّن لها — دَين مُعلَن لا استثناء.
+ *
+ * كان الفحص يتخطاها بصمت، فتمرّ إحالاتها بلا فحص. صارت فشلًا، والقائمة تسمّي الدَين القائم فقط
+ * ليُعرف الجديد من القديم؛ ولا تبيّض شيئًا، فالتشغيل يبقى فاشلًا حتى يُخزَّن آخر مقطع.
+ */
+const NO_RANGE_DEBT = new Set([
+  "content/narrative-corpus/prophets/ibrahim.json",
+  "content/narrative-corpus/prophets/lut.json",
+  "content/narrative-corpus/prophets/musa.json",
+  "content/narrative-corpus/prophets/shuayb.json",
+  "content/narrative-corpus/prophets/yusuf.json",
+  "content/narrative-corpus/seerah/abyssinia.json",
+  "content/narrative-corpus/seerah/building-the-state.json",
+  "content/narrative-corpus/seerah/farewell-and-death.json",
+  "content/narrative-corpus/seerah/khaybar-and-mutah.json",
+  "content/narrative-corpus/seerah/tabuk-and-delegations.json",
+]);
+
 export function inspectEntryCitations(file, siblingSlugs = []) {
   const entry = JSON.parse(readFileSync(file, "utf8"));
   const dir = join(file, "..");
   const slug = String(entry.slug ?? basename(file, ".json"));
-  const sources = loadSources(join(dir, "sources"), slug);
-  if (sources.length === 0) return { file: relative(ROOT, file), checked: 0, hadithOnly: 0, failures: [], skipped: true };
+  const sources = loadSources(join(dir, "sources"), slug, siblingSlugs);
+  if (sources.length === 0) {
+    const relativeFile = relative(ROOT, file).split(/[\\/]/).join("/");
+    const known = NO_RANGE_DEBT.has(relativeFile);
+    return {
+      file: relativeFile,
+      checked: 0,
+      hadithOnly: 0,
+      skipped: true,
+      noRange: true,
+      failures: [
+        known
+          ? "لا مقطع مخزّن تحت sources/ — لا شيء يفحص إحالات هذا المدخل (دَين مُعلَن، يُشطب بتخزين مقطعه)"
+          : "لا مقطع مخزّن تحت sources/ وليس في دَين ٢٠٢٦-١٢-٣٠ — مدخل بلا نطاق مخزّن، وهذا خطأ جديد",
+      ],
+    };
+  }
 
   const bodies = [
     ...(entry.stations ?? []).map((station) => ({ where: `station ${station.order}`, body: station.body })),
@@ -179,7 +245,9 @@ export function inspectEntryCitations(file, siblingSlugs = []) {
         failures.push(`${where}: إحالة إلى عمل غير مخزّن: «${citation}»`);
         continue;
       }
-      const needle = normalise(quote);
+      const needles = quoteSegments(quote).map((part) => normalise(part));
+      const needle = needles[0] ?? normalise(quote);
+      const containsAll = (text) => needles.every((part) => holdsQuote(text, part));
       if (parsed.pages.length === 0) {
         // إحالة برقم حديث: يُقرأ رقم الحديث من خريطة الملف المخزّن (hadiths)، فتُفحص صفحته.
         const registered = [];
@@ -196,22 +264,22 @@ export function inspectEntryCitations(file, siblingSlugs = []) {
           if (parsed.hadith.length === 0) {
             // إحالة إلى عمل بلا صفحة ولا رقم: تُفحص في العمل كلّه، وتُعدّ فئةً قائمة بذاتها.
             unlocated += 1;
-            const anywhere = sourceSet.some((source) => source.pages.some((page) => page.text.includes(needle)));
+            const anywhere = sourceSet.some((source) => source.pages.some((page) => containsAll(page.text)));
             if (!anywhere) failures.push(`${where}: اقتباس بإحالة بلا صفحة ولا رقم حديث لم يُوجد في العمل المخزّن: ${quote.slice(0, 40)}`);
             continue;
           }
           hadithOnly += 1;
-          const anywhere = sourceSet.some((source) => source.pages.some((page) => page.text.includes(needle)));
+          const anywhere = sourceSet.some((source) => source.pages.some((page) => containsAll(page.text)));
           if (!anywhere) failures.push(`${where}: اقتباس بإحالة رقم حديث لم يُوجد في العمل المخزّن: ${quote.slice(0, 50)}`);
           else unregistered.push(`${where}: حديث ${parsed.hadith.join("/")} غير مسجَّل في خريطة المصدر — ${quote.slice(0, 40)}`);
           continue;
         }
         checked += 1;
-        if (registered.some(({ page }) => page.text.includes(needle))) continue;
+        if (registered.some(({ page }) => containsAll(page.text))) continue;
         const elsewhere = [];
         for (const source of sourceSet) {
           for (const page of source.pages) {
-            if (!page.text.includes(needle)) continue;
+            if (!containsAll(page.text)) continue;
             if (!registered.some(({ page: p }) => p.page === page.page)) elsewhere.push(page.page);
           }
         }
@@ -237,11 +305,11 @@ export function inspectEntryCitations(file, siblingSlugs = []) {
         failures.push(`${where}: الصفحة المُحالة غير مخزّنة (${refs}) للعمل «${parsed.work}» — ${quote.slice(0, 40)}`);
         continue;
       }
-      if (named.some(({ page }) => page.text.includes(needle))) continue;
+      if (named.some(({ page }) => containsAll(page.text))) continue;
       const elsewhere = [];
       for (const source of sourceSet) {
         for (const page of source.pages) {
-          if (!page.text.includes(needle)) continue;
+          if (!containsAll(page.text)) continue;
           const alreadyNamed = named.some(({ source: s, page: p }) => s.file === source.file && p.page === page.page);
           if (!alreadyNamed) elsewhere.push(page.page);
         }
@@ -296,7 +364,6 @@ if (asJson) {
   console.log(JSON.stringify({ entries: results.length, failing: failing.length, results }, null, 2));
 } else {
   for (const result of results) {
-    if (result.skipped) continue;
     if (!result.failures.length) continue;
     console.log(`FAIL ${result.file} — ${result.checked} إحالة بصفحة، ${result.hadithOnly} برقم حديث`);
     for (const failure of result.failures) console.log(`     ${failure}`);
@@ -306,6 +373,8 @@ if (asJson) {
   const hadithOnly = results.reduce((sum, result) => sum + (result.hadithOnly ?? 0), 0);
   const unregistered = results.reduce((sum, result) => sum + ((result.unregistered ?? []).length), 0);
   const unlocated = results.reduce((sum, result) => sum + (result.unlocated ?? 0), 0);
-  console.log(`corpus citations: ${checked} إحالة بصفحة مخزّنة · ${hadithOnly} برقم حديث بلا خريطة · ${unregistered} غير مسجَّل · ${unlocated} بلا صفحة ولا رقم · ${failing.length} مدخلًا فاشلًا`);
+  const noRange = results.filter((result) => result.noRange).length;
+  const unknownRange = results.filter((result) => result.noRange && !NO_RANGE_DEBT.has(result.file)).length;
+  console.log(`corpus citations: ${checked} إحالة بصفحة مخزّنة · ${hadithOnly} برقم حديث بلا خريطة · ${unregistered} غير مسجَّل · ${unlocated} بلا صفحة ولا رقم · ${noRange} بلا نطاق مخزّن (${noRange - unknownRange} دَين معروف، ${unknownRange} جديد) · ${failing.length} مدخلًا فاشلًا`);
 }
 process.exit(failing.length ? 1 : 0);

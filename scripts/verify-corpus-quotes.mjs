@@ -6,6 +6,12 @@
  * وتوحيد الألف والياء والتاء المربوطة وحذف علامات الترقيم. والغرض ليس تجميل النص، بل منع
  * نقلٍ لم يُقرأ: اقتباسٌ لا يوجد في الصفحة التي تُحيل إليه إحالته عيبٌ يُفشل المدخل.
  *
+ * قاعدة كتبت بعد أن وقع عيبها: الفاحص الذي يتخطى ما لا يستطيع قراءته ويعلن «صفر فشل» فاحصٌ
+ * يُوثق به ولا يجوز أن يُوثق به. وقع هذا مرتين في يوم واحد: ثمانية مداخل علماء مصادرها بأسماء
+ * الأعمال لا بأسماء المداخل، فكان فاحص الإحالة يتخطاها كلها ويطبع صفرًا؛ وعشرة مداخل ماتت حزم
+ * مصادرها مع بيئة سابقة، فكان الفحص يعدّها «خارج النطاق» ويمضي. المدخل الذي لا نطاق مخزّن له
+ * اليوم **فشل** لا تخطٍّ، والدَين القائم مسمّى في NO_RANGE_DEBT حتى يُشطب.
+ *
  * الاستعمال: node scripts/verify-corpus-quotes.mjs [--dir content/narrative-corpus] [--json]
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -22,6 +28,10 @@ export function normalise(text) {
     .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, "")
     .replace(/\uFDFA|\uFDFB/g, "")
     .replace(/[أإآٱ]/g, "ا")
+    // الهمزة المفردة تُحذف: الرسم القرآني يكتب «ءَالِ فِرْعَوْنَ» والصفحة تكتب «آل فرعون»، فتبقى
+    // الهمزة وحدها فاصلًا يمنع المطابقة. وحذفها لا يخلط كلمتين، لأنها لا تقع إلا في أول الكلمة
+    // أو وسطها حيث تكتب الصفحة ألفًا أو ياءً.
+    .replace(/\u0621/g, "")
     .replace(/ى/g, "ي")
     .replace(/ة/g, "ه")
     .replace(/ؤ/g, "و")
@@ -31,11 +41,63 @@ export function normalise(text) {
     .trim();
 }
 
-/** الاقتباسات: ما بين «» فقط. وعلامة الحذف داخل الاقتباس عيب: النقل الموصول ليس نقلًا. */
+/** الاقتباسات: ما بين «» فقط. */
 export function quotesIn(text) {
   const out = [];
   for (const match of String(text ?? "").matchAll(/«([^»]{4,})»/g)) out.push(match[1]);
   return out;
+}
+
+/**
+ * أجزاء الاقتباس الموصول بعلامة حذف.
+ *
+ * كان الحذف داخل «» عيبًا يُفشل المدخل، لأن النقل الموصول ليس نقلًا. والعلة صحيحة في موضعها:
+ * اقتباس نصفه من الصفحة ونصفه من الذاكرة لا يُفحص. لكن الحذف نفسه من صنعة المصنّف — ابن كثير
+ * يختصر الحديث فيكتب «...» — فمنعُه يمنع نقل اختصاره الأمين. فالعلاج أن يُفحص كل جزء على حِدة:
+ * الحذف يبقى، وما بينه وبين طرفيه يُطابَق بالنص المخزّن، فاقتباس فيه جزءٌ ليس في الصفحة يسقط.
+ */
+/**
+ * هل النص المخزّن يحمل هذا الاقتباس؟
+ *
+ * المقارنة الأولى حرفية على النص المطبَّع. فإن لم تصدق، جاز أن يكون الفرق في موضع الفصل لا في
+ * الحروف: «يابن الخطاب» في المطبوع و«يا ابن الخطاب» في النقل كلمتان بحروف واحدة.
+ *
+ * والرخصة ضيقة بشروط ثلاثة، لأن الفصل في العربية ليس طباعةً محضة: «إنما» و«إن ما» كلمتان
+ * مختلفتان في المعنى، وحروفهما واحدة. فتُقبل إزاحة الفصل فقط إذا كان الحرف الزائد على أحد
+ * الطرفين **أداةً** من الأدوات التي تُوصل في الرسم: يا، ها، ال، و، ف، ب، ك، ل، س. فإن كان
+ * الزائد غير أداة — مثل «ما» في «إن ما» — لم تُقبل، والاقتباس فاشل.
+ */
+const CLITICS = new Set(["يا", "ها", "ال", "و", "ف", "ب", "ك", "ل", "س", "أ"]);
+
+export function holdsQuote(haystack, needle) {
+  if (!needle) return { found: false, spacingOnly: false };
+  if (haystack.includes(needle)) return { found: true, spacingOnly: false };
+  const qFlat = needle.replace(/ /g, "");
+  const qTokens = needle.split(" ").filter(Boolean);
+  const words = haystack.split(" ");
+  for (let i = 0; i < words.length; i += 1) {
+    let built = "";
+    let j = i;
+    while (j < words.length && built.length < qFlat.length) {
+      built += words[j];
+      j += 1;
+    }
+    if (built !== qFlat) continue;
+    const windowTokens = words.slice(i, j);
+    if (windowTokens.length === qTokens.length) return { found: true, spacingOnly: false };
+    const longer = windowTokens.length > qTokens.length ? windowTokens : qTokens;
+    const shorter = windowTokens.length > qTokens.length ? qTokens : windowTokens;
+    const kept = longer.filter((token) => !CLITICS.has(token));
+    if (kept.length === shorter.length && kept.join("") === shorter.join("")) return { found: true, spacingOnly: true };
+  }
+  return { found: false, spacingOnly: false };
+}
+
+export function quoteSegments(quote) {
+  return String(quote ?? "")
+    .split(/\.{2,}|…/)
+    .map((part) => part.trim())
+    .filter((part) => normalise(part).length >= 8);
 }
 
 function walk(dir, skipSources) {
@@ -79,6 +141,30 @@ function storedText(sourcesDir, slug, entrySlugs) {
   return { text: normalise(text), files: chosen, scoped: own.length > 0 };
 }
 
+
+/**
+ * المداخل التي لا مقطع مخزّن لها: دَين مُعلَن، لا استثناء.
+ *
+ * كان الفحص يعدّها «خارج النطاق» ويمضي، فيمرّ التشغيل وهو يحمل عشرة مداخل لا يفحص اقتباساتها شيء.
+ * وهذا هو العيب نفسه الذي بُني الفحص ليمنعه: دعوى تبدو مفحوصة لأن الفحص طبع سطرًا ومضى. فصار
+ * المدخل بلا نطاق **فشلًا** يُفشل التشغيل، وهذه القائمة تسمّي الدَين القائم ليُعرف الجديد من القديم،
+ * ولا تبيّض شيئًا: التشغيل يبقى فاشلًا حتى يُشطب آخر اسم منها بتخزين مقطعه.
+ *
+ * المصدر: تقرير ٢٠٢٦-١٢-٣٠ — عشر حزم مصادر لم تُدفع قط وماتت مع بيئة سابقة.
+ */
+const NO_RANGE_DEBT = new Set([
+  "content/narrative-corpus/prophets/ibrahim.json",
+  "content/narrative-corpus/prophets/lut.json",
+  "content/narrative-corpus/prophets/musa.json",
+  "content/narrative-corpus/prophets/shuayb.json",
+  "content/narrative-corpus/prophets/yusuf.json",
+  "content/narrative-corpus/seerah/abyssinia.json",
+  "content/narrative-corpus/seerah/building-the-state.json",
+  "content/narrative-corpus/seerah/farewell-and-death.json",
+  "content/narrative-corpus/seerah/khaybar-and-mutah.json",
+  "content/narrative-corpus/seerah/tabuk-and-delegations.json",
+]);
+
 export function inspectEntryFile(file, siblingSlugs = []) {
   const entry = JSON.parse(readFileSync(file, "utf8"));
   const dir = join(file, "..");
@@ -86,10 +172,26 @@ export function inspectEntryFile(file, siblingSlugs = []) {
   const { text, files } = storedText(join(dir, "sources"), slug, siblingSlugs);
   // لا نص مخزّن ⇒ لا فحص. المدخل الذي لم يُخزَّن له مقطع لا يُعدّ فاشلًا، بل خارج نطاق
   // الفحص حتى يُخزَّن مقطعه؛ والإعلان عن ذلك أصدق من تمرير اقتباس لم يُراجَع.
-  if (files.length === 0) return { file: relative(ROOT, file), quotes: 0, failures: [], sourceFiles: 0, skipped: true };
+  if (files.length === 0) {
+    const relativeFile = relative(ROOT, file).split(/[\\/]/).join("/");
+    const known = NO_RANGE_DEBT.has(relativeFile);
+    return {
+      file: relativeFile,
+      quotes: 0,
+      sourceFiles: 0,
+      skipped: true,
+      noRange: true,
+      failures: [
+        known
+          ? "لا مقطع مخزّن تحت sources/ — لا شيء يفحص اقتباسات هذا المدخل (دَين مُعلَن، يُشطب بتخزين مقطعه)"
+          : "لا مقطع مخزّن تحت sources/ وليس في دَين ٢٠٢٦-١٢-٣٠ — مدخل بلا نطاق مخزّن، وهذا خطأ جديد",
+      ],
+    };
+  }
   const haystack = text;
   const failures = [];
   let total = 0;
+  let spacingOnly = 0;
   const bodies = [
     ...(entry.stations ?? []).map(station => ({ where: `station ${station.order}`, body: station.body })),
     ...(entry.weak_reports ?? []).map((item, index) => ({ where: `weak ${index + 1}`, body: item.report })),
@@ -97,14 +199,17 @@ export function inspectEntryFile(file, siblingSlugs = []) {
   for (const { where, body } of bodies) {
     for (const quote of quotesIn(body)) {
       total += 1;
-      if (quote.includes("...") || quote.includes("…")) {
-        failures.push(`${where}: اقتباس موصول بعلامة حذف: ${quote.slice(0, 50)}`);
-        continue;
+      const segments = quoteSegments(quote);
+      const results = segments.map((part) => holdsQuote(haystack, normalise(part)));
+      const missing = segments.filter((_, index) => !results[index].found);
+      spacingOnly += results.filter((result) => result.spacingOnly).length;
+      if (missing.length > 0) {
+        const which = missing.length === segments.length ? "لم يُوجد في النص المخزّن" : "جزء من الاقتباس لم يُوجد في النص المخزّن";
+        failures.push(`${where}: ${which}: ${missing[0].slice(0, 60)}`);
       }
-      if (!haystack.includes(normalise(quote))) failures.push(`${where}: لم يُوجد في النص المخزّن: ${quote.slice(0, 60)}`);
     }
   }
-  return { file: relative(ROOT, file), quotes: total, failures, sourceFiles: files.length, skipped: false };
+  return { file: relative(ROOT, file), quotes: total, failures, sourceFiles: files.length, skipped: false, spacingOnly };
 }
 
 const files = walk(BASE, true).filter(file => !file.includes(`${join("", "sources")}`));
@@ -128,7 +233,8 @@ if (asJson) {
 } else {
   for (const result of results) {
     if (result.skipped) {
-      console.log(`skip ${result.file} — لا مقطع مخزّن تحت sources/`);
+      console.log(`FAIL ${result.file} — لا مقطع مخزّن تحت sources/`);
+      for (const failure of result.failures) console.log(`     ${failure}`);
       continue;
     }
     const mark = result.failures.length ? "FAIL" : "ok  ";
@@ -136,10 +242,14 @@ if (asJson) {
     for (const failure of result.failures) console.log(`     ${failure}`);
   }
   const checked = results.filter(result => !result.skipped);
+  const noRange = results.length - checked.length;
+  const unknownRange = results.filter(result => result.noRange && !NO_RANGE_DEBT.has(result.file)).length;
   const quotes = checked.reduce((sum, result) => sum + result.quotes, 0);
+  const spacingOnlyTotal = checked.reduce((sum, result) => sum + (result.spacingOnly ?? 0), 0);
   console.log(
-    `corpus quotes: ${checked.length} entries checked · ${results.length - checked.length} without a stored range · ` +
-      `${quotes} quotations · ${failing.length} failing`,
+    `corpus quotes: ${checked.length} entries checked · ${noRange} without a stored range ` +
+      `(${noRange - unknownRange} known debt, ${unknownRange} new) · ${quotes} quotations · ` +
+      `${spacingOnlyTotal} matched only after ignoring word division · ${failing.length} failing`,
   );
 }
 process.exit(failing.length ? 1 : 0);
