@@ -1,4 +1,5 @@
 import { t } from "@/lib/i18n/messages";
+import { localizeNumber } from "@/lib/i18n/numerals";
 import type { Metadata } from 'next';
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { notFound } from 'next/navigation';
@@ -101,7 +102,7 @@ export default async function AyahPage({ params }: AyahPageProps) {
       <Card className="shadow-lg border-brand-gold/20">
         <CardHeader className="text-center bg-muted/30 border-b">
           <CardTitle className="text-2xl text-brand-gold">
-            {isEnglish ? `${surahMeta.name} — Verse ${ayah.numberInSurah}` : `سورة ${surahMeta.name} — الآية ${ayah.numberInSurah}`}
+            {isEnglish ? `${surahMeta.name} — Verse ${ayah.numberInSurah}` : `سورة ${surahMeta.name} — الآية ${localizeNumber(ayah.numberInSurah, locale)}`}
           </CardTitle>
         </CardHeader>
         <CardContent className="p-10">
@@ -123,7 +124,7 @@ export default async function AyahPage({ params }: AyahPageProps) {
             <div className="flex gap-4">
               <BookmarkButton keyRef={`quran:${surahId}:${ayah.numberInSurah}`} itemType="quran" isEnglish={isEnglish} />
               <ShareButton
-                title={isEnglish ? `${surahMeta.name} — Verse ${ayah.numberInSurah}` : `سورة ${surahMeta.name} — الآية ${ayah.numberInSurah}`}
+                title={isEnglish ? `${surahMeta.name} — Verse ${ayah.numberInSurah}` : `سورة ${surahMeta.name} — الآية ${localizeNumber(ayah.numberInSurah, locale)}`}
                 text={isEnglish && ayah.translationAvailable ? String(ayah.textEn) : (ayah.textAr ?? ayah.text)}
                 label={t(isEnglish ? "en" : "ar", "quran.page.share")}
                 sharedLabel={t(isEnglish ? "en" : "ar", "quran.page.share-options-opened")}

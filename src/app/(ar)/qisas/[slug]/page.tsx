@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { localizeNumber } from "@/lib/i18n/numerals";
 import { notFound } from "next/navigation";
 
 import { Container } from "@/components/ui/container";
@@ -73,8 +74,8 @@ export default async function QisasStoryPage({
             </Link>{" "}
             ·{" "}
             {isEnglish
-              ? `${story.stations.length} stations`
-              : `${story.stations.length} محطة`}
+              ? `${localizeNumber(story.stations.length, locale)} stations`
+              : `${localizeNumber(story.stations.length, locale)} محطة`}
           </p>
           <h1 className="text-4xl font-bold text-brand-gold">{story.title}</h1>
           {story.summary ? (
