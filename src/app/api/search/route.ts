@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
+  PUBLIC_API_CACHE_SCOPE_HEADER,
+  PUBLIC_API_CACHE_SCOPE_PUBLIC,
+} from "@/lib/worker-api-cache";
+import {
   searchCacheKey,
   searchPage,
   type SearchLocale,
@@ -8,6 +12,12 @@ import {
 const SEARCH_CACHE_TTL_MS = 60_000;
 const SEARCH_CACHE_HEADERS = {
   "Cache-Control": "public, max-age=60, stale-while-revalidate=300",
+  // The framework rewrites the Cache-Control above to `no-cache, no-store` before the Worker
+  // reads the response, so the Worker cannot use it to decide what may be stored - it never
+  // did, and this endpoint's edge cache answered `miss` on every request because of it. This
+  // header carries the same intent in a form the framework leaves alone; the Worker strips it
+  // before the response leaves, so it is not part of what a reader receives.
+  [PUBLIC_API_CACHE_SCOPE_HEADER]: PUBLIC_API_CACHE_SCOPE_PUBLIC,
 };
 const SEARCH_CACHE_MAX_ENTRIES = 100;
 // A search that could not run is not cached anywhere and does not look like an answer: 503, no-store,

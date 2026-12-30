@@ -20,7 +20,13 @@ import { handleQueueRequest } from "./src/lib/queue-gateway";
 import { readD1CacheVersion } from "./src/lib/cache-version-d1";
 import { cacheToken, usableCommit } from "./src/lib/worker-cache-token";
 import { publicPageCacheKey, readStoredPage, storePageUnlessUnavailable, unavailableKeyFor } from "./src/lib/worker-cache-store";
-import { canStorePublicSearchResponse, preparePublicSearchCacheResponse, publicSearchCacheKey } from "./src/lib/worker-api-cache";
+import {
+  PUBLIC_API_CACHE_SCOPE_HEADER,
+  canStorePublicApiResponse,
+  preparePublicSearchCacheResponse,
+  publicSearchCacheKey,
+  stripPublicApiCacheScope,
+} from "./src/lib/worker-api-cache";
 import { hadithFallbackHealth } from "./src/features/hadith/services/hadith-fallback-health";
 import { BUILD_COMMIT } from "./src/lib/build-commit.generated";
 import {
@@ -318,7 +324,12 @@ async function servePublicWithCache(
  * The route's in-memory Map only helps while one isolate is warm. Repeated searches routed
  * to other isolates still pay the complete search cost. This narrow Cache API layer reuses
  * the route's explicitly public response for 60 seconds per colo. It does not cache errors,
- * reader-identified requests or any response that stops opting into public JSON caching.
+ * reader-identified requests or any response that stops carrying the scope mark.
+ *
+ * The mark, not Cache-Control, is what says a response may be stored: the framework rewrites a
+ * dynamic route's Cache-Control before this function sees it, which is why this cache answered
+ * `miss` on every request for as long as it existed. The mark is stripped on every exit below,
+ * so it never becomes part of the endpoint's public contract.
  */
 async function servePublicSearchApiWithCache(
   request: Request,
@@ -328,9 +339,11 @@ async function servePublicSearchApiWithCache(
   const key = publicSearchCacheKey(request, carriesReaderIdentity(request));
   const handler = (openNextWorker as { fetch: ExportedHandlerFetchHandler }).fetch;
   if (!key) {
-    return withSourceHeader(
-      await withResponseSource(() => handler(request, env, ctx)),
-      getResponseSource(),
+    return stripPublicApiCacheScope(
+      withSourceHeader(
+        await withResponseSource(() => handler(request, env, ctx)),
+        getResponseSource(),
+      ),
     );
   }
 
@@ -339,6 +352,7 @@ async function servePublicSearchApiWithCache(
     const stored = await cache.match(key);
     if (stored) {
       const headers = new Headers(stored.headers);
+      headers.delete(PUBLIC_API_CACHE_SCOPE_HEADER);
       headers.set("x-zikr-api-cache", "hit");
       return new Response(stored.body, { status: stored.status, statusText: stored.statusText, headers });
     }
@@ -348,7 +362,7 @@ async function servePublicSearchApiWithCache(
 
   const rendered = await withResponseSource(() => handler(request, env, ctx));
   const sourced = withSourceHeader(rendered, getResponseSource());
-  if (canStorePublicSearchResponse(sourced)) {
+  if (canStorePublicApiResponse(sourced)) {
     try {
       const storedCopy = preparePublicSearchCacheResponse(sourced.clone());
       ctx.waitUntil(cache.put(key, storedCopy).catch(() => undefined));
@@ -357,9 +371,10 @@ async function servePublicSearchApiWithCache(
     }
   }
 
-  const headers = new Headers(sourced.headers);
+  const outbound = stripPublicApiCacheScope(sourced);
+  const headers = new Headers(outbound.headers);
   headers.set("x-zikr-api-cache", "miss");
-  return new Response(sourced.body, { status: sourced.status, statusText: sourced.statusText, headers });
+  return new Response(outbound.body, { status: outbound.status, statusText: outbound.statusText, headers });
 }
 
 /**
