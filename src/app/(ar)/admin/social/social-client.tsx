@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { formatAdminDate, formatAdminDateTime } from "@/features/admin/lib/format-date";
 import { isFacebookQueryNoticeStale, stripFacebookQueryParams } from "@/features/social/services/facebook-status-notice";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
@@ -27,6 +28,7 @@ import type {
 import { LOCAL_SOCIAL_QUEUE_DELETE_BATCH_LIMIT, canDeleteLocalSocialQueueItem, getManualReconciliationPlatforms } from "@/features/social/services/platform-availability";
 
 import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
+import { AdminTabBar } from "@/features/admin/components/ui/admin-tab-bar";
 export type Status = SocialQueueStatus;
 export type QueueItem = SocialPublishQueueItem & {
   videoApproval?: {
@@ -77,6 +79,12 @@ type Health = {
   tiktokConnectionMessage?: string | null;
 };
 type SocialView = "publishing" | "analytics" | "linking";
+
+const SOCIAL_VIEWS: ReadonlyArray<{ key: SocialView; label: string }> = [
+  { key: "publishing", label: "النشر" },
+  { key: "analytics", label: "التحليلات" },
+  { key: "linking", label: "الربط" },
+];
 type PlatformFilter = "all" | "youtube" | "facebook" | "facebook_reels";
 type PlatformStats = Record<
   string,
@@ -120,7 +128,7 @@ import {
   youtubeInsightsSummary,
   facebookReelsInsightsSummary,
 } from "./queue-row-view";
-export default function AdminSocialClient({ canPublish, canReviewVideos = false }: { canPublish: boolean; canReviewVideos?: boolean }) {
+export default function AdminSocialClient({ canPublish, canReviewVideos = false, view = "publishing" }: { canPublish: boolean; canReviewVideos?: boolean; view?: SocialView }) {
   const [items, setItems] = useState<QueueItem[]>([]);
   const [health, setHealth] = useState<Health>({
     youtubeConfigured: false,
@@ -159,7 +167,13 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
   const [facebookQueryStatus, setFacebookQueryStatus] = useState<string | null>(null);
   const [facebookQueryMessage, setFacebookQueryMessage] = useState("");
   const [message, setMessage] = useState("");
-  const [activeView, setActiveView] = useState<SocialView>("publishing");
+  // التبويب في العنوان، لا في حالة المكوّن: رابط يمكن مشاركته وحفظه، وزر الرجوع
+  // يعمل، وأول رسم من الخادم صحيح بدل أن يصحّح نفسه بعد التحميل.
+  const router = useRouter();
+  const activeView: SocialView = view;
+  const goToView = (next: SocialView) => {
+    router.replace(next === "publishing" ? "/admin/social" : `/admin/social?view=${next}`);
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -1096,11 +1110,11 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
               key={tile.key}
               role="button"
               tabIndex={0}
-              onClick={() => setActiveView("publishing")}
+              onClick={() => goToView("publishing")}
               onKeyDown={(event) => {
                 if (event.key === "Enter" || event.key === " ") {
                   event.preventDefault();
-                  setActiveView("publishing");
+                  goToView("publishing");
                 }
               }}
               className="cursor-pointer rounded-2xl text-right focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold/60"
@@ -1117,28 +1131,13 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
         </StatGrid>
       </section>
       <PurgeGeneratedVideosControl onCompleted={load} />
-      <div
-        role="tablist"
-        aria-label="أقسام مركز النشر"
-        className="grid grid-cols-3 gap-2 rounded-2xl border border-brand-gold/10 bg-black/20 p-1.5"
-      >
-        {([
-          ["publishing", "النشر"],
-          ["analytics", "التحليلات"],
-          ["linking", "الربط"],
-        ] as const).map(([view, label]) => (
-          <button
-            key={view}
-            type="button"
-            role="tab"
-            aria-selected={activeView === view}
-            onClick={() => setActiveView(view)}
-            className={`rounded-xl px-3 py-3 text-sm font-semibold transition ${activeView === view ? "bg-brand-gold text-brand-emeraldDeep" : "text-brand-cream/60 hover:bg-white/5"}`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <AdminTabBar
+        variant="segmented"
+        label="أقسام مركز النشر"
+        items={SOCIAL_VIEWS}
+        active={activeView}
+        hrefFor={(key) => (key === "publishing" ? "/admin/social" : `/admin/social?view=${key}`)}
+      />
 
       {error && (
         <div
@@ -1469,7 +1468,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
           activeFilter={filter}
           onToggle={(status) => {
             setFilter(filter === status ? "all" : status);
-            setActiveView("publishing");
+            goToView("publishing");
           }}
         />
       </AdminPanelBoundary>
