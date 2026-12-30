@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { localizeNumber } from "@/lib/i18n/numerals";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 
 import { Container } from "@/components/ui/container";
@@ -35,8 +36,8 @@ export default async function QisasPage() {
         <Container className="space-y-4">
           <p className="text-sm tracking-widest text-brand-gold/60">
             {isEnglish
-              ? `${stories.length} entries · ordered stations, each cited`
-              : `${stories.length} مدخلًا · محطات مرتّبة، كل واحدة بإحالتها`}
+              ? `${localizeNumber(stories.length, locale)} entries · ordered stations, each cited`
+              : `${localizeNumber(stories.length, locale)} مدخلًا · محطات مرتّبة، كل واحدة بإحالتها`}
           </p>
           <h1 className="text-4xl font-bold text-brand-gold md:text-5xl">
             {isEnglish ? "Quranic Stories" : "القصص القرآنية"}
@@ -59,8 +60,8 @@ export default async function QisasPage() {
               >
                 <span className="text-sm text-brand-cream/50">
                   {isEnglish
-                    ? `${story.stations.length} stations`
-                    : `${story.stations.length} محطة`}
+                    ? `${localizeNumber(story.stations.length, locale)} stations`
+                    : `${localizeNumber(story.stations.length, locale)} محطة`}
                 </span>
                 <span className="text-lg font-bold text-brand-gold">{story.title}</span>
                 {story.summary ? (
