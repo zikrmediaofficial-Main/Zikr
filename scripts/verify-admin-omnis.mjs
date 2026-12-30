@@ -52,7 +52,11 @@ if (!migration.includes("valid 40-character commit SHA") || !migration.includes(
 // both until the read/write split moved the page and its navigation entry to system.read, which is
 // the point of the split: a reader must be able to see the command centre without being able to act
 // in it. The step-up controls below are still asserted against system.manage, which is where acting lives.
-if (!navigation.includes('href: "/admin/omnis"') || !navigation.includes('permission: "system.read"')) failures.push("OMNIS command center must be in canonical admin navigation with system.read");
+// The command centre left the sidebar when the build-tools zone was dissolved: it is a build surface,
+// not one of the eight jobs of a content operation. It stays a route, and the guard is what this check
+// is for - the page still has to refuse anyone without system.read, and it must not creep back into the
+// navigation by accident.
+if (navigation.includes('href: "/admin/omnis"')) failures.push("OMNIS command center is a build surface and must not sit in the sidebar navigation");
 if (!page.includes('requireAdminPermission("system.read")') || !page.includes("getOmnisExecutionSnapshot") || !page.includes("OMNIS_CENTERS.map")) failures.push("OMNIS page must enforce system.read and render persisted execution status and the 30-center registry");
 if (!actions.includes("requireAdminStepUp") || !actions.includes("transition_admin_omnis_task")) {
   failures.push("state changes must require step-up authorization and the row-locked RPC");

@@ -96,6 +96,21 @@ for (const page of pages) {
 }
 redirectOnly.add("/admin/security/step-up");
 
+// A build surface the owner does not navigate to. The panel's navigation is the eight jobs of a content
+// operation; the OMNIS build tools are a developer's surfaces, kept reachable by URL so a bookmark or a
+// runbook link still works, and deliberately absent from the sidebar so the panel does not teach the
+// owner that his job is bigger than it is. The list is checked in both directions, so it cannot drift
+// into a hiding place for a page that lost its entry by accident.
+const offNavigation = new Set([
+  "/admin/omnis",
+  "/admin/omnis/database",
+  "/admin/omnis/agents",
+  "/admin/omnis/code",
+]);
+for (const href of offNavigation) {
+  if (hrefs.includes(href)) failures.push(`${href}: an off-navigation build surface must not have a sidebar entry`);
+}
+
 const routablePages = [];
 // A page with a dynamic segment is a detail route: /admin/video/requests/[id] is reached from a row, not
 // from the sidebar, so demanding a navigation entry for it asks the navigation to hold a placeholder. The
@@ -109,6 +124,7 @@ for (const page of pages) {
     continue;
   }
   if (redirectOnly.has(href)) continue;
+  if (offNavigation.has(href)) continue;
   routablePages.push(href);
   if (!hrefs.includes(href)) {
     failures.push(`${href}: canonical admin page is missing from ADMIN_NAVIGATION`);
