@@ -29,18 +29,23 @@ function toArabicDigits(value: string | number): string {
   return String(value).replace(/[0-9]/g, (digit) => ARABIC_DIGITS[Number(digit)]);
 }
 
+// A formatter is built once, not once per call. This page formats two dates for each of the
+// seventy-five secrets, so constructing one here was roughly a hundred and fifty ICU formatter
+// constructions per request for output that never differs. Same options, same parts, same text.
+const DATE_PARTS = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Africa/Cairo",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
 function formatDate(value: string | null): string {
   if (!value) return "—";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "—";
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Africa/Cairo",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).formatToParts(date);
+  const parts = DATE_PARTS.formatToParts(date);
   const pick = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
   return toArabicDigits(`${pick("year")}-${pick("month")}-${pick("day")} ${pick("hour")}:${pick("minute")}`);
 }
@@ -64,6 +69,9 @@ export default async function AdminSecretsPage({
     recentSyncRuns(3),
   ]);
   const groups = secretsByGroup();
+  // Looked up per entry rather than scanned per entry: seventy-five entries against seventy-five
+  // statuses was five and a half thousand comparisons on every render.
+  const statusByKey = new Map(statuses.map((status) => [status.key, status] as const));
   const missing = statuses.filter((status) => status.source === "missing");
   const stored = statuses.filter((status) => status.source === "stored");
   const keyPresent = key.source !== "none";
@@ -250,7 +258,7 @@ export default async function AdminSecretsPage({
           <h2 className="text-xl font-bold text-brand-gold">{group.label}</h2>
           <div className="space-y-3">
             {group.entries.map((entry) => {
-              const status = statuses.find((item) => item.key === entry.key);
+              const status = statusByKey.get(entry.key);
               const source = SOURCE_LABEL[status?.source ?? "missing"];
               return (
                 <article
