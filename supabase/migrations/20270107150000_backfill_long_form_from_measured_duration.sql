@@ -28,6 +28,12 @@
 -- derivation agrees, and a rollback that removed the key would change a row this migration did not
 -- need to change.
 --
+-- This file creates no object, so it declares what it writes, as the apply workflow requires. The floor
+-- is the four films the file exists for: two of them carry the key before it runs and four must carry it
+-- after, and the clause is scoped to their ids so the count cannot be satisfied by other rows.
+--
+-- proof: public.video_generation_requests >= 4 where id in ('5cb00d1f-6908-4f32-b57b-910dbde91432', '7d877d47-c03f-47f3-9d84-6d6f075c3ef8', '27ba928e-666b-45d9-9c62-a2e11979ccd9', 'ae48bdf2-821e-42f4-afea-b1b9ac0e82d4') and content ? 'longForm'
+--
 -- Rollback: supabase/rollbacks/20270107150000_backfill_long_form_from_measured_duration.rollback.sql
 
 begin;
