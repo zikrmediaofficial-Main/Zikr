@@ -118,6 +118,7 @@ import {
   slotTypeFallbackCandidates,
   type SlotTypeFallback,
 } from "../../src/features/videos/services/slot-type-fallback";
+import { familyForMinute, familyForMode, gridForWeekday, gridMinutesForWeekday, gridModesForWeekday, modeForFamily } from "../../src/features/videos/services/video-day-grid";
 import { quranPipelineAudioReciter, quranPipelineReciterNameAr, quranReciterArabicNameForCode, quranReciterAttribution, quranReciterAuditTrail, resolveQuranVideoReciter, writableQuranReciterSource, type QuranVideoReciter } from "../../src/features/videos/services/quran-reciter";
 import { BUNDLED_QURAN_RECITER, BUNDLED_QURAN_SURAH_IDS, bundledQuranAudioUrl, bundledQuranAyahCount, bundledQuranCaptionCredit, bundledQuranCardText, bundledQuranDurationSeconds, bundledQuranLocalPath, bundledQuranSurahIdFromAudioUrl } from "../../src/features/videos/services/bundled-quran-audio";
 import { BUNDLED_QURAN_AYAH_RECITER, bundledQuranAyahLocalPath, parseBundledQuranAyahUrl } from "../../src/features/videos/services/bundled-quran-ayah-audio";
@@ -145,7 +146,7 @@ import {
 } from "../../src/features/videos/services/video-audio-peak";
 import { textScreenForRender } from "../../src/features/videos/services/clip-library-text-screen-trust";
 import { buildQuranVideoTitle, buildDuaVideoTitle } from "../../src/features/videos/services/video-seo";
-import { VIDEO_PUBLISH_SLOTS, cairoWallClockToUtc, canReserveVideoPublishAt, resolveNextVideoPublishAt, type VideoPublishScheduleRow } from "../../src/features/social/services/video-publishing-schedule";
+import { cairoWallClockToUtc, canReserveVideoPublishAt, resolveNextVideoPublishAt, type VideoPublishScheduleRow } from "../../src/features/social/services/video-publishing-schedule";
 import { loadVideoPublishSlots } from "../../src/features/social/services/video-publish-slots";
 import { cairoDayKey, conflictingQuranWindowRow, describeQuranDayClash, nextCairoDayStart, sameSurahDifferentWindowRow, type QuranQueueRow } from "../../src/features/social/services/quran-day-uniqueness";
 import {
@@ -3093,6 +3094,15 @@ export async function seedWeeklyHadyEpisodeRequest(now: Date): Promise<number> {
 const SOCIAL_QUEUE_ENQUEUE_MAX_ATTEMPTS = 5;
 const SOCIAL_QUEUE_ENQUEUE_DETERMINISTIC = /ENOENT|ENOTFOUND|not found|drew boxes|substitut/i;
 
+/**
+ * The modes an all-types batch may draw from - the vocabulary, not a day's plan.
+ *
+ * This used to be read by position (`ALL_TYPE_VIDEO_MODES[i]`) to decide which type the i-th film of a
+ * batch would make, which is the mapping the grid replaced: a position is not a family, and the same film
+ * was a different family depending on which side counted. Nothing indexes it now; the day's plan comes from
+ * `gridModesForWeekday`. It stays exported because it is the set of types the studio has rows for, and a
+ * test holds that set together.
+ */
 export const ALL_TYPE_VIDEO_MODES = allTypeModes(process.env.DAILY_VIDEO_PROGRAM === "quran-adhkar-series");
 
 
@@ -3155,10 +3165,6 @@ async function takenSlotKeys(now: Date): Promise<Set<string>> {
 function isCairoFriday(value: Date): boolean {
   return new Intl.DateTimeFormat("en-US", { timeZone: "Africa/Cairo", weekday: "short" }).format(value) === "Fri";
 }
-
-/** The publish moments the programme schedule can express in one Cairo day. */
-const PROGRAM_PUBLISH_SLOTS = [[8, 0], [6, 30], [20, 0], [18, 0]] as const;
-const FRIDAY_PROGRAM_PUBLISH_SLOTS = [[8, 0], [11, 30], [13, 30], [16, 0]] as const;
 
 /**
  * The requests that already hold a film with this hash.
@@ -3234,8 +3240,12 @@ function adhkarCandidateFilmHash(row: { id?: unknown; text?: unknown }): string 
 function programScheduledAtForSlot(slot: number, friday = false): string {
   const date = cairoDateKeyFor(new Date());
   const [year, month, day] = date.split("-").map(Number);
-  const times = friday ? FRIDAY_PROGRAM_PUBLISH_SLOTS : PROGRAM_PUBLISH_SLOTS;
-  const [hour, minute] = times[slot] ?? times[0];
+  // The day's times come from the grid, so the slot this names and the minute the grid publishes at are the
+  // same fact. Friday's 11:30 and 13:30 are grid rows now rather than an array only this file held.
+  const times = gridMinutesForWeekday(friday ? 5 : cairoWeekdayFor(new Date()));
+  const minuteOfDay = times[slot] ?? times[0] ?? 0;
+  const hour = Math.floor(minuteOfDay / 60);
+  const minute = minuteOfDay % 60;
   // Egypt observes daylight saving again, so Cairo is UTC+03:00 from the last Friday of April to the
   // last Thursday of October. This used to subtract a flat two hours, which put every programme row an
   // hour late in summer; the slot matcher then accepted it as the same slot, so nothing reported it.
@@ -3319,6 +3329,12 @@ function declaredSlotContentMode(): number | null {
   for (const [mode, value] of Object.entries(PROGRAMME_MODE_TYPES)) {
     if (value === slug) return Number(mode);
   }
+  // The scheduler sends the grid's family name, and kids has no studio type row to find it by. Without
+  // this line a kids slot's declared type was dropped and the run fell back to the minute - which now
+  // answers the same thing, but only by luck, and a dispatch that carries a type should be obeyed.
+  for (const candidate of [0, 1, 2, 3, 4, 5]) {
+    if (familyForMode(candidate) === slug) return candidate;
+  }
   return null;
 }
 
@@ -3370,7 +3386,7 @@ async function slotTypeSupply(input: {
   slotPosition: number;
   publishMinuteOfDay: number;
   signal?: AbortSignal;
-}): Promise<{ available: boolean; reasonAr: string }> {
+}): Promise<{ available: boolean | null; reasonAr: string }> {
   const seriesProgram = process.env.DAILY_VIDEO_PROGRAM === "quran-adhkar-series";
   if (input.mode === 0) {
     const fridayProgram = seriesProgram && isCairoFriday(new Date());
@@ -3424,9 +3440,30 @@ async function slotTypeSupply(input: {
         : `كل أذكار هذه الفتحة (${candidates.length}) لها فيلم بالفعل`,
     };
   }
-  // A type this worker has no supply probe for keeps the behaviour it had: it is asked to make its film
-  // and says why not on its own card. Guessing here would be worse than not answering.
-  return { available: true, reasonAr: "" };
+  // Hadith, dua and story are asked the one question this worker can answer for them without copying
+  // their branch's rules: does the family still hold a pool with an entry in it? Their branches pick by
+  // rotation rather than by film hash, so "has anything left to film" is not something a probe here can
+  // answer without being a second copy of the branch - and the branch records its own skip when it finds
+  // nothing, so an optimistic answer costs a recorded skip rather than a silent empty slot.
+  const probeCategory = input.mode === 1 ? "hadith" : input.mode === 2 ? "dua" : input.mode === 4 ? "story" : null;
+  if (probeCategory) {
+    const sources = await listVideoSources(probeCategory);
+    const curated = sources.length ? null : await narratableCuratedSources(probeCategory);
+    const rows = sources.length ? sources : (curated?.usable ?? []);
+    const pool = probeCategory === "story" ? filterGeneralStorySources(rows as never) : rows;
+    if (!pool.length) {
+      return {
+        available: false,
+        reasonAr: curated && curated.refused.length
+          ? `كل مداخل ${probeCategory} المتاحة لا تصلح لفيلم (${curated.refused.length} مرفوض)`
+          : `مكتبة ${probeCategory} فارغة`,
+      };
+    }
+    return { available: true, reasonAr: "" };
+  }
+  // Kids has no probe here, and "I cannot tell" is its own answer: the branch makes the film or records
+  // why it could not, and nothing is invented to fill the slot. Null means exactly that - not "no".
+  return { available: null, reasonAr: "" };
 }
 
 /**
@@ -3443,10 +3480,16 @@ async function resolveSlotTypeFallback(input: {
   signal?: AbortSignal;
 }): Promise<SlotTypeFallback | null> {
   const supply = await slotTypeSupply({ ...input, mode: input.intendedMode });
-  if (supply.available) return null;
+  // "No" is the only answer that moves the slot. A family whose supply this worker cannot establish keeps
+  // its slot: its own branch will make the film or record why it could not, and a substitute chosen on a
+  // guess would change what the channel publishes without anyone deciding it.
+  if (supply.available !== false) return null;
   for (const candidate of slotTypeFallbackCandidates(input.intendedMode)) {
     const candidateSupply = await slotTypeSupply({ ...input, mode: candidate });
-    if (!candidateSupply.available) continue;
+    // Only a family that answered "there is something to film" may fill the slot. "I cannot tell" is not a
+    // yes: the old chain was Quran and adhkar only, so a slot that ran out fell back to Quran by default,
+    // and a default is what put a Quran film in another family's slot without anyone choosing it.
+    if (candidateSupply.available !== true) continue;
     return describeSlotTypeFallback({
       fromMode: input.intendedMode,
       toMode: candidate,
@@ -3538,13 +3581,12 @@ export async function seedAutomatedVideoRequests(
   // An all-types batch is defined by type coverage, so it seeds one request per
   // type and is not paced down to the rotating short-form ceiling. Dedupe keys
   // still prevent a second request for the same type on the same day.
-  // The publish schedule, not the daily target, is the real ceiling on an all-types batch:
-  // programScheduledAtForSlot can name exactly PROGRAM_PUBLISH_SLOTS moments in a Cairo day, and the
-  // publisher's own VIDEO_PUBLISH_SLOTS names the same four. A target above that many slots is not
-  // expressible - a row seeded for a fifth slot would carry a publish time the schedule cannot name.
-  // So the seed is capped here and the mismatch is printed, instead of a number in the admin reading
-  // as if it ran while nothing can publish at the times it implies.
-  const expressiblePublishSlots = Math.min(PROGRAM_PUBLISH_SLOTS.length, VIDEO_PUBLISH_SLOTS.length);
+  // The grid, not the daily target, is the ceiling on an all-types batch: it names the moments a Cairo day
+  // has - five every day, seven on Friday - and a row seeded past them would carry a publish time the
+  // schedule cannot name. The publisher's own four-time constant is not consulted: the schedule it must be
+  // able to name is the table, and the table is what the grid and the migrations describe together.
+  const gridDay = gridForWeekday(cairoWeekdayFor(now));
+  const expressiblePublishSlots = gridDay.length;
   const seedBudget = Math.max(0, dailyTarget - alreadySeededToday);
   if (allTypes && dailyTarget > expressiblePublishSlots) {
     console.log(
@@ -3552,7 +3594,7 @@ export async function seedAutomatedVideoRequests(
     );
   }
   const allowed = allTypes
-    ? Math.max(0, Math.min(ALL_TYPE_VIDEO_MODES.length, remainingRunBatch, remainingDailyQuota, seedBudget, expressiblePublishSlots))
+    ? Math.max(0, Math.min(gridDay.length, remainingRunBatch, remainingDailyQuota, seedBudget, expressiblePublishSlots))
     : Math.min(3, remainingRunBatch, remainingDailyQuota, urgent ? remainingDailyQuota : pacedAllowance);
   // A dispatch names one slot, so it buys one film: the batch is capped rather than paced. Kept as its
   // own term instead of folded into the expression above, so the all-types rule still reads as one
@@ -3580,7 +3622,7 @@ export async function seedAutomatedVideoRequests(
   // it was - four films at the programme's four minutes.
   const studioDay = await loadStudioDayPlan(now);
   const runDayModes = allTypes && studioDay.dayTypes
-    ? dayModes({ modes: ALL_TYPE_VIDEO_MODES, slotsInDay: budget, dayTypes: studioDay.dayTypes })
+    ? dayModes({ modes: gridModesForWeekday(cairoWeekdayFor(now)), slotsInDay: budget, dayTypes: studioDay.dayTypes })
     : null;
   const typedTimesTaken = new Map<string, number>();
   // Films each type has already been asked for today, counted from the quota read rather than a second query.
@@ -3599,12 +3641,22 @@ export async function seedAutomatedVideoRequests(
     // Both come from the publish time, never from `slot`: `slot` is dailyQuota.nextSlot + i, an ordinal
     // that moves when any earlier row exists in the Cairo day, so reading the time of day from it made the
     // morning film publish in the evening branch on a day that already had a row.
-    const publishTimes = fridayProgramEnabled ? FRIDAY_PROGRAM_PUBLISH_SLOTS : PROGRAM_PUBLISH_SLOTS;
-    const programmeMinutes = publishTimes.map(([hour, minute]) => hour * 60 + minute);
-    // A global three-video/day ordinal prevents the daily reset from repeating only Quran and Dua.
-    // A day the owner swapped keeps its own four types, in the same positions and the same count.
+    // The day's times and the family at each position both come from the grid. This used to be an array of
+    // four times in this file plus a mode list indexed by position, so the autonomous run decided the type
+    // of a film by where it sat in a batch while a dispatched run decided it by the slot's minute. Two
+    // answers to one question is the defect this replaces.
+    const programmeMinutes = gridDay.map((entry) => entry.minuteOfDay);
+    // A global three-video/day ordinal prevents the daily reset from repeating only Quran and Dua. A day the
+    // owner swapped keeps his types, in the same positions and the same count.
+    const gridMode = gridDay[i] ? modeForFamily(gridDay[i].family) : null;
+    if (allTypes && gridMode === null) {
+      // The batch asked for a position the day does not have. That is the grid's answer, and seeding past it
+      // would make a film with no publish time - the failure this cap exists to prevent.
+      console.log(`[video-worker] the grid has ${gridDay.length} slots today; position ${i} is past them and is not seeded.`);
+      break;
+    }
     let mode = allTypes
-      ? (fridayProgramEnabled ? ([0, 1, 2, 2] as const)[i] : (runDayModes?.[i] ?? ALL_TYPE_VIDEO_MODES[i]))
+      ? (runDayModes?.[i] ?? gridMode!)
       : resolveAutomatedVideoMode(day * 3 + slot);
     // Which of the programme's positions this slot is. A batch counts its positions; a dispatched run is
     // one film for one slot, so its position comes from the slot's own publish minute.
@@ -3614,15 +3666,24 @@ export async function seedAutomatedVideoRequests(
     // dispatched could only ever come back with a Quran film, and nothing said so. The scheduler now sends
     // the type it scheduled; when it does not, the slot's own minute decides.
     if (allTypes && dispatchedSlot) {
-      const dispatchMinutes = (fridayProgramEnabled ? FRIDAY_PROGRAM_PUBLISH_SLOTS : PROGRAM_PUBLISH_SLOTS)
-        .map(([hour, minute]) => hour * 60 + minute);
-      const position = dispatchMinutes.indexOf(dispatchedSlot.minuteOfDay);
+      const position = programmeMinutes.indexOf(dispatchedSlot.minuteOfDay);
       if (position >= 0) slotPosition = position;
       const declaredMode = declaredSlotContentMode();
+      // The family comes from the grid, by the slot's minute and today's Cairo weekday. It used to come from
+      // the slot's position in this worker's own array of times, which listed 08:00 first while the scheduler
+      // sorted by minute and listed 06:30 first, so every minute was two families depending on which side
+      // asked. The scheduler reads the same function for the same minute.
+      const gridWeekday = cairoWeekdayFor(now);
+      const gridFamily = familyForMinute(dispatchedSlot.minuteOfDay, gridWeekday);
+      if (!declaredMode && !gridFamily) {
+        console.log(
+          `[video-worker] the dispatch is for ${minuteLabel(dispatchedSlot.minuteOfDay)}, which is not on the grid; ` +
+            `the slot keeps the programme's type rather than a guessed one.`,
+        );
+      }
       const intendedMode = declaredMode ?? intendedModeForPublishMinute({
         minuteOfDay: dispatchedSlot.minuteOfDay,
-        programmeMinutes: dispatchMinutes,
-        modes: fridayProgramEnabled ? ([0, 1, 2, 2] as const) : ALL_TYPE_VIDEO_MODES,
+        weekday: gridWeekday,
       });
       if (intendedMode !== null && intendedMode !== mode) {
         console.log(

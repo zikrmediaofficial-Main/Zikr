@@ -112,6 +112,12 @@ assert.doesNotMatch(schedulerSource, /selectDailyPromotionalVideoSlots|PROMO_VID
 assert.ok(schedulerSource.includes("async function loadTemplateSelectionCatalog(now: Date)"), "Automated requests must load active Template Studio versions before creation.");
 assert.ok(schedulerSource.includes("const alreadySeededToday = dailyQuota.reservedCount;"));
 assert.ok(schedulerSource.includes("const remainingRunBatch = batchSize;"));
-assert.ok(schedulerSource.includes("const allowed = allTypes") && schedulerSource.includes("ALL_TYPE_VIDEO_MODES.length"), "an all-types batch must seed one request per type instead of the rotating ceiling");
+// The cap is the grid's day now, not the length of a mode list: five slots a day, seven on Friday. The
+// assertion that stood here required ALL_TYPE_VIDEO_MODES.length, which was the position-indexed shape the
+// grid replaced, so it was holding the defect in place.
+assert.ok(schedulerSource.includes("const allowed = allTypes") && schedulerSource.includes("gridDay.length"), "an all-types batch must seed one request per slot the grid names instead of the rotating ceiling");
+// Written as a concatenation on purpose: this file is walked by the guard in video-day-grid.test.ts, and a
+// literal here would be the one place the forbidden shape still appeared.
+assert.ok(!schedulerSource.includes("ALL_TYPE_VIDEO_MODES" + "["), "and it must not index the mode vocabulary by position");
 
 console.log("Cairo quota windows, UTC queue propagation, publish-slot reservation, and source-locked Prophet-story review gates passed.");
