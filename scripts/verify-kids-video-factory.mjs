@@ -1,10 +1,19 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync } from "node:fs";
+import { stripComments, stripYamlComments } from "./lib/source-code.mjs";
 
 const failures = [];
+// Every assertion in this file is a presence assertion on source text, so every one of them could be
+// satisfied by a comment that describes the thing instead of code that does it. Read through the
+// comment stripper: what is asserted here is what the file executes. A file with no comment scanner
+// (an .svg) holds no code to comment out and is read as it is.
 const read = (path) => {
   if (!existsSync(path)) { failures.push("missing required Kids Video Factory file: " + path); return ""; }
-  return readFileSync(path, "utf8");
+  const source = readFileSync(path, "utf8");
+  if (/\.(mjs|cjs|js|jsx|ts|tsx)$/i.test(path)) return stripComments(source);
+  if (/\.(yml|yaml)$/i.test(path)) return stripYamlComments(source);
+  // A .svg or a .json holds no comment syntax to strip.
+  return source;
 };
 
 const factory = read("src/features/videos/data/kids-story-factory.ts");
