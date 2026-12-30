@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { readBoundedJsonBody, readBoundedRequestBytes } from '@/lib/request/bounded-json-body';
-import { MAX_MEDIA_IMAGE_BYTES } from '@/features/media/services/media-asset-limits';
+import { ADMIN_MEDIA_LIST_LIMIT, MAX_MEDIA_IMAGE_BYTES } from '@/features/media/services/media-asset-limits';
 import { supabaseServerAdminCount } from '@/lib/supabase/server';
 import { requireAdminApi } from '@/features/admin/services/admin';
 import { requireAdminStepUpApi } from '@/features/admin/services/security';
@@ -35,15 +35,23 @@ export async function GET() {
   if (!auth.ok) return responseError(auth.error, auth.status);
 
   try {
-    const [assets, totalCount] = await Promise.all([
+    const [assets, exactCount] = await Promise.all([
       getAdminMediaAssets(),
       supabaseServerAdminCount('media_assets').catch((countError) => {
         console.warn('[api/admin/media] exact asset count unavailable:', countError);
         return null;
       }),
     ]);
+    // The exact count can fail on its own while the list read succeeds. When it does, the list
+    // still answers: it is read ordered and bounded at ADMIN_MEDIA_LIST_LIMIT, so a list shorter
+    // than the limit IS the whole table and its length is the exact total. Only a list that filled
+    // the limit leaves the total unknown, and then the page says "at least the limit" instead of
+    // printing a number nobody measured.
+    const countBasis: 'exact' | 'list' | 'atLeastList' =
+      exactCount !== null ? 'exact' : assets.length < ADMIN_MEDIA_LIST_LIMIT ? 'list' : 'atLeastList';
+    const totalCount = exactCount ?? (countBasis === 'list' ? assets.length : null);
     return NextResponse.json(
-      { assets, totalCount },
+      { assets, totalCount, countBasis },
       { headers: { 'Cache-Control': 'no-store' } },
     );
   } catch (error) {

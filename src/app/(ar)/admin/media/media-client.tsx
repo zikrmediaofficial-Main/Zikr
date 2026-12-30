@@ -7,7 +7,7 @@ import { AdminCard, AdminCardGrid } from "@/features/admin/components/ui/admin-c
 import { AdminTable, type AdminColumn } from "@/features/admin/components/ui/admin-table";
 import { PurgeGeneratedVideosControl } from "@/features/admin/components/purge-generated-videos-control";
 import { redirectToAdminStepUp } from "@/features/admin/utils/step-up-client";
-import { isAllowedMediaImageType, MAX_MEDIA_IMAGE_BYTES, MEDIA_IMAGE_ACCEPT } from "@/features/media/services/media-asset-limits";
+import { ADMIN_MEDIA_LIST_LIMIT, isAllowedMediaImageType, MAX_MEDIA_IMAGE_BYTES, MEDIA_IMAGE_ACCEPT } from "@/features/media/services/media-asset-limits";
 
 import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 type Asset = {
@@ -32,6 +32,9 @@ const folders = ["media", "homepage", "stories", "articles", "videos", "competit
 export default function AdminMediaPage() {
   const [assets, setAssets] = useState<Asset[]>([]);
   const [totalCount, setTotalCount] = useState<number | null>(null);
+  // Where the total came from. The exact count is one query and the list is another, and either can
+  // fail alone; the page says which one it is reading rather than presenting both as the same fact.
+  const [countBasis, setCountBasis] = useState<"exact" | "list" | "atLeastList" | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -49,10 +52,11 @@ export default function AdminMediaPage() {
     setError("");
     try {
       const response = await fetch("/api/admin/media", { cache: "no-store" });
-      const payload = (await response.json().catch(() => ({}))) as { assets?: Asset[]; totalCount?: number | null; error?: string };
+      const payload = (await response.json().catch(() => ({}))) as { assets?: Asset[]; totalCount?: number | null; countBasis?: "exact" | "list" | "atLeastList"; error?: string };
       if (!response.ok) throw new Error(payload.error || "تعذر تحميل مكتبة الوسائط.");
       setAssets(Array.isArray(payload.assets) ? payload.assets : []);
       setTotalCount(typeof payload.totalCount === "number" && Number.isSafeInteger(payload.totalCount) ? payload.totalCount : null);
+      setCountBasis(payload.countBasis ?? null);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "تعذر تحميل مكتبة الوسائط.");
     } finally {
@@ -220,9 +224,13 @@ export default function AdminMediaPage() {
         <AdminCard><p className="text-xs text-ink-faint">منشور ضمن أحدث 300 أصل</p><p className="mt-2 text-3xl font-bold text-emerald-200">{published}</p></AdminCard>
       </AdminCardGrid>
 
-      {totalCount === null && !error ? (
+      {countBasis === "list" ? (
+        <p className="text-xs leading-6 text-brand-cream/40">
+          الإجمالي عُدَّ من الجدول نفسه: تعذر في هذه القراءة سؤال قاعدة البيانات عن العدد، والقراءة أعادت أقل من حد العرض ({ADMIN_MEDIA_LIST_LIMIT} صفًا)، فالقائمة هي الجدول كله وطولها هو العدد.
+        </p>
+      ) : totalCount === null && !error ? (
         <p className="text-xs leading-6 text-amber-200/70">
-          لم يُقرأ إجمالي الأصول في هذه الصفحة، فلا يُعرض صفرًا. أعد تحميل الصفحة، وإن تكرر تعذر القراءة فافحص اتصال قاعدة البيانات.
+          لم يُقرأ إجمالي الأصول في هذه الصفحة، فلا يُعرض صفرًا: تعذر سؤال قاعدة البيانات عن العدد، والجدول أكبر من حد العرض ({ADMIN_MEDIA_LIST_LIMIT} صفًا) فطول القائمة لا يكفي. أعد تحميل الصفحة، وإن تكرر تعذر القراءة فافحص اتصال قاعدة البيانات.
         </p>
       ) : null}
 
