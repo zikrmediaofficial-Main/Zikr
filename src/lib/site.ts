@@ -242,6 +242,7 @@ export const appRoutes = [
   { path: "/kids", label: "الأطفال", sitemap: { changeFrequency: "weekly", priority: 0.7 } },
   { path: "/kids/adventures", label: "مغامرات الأطفال", sitemap: { changeFrequency: "weekly", priority: 0.7 } },
   { path: "/kids/games", label: "ألعاب الأطفال", sitemap: { changeFrequency: "weekly", priority: 0.7 } },
+  { path: "/kids/characters", label: "شخصيات المسلسلات", sitemap: { changeFrequency: "monthly", priority: 0.6 } },
   { path: "/wird/memorization", label: "خطة الحفظ", sitemap: { changeFrequency: "weekly", priority: 0.6 }, nav: "more", footer: "tools" },
   { path: "/wird", label: "وردي", sitemap: { changeFrequency: "weekly", priority: 0.6 }, footer: "tools" },
   { path: "/occasions", label: "المواسم", sitemap: { changeFrequency: "weekly", priority: 0.7 }, footer: "platform" },
