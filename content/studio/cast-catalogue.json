@@ -1,0 +1,220 @@
+{
+  "_doc": "The cast the public characters page shows, and the series it groups them under. This file holds only what a person knows and a directory cannot: the two names, the series, and a one-line note. Which art exists, which blocks are present, which are deliberately absent and which file is the card are all read from content/studio/character-blocks.json and the character's own directory by scripts/characters/bake-character-cast.mjs, which writes src/features/videos/data/character-cast.generated.ts. A character with no directory and no art has no entry here: the page cannot show a card it does not have, and a name with no picture is a promise. Adding a character means adding its entry here and its art; adding a block to a character already here needs no edit at all.",
+  "series": [
+    {
+      "id": "nour-wa-filfil",
+      "nameAr": "نور وقطتها فلفل",
+      "nameEn": "Nour and her cat Filfil",
+      "kindAr": "مسلسل قصصي",
+      "kindEn": "Story series",
+      "descriptionAr": "أربع حلقات تبدأ بمفتاح ستي زينب: مفتاح مش معاها، وخيط مقطوع، وتلات عقد، وزيارة.",
+      "descriptionEn": "Four episodes that begin with Sitt Zaynab's key: a missing key, a cut string, three knots, and a visit."
+    },
+    {
+      "id": "seeif-wal-bahr",
+      "nameAr": "سيف والبحر",
+      "nameEn": "Seeif and the Sea",
+      "kindAr": "مسلسل قصصي",
+      "kindEn": "Story series",
+      "descriptionAr": "أربع حلقات على المرسى: مكنة وقفت، وشق في المركب، وشبكة غريب، وراكب.",
+      "descriptionEn": "Four episodes at the harbour: an engine that stopped, a crack in the boat, a stranger's net, and a passenger."
+    },
+    {
+      "id": "hakayat-am-salem",
+      "nameAr": "حكايات عم سالم",
+      "nameEn": "The Tales of Uncle Salem",
+      "kindAr": "برنامج",
+      "kindEn": "Programme",
+      "descriptionAr": "عم سالم يفتح الحكاية بمصدرها المكتوب على الشاشة قبل أن يحكيها.",
+      "descriptionEn": "Uncle Salem opens each tale with its written source on screen before he tells it."
+    },
+    {
+      "id": "fareeq-el-saff",
+      "nameAr": "فريق الصف",
+      "nameEn": "The Class Team",
+      "kindAr": "مسلسل قصصي",
+      "kindEn": "Story series",
+      "descriptionAr": "ثلاث حلقات: الدفتر اللي مش هنا، والسوق، وبالقلم الرصاص.",
+      "descriptionEn": "Three episodes: the missing notebook, the market, and in pencil."
+    },
+    {
+      "id": "layl",
+      "nameAr": "ليل",
+      "nameEn": "Layl",
+      "kindAr": "برنامج قصير",
+      "kindEn": "Short programme",
+      "descriptionAr": "ليل يتكلم في دقيقتين عن شيء واحد يخصّ يومك، وكل حلقة بمصدرها المكتوب.",
+      "descriptionEn": "Layl talks for two minutes about one thing that touches your day, with a written source for every episode.",
+      "href": "/layl"
+    },
+    {
+      "id": "uncast",
+      "nameAr": "شخصيات بلا مسلسل بعد",
+      "nameEn": "Not yet cast",
+      "kindAr": "أوراق مرسومة",
+      "kindEn": "Drawn sheets",
+      "descriptionAr": "أوراق اترسمت ولسه ما دخلتش مسلسل. بتفضل هنا لحد ما تلاقي حدها.",
+      "descriptionEn": "Sheets that are drawn and have no series yet. They stay here until they find one."
+    }
+  ],
+  "characters": [
+    {
+      "slug": "nour",
+      "nameAr": "نور",
+      "nameEn": "Nour",
+      "series": "nour-wa-filfil",
+      "noteAr": "طفلة في العاشرة.",
+      "noteEn": "A girl of ten."
+    },
+    {
+      "slug": "filfil",
+      "nameAr": "فلفل",
+      "nameEn": "Filfil",
+      "series": "nour-wa-filfil",
+      "noteAr": "قطة نور. ورقة البوق مش ناقصة، هي مش موجودة بالتصميم: قطة مش بتتكلم.",
+      "noteEn": "Nour's cat. The mouth sheet is not missing, it does not exist by design: a cat does not speak."
+    },
+    {
+      "slug": "zeynab",
+      "nameAr": "ستي زينب",
+      "nameEn": "Sitt Zaynab",
+      "series": "nour-wa-filfil",
+      "noteAr": "جدة نور، في الثمانين.",
+      "noteEn": "Nour's grandmother, in her eighties."
+    },
+    {
+      "slug": "yasin",
+      "nameAr": "ياسين",
+      "nameEn": "Yasin",
+      "series": "nour-wa-filfil",
+      "noteAr": "طفل في العاشرة، بجرح على ركبته وشنطة على كتفه.",
+      "noteEn": "A boy of about ten, a graze on his knee and a bag on his shoulder."
+    },
+    {
+      "slug": "seif",
+      "nameAr": "سيف",
+      "nameEn": "Seif",
+      "series": "seeif-wal-bahr"
+    },
+    {
+      "slug": "rajab",
+      "nameAr": "عم رجب",
+      "nameEn": "Uncle Ragab",
+      "series": "seeif-wal-bahr",
+      "noteAr": "طاقية كحلي وشنب أبيض وندبة على خده.",
+      "noteEn": "A navy cap, a white moustache, and a scar on his cheek."
+    },
+    {
+      "slug": "hasan",
+      "nameAr": "حسن",
+      "nameEn": "Hassan",
+      "series": "seeif-wal-bahr",
+      "noteAr": "شعر مجعد وحلق في ودنه وقميص أحمر.",
+      "noteEn": "Curly hair, a hoop in his ear, a red shirt."
+    },
+    {
+      "slug": "salem",
+      "nameAr": "عم سالم",
+      "nameEn": "Uncle Salem",
+      "series": "hakayat-am-salem",
+      "noteAr": "صاحب الحكايات، بيبدأ كل حكاية بمصدرها.",
+      "noteEn": "The teller of the tales, who opens each one with its source."
+    },
+    {
+      "slug": "hamada",
+      "nameAr": "حمادة",
+      "nameEn": "Hamada",
+      "series": "hakayat-am-salem"
+    },
+    {
+      "slug": "omkhalil",
+      "nameAr": "أم خليل",
+      "nameEn": "Umm Khalil",
+      "series": "hakayat-am-salem"
+    },
+    {
+      "slug": "soliman",
+      "nameAr": "الحاج سليمان",
+      "nameEn": "Hajj Soliman",
+      "series": "hakayat-am-salem",
+      "noteAr": "عكاز في إيده وسبحة.",
+      "noteEn": "A walking stick in his hand and prayer beads."
+    },
+    {
+      "slug": "mostafa",
+      "nameAr": "مصطفى",
+      "nameEn": "Mostafa",
+      "series": "hakayat-am-salem"
+    },
+    {
+      "slug": "layl",
+      "nameAr": "ليل",
+      "nameEn": "Layl",
+      "series": "layl",
+      "noteAr": "مقدّم البرنامج، ومعه مجموعة الحالات كاملة ومعها الريج اللي بيحرّكه.",
+      "noteEn": "The presenter, with his full state set and the rig that animates him."
+    },
+    {
+      "slug": "maryam",
+      "nameAr": "مريم",
+      "nameEn": "Maryam",
+      "series": "fareeq-el-saff",
+      "noteAr": "بتشوف اللي حد تاني مش شايفه: حاجة مبلولة على الشباك، والصفحة اللي قبلها. وبتقول اللي محدش عايز يقوله.",
+      "noteEn": "She sees what nobody else does: a wet patch on the sill, the page before this one. And she says the thing nobody wants said."
+    },
+    {
+      "slug": "yusuf",
+      "nameAr": "يوسف",
+      "nameEn": "Yusuf",
+      "series": "fareeq-el-saff",
+      "noteAr": "بيحسب الوقت على السبورة بالطباشير: الدفتر كان هنا سبعة وربع، والغفير بيدخل سبعة وتلتين.",
+      "noteEn": "He works the time out on the board in chalk: the register was here at a quarter past seven, the caretaker comes in at half past."
+    },
+    {
+      "slug": "salma",
+      "nameAr": "سلمى",
+      "nameEn": "Salma",
+      "series": "fareeq-el-saff",
+      "noteAr": "بتسأل عن اللي هيحصل بعد كده، وبتعرف تختار امتى تسأل: «هسأل. بس مش دلوقتي وهو شايفك».",
+      "noteEn": "She asks what happens next, and she knows when to ask it: “I'll ask. Just not now, while he's watching you.”"
+    },
+    {
+      "slug": "karim",
+      "nameAr": "كريم",
+      "nameEn": "Karim",
+      "series": "fareeq-el-saff",
+      "noteAr": "بيتحرك قبل ما يسأل. الحلقة الأولى بتقف على اللحظة اللي بيتحرك فيها.",
+      "noteEn": "He moves before he asks. The first episode turns on the moment he does."
+    },
+    {
+      "slug": "omsayed",
+      "nameAr": "عم سيد",
+      "nameEn": "Uncle Salem",
+      "series": "fareeq-el-saff",
+      "noteAr": "بيعدّي في الطرقة بالزبالة مربوطة بخيط، شايف ومش بيتكلم.",
+      "noteEn": "He passes in the corridor with the waste paper tied with string, seeing and not speaking."
+    },
+    {
+      "slug": "fathi",
+      "nameAr": "عم فتحي",
+      "nameEn": "Uncle Fathi",
+      "series": "uncast",
+      "noteAr": "أصلع من فوق، شنب رمادي، والكم الشمال فاضي ومثبت.",
+      "noteEn": "Bald on top, grey moustache, and a pinned, empty left sleeve."
+    },
+    {
+      "slug": "ruwad",
+      "nameAr": "الرواد",
+      "nameEn": "Al-Ruwad",
+      "series": "uncast",
+      "noteAr": "تلاتة على طربيزة واحدة، وصوت واحد: واحد بس اللي بيتكلم.",
+      "noteEn": "Three at one table with one voice: only one of them speaks."
+    },
+    {
+      "slug": "huda",
+      "nameAr": "هدى",
+      "nameEn": "Huda",
+      "series": "uncast"
+    }
+  ]
+}

@@ -109,9 +109,6 @@
       "path": "/admin/omnis/studio"
     },
     {
-      "path": "/admin/omnis/video-pipeline"
-    },
-    {
       "path": "/admin/omnis/workflows"
     },
     {
@@ -337,6 +334,9 @@
       "path": "/en/kids/audio"
     },
     {
+      "path": "/en/kids/characters"
+    },
+    {
       "path": "/en/kids/games"
     },
     {
@@ -542,6 +542,9 @@
     },
     {
       "path": "/kids/audio"
+    },
+    {
+      "path": "/kids/characters"
     },
     {
       "path": "/kids/games"

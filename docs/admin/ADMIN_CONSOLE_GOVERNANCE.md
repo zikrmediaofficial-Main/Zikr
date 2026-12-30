@@ -40,6 +40,8 @@
 | `/admin/occasions` | المناسبات | `content.read` |
 | `/admin/relations` | الربط بين المحتوى | `content.read` |
 | `/admin/sections` | الأقسام وترتيبها | `sections.read` |
+| `/admin/omnis/studio` | استوديو الموقع والتطبيق | `system.read` |
+| `/admin/omnis/pages` | منشئ الصفحات | `system.read` |
 | `/admin/search` | البحث والفهرسة | `content.read` |
 
 ### المصادر والسيرة
@@ -66,7 +68,6 @@
 | `/admin/video/library` | مكتبات الفيديو (المكتبة · المقاطع · المحتوى الموثق) | `video.read` للعرض؛ التعديل `video.manage` |
 | `/admin/video/templates` | استوديو القوالب | `video.read` للعرض؛ الإصدارات `video.manage` |
 | `/admin/video/quality` | الجودة والأداء | `video.read` للعرض؛ الإجراءات `video.manage` |
-| `/admin/omnis/video-pipeline` | خط إنتاج الفيديو | `system.read` |
 | `/admin/audio` | مركز الصوت | `audio.read` |
 | `/admin/audio/quran` | تلاوات القرآن | `audio.read` |
 | `/admin/audio/tts` | تحويل النص إلى صوت | `audio.read` |
@@ -83,7 +84,6 @@
 | `/admin/social/written-studio` | مصنع المنشورات المكتوبة | `social.read` |
 | `/admin/video/control-centre` | مواعيد النشر | `video.read` للعرض؛ التغييرات `video.manage` |
 | `/admin/omnis/push` | حملات الإشعارات | `system.read` |
-| `/admin/analytics` | تحليلات المنصة | `analytics.read` |
 | `/admin/seo` | تحسين الظهور | `site.metadata.read` |
 
 ### عالم الأطفال
@@ -109,8 +109,9 @@
 | `/admin/notifications` | التنبيهات | `notifications.read` |
 | `/admin/reminders` | التذكيرات | `notifications.read` |
 | `/admin/automation` | التشغيل الآلي | `system.read` |
+| `/admin/omnis/workflows` | مصمم سير العمل | `system.read` |
 | `/admin/omnis/cloud` | مركز الخدمات السحابية | `system.read` |
-| `/admin/free-tier` | حدود الخطط المجانية | `system.read` |
+| `/admin/analytics` | تحليلات المنصة | `analytics.read` |
 
 ### النظام
 
@@ -121,25 +122,12 @@
 | `/admin/audit` | سجل التدقيق | `audit.read` |
 | `/admin/release` | مركز الإصدار | `release.read` |
 | `/admin/android` | إصدار أندرويد | `android.read` |
+| `/admin/omnis/project` | مستكشف المشروع | `system.read` |
 | `/admin/users` | المستخدمون والأدوار | `users.read` |
 | `/admin/security` | أمن لوحة الإدارة | `security.read` |
 | `/admin/settings` | إعدادات الإدارة | `settings.read` |
+| `/admin/free-tier` | حدود الخطط المجانية | `system.read` |
 | `/admin/secrets` | متغيرات التشغيل والأسرار | `settings.read` |
-
-### أدوات البناء
-
-أدوات أومنيس وتجربة الموقع. خرجت من التنقل اليومي إلى قسمها الخاص لأنها تُلمس عند البناء لا عند التشغيل.
-
-| المسار | الصفحة | الصلاحية المطلوبة |
-|---|---|---|
-| `/admin/omnis` | مركز القيادة والتحكم | `system.read` |
-| `/admin/omnis/project` | مستكشف المشروع | `system.read` |
-| `/admin/omnis/studio` | استوديو الموقع والتطبيق | `system.read` |
-| `/admin/omnis/pages` | منشئ الصفحات | `system.read` |
-| `/admin/omnis/workflows` | مصمم سير العمل | `system.read` |
-| `/admin/omnis/database` | استوديو قاعدة البيانات | `system.read` |
-| `/admin/omnis/agents` | وكلاء أومنيس | `system.read` |
-| `/admin/omnis/code` | مركز تطوير الكود | `system.read` |
 | `/admin/omnis/experience` | تجربة الموقع | `system.read` |
 
 ## 2. نطاق الأدوار

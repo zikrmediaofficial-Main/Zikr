@@ -7,7 +7,8 @@ export type KidsSectionLinkId =
   | "create"
   | "progress"
   | "achievements"
-  | "family";
+  | "family"
+  | "characters";
 
 export type KidsSectionLink = {
   id: KidsSectionLinkId;
@@ -95,6 +96,15 @@ export const KIDS_SECTION_LINKS: readonly KidsSectionLink[] = [
     labelEn: "Achievements",
     descriptionAr: "راجع الشارات والإنجازات",
     descriptionEn: "Review badges and achievements",
+  },
+  {
+    id: "characters",
+    href: "/kids/characters",
+    icon: "👥",
+    labelAr: "الشخصيات",
+    labelEn: "Characters",
+    descriptionAr: "شخصيات المسلسلات وأوراقها الفنية",
+    descriptionEn: "The series cast and their sheets",
   },
   {
     id: "family",
