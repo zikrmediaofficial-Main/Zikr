@@ -259,8 +259,12 @@ export async function publishStudioEpisodeAction(formData: FormData) {
   // not exist is refused before any read or write happens, rather than falling back to the allocator
   // and placing the film somewhere nobody asked for.
   let chosenTime: string | null = null;
+  // A form entry is a string or a File, and a File cannot be a time: anything that is not a string is
+  // read as an empty field, which keeps the allocator's behaviour rather than failing a press on a
+  // value the form never sends.
+  const submittedTime = formData.get("scheduledAt");
   try {
-    chosenTime = parseStudioPublishTime(formData.get("scheduledAt"));
+    chosenTime = parseStudioPublishTime(typeof submittedTime === "string" ? submittedTime : null);
   } catch (error) {
     if (!(error instanceof StudioEpisodePlacementError)) throw error;
     back(
