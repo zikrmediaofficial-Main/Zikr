@@ -16,6 +16,7 @@ import {
 import { isKidsCatalogReconciliationEnabled } from "../../src/features/social/services/kids-social-catalog-reconciliation";
 import { getFacebookProfileSyncFailureCount } from "../../src/features/social/services/social-insights-sync-status";
 import { describePurgeLease, purgeLeaseBlocksGeneration, readPurgeLease } from "../../src/features/videos/services/video-purge-lease";
+import { platformsPublishedWithoutId, publishedPlatforms } from "../../src/features/videos/services/film-publish-guard";
 import { recoverPendingVideoSocialQueueEnqueues } from "./template-video-automation";
 import {
   resolveNextVideoPublishAt,
@@ -134,17 +135,24 @@ type DueVideoPublishQueueRow = VideoPublishScheduleRow & {
   metadata: Record<string, unknown> | null;
 };
 
-function completedVideoPublishPlatforms(metadata: Record<string, unknown> | null): string[] {
-  const results = metadata?.platformResults;
-  if (!results || typeof results !== "object" || Array.isArray(results)) return [];
-  return Object.entries(results as Record<string, unknown>)
-    .filter(([platform, value]) => {
-      if (!["youtube", "facebook_reels", "facebook", "tiktok"].includes(platform)) return false;
-      if (!value || typeof value !== "object" || Array.isArray(value)) return false;
-      const result = value as Record<string, unknown>;
-      return result.ok === true && typeof result.remoteId === "string" && result.remoteId.trim().length > 0;
-    })
-    .map(([platform]) => platform);
+function completedVideoPublishPlatforms(
+  metadata: Record<string, unknown> | null,
+  queueRowId?: string | null,
+): string[] {
+  const row = { id: queueRowId ?? null, metadata };
+  // A platform recorded as published without a remote id is still published.
+  //
+  // Requiring the id as well as ok === true is what made a successful upload invisible to the next
+  // pass, which then uploaded the same film again: Layl episode 4 went to YouTube on three
+  // consecutive days from one queue row that way. The refusal is reported per row so the missing id
+  // stays visible, and it is never repaired by publishing a second time.
+  for (const platform of platformsPublishedWithoutId(row)) {
+    console.log(
+      `[social-worker] ${queueRowId ?? "queue row"}: ${platform} is recorded published without a remote id; ` +
+        "it counts as published and is not uploaded again.",
+    );
+  }
+  return publishedPlatforms(row);
 }
 
 async function rebalanceDueVideoPublishBacklog(): Promise<{ rescheduled: number; failed: number }> {
@@ -162,7 +170,7 @@ async function rebalanceDueVideoPublishBacklog(): Promise<{ rescheduled: number;
   }
   const occupiedRows: DueVideoPublishQueueRow[] = (rows ?? []).map((row) => ({
     ...row,
-    completed_platforms: completedVideoPublishPlatforms(row.metadata),
+    completed_platforms: completedVideoPublishPlatforms(row.metadata, row.id),
   }));
   const dueRows = occupiedRows.filter((row) =>
     (row.status === "queued" || row.status === "partial") &&
