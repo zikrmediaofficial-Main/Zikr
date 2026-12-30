@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { stripComments } from "../lib/source-code.mjs";
 import { countLaylNarrationWords, LAYL_EPISODES, LAYL_MAX_DURATION_SECONDS, LAYL_MAX_NARRATION_WORDS, LAYL_PROGRAM_ID, LAYL_PROGRAM_TITLE, LAYL_PROGRAM_TITLES, LAYL_VOICE_PROFILE, LAYL_VISUAL_THEME } from "../../src/features/videos/data/layl-program";
 import { reviewedDurationCeilingSeconds } from "../../scripts/jobs/template-video-automation";
-import { QURAN_MAX_VIDEO_SECONDS, resolveRenderDuration, MAX_AUTO_VIDEO_SECONDS } from "../../src/features/videos/services/render-duration";
+import { QURAN_MAX_VIDEO_SECONDS, resolveRenderDuration, MAX_AUTO_VIDEO_SECONDS, narrationCharacterBudget, estimatedNarrationSeconds } from "../../src/features/videos/services/render-duration";
 import { isoWeekKey, resolveNextScheduledLaylEpisode } from "../../src/features/videos/services/layl-program-schedule";
 import { resolveVideoCatalogDuration } from "../../src/features/videos/services/video-render-contract";
 
@@ -46,10 +46,18 @@ assert.equal(
 
 for (const episode of LAYL_EPISODES) {
   assert.ok(episode.title.trim().length >= 5, "each Layl episode needs a title");
-  assert.ok(episode.script.length >= 300 && episode.script.length <= 2500, "episode script must fit the narration endpoint");
+  // The budget is derived from the programme's own ceiling at the measured rate, not a literal: 2500
+  // was written when Layl was a two-minute show with a 180-second ceiling, and it kept passing long
+  // after the ceiling moved to 360 - a number kept by hand beside a number that moved.
+  assert.ok(
+    episode.script.length >= 300 && episode.script.length <= narrationCharacterBudget(LAYL_MAX_DURATION_SECONDS),
+    "episode script must fit the narration endpoint",
+  );
   const narrationWords = countLaylNarrationWords(episode.script);
   assert.ok(narrationWords > 0 && narrationWords <= LAYL_MAX_NARRATION_WORDS, "episode must fit the preflight two-minute narration budget");
-  assert.ok((narrationWords / 90) * 60 <= LAYL_MAX_DURATION_SECONDS - 10, "episode must retain at least ten seconds of duration safety margin");
+  // 90 words a minute was one of the three rates the pipeline used to hold at once, and this
+  // assertion was one of its homes. The margin is measured with the same function the renderer uses.
+  assert.ok(estimatedNarrationSeconds(episode.script) <= LAYL_MAX_DURATION_SECONDS - 10, "episode must retain at least ten seconds of duration safety margin");
   assert.ok(/^https:\/\//.test(episode.referenceUrl), "each episode must expose an HTTPS source reference");
   assert.ok(episode.referenceLabel.trim().length >= 8, "each episode must name its religious/editorial source");
 }
