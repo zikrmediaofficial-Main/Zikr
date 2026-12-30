@@ -72,7 +72,7 @@ assert.equal(
     approvalStatus: "qa_failed",
     visualFailures: [DURATION_ONLY_VISUAL_FAILURE],
     storedCeilingSeconds: 120,
-    durationSeconds: 200,
+    durationSeconds: renderEnvelopeSeconds("layl") + 1,
     videoClass: "layl",
   }).kind,
   "unchanged",

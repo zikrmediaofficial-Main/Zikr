@@ -26,7 +26,7 @@ programme ceiling stated below. The verse is cited on screen by sura and aya. Th
 marked in the script itself as illustrative and is not attributed to anyone.
 
 PROGRAMME RULE. One everyday situation, one text with its source, one practical sentence at the end.
-He presents and quotes; he does not rule. The programme ceiling is 180 seconds and 280 narration words, from
+He presents and quotes; he does not rule. The programme ceiling is 360 seconds and 720 narration words, from
 `src/features/videos/data/layl-program.ts` (`LAYL_MAX_DURATION_SECONDS` and `LAYL_MAX_NARRATION_WORDS`).
 
 SCRIPT
