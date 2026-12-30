@@ -1132,7 +1132,7 @@ type SocialQueueRow = {
   video_url?: string | null;
 };
 export 
-type GeneratedRequest = {
+export type GeneratedRequest = {
   id: string;
   title: string;
   description: string | null;
@@ -7586,7 +7586,31 @@ const INTERNAL_VIDEO_CATEGORY_SLUG: Record<string, string> = {
   other: "general-reminders",
 };
 
-async function registerGeneratedVideoOnSite(
+/**
+ * The render facts a completed request already carries, in the shape registration takes.
+ *
+ * The reconciliation job re-registers films the factory finished but never wrote a catalog row for.
+ * It must not re-derive the row's shape or its hashes: those are on the request, written at render
+ * time, and the registration function is the one thing that knows how they become a catalog row. So
+ * the job builds this object and calls the same function the render path calls.
+ */
+export function renderedFactsFromCompletedRequest(request: GeneratedRequest) {
+  const content = (request.content ?? {}) as Record<string, unknown>;
+  const videoUrl = String(request.video_url ?? "");
+  return {
+    videoUrl,
+    posterUrl: resolveCloudinaryVideoPoster(videoUrl),
+    releaseFallback: null,
+    scene: String(request.scene ?? "template"),
+    durationSeconds: Number(request.duration) || 0,
+    renderDurationMs: Number(request.render_duration_ms) || 0,
+    sourceHash: String(request.source_hash ?? content.sourceHash ?? ""),
+    contentHash: String(request.content_hash ?? content.contentHash ?? ""),
+    templateVersion: String(request.template_version ?? content.templateVersion ?? ""),
+  };
+}
+
+export async function registerGeneratedVideoOnSite(
   request: GeneratedRequest,
   rendered: {
     videoUrl: string;
