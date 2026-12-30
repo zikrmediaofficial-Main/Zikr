@@ -214,6 +214,8 @@ import { describePurgeLease, purgeLeaseBlocksGeneration, readPurgeLease } from "
 import { getServerEnv } from "../../src/lib/env";
 import { isVideoTemplateAssetAllowedForAudience, parseVideoTemplateConfig, videoTemplateAssetPath, videoTemplateScene, type VideoTemplateAudience, type VideoTemplateAsset } from "../../src/features/videos/services/template-config";
 import { parseVideoCompositionOverrides } from "../../src/features/videos/services/video-composition";
+import { resolveFilmBookends } from "../../src/features/videos/services/film-bookends";
+import { checkCompositionAgainstSpec } from "../../src/features/videos/services/video-production-spec";
 import { CURRENT_VIDEO_RENDERER_VERSION, versionedTemplateLabel } from "../../src/features/videos/services/video-template-version";
 import { applyAutomatedVideoTemplateBinding, selectAutomatedVideoTemplate, type VideoTemplateCandidateInput, type VideoTemplateUsage } from "../../src/features/videos/services/video-template-selection";
 import { buildVideoStoryboard, buildVideoStoryboardFilterGraph, type VideoStoryboard, type VideoStoryboardVisualBeat } from "../../src/features/videos/services/video-storyboard";
@@ -853,7 +855,19 @@ async function requestsCoveringSlot(slotId: string): Promise<SlotCoveringRow[]> 
       "[video-worker] Could not read the rows already carrying this slot:",
       error instanceof Error ? error.message : error,
     );
-    return [];
+    // The two cards, drawn from the same value the check approved. A family whose end card already carries the
+  // credits keeps it; every other family closes on its own source line, and every film opens on the mark.
+  for (const bookend of [bookends.opening, bookends.closing]) {
+    if (bookend.drawnBy === "end-card-style") continue;
+    const lines = bookend.linesAr.filter((line) => line.trim().length > 0);
+    if (!lines.length) continue;
+    events.push(
+      "Dialogue: 10," + assTimestamp(bookend.startSeconds) + "," + assTimestamp(bookend.endSeconds) +
+      ",Brand,,0,0,0,,{\\fad(200,300)\\an2\\pos(" + composition.bodyX + "," + Math.round(height * bookend.anchorY) + ")}" +
+      assEscape(lines.join("\\N")),
+    );
+  }
+  return [];
   }
 }
 
@@ -2175,6 +2189,21 @@ export function makeAss(
   const reflectionText = reflection ? assEscape(RLM + normalizeArabicText(reflection)) : "";
   const normalizedTitle = normalizeArabicText(title);
   const hookEnd = Math.min(2.4, Math.max(0.8, duration * 0.16));
+  // The bookends and the spec, before a single line is drawn. A film that would open on nothing, close on
+  // nothing, or draw a panel outside the band is refused here rather than published and noticed afterwards.
+  const bookends = resolveFilmBookends({
+    category,
+    audience,
+    durationSeconds: duration,
+    hasEndCard: endCardPresent,
+    closingLineAr: displaySource(sourceUrl),
+  });
+  const specViolations = checkCompositionAgainstSpec(composition, { bookends, durationSeconds: duration });
+  if (specViolations.length > 0) {
+    throw new Error(
+      `[video-spec] refused before render: ${specViolations.map((violation) => `${violation.rule} (${violation.detail})`).join("; ")}`,
+    );
+  }
   const events = [
     ...(clipMode ? [] : [
       "Dialogue: 5,0:00:00.00," + assTimestamp(duration) + ",Badge,,0,0,0,," + badge,
