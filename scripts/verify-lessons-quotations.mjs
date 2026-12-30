@@ -90,7 +90,15 @@ function walk(dir) {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const files = walk(BASE);
+  // ملفات البيانات ليست مداخل: الخريطة وغيرها تحمل .json ولا محطات فيها، فعدّها مدخلًا يجعل
+  // الفحص يعلن عددًا لا يطابق ما قرأه. الفحص الذي يكذب قليلًا في عدده فحصٌ لا يُوثق به.
+  const files = walk(BASE).filter((file) => {
+    try {
+      return Array.isArray(JSON.parse(readFileSync(file, "utf8"))?.stations);
+    } catch {
+      return false;
+    }
+  });
   const results = files.map((file) => ({ file: relative(ROOT, file), ...inspectEntry(JSON.parse(readFileSync(file, "utf8")), relative(ROOT, file)) }));
   const failing = results.filter((result) => result.failures.length > 0);
   if (asJson) {
