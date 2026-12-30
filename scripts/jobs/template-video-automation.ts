@@ -118,7 +118,7 @@ import {
   slotTypeFallbackCandidates,
   type SlotTypeFallback,
 } from "../../src/features/videos/services/slot-type-fallback";
-import { familyForMinute, familyForMode, gridForWeekday, gridModesForWeekday, modeForFamily } from "../../src/features/videos/services/video-day-grid";
+import { familyForMinute, familyForMode, gridForWeekday, gridMinutesForWeekday, gridModesForWeekday, modeForFamily } from "../../src/features/videos/services/video-day-grid";
 import { quranPipelineAudioReciter, quranPipelineReciterNameAr, quranReciterArabicNameForCode, quranReciterAttribution, quranReciterAuditTrail, resolveQuranVideoReciter, writableQuranReciterSource, type QuranVideoReciter } from "../../src/features/videos/services/quran-reciter";
 import { BUNDLED_QURAN_RECITER, BUNDLED_QURAN_SURAH_IDS, bundledQuranAudioUrl, bundledQuranAyahCount, bundledQuranCaptionCredit, bundledQuranCardText, bundledQuranDurationSeconds, bundledQuranLocalPath, bundledQuranSurahIdFromAudioUrl } from "../../src/features/videos/services/bundled-quran-audio";
 import { BUNDLED_QURAN_AYAH_RECITER, bundledQuranAyahLocalPath, parseBundledQuranAyahUrl } from "../../src/features/videos/services/bundled-quran-ayah-audio";

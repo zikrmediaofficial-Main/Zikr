@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 
 import { allTypeModes, programmeModeType } from "../../src/features/videos/services/studio-slot-schedule";
+import { familyForMode } from "../../src/features/videos/services/video-day-grid";
 import {
   SERIES_SLOT_FALLBACK_MODES,
   describeSlotTypeFallback,
@@ -23,14 +24,16 @@ const modeAt = (minuteOfDay: number, weekday: number) =>
 // Sunday: 06:30 adhkar, 08:00 quran, 16:00 kids, 18:00 hadith, 20:00 dua.
 assert.equal(programmeModeType(modeAt(390, 0) ?? -1), "adhkar");
 assert.equal(programmeModeType(modeAt(480, 0) ?? -1), "quran");
-assert.equal(programmeModeType(modeAt(960, 0) ?? -1), "kids");
+// Kids is the one family with no studio type row - PROGRAMME_MODE_TYPES maps its mode to null -
+// so the honest name comes from the family, which is the same fallback the sentence builder makes.
+assert.equal(familyForMode(modeAt(960, 0) ?? -1), "kids");
 assert.equal(programmeModeType(modeAt(1080, 0) ?? -1), "hadith");
 assert.equal(programmeModeType(modeAt(1200, 0) ?? -1), "dua");
 
 // Friday: 11:30 hadith, 13:30 dua, 16:00 kids, 18:00 dua, 20:00 quran.
 assert.equal(programmeModeType(modeAt(690, 5) ?? -1), "hadith");
 assert.equal(programmeModeType(modeAt(810, 5) ?? -1), "dua");
-assert.equal(programmeModeType(modeAt(960, 5) ?? -1), "kids");
+assert.equal(familyForMode(modeAt(960, 5) ?? -1), "kids");
 assert.equal(programmeModeType(modeAt(1080, 5) ?? -1), "dua");
 assert.equal(programmeModeType(modeAt(1200, 5) ?? -1), "quran");
 
@@ -46,9 +49,19 @@ for (let weekday = 0; weekday < 7; weekday += 1) {
 
 // The chain never offers the type the slot already is: a fallback that re-tries the empty pool is the
 // empty slot with extra reads.
-assert.deepEqual(slotTypeFallbackCandidates(3), [0]);
-assert.deepEqual(slotTypeFallbackCandidates(0), [3]);
-assert.deepEqual(slotTypeFallbackCandidates(3, SERIES_SLOT_FALLBACK_MODES), [0]);
+// The chain is every family the grid publishes now, not the two the series used to be.
+assert.deepEqual([...SERIES_SLOT_FALLBACK_MODES].sort((left, right) => left - right), [0, 1, 2, 3, 4, 5]);
+// And the order a slot is offered is its own: the family next door first, wrapping, with Quran last. A
+// hadith slot (1) asks dua, adhkar, story, kids, then Quran - not Quran first, which is what a chain
+// handed out unrotated did and what the comment above the chain says must not happen.
+assert.deepEqual(slotTypeFallbackCandidates(0), [1, 2, 3, 4, 5], "a quran slot is offered every other family before wrapping to itself");
+assert.deepEqual(slotTypeFallbackCandidates(1), [2, 3, 4, 5, 0], "a hadith slot asks dua first and Quran last");
+assert.deepEqual(slotTypeFallbackCandidates(3), [4, 5, 0, 1, 2], "an adhkar slot asks story first and dua last");
+assert.deepEqual(slotTypeFallbackCandidates(5), [0, 1, 2, 3, 4], "the last family in the chain wraps to the first");
+// The rotation is the chain's order applied to the slot, so a caller that passes its own chain keeps that
+// chain's order - only the starting point moves.
+assert.deepEqual(slotTypeFallbackCandidates(3, SERIES_SLOT_FALLBACK_MODES), [4, 5, 0, 1, 2]);
+assert.deepEqual(slotTypeFallbackCandidates(2, [0, 3]), [0, 3], "a chain that does not hold the slot's own mode is offered unchanged");
 for (const mode of SERIES_SLOT_FALLBACK_MODES) {
   assert.ok(!slotTypeFallbackCandidates(mode).includes(mode), `mode ${mode} is not its own fallback`);
 }

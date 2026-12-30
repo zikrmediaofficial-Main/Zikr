@@ -35,9 +35,10 @@ export type SlotTypeFallback = {
  * a candidate, and the worker still asks each one whether it actually has supply before taking it, so this
  * list is an order to try rather than a claim that anything is available.
  *
- * The order starts next door to the slot's own family and reaches Quran last. That is deliberate: a chain
- * that begins at Quran is a chain that answers every shortage with Quran, and a channel whose answer to
- * every gap is more Quran is not the mix the grid describes.
+ * The order is the grid's; `slotTypeFallbackCandidates` rotates it so that each slot is offered the family
+ * next door to its own first and reaches Quran last. That is deliberate: a chain that begins at Quran is a
+ * chain that answers every shortage with Quran, and a channel whose answer to every gap is more Quran is
+ * not the mix the grid describes.
  */
 export const SERIES_SLOT_FALLBACK_MODES: readonly number[] = fallbackFamilyOrder(null).map(modeForFamily);
 
@@ -53,12 +54,22 @@ export function intendedModeForPublishMinute(input: { minuteOfDay: number; weekd
   return family ? modeForFamily(family) : null;
 }
 
-/** The modes a slot of `mode` may fall back to, in the order they should be tried. */
+/**
+ * The modes a slot of `mode` may fall back to, in the order they should be tried.
+ *
+ * The chain is the set of families that may substitute; the ORDER is the slot's own. It starts at the
+ * family next door to the slot's and wraps, which is what the comment above SERIES_SLOT_FALLBACK_MODES
+ * describes and what the chain alone could not do: a chain is the same list for every slot, so a hadith
+ * slot with an empty pool was handed Quran first - the exact behaviour the six-family change was made
+ * to stop. The rotation belongs here because this is the only place that knows which slot is asking.
+ */
 export function slotTypeFallbackCandidates(
   mode: number,
   chain: readonly number[] = SERIES_SLOT_FALLBACK_MODES,
 ): number[] {
-  return chain.filter((candidate) => candidate !== mode);
+  const index = chain.indexOf(mode);
+  const order = index < 0 ? [...chain] : [...chain.slice(index + 1), ...chain.slice(0, index)];
+  return order.filter((candidate) => candidate !== mode);
 }
 
 /** What to call a mode in a sentence. Kids has no studio type row, so its family name is the honest name. */
