@@ -65,13 +65,22 @@ export function measuredRequestDurationSeconds(renderedDuration: unknown): numbe
   return Math.max(1, Math.round(duration));
 }
 
-export function resolveVideoCatalogDuration(renderedDuration: unknown, maxDurationSeconds: number = MAX_AUTO_VIDEO_SECONDS): number {
+export function resolveVideoCatalogDuration(renderedDuration: unknown, maxDurationSeconds: number | null = MAX_AUTO_VIDEO_SECONDS): number {
   // The catalog records a film up to the envelope its class declares, and those envelopes are the
   // duration table's - a quran film records up to 300 because a chapter is one film, a layl film up
   // to the programme's 180, everything else at its own ceiling. This list used to be written here as
   // 135, 120 and the quran ceiling, so the catalog write threw on any film its class allowed but the
   // list did not, failing a render that had already been made.
   const envelopes = allowedRenderEnvelopeSeconds();
+  const duration = Number(renderedDuration);
+  if (!Number.isFinite(duration) || duration <= 0) {
+    throw new RangeError(`Rendered video duration must be a positive number; got ${String(renderedDuration)}.`);
+  }
+  // The catalog's own column has no ceiling: public.videos.duration is a nullable integer with no CHECK,
+  // and rows over 60 seconds exist up to 3600. A class ceiling is therefore a fact to check when it is
+  // known, not a limit the column imposes - so `null` means "this film has no class ceiling", and the
+  // measured length is what gets recorded.
+  if (maxDurationSeconds === null) return Math.max(1, Math.round(duration));
   // A class whose envelope this list does not carry used to be recorded at MAX_AUTO_VIDEO_SECONDS, so a
   // film's ceiling silently became 60 because a list did not mention its class - and 60 is a ceiling for
   // auto-generated clips, not for a several-minute episode. An unknown envelope is a refusal with a name.
@@ -81,11 +90,9 @@ export function resolveVideoCatalogDuration(renderedDuration: unknown, maxDurati
         `Refusing rather than recording this film at ${MAX_AUTO_VIDEO_SECONDS}s, a ceiling from a different family of film.`,
     );
   }
-  const maxAllowed = maxDurationSeconds;
-  const duration = Number(renderedDuration);
-  if (!Number.isFinite(duration) || duration <= 0 || duration > maxAllowed) {
+  if (duration > maxDurationSeconds) {
     throw new RangeError(
-      `Rendered video duration must be a positive number no greater than ${maxAllowed} seconds.`,
+      `Rendered video duration must be a positive number no greater than ${maxDurationSeconds} seconds.`,
     );
   }
   return Math.max(1, Math.round(duration));

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { catalogBackfillDecision, catalogBackfillPublishes } from "../../src/features/videos/services/video-catalog-backfill-policy";
+import { catalogBackfillDecision, catalogBackfillDuration, catalogBackfillPublishes } from "../../src/features/videos/services/video-catalog-backfill-policy";
 
 // The reconciliation must register the films the factory finished and left out of the catalog, and
 // must not register the ones that are deliberately absent or already present under another identity.
@@ -80,3 +80,36 @@ assert.equal(
   true,
   "a film that is published somewhere is queued for the site, as before",
 );
+
+// ---- the length: measured, and an episode has no clip envelope -----------------------------------
+// The clip envelopes (60, 90, 120, 135, 300, 360) are ceilings for auto-generated clips. An episode runs
+// for as long as it runs, and public.videos.duration has no ceiling at all. Lot 7 measures 256s.
+const lot = catalogBackfillDuration(film({
+  id: "5cb00d1f-6908-4f32-b57b-910dbde91432",
+  category: "other",
+  durationSeconds: null,
+  content: { workflow: "prophets", longForm: true, durationSeconds: 256 },
+}));
+assert.equal(lot.ok, true, "a long-form film is recorded, not refused for being longer than a clip");
+assert.equal((lot as { seconds: number }).seconds, 256, "at its measured length");
+assert.equal((lot as { envelopeSeconds: number | null }).envelopeSeconds, null, "with no clip envelope applied");
+assert.match(String((lot as { note: string | null }).note), /long-form/, "and the row says so");
+
+// A film with no measurement anywhere is a genuine refusal, named.
+const unmeasured = catalogBackfillDuration(film({
+  id: "99f2f603-2f6c-44be-9d2a-f884f06321ab",
+  category: "story",
+  durationSeconds: null,
+  content: { workflow: "prophets", longForm: true },
+}));
+assert.equal(unmeasured.ok, false, "no measurement is a refusal, not a zero");
+assert.match(String((unmeasured as { reason: string }).reason), /no measured duration/);
+
+// The envelope still applies to the family it belongs to: an auto clip is a clip.
+const overlongClip = catalogBackfillDuration(film({ category: "other", durationSeconds: 90, content: { workflow: "auto" } }));
+assert.equal(overlongClip.ok, false, "an auto clip longer than its envelope is still refused");
+assert.match(String((overlongClip as { reason: string }).reason), /clip envelope/);
+
+// And a request row's own duration wins over the content copy.
+const fromRow = catalogBackfillDuration(film({ category: "other", durationSeconds: 45, content: { workflow: "auto", durationSeconds: 999 } }));
+assert.equal((fromRow as { seconds: number }).seconds, 45, "the request row's measured duration is the one recorded");

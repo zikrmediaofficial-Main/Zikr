@@ -7700,7 +7700,10 @@ export function renderedFactsFromCompletedRequest(request: GeneratedRequest) {
     scene: String(request.scene ?? "template"),
     // The measured length, not a default. A missing duration is not zero seconds, and letting it become
     // one turned the catalog write into a throw about positivity instead of a refusal that names the row.
-    durationSeconds: measuredRequestDurationSeconds(request.duration) ?? 0,
+    durationSeconds:
+      measuredRequestDurationSeconds(request.duration) ??
+      measuredRequestDurationSeconds((request.content as Record<string, unknown> | null | undefined)?.["durationSeconds"]) ??
+      0,
     renderDurationMs: Number(request.render_duration_ms) || 0,
     sourceHash: String(request.source_hash ?? content.sourceHash ?? ""),
     contentHash: String(request.content_hash ?? content.contentHash ?? ""),
@@ -7728,6 +7731,13 @@ export async function registerGeneratedVideoOnSite(
      * what a caller registering a film that no platform has released yet must ask for.
      */
     publish?: boolean;
+    /**
+     * The class envelope this row must fit, or null when the film has none.
+     *
+     * Undefined keeps the class's own envelope, which is what the render path wants. The reconciliation
+     * pass decides this from the film's measurement and its class: an episode runs for as long as it runs.
+     */
+    durationEnvelopeSeconds?: number | null;
   } = {},
   signal?: AbortSignal,
 ) {
@@ -8054,7 +8064,12 @@ export async function registerGeneratedVideoOnSite(
     description: request.description ?? null,
     youtube_id: null,
     thumbnail_url: (rendered.posterUrl ?? resolveCloudinaryVideoPoster(rendered.videoUrl)),
-    duration: resolveVideoCatalogDuration(rendered.durationSeconds, renderEnvelopeSeconds(resolveVideoDurationClass({ category: request.category, content: request.content as Record<string, unknown> | null | undefined, verifiedHadyEditorial: request.content?.workflow === "hady-program" }))),
+    duration: resolveVideoCatalogDuration(
+      rendered.durationSeconds,
+      options.durationEnvelopeSeconds === undefined
+        ? renderEnvelopeSeconds(resolveVideoDurationClass({ category: request.category, content: request.content as Record<string, unknown> | null | undefined, verifiedHadyEditorial: request.content?.workflow === "hady-program" }))
+        : options.durationEnvelopeSeconds,
+    ),
     views: 0,
     published: false,
     category_id: categoryRows?.[0]?.id ?? null,

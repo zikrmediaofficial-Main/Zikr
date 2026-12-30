@@ -18,11 +18,11 @@
  * Without --apply it prints what it would do and writes nothing.
  */
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
-import { allowedRenderEnvelopeSeconds, renderEnvelopeSeconds, resolveVideoDurationClass } from "../../src/features/videos/services/duration-ceilings";
 import { measuredRequestDurationSeconds } from "../../src/features/videos/services/video-render-contract";
 import { installQueueBackend } from "../lib/install-queue-backend";
 import {
   catalogBackfillDecision,
+  catalogBackfillDuration,
   catalogBackfillPublishes,
   type CatalogBackfillCandidate,
   type ExistingCatalogRow,
@@ -165,25 +165,6 @@ async function publishedSomewhere(requestId: string): Promise<boolean> {
  * has to name before it writes anything - and the discovery pass has to name them too, or "would
  * register" keeps meaning "passes the policy", not "can be written".
  */
-function catalogWriteRefusal(request: RequestRow): string | null {
-  const measured = measuredRequestDurationSeconds(request.duration);
-  if (measured === null) {
-    return "the request carries no measured duration, so the catalog row would have no length to record";
-  }
-  const envelope = renderEnvelopeSeconds(
-    resolveVideoDurationClass({
-      category: request.category,
-      content: request.content ?? null,
-      verifiedHadyEditorial: request.content?.workflow === "hady-program",
-    }),
-  );
-  const accepted = allowedRenderEnvelopeSeconds();
-  if (!accepted.includes(envelope)) {
-    return `this film's duration class declares ${envelope}s, which is not one of the catalog's envelopes (${accepted.join(", ")}); refusing rather than recording it at a ceiling from a different family`;
-  }
-  return null;
-}
-
 async function main() {
   await installQueueBackend("[register-missing-video-catalog]");
   const { ids, apply, missing, limit } = readArgs(process.argv.slice(2));
@@ -201,10 +182,17 @@ async function main() {
       skipped.push({ id: target.id, reason: "the request row does not exist" });
       continue;
     }
-    const writeRefusal = catalogWriteRefusal(request);
-    if (writeRefusal) {
-      skipped.push({ id: request.id, reason: writeRefusal });
-      console.log(`[catalog-backfill] SKIP ${request.id} «${request.title}» — ${writeRefusal}`);
+    const duration = catalogBackfillDuration({
+      id: request.id,
+      status: request.status ?? null,
+      video_url: request.video_url ?? null,
+      content: request.content ?? null,
+      durationSeconds: request.duration ?? null,
+      category: request.category ?? null,
+    });
+    if (!duration.ok) {
+      skipped.push({ id: request.id, reason: duration.reason });
+      console.log(`[catalog-backfill] SKIP ${request.id} «${request.title}» — ${duration.reason}`);
       continue;
     }
     const filmHash = String(request.film_hash ?? "").trim();
@@ -216,6 +204,8 @@ async function main() {
       video_url: request.video_url ?? null,
       content: request.content ?? null,
       filmHash: filmHash || null,
+      durationSeconds: request.duration ?? null,
+      category: request.category ?? null,
       siblingRequestIds,
       publishedSomewhere: await publishedSomewhere(request.id),
     };
@@ -229,7 +219,7 @@ async function main() {
     if (!apply) {
       console.log(
         `[catalog-backfill] WOULD REGISTER ${request.id} «${request.title}» (${request.category}) — ` +
-          `${publishes ? "queued for the site" : "registered unpublished"}${decision.note ? ` — ${decision.note}` : ""}`,
+          `${publishes ? "queued for the site" : "registered unpublished"}${duration.note ? ` — ${duration.note}` : ""}${decision.note ? ` — ${decision.note}` : ""}`,
       );
       registered.push(request.id);
       continue;
@@ -237,10 +227,10 @@ async function main() {
     // One row that cannot be written must not cost the others their run, and it must say which row it
     // was: a failure that stops the pass at the first candidate is a failure nobody can attribute.
     try {
-      const result = await registerGeneratedVideoOnSite(request, renderedFactsFromCompletedRequest(request), { publish: publishes });
+      const result = await registerGeneratedVideoOnSite(request, renderedFactsFromCompletedRequest(request), { publish: publishes, durationEnvelopeSeconds: duration.envelopeSeconds });
       console.log(
         `[catalog-backfill] REGISTERED ${request.id} «${request.title}» → catalog row ${result.videoId || "(none)"}` +
-          `${result.queued ? ", queued for the site" : ", not queued"}${decision.note ? ` — ${decision.note}` : ""}`,
+          `${result.queued ? ", queued for the site" : ", not queued"}${duration.note ? ` — ${duration.note}` : ""}${decision.note ? ` — ${decision.note}` : ""}`,
       );
       registered.push(request.id);
     } catch (error) {

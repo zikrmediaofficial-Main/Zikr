@@ -11,6 +11,8 @@
  * would be the wrong repair: a QA-only render is deliberately not in the catalog, and a Layl episode
  * is registered but held unpublished for a person to approve.
  */
+import { allowedRenderEnvelopeSeconds, renderEnvelopeSeconds, resolveVideoDurationClass } from "./duration-ceilings";
+
 export type CatalogBackfillCandidate = {
   id: string;
   status: string | null;
@@ -34,6 +36,10 @@ export type CatalogBackfillCandidate = {
    * carry a remote id means the film is out there and a page for it is owed.
    */
   publishedSomewhere?: boolean;
+  /** The request row's own duration column, which the render writes when it measures the film. */
+  durationSeconds?: number | null;
+  /** The request's category, which is what the duration class is read from. */
+  category?: string | null;
 };
 
 /** A catalog row that may already describe this film. */
@@ -44,6 +50,11 @@ export type ExistingCatalogRow = {
   /** The media the row serves, when it serves one. */
   videoUrl: string | null;
 };
+
+/** The length to record, or the reason it cannot be recorded. */
+export type CatalogBackfillDuration =
+  | { ok: true; seconds: number; envelopeSeconds: number | null; note: string | null }
+  | { ok: false; reason: string };
 
 export type CatalogBackfillDecision =
   | { action: "register"; note: string | null }
@@ -104,6 +115,58 @@ export function catalogBackfillDecision(
     return { action: "register", note: "registered unpublished: a Layl episode waits for human approval, exactly as the render path leaves it" };
   }
   return { action: "register", note: null };
+}
+
+/**
+ * The length to record for this film.
+ *
+ * The measured length is on the request row when the render wrote it there, and in content.durationSeconds
+ * when it did not - four of the five films of 30 December carry it only in the content. A default of 0 is
+ * not a length, and a length taken from another family is worse than a refusal.
+ *
+ * The clip envelopes (60, 90, 120, 135, 300, 360) are ceilings for auto-generated clips of fixed length.
+ * An episode runs for as long as it runs, and public.videos.duration has no ceiling at all - nullable
+ * integer, no CHECK, 96 rows over 60 seconds up to 3600. So a long-form film is recorded at its measured
+ * length with no envelope test, and the envelope is only applied to the family it belongs to.
+ */
+export function catalogBackfillDuration(candidate: CatalogBackfillCandidate): CatalogBackfillDuration {
+  const content = candidate.content ?? {};
+  const positive = (value: unknown): number | null => {
+    const number = Number(value);
+    return Number.isFinite(number) && number > 0 ? Math.max(1, Math.round(number)) : null;
+  };
+  const seconds = positive(candidate.durationSeconds) ?? positive(content["durationSeconds"]);
+  if (seconds === null) {
+    return {
+      ok: false,
+      reason: "the request carries no measured duration in its duration column or in content.durationSeconds, so the catalog row would have no length to record",
+    };
+  }
+  const longForm = content["longForm"] === true
+    || content["episodeNumber"] !== undefined
+    || content["workflow"] === "studio-episode"
+    || content["workflow"] === "layl-program";
+  if (longForm) {
+    return { ok: true, seconds, envelopeSeconds: null, note: `long-form film: recorded at its measured ${seconds}s, with no clip envelope` };
+  }
+  const envelope = renderEnvelopeSeconds(
+    resolveVideoDurationClass({
+      category: candidate.category ?? null,
+      content,
+      verifiedHadyEditorial: content["workflow"] === "hady-program",
+    }),
+  );
+  const accepted = allowedRenderEnvelopeSeconds();
+  if (!accepted.includes(envelope)) {
+    return {
+      ok: false,
+      reason: `this film's class declares an envelope of ${envelope}s, which is not one the catalog accepts (${accepted.join(", ")}); refusing rather than recording it at a ceiling from a different family`,
+    };
+  }
+  if (seconds > envelope) {
+    return { ok: false, reason: `the film measures ${seconds}s and its clip envelope is ${envelope}s, so it cannot be recorded in that family` };
+  }
+  return { ok: true, seconds, envelopeSeconds: envelope, note: null };
 }
 
 /** Whether the row this pass would write should be public on the site afterwards. */
