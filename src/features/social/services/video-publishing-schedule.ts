@@ -279,7 +279,96 @@ export function resolveNextVideoPublishAt(input: {
 }
 
 
-/** Reserve a fixed weekly campaign slot without bypassing platform pacing or its daily cap. */
+/** Why a chosen publish time cannot be taken, named so a refusal can say which rule refused it. */
+export type VideoPublishReservationRefusal = "invalid" | "lead_time" | "off_day" | "occupied" | "day_full";
+
+export type VideoPublishReservationVerdict = {
+  ok: boolean;
+  reason: VideoPublishReservationRefusal | null;
+  /** The platform the refusal is about, when it is about one. */
+  platform: string | null;
+  /** The row that already holds that minute, when one does. */
+  heldBy: { id: string | null; scheduledAt: string | null; platform: string } | null;
+  /** The slot the chosen minute lands on, when it lands on one. */
+  slotIndex: number | null;
+};
+
+/**
+ * Whether a chosen instant can be reserved, and if not, which rule refused it and which row holds it.
+ *
+ * `canReserveVideoPublishAt` is this function's boolean, and the two are one implementation on
+ * purpose. The studio's publish-now button now takes a time, and a press that is refused has to tell
+ * the person which rule refused it - a bare false reads the same for "too soon", "that is another
+ * day's slot", "the day's places are spent" and "a film is already there". The two were split apart
+ * only after they were one function, so a check and the allocation it guards cannot drift.
+ *
+ * Reserve a fixed weekly campaign slot without bypassing platform pacing or its daily cap.
+ */
+export function evaluateVideoPublishReservation(input: {
+  scheduledAt: string | Date;
+  now?: Date;
+  rows: readonly VideoPublishScheduleRow[];
+  targetPlatforms: readonly string[];
+  /** The schedule, loaded from video_publish_slots. Required: there is no constant fallback. */
+  slots: readonly VideoPublishSlot[];
+  minimumLeadMinutes?: number;
+  /** Per-platform daily cap. Defaults to the size of the schedule the caller passed. */
+  dailyPlatformLimit?: number;
+}): VideoPublishReservationVerdict {
+  const refuse = (
+    reason: VideoPublishReservationRefusal,
+    platform: string | null = null,
+    heldBy: VideoPublishReservationVerdict["heldBy"] = null,
+    slotIndex: number | null = null,
+  ): VideoPublishReservationVerdict => ({ ok: false, reason, platform, heldBy, slotIndex });
+
+  const now = input.now ?? new Date();
+  const scheduled = input.scheduledAt instanceof Date ? input.scheduledAt : new Date(input.scheduledAt);
+  if (!Number.isFinite(now.getTime()) || !Number.isFinite(scheduled.getTime())) return refuse("invalid");
+  const platforms = [...new Set(input.targetPlatforms)];
+  if (platforms.length === 0 || platforms.some((platform) => !VALID_TARGETS.has(platform))) return refuse("invalid");
+  const leadMs = Math.max(0, input.minimumLeadMinutes ?? 15) * 60_000;
+  if (scheduled.getTime() < now.getTime() + leadMs) return refuse("lead_time");
+
+  const dailyLimit = resolveDailyPlatformLimit(input.dailyPlatformLimit, input.slots);
+  const dayKey = cairoDateKey(scheduled);
+  const candidateSlot = nearestSlotIndex(scheduled, input.slots);
+  // A time that lands on a slot belonging to another day is not this row's slot, however free it is. The
+  // Friday programme's 16:00 is a real publish time and a wrong one for a Tuesday.
+  if (candidateSlot !== null) {
+    const parts = zonedParts(scheduled);
+    if (!slotAppliesOnDay(input.slots[candidateSlot], weekdayOfDate(parts.year, parts.month, parts.day))) {
+      return refuse("off_day", null, null, candidateSlot);
+    }
+  }
+  const dailyCounts = new Map<string, number>();
+  const heldByPlatform = new Map<string, NonNullable<VideoPublishReservationVerdict["heldBy"]>>();
+  for (const row of input.rows) {
+    if (!["queued", "partial", "processing", "published"].includes(row.status)) continue;
+    const completedPlatforms = completedPlatformsForRow(row);
+    for (const platform of row.target_platforms ?? []) {
+      if (!VALID_TARGETS.has(platform)) continue;
+      const at = rowReservationTime(row, completedPlatforms.has(platform));
+      if (!at || cairoDateKey(at) !== dayKey) continue;
+      const sameWindow = Math.abs(at.getTime() - scheduled.getTime()) < SLOT_MATCH_TOLERANCE_MS;
+      const slotIndex = nearestSlotIndex(at, input.slots);
+      dailyCounts.set(platform, (dailyCounts.get(platform) ?? 0) + 1);
+      if ((sameWindow || (candidateSlot !== null && slotIndex === candidateSlot)) && !heldByPlatform.has(platform)) {
+        heldByPlatform.set(platform, { id: row.id ?? null, scheduledAt: at.toISOString(), platform });
+      }
+    }
+  }
+  for (const platform of platforms) {
+    const held = heldByPlatform.get(platform);
+    if (held) return refuse("occupied", platform, held, candidateSlot);
+  }
+  for (const platform of platforms) {
+    if ((dailyCounts.get(platform) ?? 0) >= dailyLimit) return refuse("day_full", platform, null, candidateSlot);
+  }
+  return { ok: true, reason: null, platform: null, heldBy: null, slotIndex: candidateSlot };
+}
+
+/** Whether a chosen instant can be reserved. `evaluateVideoPublishReservation` says why when it cannot. */
 export function canReserveVideoPublishAt(input: {
   scheduledAt: string | Date;
   now?: Date;
@@ -291,42 +380,7 @@ export function canReserveVideoPublishAt(input: {
   /** Per-platform daily cap. Defaults to the size of the schedule the caller passed. */
   dailyPlatformLimit?: number;
 }): boolean {
-  const now = input.now ?? new Date();
-  const scheduled = input.scheduledAt instanceof Date ? input.scheduledAt : new Date(input.scheduledAt);
-  if (!Number.isFinite(now.getTime()) || !Number.isFinite(scheduled.getTime())) return false;
-  const platforms = [...new Set(input.targetPlatforms)];
-  if (platforms.length === 0 || platforms.some((platform) => !VALID_TARGETS.has(platform))) return false;
-  const leadMs = Math.max(0, input.minimumLeadMinutes ?? 15) * 60_000;
-  if (scheduled.getTime() < now.getTime() + leadMs) return false;
-
-  const dailyLimit = resolveDailyPlatformLimit(input.dailyPlatformLimit, input.slots);
-  const dayKey = cairoDateKey(scheduled);
-  const candidateSlot = nearestSlotIndex(scheduled, input.slots);
-  // A time that lands on a slot belonging to another day is not this row's slot, however free it is. The
-  // Friday programme's 16:00 is a real publish time and a wrong one for a Tuesday.
-  if (candidateSlot !== null) {
-    const parts = zonedParts(scheduled);
-    if (!slotAppliesOnDay(input.slots[candidateSlot], weekdayOfDate(parts.year, parts.month, parts.day))) return false;
-  }
-  const dailyCounts = new Map<string, number>();
-  const occupiedPlatforms = new Set<string>();
-  for (const row of input.rows) {
-    if (!["queued", "partial", "processing", "published"].includes(row.status)) continue;
-    const completedPlatforms = completedPlatformsForRow(row);
-    for (const platform of row.target_platforms ?? []) {
-      if (!VALID_TARGETS.has(platform)) continue;
-      const at = rowReservationTime(row, completedPlatforms.has(platform));
-      if (!at || cairoDateKey(at) !== dayKey) continue;
-      const sameWindow = Math.abs(at.getTime() - scheduled.getTime()) < SLOT_MATCH_TOLERANCE_MS;
-      const slotIndex = nearestSlotIndex(at, input.slots);
-      dailyCounts.set(platform, (dailyCounts.get(platform) ?? 0) + 1);
-      if (sameWindow || (candidateSlot !== null && slotIndex === candidateSlot)) occupiedPlatforms.add(platform);
-    }
-  }
-  return platforms.every((platform) =>
-    (dailyCounts.get(platform) ?? 0) < dailyLimit &&
-    !occupiedPlatforms.has(platform),
-  );
+  return evaluateVideoPublishReservation(input).ok;
 }
 
 
