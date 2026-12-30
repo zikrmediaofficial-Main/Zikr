@@ -42,6 +42,9 @@ export const ADMIN_ROUTE_LABELS: Readonly<Record<string, string>> = {
   "/admin/omnis/database": "استوديو قاعدة البيانات والـ API",
   "/admin/omnis/agents": "الوكلاء ومراجعة الاقتراحات",
   "/admin/omnis/code": "مركز تطوير الكود",
+  // شاشة التحقق الإضافي كانت في خريطة ثانية داخل مكوّن المسار، فالخريطتان تصفان الشيء نفسه
+  // ولا شيء يضمن اتفاقهما. هي صفحة حقيقية خارج الشريط الجانبي، فمكانها هنا.
+  "/admin/security/step-up": "التحقق الإضافي",
 };
 
 export function buildAdminRouteTrail(
