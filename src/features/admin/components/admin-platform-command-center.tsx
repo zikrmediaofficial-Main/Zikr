@@ -116,7 +116,10 @@ export async function AdminPlatformCommandCenter() {
   };
   const outcomeLabels: Record<string, string> = { success: "ناجح", denied: "مرفوض", failed: "فشل" };
   const queueTotal = queueEntries.reduce((sum, [, value]) => sum + (typeof value === "number" ? value : 0), 0);
-  const failedQueueTotal = canReadVideoQueue ? snapshot.queues.videoFailed ?? 0 : 0;
+  // An unread count is not zero. This strip printed «٠ فاشل» before the queue read landed, which
+  // reads as an all-clear on the dashboard's headline line. null now travels to the sentence and
+  // renders «غير متاح», the same word the cards beside it already use for an unread value.
+  const failedQueueTotal = canReadVideoQueue ? snapshot.queues.videoFailed : null;
   const dataStatus = snapshot.unavailable.length ? "جزئية" : "مباشرة";
   const queueAlerts = [
     canReadVideoQueue && snapshot.queues.videoFailed !== null && snapshot.queues.videoFailed > 0
@@ -191,7 +194,7 @@ export async function AdminPlatformCommandCenter() {
             <ShieldCheck size={15} className="text-brand-gold/80" /> <span>الدور: {roleLabels[role] ?? role}</span>
           </div>
           <div className="flex items-center gap-2 rounded-xl border border-brand-gold/15 bg-paper-sunk px-3 py-2.5 text-xs text-ink-soft">
-            <Activity size={15} className="text-sky-300/80" /> <span>{queueTotal.toLocaleString("ar-EG-u-nu-latn")} عنصر في الطوابير · {failedQueueTotal.toLocaleString("ar-EG-u-nu-latn")} فاشل</span>
+            <Activity size={15} className="text-sky-300/80" /> <span>{queueTotal.toLocaleString("ar-EG-u-nu-latn")} عنصر في الطوابير · {failedQueueTotal === null ? "فاشل: غير متاح" : `${failedQueueTotal.toLocaleString("ar-EG-u-nu-latn")} فاشل`}</span>
           </div>
         </div>
       </header>
