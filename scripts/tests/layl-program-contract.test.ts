@@ -166,8 +166,17 @@ assert.ok(worker.includes("const isVerifiedLaylEditorial = category === \"other\
 // The label and the URL are compared through the shared fold rather than with ===: an exact compare
 // made a row with Latin digits stop matching a catalogue entry with Arabic-Indic ones, and the film
 // silently stopped being a layl film. Asserted on the comparison the worker makes, not on its spelling.
-assert.ok(worker.includes("sameCatalogueValue(episode.referenceLabel, sourceLabel)"), "Layl source labels must match the canonical season references through the fold");
-assert.ok(worker.includes("sameCatalogueValue(episode.referenceUrl, sourceUrl)"), "Layl source URLs must match the canonical season references through the fold");
+// The comparison is asserted as the property, not as the spelling it had before a corrected reference
+// existed: the candidates are the episode and every label it has carried before (a reference fix must
+// not orphan the films already queued against the old one), and each candidate is compared through the
+// fold. Pinning the old literal would have failed the moment the candidate list widened, which is a
+// red on the shape of a correct change rather than on the change.
+assert.ok(
+  worker.includes("[episode, ...(episode.referenceHistory ?? [])].some("),
+  "Layl source labels must be checked against the episode and every label it has carried before",
+);
+assert.ok(worker.includes("sameCatalogueValue(entry.referenceLabel, sourceLabel)"), "Layl source labels must match the canonical season references through the fold");
+assert.ok(worker.includes("sameCatalogueValue(entry.referenceUrl, sourceUrl)"), "Layl source URLs must match the canonical season references through the fold");
 assert.ok(worker.includes("!isLaylProgram || voiceProfile === LAYL_VOICE_PROFILE"), "the audio QA gate must require the Egyptian male profile for Layl");
 // The QA duration exception is per class and stays per class: Layl 120, verified Hady 135, a
 // whole-chapter quran film its own 300-second ceiling, and everything else 60. The point of this
