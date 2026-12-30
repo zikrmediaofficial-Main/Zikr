@@ -21,6 +21,7 @@
  */
 
 import { createVideoGenerationRequest } from "@/features/videos/services/video-automation";
+import { declaredLengthClass } from "@/features/videos/services/video-auto-approval";
 import { defaultTargetPlatformsFor } from "@/features/social/services/social-target-platform-defaults";
 
 export type ManualEpisodeTargets = "youtube" | "facebook" | "facebook_reels";
@@ -297,6 +298,26 @@ export function buildManualEpisodeQueueRow(placement: ManualEpisodePlacement): M
 /** The template version a placed film declares, so nothing reads it as a template render. */
 export const MANUAL_EPISODE_TEMPLATE_VERSION = "manual-episode-v1";
 
+/**
+ * The length class of a manually placed film, from its measured duration.
+ *
+ * The same rule the studio route and the worker apply through declaredLengthClass, so one ceiling
+ * decides for every writer. It refuses rather than guessing: a placement with no usable duration is
+ * a placement whose film nobody measured, and defaulting it to "short" would put a several-minute
+ * episode back under the 30-second envelope behind a value that looks deliberate.
+ */
+export function manualEpisodeLongForm(durationSeconds: unknown): boolean {
+  const seconds = Number(durationSeconds);
+  if (!Number.isFinite(seconds) || seconds <= 0) {
+    throw new Error(
+      "manual episode placement: the film's durationSeconds is missing or not a positive number (" +
+        String(durationSeconds) + "), so its length class cannot be stated. A film with no measured " +
+        "duration is not placed; record the duration and try again.",
+    );
+  }
+  return declaredLengthClass(seconds, "other") === "long";
+}
+
 async function createGenerationRequest(
   adminRequest: AdminRequestFn,
   placement: ManualEpisodePlacement,
@@ -324,6 +345,19 @@ async function createGenerationRequest(
       filmSha256: fileSha256,
       templateVersion: MANUAL_EPISODE_TEMPLATE_VERSION,
       durationSeconds: Math.round(Number(placement.durationSeconds) || 0),
+      // The length class, stated by the writer that knows the film's measured length.
+      //
+      // The studio route (create/route.ts:787) and the worker (template-video-automation.ts:4796)
+      // both declare it; this path calls createVideoGenerationRequest directly and never did, so a
+      // several-minute episode placed by hand carried no class at all. renderLengthClass reads an
+      // absent key as "unknown" and measures the film against the STRICTER envelope, which is how a
+      // 200-second episode fails a 135-second limit nobody applied to it.
+      //
+      // From durationSeconds, because that is the number this path has: a measured film, not a
+      // narration estimate. Absent and false are the same lie in different words, so the key is
+      // always written - and a placement with no usable duration is refused by
+      // manualEpisodeLongForm rather than defaulted to "short".
+      longForm: manualEpisodeLongForm(placement.durationSeconds),
       approvedBy: placement.approver,
       approvedAt: placement.approvedAt,
       record:
