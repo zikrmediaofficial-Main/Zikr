@@ -15,9 +15,13 @@ export const LAYL_PROGRAM_TITLE = "دقيقتين مع ليل";
 export const LAYL_VOICE_PROFILE = "egyptian_male_story";
 export const LAYL_VISUAL_THEME = "layl";
 // Three minutes, not two, since 22 December 00:03: every episode of every series is at least two
-// minutes long, and two minutes of Egyptian narration is about 280 words, which runs past 120 seconds
-// of picture once the pauses are real. 165 words could never fill two minutes; 280 words cannot fit in
-// 120 seconds. Both ceilings move together or neither does.
+// minutes long, and the two numbers move together or neither does.
+//
+// The word cap is 280, which at the pipeline's measured rate (120 words a minute, narration-rate.ts)
+// is 140 seconds of speech: inside the 180-second ceiling, and exactly the top of Layl's beat sheet.
+// It was written when a second file said 90 words a minute, which made the same cap 187 seconds and
+// put it over the ceiling it was supposed to sit under. The cap is unchanged; the rate it is read
+// against is now the measured one.
 export const LAYL_MAX_DURATION_SECONDS = 180;
 export const LAYL_MAX_NARRATION_WORDS = 280;
 

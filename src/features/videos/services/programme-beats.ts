@@ -52,16 +52,23 @@ export type Beat = {
 };
 
 /**
- * Layl's five beats, in the order he speaks them. The budgets add up to 150 to 215 words,
- * which at the pinned rate is 100 to 143 seconds: inside the two-minute ceiling with room
- * for the pause the renderer inserts between paragraphs.
+ * Layl's five beats, in the order he speaks them.
+ *
+ * The intent of this sheet is the duration, not the word count: «دقيقتين مع ليل» is a two-minute show and
+ * the words are the means to it. When the pipeline was found to hold three different speaking rates, the
+ * first correction kept these word budgets and let their seconds fall - 100 to 143 seconds became 75 to
+ * 107 - which would have made every episode a third shorter than it was designed to be while claiming
+ * nothing had changed. So the budgets are set from the duration at the measured rate instead: 200 to 280
+ * words is 100 to 140 seconds at 120 words a minute, inside the two-minute ceiling, and 280 is exactly
+ * the narration cap the seeder enforces, so the sheet and the cap now agree by construction rather than
+ * by coincidence.
  */
 export const LAYL_BEATS: readonly Beat[] = [
-  { id: "hook", labelAr: "الخطّاف", words: [18, 30], movement: "to-camera" },
-  { id: "story", labelAr: "الحكاية", words: [55, 80], movement: "still" },
-  { id: "source", labelAr: "النص والمرجع", words: [25, 40], movement: "lantern" },
-  { id: "step", labelAr: "خطوة عملية", words: [30, 45], movement: "hand-on-chest" },
-  { id: "close", labelAr: "الخاتمة", words: [12, 20], movement: "to-camera" },
+  { id: "hook", labelAr: "الخطّاف", words: [26, 38], movement: "to-camera" },
+  { id: "story", labelAr: "الحكاية", words: [78, 106], movement: "still" },
+  { id: "source", labelAr: "النص والمرجع", words: [34, 50], movement: "lantern" },
+  { id: "step", labelAr: "خطوة عملية", words: [42, 58], movement: "hand-on-chest" },
+  { id: "close", labelAr: "الخاتمة", words: [20, 28], movement: "to-camera" },
 ];
 
 /**

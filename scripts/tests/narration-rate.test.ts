@@ -54,6 +54,17 @@ assert.equal(wordsToSeconds(120), 60, "and its conversion goes through the table
 assert.equal(hadyNarrationRate().value, 2.5, "the show keeps its own delivery");
 assert.equal(hadyNarrationRate().wordsPerMinute, 150, "which the table states in the comparable unit");
 
+// ---- the beat sheet's intent is the duration, so the words move, not the seconds ------------------
+// Raising the rate must not shorten the show. Layl's five beats are set from the two-minute duration at
+// the measured rate, and the top of the sheet is the narration cap the seeder enforces, so the two agree.
+const LAYL_WORD_FLOOR = 200;
+const LAYL_WORD_CEILING = 280;
+const floorSeconds = secondsForWords(LAYL_WORD_FLOOR);
+const ceilingSeconds = secondsForWords(LAYL_WORD_CEILING);
+assert.ok(floorSeconds >= 100 && floorSeconds <= 100.5, `the sheet's floor is ${floorSeconds}s, and it must stay a hundred`);
+assert.ok(ceilingSeconds >= 140 && ceilingSeconds <= 140.5, `the sheet's ceiling is ${ceilingSeconds}s, and it must stay a hundred and forty`);
+assert.ok(ceilingSeconds < 180, "and the whole sheet stays inside the programme's three-minute ceiling");
+
 // ---- and no fourth number appears anywhere -----------------------------------------------------
 // A rate written as a literal in a fourth file is the defect coming back, so the whole codebase is
 // walked for the two shapes that carried it: a words-per-minute constant and a words-per-second field.
