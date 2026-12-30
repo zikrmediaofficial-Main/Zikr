@@ -147,9 +147,16 @@ async function publishedSomewhere(requestId: string): Promise<boolean> {
   );
   for (const row of rows ?? []) {
     if (row.status !== "published" && row.status !== "partial") continue;
-    const results = row.metadata?.platformResults;
-    if (!Array.isArray(results)) continue;
-    if (results.some((entry) => {
+    // Stored as an array of { platform, ok, remoteId } or as an object keyed by platform, depending on
+    // which publish path wrote it - normalizeSocialPlatformResults accepts both for that reason. Reading
+    // only the array shape reported four published films as unpublished.
+    const raw = row.metadata?.platformResults;
+    const entries = Array.isArray(raw)
+      ? raw
+      : raw && typeof raw === "object"
+        ? Object.values(raw as Record<string, unknown>)
+        : [];
+    if (entries.some((entry) => {
       const result = entry as { ok?: unknown; remoteId?: unknown };
       return result?.ok === true && typeof result.remoteId === "string" && result.remoteId.trim().length > 0;
     })) return true;
@@ -247,6 +254,7 @@ async function main() {
       filmHash: filmHash || null,
       durationSeconds: request.duration ?? null,
       category: request.category ?? null,
+      templateVersion: (request as { template_version?: string | null }).template_version ?? null,
       siblingRequestIds,
       publishedSomewhere: await publishedSomewhere(request.id),
     };
