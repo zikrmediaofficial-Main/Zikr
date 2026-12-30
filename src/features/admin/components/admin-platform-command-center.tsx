@@ -2,6 +2,7 @@ import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { formatAdminDateTime } from "@/features/admin/lib/format-date";
 import { Activity, AlertTriangle, BellRing, Radio, ShieldCheck } from "lucide-react";
 import { getAdminSnapshot } from "@/features/admin/services/platform";
+import { buildOperationalAlerts } from "@/features/admin/lib/operational-alerts";
 import { ADMIN_NAVIGATION } from "@/features/admin/config/navigation";
 import { getCurrentProfile } from "@/features/admin/services/admin";
 import { hasAdminPermission } from "@/features/admin/services/permissions";
@@ -125,17 +126,12 @@ export async function AdminPlatformCommandCenter() {
   // renders «غير متاح», the same word the cards beside it already use for an unread value.
   const failedQueueTotal = canReadVideoQueue ? snapshot.queues.videoFailed : null;
   const dataStatus = snapshot.unavailable.length ? "جزئية" : "مباشرة";
-  const queueAlerts = [
-    canReadVideoQueue && snapshot.queues.videoFailed !== null && snapshot.queues.videoFailed > 0
-      ? {
-          key: "video",
-          title: "فشل في طابور توليد الفيديو",
-          description: "توجد طلبات فيديو فاشلة تحتاج إلى فحص السجل أو إعادة المحاولة.",
-          count: snapshot.queues.videoFailed,
-          href: availableRoute("/admin/video/requests", "/admin/video", "/admin/video/studio") ?? "/admin",
-        }
-      : null,
-  ].filter((item): item is NonNullable<typeof item> => Boolean(item));
+  // One rule, in features/admin/lib/operational-alerts.ts, because the notifications page shows the
+  // same alerts and two copies of this sentence would drift apart the first time one of them changed.
+  const queueAlerts = buildOperationalAlerts({
+    videoFailed: canReadVideoQueue ? snapshot.queues.videoFailed : null,
+    videoRequestsHref: availableRoute("/admin/video/requests", "/admin/video", "/admin/video/studio") ?? "/admin",
+  });
 
   const countSections: Array<{ key: string; title: string; description: string; tables: string[] }> = [
     {

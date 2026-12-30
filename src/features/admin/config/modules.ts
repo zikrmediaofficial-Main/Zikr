@@ -30,6 +30,18 @@ const routesFor = (key: string) =>
  * الوحدات هنا هي نفس أقسام ADMIN_NAVIGATION بنفس الترتيب. قسم «اليوم» لم يبقَ
  * وحدة مستقلة: لوحة التحكم ملكها «التشغيل» وهي مسجلة فيه.
  */
+/**
+ * The rule this catalog is built on, recorded here because it stops being cosmetic the day anyone
+ * renders it as navigation: a module is a group of pages one role can enter end to end.
+ *
+ * Today nothing renders it. Its only readers are the breadcrumb label lookup and
+ * scripts/verify-admin-module-registry.ts, so a permission listed in a module describes that module
+ * rather than granting anything - access is decided per page by requireAdminPermission.
+ *
+ * On the day it becomes navigation, the two OMNIS pages (/admin/omnis/studio and /admin/omnis/pages,
+ * both guarded with system.read) move to the system module rather than the content module carrying on
+ * listing system.read: they are platform-wide views, which is what system is for.
+ */
 export const ADMIN_MODULES: readonly AdminModuleDefinition[] = [
   {
     key: "content",

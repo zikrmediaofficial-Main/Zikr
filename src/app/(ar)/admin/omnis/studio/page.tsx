@@ -3,6 +3,7 @@ export const dynamic = "force-dynamic";
 import type { Metadata } from "next";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { SITE_CATALOG } from "@/lib/navigation/catalog";
 
@@ -25,13 +26,11 @@ export default async function OmnisSiteStudioPage() {
 
   return (
     <Container className="space-y-7 py-8 md:py-10" dir="rtl">
-      <header className="space-y-3">
-        <Link href="/admin/omnis" className="text-xs text-brand-gold/70 hover:text-brand-gold">← العودة إلى مركز القيادة</Link>
-        <h1 className="text-3xl font-bold text-brand-gold">استوديو الموقع والتطبيق</h1>
-        <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">
-          عرض للقراءة فقط لبنية القوائم والصفحات المعرفة في الكود ({SITE_CATALOG.length} مجموعة و{totalItems} صفحة). التعديل يتم من الأدوات المالكة أدناه حتى يبقى لكل إعداد مصدر حقيقة واحد وسجل تدقيق.
-        </p>
-      </header>
+      <AdminPageHeader
+        back={{ href: "/admin/omnis", label: "العودة إلى مركز القيادة" }}
+        title="استوديو الموقع والتطبيق"
+        description={`عرض للقراءة فقط لبنية القوائم والصفحات المعرفة في الكود (${SITE_CATALOG.length} مجموعة و${totalItems} صفحة). التعديل يتم من الأدوات المالكة أدناه حتى يبقى لكل إعداد مصدر حقيقة واحد وسجل تدقيق.`}
+      />
 
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="أدوات الإدارة">
         {STUDIO_LINKS.map((item) => (

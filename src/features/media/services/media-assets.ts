@@ -1,7 +1,7 @@
 import "server-only";
 
 import { supabaseServerAdminRequest } from "@/lib/supabase/server";
-import { isAllowedMediaImageType, MAX_MEDIA_IMAGE_BYTES } from "@/features/media/services/media-asset-limits";
+import { ADMIN_MEDIA_LIST_LIMIT, isAllowedMediaImageType, MAX_MEDIA_IMAGE_BYTES } from "@/features/media/services/media-asset-limits";
 import { buildNextRowVersionUpdatedAt } from "@/lib/supabase/row-version";
 import { isDefinitiveSupabaseInsertRejection } from "@/features/media/services/cloudinary-orphan-compensation";
 import {
@@ -53,7 +53,7 @@ function validateImage(file: File): string | null {
 
 export async function getAdminMediaAssets(): Promise<AdminMediaAsset[]> {
   return supabaseServerAdminRequest<AdminMediaAsset[]>(
-    "/rest/v1/media_assets?select=id,name,title,media_type,asset_type,url,storage_path,mime_type,size_bytes,source_id,license,attribution,rights_verified,verified_rights,published,created_by,created_at,updated_at,alt_text_ar,width,height,duration_seconds&order=created_at.desc&limit=300",
+    `/rest/v1/media_assets?select=id,name,title,media_type,asset_type,url,storage_path,mime_type,size_bytes,source_id,license,attribution,rights_verified,verified_rights,published,created_by,created_at,updated_at,alt_text_ar,width,height,duration_seconds&order=created_at.desc&limit=${ADMIN_MEDIA_LIST_LIMIT}`,
     { method: "GET" },
   );
 }

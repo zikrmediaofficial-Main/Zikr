@@ -3,6 +3,7 @@ export const dynamic = "force-dynamic";
 import type { Metadata } from "next";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { AdminCard } from "@/features/admin/components/ui/admin-card";
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { supabaseServerAdminRequest } from "@/lib/supabase/server";
@@ -27,13 +28,11 @@ export default async function ExperiencePage({ searchParams }: { searchParams: P
   const items = SITE_CATALOG.flatMap((g) => g.items);
   return (
     <Container className="space-y-7 py-8 md:py-10" dir="rtl">
-      <header className="space-y-3">
-        <Link href="/admin/omnis" className="text-xs text-brand-gold/70 hover:text-brand-gold">← OMNIS</Link>
-        <h1 className="text-3xl font-bold text-brand-gold">تجربة الموقع: الثيمات والتسميات</h1>
-        <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">
-          يغيّر ألوان العلامة (الزمردي والذهبي والكريمي) المستخدمة عبر فئات brand في الموقع، ويعيد تسمية روابط القوائم. لا يُحفظ ثيم لا يحقق حدود التباين (النص الفاتح 7:1 على الخلفية، والذهبي 4.5:1). ألوان مكتوبة مباشرة داخل بعض الصفحات لا تتغير، والرجوع للافتراضي بضغطة. الظهور والترتيب من <Link href="/admin/sections" className="underline">/admin/sections</Link>.
-        </p>
-      </header>
+      <AdminPageHeader
+        back={{ href: "/admin/omnis", label: "OMNIS" }}
+        title="تجربة الموقع: الثيمات والتسميات"
+        description={<>يغيّر ألوان العلامة (الزمردي والذهبي والكريمي) المستخدمة عبر فئات brand في الموقع، ويعيد تسمية روابط القوائم. لا يُحفظ ثيم لا يحقق حدود التباين (النص الفاتح 7:1 على الخلفية، والذهبي 4.5:1). ألوان مكتوبة مباشرة داخل بعض الصفحات لا تتغير، والرجوع للافتراضي بضغطة. الظهور والترتيب من <Link href="/admin/sections" className="underline">/admin/sections</Link>.</>}
+      />
       {ok ? <p role="status" className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3 text-sm">{ok}</p> : null}
       {error ? <p role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-sm">{error}</p> : null}
       <AdminCard title="ثيمات جاهزة">

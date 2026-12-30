@@ -68,6 +68,18 @@ const SOURCES = [
     },
     why: "a receipt that says zero rows removed when the server said nothing is a claim nobody made",
   },
+  {
+    // The media library's total is null when the exact count query fails. The page prints the word
+    // for it; the API derives the total from a complete list read when it can prove one, and leaves
+    // it null when it cannot. Zero is never the answer to "the count did not come back".
+    expression: /totalCount\s*\?\?\s*0\b/,
+    nullPath: {
+      file: "src/app/api/admin/media/route.ts",
+      pattern: /countBasis === 'list' \? assets\.length : null/,
+      says: "the route still leaves the total null when the list cannot prove it",
+    },
+    why: "an unread asset total is not an empty media library",
+  },
 ];
 
 // The admin surfaces, plus the one videos surface that carried the same defect. The root was added

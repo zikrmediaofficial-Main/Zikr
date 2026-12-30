@@ -5,6 +5,7 @@ import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { getAdminSettings } from "@/features/admin/services/platform";
 import { AdminCard, AdminCardGrid } from "@/features/admin/components/ui/admin-card";
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 import { AdminTable, type AdminColumn } from "@/features/admin/components/ui/admin-table";
 import { BreakableValue } from "@/features/admin/components/ui/breakable-value";
 import {
@@ -159,14 +160,11 @@ export default async function AdminFreeTierPage() {
 
   return (
     <Container className="py-10 space-y-6" dir="rtl">
-      <header>
-        <p className="text-xs tracking-[0.18em] text-ink-faint">حدود الخطط المجانية</p>
-        <h1 className="mt-2 text-3xl font-bold text-brand-gold">ميزانية الخطط المجانية</h1>
-        <p className="mt-2 text-sm leading-7 text-brand-cream/50">
-          كل خدمة مجانية يعتمد عليها المشروع، بحدها الحقيقي من صفحة المزود، وما استُهلك منها، والبديل المجاني لو وصلت للحد.
-          الأرقام هنا لا تُخترع: الخدمة التي لم يُسجَّل استهلاكها تظهر «غير مسجل» حتى تُدخل رقمًا حقيقيًا.
-        </p>
-      </header>
+      <AdminPageHeader
+        eyebrow="حدود الخطط المجانية"
+        title="ميزانية الخطط المجانية"
+        description="كل خدمة مجانية يعتمد عليها المشروع، بحدها الحقيقي من صفحة المزود، وما استُهلك منها، والبديل المجاني لو وصلت للحد. الأرقام هنا لا تُخترع: الخدمة التي لم يُسجَّل استهلاكها تظهر «غير مسجل» حتى تُدخل رقمًا حقيقيًا."
+      />
 
       {attention.length > 0 && (
         <div
