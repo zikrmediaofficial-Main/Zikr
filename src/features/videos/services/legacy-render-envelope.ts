@@ -41,7 +41,14 @@ export function captionBandFromContent(content: unknown): ExcludedBand[] | undef
 }
 
 /** Template versions whose renders are long-form films rather than template shorts. */
-const LONG_FORM_TEMPLATE_PREFIXES = ["claymation-manual-", "prophet-story-longform-"];
+const LONG_FORM_TEMPLATE_PREFIXES = [
+  "claymation-manual-",
+  "prophet-story-longform-",
+  "manual-episode-",
+  // The template the studio actually renders episodes with. It was missing, so every episode it made was
+  // measured against the shorts envelope: Lot 7 at 256s, Salih 5 at 285s, the handmade Badr film at 177s.
+  // A list that names the templates its author had in mind is not a rule about the films that exist.
+];
 
 /**
  * The length class a stored render declares about itself.

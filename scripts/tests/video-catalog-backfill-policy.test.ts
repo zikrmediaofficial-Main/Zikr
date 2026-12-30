@@ -137,3 +137,17 @@ const handmade = catalogBackfillDuration(film({
 }));
 assert.equal(handmade.ok, true, "a handmade film is long-form by its template, at 177s");
 assert.equal((handmade as { seconds: number }).seconds, 177);
+
+// ---- the studio's own episode template ------------------------------------------------------------
+// manual-episode-v1 is what the studio renders episodes with, and the long-form list did not carry it, so
+// every one of them was measured against the shorts envelope. This is the four films of 30 December.
+const studioEpisode = catalogBackfillDuration(film({
+  id: "5cb00d1f-6908-4f32-b57b-910dbde91432",
+  category: "other",
+  durationSeconds: null,
+  templateVersion: "manual-episode-v1",
+  content: { workflow: "prophets", durationSeconds: 256 },
+}));
+assert.equal(studioEpisode.ok, true, "a studio episode is long-form by its template and is not refused for length");
+assert.equal((studioEpisode as { seconds: number }).seconds, 256);
+assert.equal((studioEpisode as { envelopeSeconds: number | null }).envelopeSeconds, null);
