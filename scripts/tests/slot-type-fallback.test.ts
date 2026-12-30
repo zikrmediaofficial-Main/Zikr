@@ -21,14 +21,16 @@ assert.deepEqual(MODES, [0, 3, 0, 3], "the series programme makes Quran and adhk
 const modeAt = (minuteOfDay: number, weekday: number) =>
   intendedModeForPublishMinute({ minuteOfDay, weekday });
 
-// Sunday: 06:30 adhkar, 08:00 quran, 16:00 kids, 18:00 hadith, 20:00 dua.
+// Sunday: 06:30 adhkar, 08:00 quran, 16:00 kids, 18:00 hadith, 20:00 layl.
 assert.equal(programmeModeType(modeAt(390, 0) ?? -1), "adhkar");
 assert.equal(programmeModeType(modeAt(480, 0) ?? -1), "quran");
 // Kids is the one family with no studio type row - PROGRAMME_MODE_TYPES maps its mode to null -
 // so the honest name comes from the family, which is the same fallback the sentence builder makes.
 assert.equal(familyForMode(modeAt(960, 0) ?? -1), "kids");
 assert.equal(programmeModeType(modeAt(1080, 0) ?? -1), "hadith");
-assert.equal(programmeModeType(modeAt(1200, 0) ?? -1), "dua");
+// 20:00 on Sunday is the Layl slot since Layl moved to Sunday and Wednesday. Like kids, Layl has no
+// studio type row - PROGRAMME_MODE_TYPES maps its mode to null - so the family is the honest name.
+assert.equal(familyForMode(modeAt(1200, 0) ?? -1), "layl");
 
 // Friday: 11:30 hadith, 13:30 dua, 16:00 kids, 18:00 dua, 20:00 quran.
 assert.equal(programmeModeType(modeAt(690, 5) ?? -1), "hadith");
