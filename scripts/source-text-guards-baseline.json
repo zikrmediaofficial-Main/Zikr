@@ -44,7 +44,6 @@
   "scripts/tests/facebook-login-config.test.ts  assert.ok(route.includes(\"configId: env.FACEBOOK_LOGIN_CONFIG_ID\"), \"the route passes the configured login configuration id\");",
   "scripts/tests/footer-app-version.test.ts  assert.ok(typeof pkg.version === \"string\" && /^\\d+\\.\\d+\\.\\d+$/.test(pkg.version), \"package.json carries a real version: \" + pkg.version);",
   "scripts/tests/free-gpu-budget.test.ts  migration read: supabase/migrations/20261216170000_video_free_gpu_budget.sql",
-  "scripts/tests/friday-programme-slots.test.ts  assert.ok(seededMinutes.includes(minute), `the daily programme hour ${minute} must be a seeded daily slot`);",
   "scripts/tests/friday-programme-slots.test.ts  migration read: supabase/migrations/20261216193000_seed_video_publish_slots.sql",
   "scripts/tests/friday-programme-slots.test.ts  migration read: supabase/migrations/20261217200000_friday_programme_publish_slots.sql",
   "scripts/tests/ga4-analytics-contract.test.mjs  assert.ok(ga4FingerprintBlock.includes(value), `GA4 cache fingerprint must include ${value}.`);",
