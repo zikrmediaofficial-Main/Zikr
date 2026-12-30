@@ -1,5 +1,6 @@
 import type { VideoSource, VideoSourceCategory } from "@/features/videos/services/video-sources";
 import { adhkarData, type AdhkarCategoryKey, type AdhkarItem } from "@/features/adhkar/data/adhkar-data";
+import { adhkarTimeOfDayFor } from "./adhkar-time-of-day";
 import { getServerEnv } from "@/lib/env";
 import { buildKidsSeriesEpisode, KIDS_SERIES_EPISODES_PER_SEASON } from "./kids-story-factory";
 
@@ -331,7 +332,10 @@ export function adhkarSlotCandidates(
   const eligible = pool
     .map((item, index) => ({ item: item as { timeOfDay?: "morning" | "evening" | "any" }, index }))
     .filter(({ item }) => {
-      const when = item.timeOfDay ?? "any";
+      // The time a dhikr belongs to comes from its own text and its identity, not only from the tag
+      // stored beside it. Four "any" tags belonged to named times and are corrected in
+      // adhkar-time-of-day.ts; the any-hour forms are marked there for the same recorded reason.
+      const when = adhkarTimeOfDayFor(item as { id?: unknown; text?: unknown; timeOfDay?: string | null });
       return when === "any" || timeOfDay === "general" || when === timeOfDay;
     });
   if (!eligible.length) {
