@@ -12,6 +12,20 @@ export type BackgroundJobOutcome = {
 };
 
 /**
+ * How many video failures with nothing succeeding make the run itself a failure.
+ *
+ * One does not. A dispatched run seeds exactly one film - the publish-slot scheduler dispatches per
+ * slot, and the seeder caps a dispatched run at one row - so "everything this run attempted failed"
+ * and "one film failed" are the same sentence on those runs, and the run went red on 29 December for
+ * it. A red run is the alarm for an operation that did not happen; one bad film is a queue row with
+ * a reason on it, and the queue row is where a person can see it.
+ *
+ * Two or more is the batch that says something systemic - the renderer, the source, the provider -
+ * and that stays fatal, because nothing was delivered and nobody would otherwise look.
+ */
+export const MIN_FATAL_VIDEO_FAILURES = 2;
+
+/**
  * A single invalid video must not suppress delivery of other videos that
  * have already passed QA. Keep the failed item in audit/queue diagnostics,
  * but let the workflow complete so the dependent social publisher can run.
@@ -22,8 +36,12 @@ export function evaluateBackgroundJobOutcome(input: BackgroundJobOutcomeInput): 
   const videoSucceeded = Math.max(0, Math.floor(input.videoSucceeded));
   const videoFailed = Math.max(0, Math.floor(input.videoFailed));
   const socialFailed = Math.max(0, Math.floor(input.socialFailed));
-  const hasPartialVideoFailures = videoFailed > 0 && videoSucceeded > 0;
-  const fatalVideoFailures = videoFailed > 0 && videoSucceeded === 0 ? videoFailed : 0;
+  // A run that produced nothing is reported either way; it is only a verdict when more than one
+  // film was attempted, because a single-film dispatch has no other outcome to offer.
+  const fatalVideoFailures = videoFailed >= MIN_FATAL_VIDEO_FAILURES && videoSucceeded === 0 ? videoFailed : 0;
+  // "Partial" here means "not the run's verdict": a film that failed is said out loud even when it
+  // is the only one this run attempted, which is the line that keeps a green run honest.
+  const hasPartialVideoFailures = videoFailed > 0 && fatalVideoFailures === 0;
   const hasSocialFailures = socialFailed > 0;
   const fatalFailureCount = fatalVideoFailures + (hasSocialFailures ? socialFailed : 0) + (input.sitePublishingFailed ? 1 : 0);
 
