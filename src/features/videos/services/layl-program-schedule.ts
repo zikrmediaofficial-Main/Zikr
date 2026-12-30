@@ -24,23 +24,42 @@ export function isoWeekKey(date: Date): string | null {
 }
 
 /**
- * The weekly series advances only on Sunday and only after the previous
- * episode has rendered successfully. A generation failure or same-week run
- * cannot silently skip an episode or create a duplicate.
+ * The two moments a week the series advances: Sunday and Wednesday.
+ *
+ * It ran once a week until 30 December 2026, when the owner asked for the eight rebuilt episodes to
+ * be reached in four weeks rather than eight. Two slots a week is the same rule with a second slot,
+ * not a different rule: the series still only advances after the previous episode rendered, so a
+ * failure stops it rather than being skipped past.
+ */
+export type LaylSlot = { id: "sun" | "wed"; start: Date };
+
+export function laylSlotFor(now: Date): LaylSlot | null {
+  const day = now.getUTCDay();
+  if (day !== 0 && day !== 3) return null;
+  const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  return { id: day === 0 ? "sun" : "wed", start };
+}
+
+/**
+ * The episode this slot makes, or null.
+ *
+ * A slot makes at most one episode: if the latest episode was created inside this slot, the slot has
+ * already been served and returns null. That is what stops Wednesday from making the same episode
+ * Sunday made, and what stops a rerun on either day from making a second one.
  */
 export function resolveNextScheduledLaylEpisode(
   now: Date,
   latest: LatestLaylEpisodeState | null,
 ): LaylEpisode | null {
-  if (now.getUTCDay() !== 0) return null;
-  const currentWeek = isoWeekKey(now);
-  if (!currentWeek) return null;
+  const slot = laylSlotFor(now);
+  if (!slot) return null;
 
   if (!latest) return LAYL_EPISODES[0] ?? null;
   if (latest.status !== "completed") return null;
 
-  const previousCreatedAt = isoWeekKey(new Date(latest.createdAt));
-  if (!previousCreatedAt || previousCreatedAt === currentWeek) return null;
+  const created = new Date(latest.createdAt);
+  if (!Number.isFinite(created.getTime())) return null;
+  if (created.getTime() >= slot.start.getTime()) return null;
 
   const nextNumber = latest.episodeNumber + 1;
   return LAYL_EPISODES.find((episode) => episode.number === nextNumber) ?? null;

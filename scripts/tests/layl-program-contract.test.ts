@@ -22,11 +22,28 @@ const mondayWeek48 = new Date("2026-11-23T04:00:00.000Z");
 assert.equal(isoWeekKey(sundayWeek47), "2026-W47");
 assert.equal(isoWeekKey(sundayWeek48), "2026-W48");
 assert.equal(resolveNextScheduledLaylEpisode(sundayWeek47, null)?.number, 1);
-assert.equal(resolveNextScheduledLaylEpisode(mondayWeek48, null), null, "weekly Layl scheduling must only run on Sunday");
+assert.equal(resolveNextScheduledLaylEpisode(mondayWeek48, null), null, "the series advances on Sunday and Wednesday only");
 assert.equal(
   resolveNextScheduledLaylEpisode(sundayWeek47, { episodeNumber: 1, status: "completed", createdAt: "2026-11-22T01:00:00.000Z" }),
   null,
-  "a completed episode must not be duplicated again in the same ISO week",
+  "a completed episode must not be duplicated again in the same slot",
+);
+// Two slots a week since 30 December 2026: Sunday and Wednesday, one episode each.
+const wednesdayWeek48 = new Date("2026-11-25T04:00:00.000Z");
+assert.equal(
+  resolveNextScheduledLaylEpisode(wednesdayWeek48, { episodeNumber: 1, status: "completed", createdAt: "2026-11-22T01:00:00.000Z" })?.number,
+  2,
+  "Wednesday makes the next episode after Sunday's completed",
+);
+assert.equal(
+  resolveNextScheduledLaylEpisode(wednesdayWeek48, { episodeNumber: 2, status: "completed", createdAt: "2026-11-25T02:00:00.000Z" }),
+  null,
+  "Wednesday does not make a second episode once its own slot is served",
+);
+assert.equal(
+  resolveNextScheduledLaylEpisode(new Date("2026-11-26T04:00:00.000Z"), null),
+  null,
+  "Thursday is not a slot",
 );
 assert.equal(
   resolveNextScheduledLaylEpisode(sundayWeek48, { episodeNumber: 1, status: "completed", createdAt: "2026-11-22T01:00:00.000Z" })?.number,
