@@ -130,7 +130,7 @@ export default async function AdminVideoStudioPage({
             أنواع الفيديو
           </Link>
           <Link
-            href="/admin/video/studio/curated"
+            href="/admin/video/library?tab=curated"
             className="rounded-xl border border-brand-gold/20 px-4 py-2 text-sm text-brand-gold hover:bg-brand-gold/10"
           >
             مكتبة المحتوى الموثق

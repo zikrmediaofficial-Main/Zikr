@@ -84,12 +84,12 @@ export const STUDIO_LIBRARY_DOORS: readonly StudioDoor[] = [
     body: "الأفلام المنتجة، مجموعة بحسب البرنامج، وما جاهز للنشر وما لم يُرفع بعد.",
   },
   {
-    href: "/admin/video/clips",
+    href: "/admin/video/library?tab=clips",
     title: "مكتبة المقاطع",
     body: "مقاطع قصيرة معتمدة تُستخدم في توليد جديد بدل توليدها من الصفر.",
   },
   {
-    href: "/admin/video/studio/curated",
+    href: "/admin/video/library?tab=curated",
     title: "المحتوى الموثق",
     body: "المصادر الموثقة التي يُبنى عليها النص: الآيات والأحاديث والمراجع.",
   },

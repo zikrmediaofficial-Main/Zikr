@@ -55,7 +55,9 @@ assert.ok(!reader.includes("video.delete"), "video_reader must not hold video.de
 //    asks for manage is a door a reader cannot open, and the panel then has a room nobody told
 //    them about. This is the assertion that fails the moment a new page copies the old guard.
 const routes = pageRoutes(VIDEO_ROOT);
-assert.ok(routes.length >= 10, `expected the video area to have at least ten pages, found ${routes.length}`);
+// Nine, not ten: the four tab aliases (/clips, /qa, /performance, /studio/curated) are edge rules
+// now, so the area keeps its nine real rooms.
+assert.ok(routes.length >= 9, `expected the video area to have at least nine pages, found ${routes.length}`);
 for (const route of routes) {
   const source = read(`src/app/(ar)/admin${route.slice("/admin".length)}/page.tsx`);
   // The room-or-alias rule lives in admin-page-shape.mjs: an alias has to redirect to a page that

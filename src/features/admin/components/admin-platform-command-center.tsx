@@ -86,7 +86,7 @@ export async function AdminPlatformCommandCenter() {
   const metricValue = (key: string) => snapshot.metrics.find((metric) => metric.key === key)?.value ?? null;
   type AttentionItem = { key: string; title: string; description: string; count: number | null; href: string | undefined; tone: "warning" | "danger" };
   const attentionCandidates: AttentionItem[] = [
-    { key: "drafts", title: "محتوى ينتظر المراجعة", description: "راجع المسودات والعناصر التي لم تكتمل موافقتها.", count: metricValue("drafts"), href: availableRoute("/admin/editorial", "/admin/library", "/admin/content"), tone: "warning" },
+    { key: "drafts", title: "محتوى ينتظر المراجعة", description: "راجع المسودات والعناصر التي لم تكتمل موافقتها.", count: metricValue("drafts"), href: availableRoute("/admin/content"), tone: "warning" },
     { key: "video", title: "طلبات فيديو فاشلة", description: "افحص الطلبات قبل إعادة المحاولة أو تنظيفها.", count: canReadVideoQueue ? snapshot.queues.videoFailed : null, href: availableRoute("/admin/video/requests", "/admin/video", "/admin/video/studio"), tone: "danger" },
     { key: "audit", title: "عمليات إدارية فاشلة", description: "راجع حالات الفشل الظاهرة ضمن أحدث أحداث التدقيق.", count: canReadAudit ? metricValue("auditFailures") : null, href: canReadAudit ? availableRoute("/admin/audit") : undefined, tone: "warning" },
   ];

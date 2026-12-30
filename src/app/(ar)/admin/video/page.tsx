@@ -28,13 +28,13 @@ const MODULE_LINKS = [
     detail: "أفلام · حالات النشر",
   },
   {
-    href: "/admin/video/clips",
+    href: "/admin/video/library?tab=clips",
     label: "المقاطع الجاهزة",
     description: "لقطات معتمدة يختار منها الاستوديو مشهده بدل توليده من جديد.",
     detail: "مكتبة اللقطات",
   },
   {
-    href: "/admin/video/studio/curated",
+    href: "/admin/video/library?tab=curated",
     label: "المحتوى الموثق",
     description: "آيات وأحاديث وأدعية موثقة جاهزة للاختيار داخل الاستوديو.",
     detail: "مصدر مقفل",
@@ -52,7 +52,7 @@ const MODULE_LINKS = [
     detail: "النشر",
   },
   {
-    href: "/admin/video/qa",
+    href: "/admin/video/quality?tab=checks",
     label: "الجودة",
     description: "فحص المصدر والصوت والصورة والمدة والترميز، ومنها إلى القوالب وأداء الافتتاحيات.",
     detail: "بوابة الجودة",
