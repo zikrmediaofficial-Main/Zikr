@@ -65,11 +65,33 @@ export type Beat = {
  * minutes, and they are where the resolved hadith actually live - Bukhari 4418 alone holds a whole arc,
  * and the arc is the shape this sheet follows.
  */
+/**
+ * Layl's seven beats, with the budgets the owner set.
+ *
+ * Two of these numbers were wrong in the same way, and the way matters more than the numbers.
+ *
+ * The source band was 40 to 55, derived from episode 1, which quotes one short verse. It was then
+ * applied as though it were a property of the show. Episode 2 quotes the du'a of Yunus in full and
+ * the verse it belongs to, and lands at 107 words; episode 3 quotes a hadith of Ka'b ibn Malik and
+ * the verse of at-Tawbah, and lands at 63. Neither is a badly shaped episode. They are differently
+ * shaped episodes, and a band written for the one case its author had in front of them flags every
+ * case that is not that one - the same defect as the 180-second ceiling and the 90-word narration
+ * rate. So the source band now says what a source beat is: one to three short texts, whose length
+ * follows the quotation rather than a word count. The floor is 40 because a beat with less than that
+ * has not really read the text it names. The ceiling is 110, and a source beat over it means the
+ * episode is quoting too much at once - three long texts stacked - not that the episode is wrong.
+ *
+ * The hook was 30 to 45, and two finished episodes came in at 46 and 51 words. A band that is a word
+ * too tight is not catching writing that is a word too long; it is reporting itself. It is now 30 to
+ * 55, which is the length of a spoken opening that sets up a five-minute episode without becoming
+ * the episode.
+ */
 export const LAYL_BEATS: readonly Beat[] = [
-  { id: "hook", labelAr: "الخطّاف", words: [30, 45], movement: "to-camera" },
+  { id: "hook", labelAr: "الخطّاف", words: [30, 55], movement: "to-camera" },
   { id: "story", labelAr: "الحكاية", words: [150, 200], movement: "still" },
   { id: "turn", labelAr: "التحوّل", words: [70, 95], movement: "lantern" },
-  { id: "source", labelAr: "النص والمرجع", words: [40, 55], movement: "lantern" },
+  // The band follows the quotation. Over 110 means the episode is quoting too much at once.
+  { id: "source", labelAr: "النص والمرجع", words: [40, 110], movement: "lantern" },
   { id: "meaning", labelAr: "المعنى", words: [80, 105], movement: "hand-on-chest" },
   { id: "step", labelAr: "خطوة عملية", words: [50, 70], movement: "hand-on-chest" },
   { id: "close", labelAr: "الخاتمة", words: [25, 35], movement: "to-camera" },
