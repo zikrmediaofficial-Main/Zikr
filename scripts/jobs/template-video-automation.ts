@@ -7235,8 +7235,11 @@ export function buildAutomatedVideoQaChecklist(
         // Compared through the shared fold plus digit normalisation, not with ===: a row written with
         // Latin digits and a catalogue entry written with Arabic-Indic ones are the same reference, and
         // an exact compare made the film silently stop being a layl film. See foldForCatalogueComparison.
-        sameCatalogueValue(episode.referenceLabel, sourceLabel) &&
-        sameCatalogueValue(episode.referenceUrl, sourceUrl) &&
+        // The label a row carries may be one the episode has since corrected - a reference fix must not
+        // orphan the films already queued against the old one. See referenceHistory in layl-program.ts.
+        [episode, ...(episode.referenceHistory ?? [])].some((entry) =>
+          sameCatalogueValue(entry.referenceLabel, sourceLabel) &&
+          sameCatalogueValue(entry.referenceUrl, sourceUrl)) &&
         sameCatalogueValue(episode.editorialNote, typeof content.editorialNote === "string" ? content.editorialNote : null) &&
         episode.visualBackground === content.visualBackground)
     : undefined;

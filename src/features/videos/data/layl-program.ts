@@ -6,6 +6,25 @@ export type LaylEpisode = {
   script: string;
   referenceLabel: string;
   referenceUrl: string;
+  /**
+   * The hadith rows this episode quotes, by book and by the number the store answers with.
+   *
+   * The label above is printed on the film; these are what it is checked against. Episode 4 told the
+   * report of the man who killed a hundred and labelled it Muslim 2766, which in the store is a hadith
+   * about seeking Laylat al-Qadr - the label had been written by hand from a different edition's
+   * numbering. With the pair here, `scripts/tests/hadith-reference.test.ts` resolves every number
+   * against the bundled corpus and fails if the row is missing or if the label does not carry it.
+   */
+  references?: Array<{ bookSlug: string; number: number }>;
+  /**
+   * Labels and URLs this episode has carried before.
+   *
+   * A queued film row matches its episode by this label, so correcting the label without accepting the
+   * old one would make every row already in flight stop being a layl film - which is the failure that
+   * once dropped an episode to the default ceiling and refused it for length. The history is how a
+   * correction lands without orphaning what is already queued.
+   */
+  referenceHistory?: Array<{ referenceLabel: string; referenceUrl: string }>;
   editorialNote: string;
   visualBackground: string;
 };
@@ -15,9 +34,13 @@ export const LAYL_PROGRAM_TITLE = "دقيقتين مع ليل";
 export const LAYL_VOICE_PROFILE = "egyptian_male_story";
 export const LAYL_VISUAL_THEME = "layl";
 // Three minutes, not two, since 22 December 00:03: every episode of every series is at least two
-// minutes long, and two minutes of Egyptian narration is about 280 words, which runs past 120 seconds
-// of picture once the pauses are real. 165 words could never fill two minutes; 280 words cannot fit in
-// 120 seconds. Both ceilings move together or neither does.
+// minutes long, and the two numbers move together or neither does.
+//
+// The word cap is 280, which at the pipeline's measured rate (120 words a minute, narration-rate.ts)
+// is 140 seconds of speech: inside the 180-second ceiling, and exactly the top of Layl's beat sheet.
+// It was written when a second file said 90 words a minute, which made the same cap 187 seconds and
+// put it over the ceiling it was supposed to sit under. The cap is unchanged; the rate it is read
+// against is now the measured one.
 export const LAYL_MAX_DURATION_SECONDS = 180;
 export const LAYL_MAX_NARRATION_WORDS = 280;
 
@@ -64,8 +87,10 @@ export const LAYL_EPISODES: readonly LaylEpisode[] = [
     "title": "الرجل اللي قتل مئة نفس",
     "hook": "هل فيه ذنب أكبر من إن صاحبه يقدر يتوب؟",
     "description": "قصة صحيحة من صحيح مسلم عن التوبة وتغيير البيئة.",
-    "referenceLabel": "صحيح مسلم — حديث ٢٧٦٦",
-    "referenceUrl": "https://sunnah.com/muslim:2766a",
+    "referenceLabel": "صحيح مسلم — حديث ٧٠٠٨",
+    "referenceUrl": "https://sunnah.com/muslim:7008",
+    "references": [{ "bookSlug": "muslim", "number": 7008 }],
+    "referenceHistory": [{ "referenceLabel": "صحيح مسلم — حديث ٢٧٦٦", "referenceUrl": "https://sunnah.com/muslim:2766a" }],
     "editorialNote": "القصة تُروى بلا مشاهد عنف أو تفاصيل صادمة، مع عدم حذف عناصرها الأساسية أو اختلاق تفاصيل.",
     "script": "في صحيح مسلم، وردت قصة رجل قتل تسعة وتسعين نفسًا، ثم سأل هل له من توبة. سأل راهبًا فأخبره أنه لا توبة له، فقتله وأكمل به المئة. ثم دلّوه على عالم، فقال له: ومن يحول بينك وبين التوبة؟ ونصحه أن يترك أرض السوء ويتجه إلى أرض فيها قوم صالحون.\n\nخرج الرجل تائبًا، فأدركه الموت في الطريق. فاختصمت فيه ملائكة الرحمة وملائكة العذاب، وقيس ما بين الأرضين، فكان أقرب إلى أرض الصالحين، فقُبضته ملائكة الرحمة. القصة في صحيح مسلم، حديث 2766.\n\nنتعلم منها أن اليأس لا يغلق باب التوبة، وأن الرجوع الصادق يحتاج خطوة عملية، مش مجرد كلام. الرجل غيّر الطريق والبيئة اللي كانت بتعينه على الخطأ. ومات في السكة قبل ما يوصل؛ فالرجوع اتحسب من الحركة، مش من الوصول. والقصة كمان بتبيّن إن السؤال نفسه بداية؛ الرجل سأل، وده اللي فتح له الطريق.\n\nالقصة لا تعني الاستهانة بالدماء أو حقوق الناس؛ لكنها تبيّن سعة رحمة الله وأهمية ترك أسباب المعصية. اسأل نفسك: هل البيئة اللي حولي بتساعدني أتغير؟ اختار صحبة تعينك، وخد خطوة آمنة تبعدك عن الأذى. ولو التفاصيل صعبة، اسأل عالمًا موثوقًا. كان معاكم ليل من ذِكر.",
     "visualBackground": "desert-caravan"
@@ -97,8 +122,10 @@ export const LAYL_EPISODES: readonly LaylEpisode[] = [
     "title": "كلمة ممكن ترفعك أو تكسر حد",
     "hook": "قبل ما تبعت الرسالة… فكرت هي هتعمل إيه في اللي هيستقبلها؟",
     "description": "عن أثر الكلام في البيت والعمل وعلى السوشيال ميديا.",
-    "referenceLabel": "صحيح البخاري ٦٠١٨ — وصحيح مسلم ٤٧",
+    "referenceLabel": "صحيح البخاري ٦٠١٨ — وصحيح مسلم ٦٧",
     "referenceUrl": "https://sunnah.com/bukhari:6018",
+    "references": [{ "bookSlug": "bukhari", "number": 6018 }, { "bookSlug": "muslim", "number": 67 }],
+    "referenceHistory": [{ "referenceLabel": "صحيح البخاري ٦٠١٨ — وصحيح مسلم ٤٧", "referenceUrl": "https://sunnah.com/bukhari:6018" }],
     "editorialNote": "الحديث صحيح في البخاري ومسلم؛ لا تُنسب عبارات إضافية إلى نص الحديث.",
     "script": "كلمة كتبتها في ثانية ممكن تفضل في قلب شخص أيام. النبي ﷺ قال: «فليقل خيرًا أو ليصمت»، والحديث في الصحيحين. المعنى إننا نختار كلامنا، مش إننا نسكت عن الحق أو نترك المظلوم.\n\nقبل ما تتكلم أو تكتب، اسأل نفسك: هل الكلام صحيح؟ هل هو مفيد؟ وهل الطريقة محترمة؟ لو أنت غضبان، استنى قبل ما ترد. في البيت، ما تجرحش أقرب الناس ليك. في الشغل، انتقد التصرف من غير إهانة. وعلى الإنترنت، ما تنشرش خبر قبل ما تتأكد. ولو الكلام مش ضروري، سيبه؛ السكوت في نص النقاش أرخص من اعتذار بكرة. ولو حد جرحك، ما تردش بكلمة تكسره؛ الرد الهادي بيوقف الحكاية بدل ما يطولها. والرسايل المكتوبة ساعات بتبقى أشد من الكلام، لأنها بتفضل مقروءة. واختار الوقت كمان؛ نصيحة في وقت غلط بتتقري كأنها هجوم. ولو حد طلب منك تسكت عن حق، فده مش صمت محترم.\n\nولو جرحت حد بكلمة، اعتذر وحاول تصلح أثرها. وما تعتبرش الشاشة بتلغي مسؤوليتك؛ اللي قدامك إنسان بيتأثر. مش لازم تكسب كل نقاش أو ترد على كل تعليق. ساعات الرد الهادئ أنفع، وساعات الانسحاب من نقاش مؤذٍ أحكم.\n\nاختار النهارده كلمة ترفع حد بدل ما تكسره. أنا ليل، ودي دقيقتين مع ليل من ذِكر.",
     "visualBackground": "library"
@@ -110,6 +137,7 @@ export const LAYL_EPISODES: readonly LaylEpisode[] = [
     "description": "عن حقوق الناس ورد المظالم وإصلاح الضرر قدر الاستطاعة.",
     "referenceLabel": "صحيح البخاري — حديث ٢٤٤٩",
     "referenceUrl": "https://sunnah.com/bukhari:2449",
+    "references": [{ "bookSlug": "bukhari", "number": 2449 }],
     "editorialNote": "تؤكد الحلقة أن التوبة من حقوق العباد تتطلب رد الحقوق أو طلب المسامحة بحسب الحال، دون تقديم فتوى تفصيلية.",
     "script": "التوبة من الذنب مهمة، لكن لو أخطأت في حق إنسان، فيه خطوة كمان: تحاول ترد الحق وتصلح الضرر.\n\nالنبي ﷺ بيّن في الحديث الذي رواه البخاري أن من ظلم أحدًا في عرضه أو حقه فليطلب المسامحة قبل يوم القيامة، حيث لا يكون التعويض بالمال. راجع صحيح البخاري، حديث 2449.\n\nلو أخذت مالًا، رده. لو أتلفت شيئًا، حاول إصلاحه. لو نشرت كلامًا غير صحيح عن شخص، صحح ما وصل للناس. ولو الاعتذار المباشر ممكن يسبب ضرر أكبر، استشر عالمًا موثوقًا أو شخصًا حكيمًا قبل التصرف.\n\nما تخليش الخجل يمنعك من الإصلاح، ولا تتصرف بطريقة تزيد الأذى. اختار طريقًا آمنًا يوصل الحق لصاحبه، وما تتهربش من المسؤولية. ولو مش قادر توصل لصاحب الحق، فالدعاء له والخير اللي بتعمله في مكانه. وما تستناش اللحظة الكاملة عشان تصلح؛ اعتذار قصير ممكن يفتح الباب. ولو ردّ الحق بيترتب عليه ضرر لحد تاني، اسأل قبل ما تتصرف، وما تجازفش.\n\nاسأل نفسك: هل فيه حق عندي أقدر أرجعه اليوم؟ التوبة مش كلام بس؛ هي رجوع صادق يظهر في الأفعال. كان معاكم ليل من ذِكر، وربنا يرزقنا قلوب صادقة وأعمال طيبة.",
     "visualBackground": "geometric-mosaic"
