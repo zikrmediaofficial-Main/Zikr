@@ -60,6 +60,26 @@ export default async function StoriesPage() {
         </p>
       </section>
 
+      {/* The corpus entries are station-based editorial copy with citations, so they are served
+          from their own section rather than folded into the rows above: the rows here are single
+          bodies of user content, and the two shapes are not the same record. The link is how a
+          reader who came for a story finds them. */}
+      <section className="space-y-3">
+        <SectionHeader
+          title="القصص القرآنية بمحطاتها"
+          subtitle="قصص القرآن في محطات مرتّبة، كل محطة مسندة إلى صفحة تفسيرها"
+        />
+        <Card className="space-y-3 p-6">
+          <p className="text-sm leading-7 arabic-muted">
+            قسم آخر غير القصص المنشورة هنا: مداخل مكتوبة على تفسير ابن كثير والطبري، كل مدخل مقسوم
+            محطات، وكل محطة تحمل إحالتها إلى صفحة التفسير التي نُقلت منها.
+          </p>
+          <Button href="/qisas" variant="secondary">
+            القصص القرآنية
+          </Button>
+        </Card>
+      </section>
+
       <section className="space-y-6">
         <SectionHeader
           title="تصنيفات القصص"

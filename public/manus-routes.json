@@ -421,6 +421,12 @@
       "path": "/en/qibla"
     },
     {
+      "path": "/en/qisas"
+    },
+    {
+      "path": "/en/qisas/:slug"
+    },
+    {
       "path": "/en/quran"
     },
     {
@@ -638,6 +644,12 @@
     },
     {
       "path": "/qibla"
+    },
+    {
+      "path": "/qisas"
+    },
+    {
+      "path": "/qisas/:slug"
     },
     {
       "path": "/quran"

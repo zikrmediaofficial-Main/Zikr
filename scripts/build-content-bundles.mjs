@@ -61,11 +61,26 @@ export async function buildContentBundles() {
   }
   scholarNarratives.sort((a, b) => String(a.slug).localeCompare(String(b.slug)));
 
+  // القصص: every JSON file under content/narrative-corpus/stories, keyed by slug, ordered by
+  // slug so the index does not move between deploys. The stations inside an entry carry their
+  // own `order`, and the reader sorts on it.
+  // The sources/ directory holds the stored tafsir page text the entries were written on and
+  // checked against; it is evidence, not copy, so it stays out of the bundle the page reads -
+  // the same rule the scholars branch above applies for the same reason.
+  const storiesDir = path.join(root, "content", "narrative-corpus", "stories");
+  const storyNarratives = [];
+  for (const file of await walk(storiesDir)) {
+    if (file.startsWith(`sources${path.sep}`)) continue;
+    storyNarratives.push(JSON.parse(await readFile(path.join(storiesDir, file), "utf8")));
+  }
+  storyNarratives.sort((a, b) => String(a.slug).localeCompare(String(b.slug)));
+
   return {
     "article-files.json": articles,
     "competitions.json": competitions,
     "seerah-narratives.json": seerahNarratives,
     "scholar-narratives.json": scholarNarratives,
+    "story-narratives.json": storyNarratives,
   };
 }
 

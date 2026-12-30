@@ -99,6 +99,16 @@ export default async function EnglishStoriesPage() {
         </p>
       </div>
 
+      <p className="mt-6 max-w-3xl text-ink-soft">
+        The Quranic stories are a separate section, and they are shaped differently: each entry
+        is written on the stored tafsir of Ibn Kathir or al-Tabari, divided into ordered
+        stations, and every station carries the page it came from.{" "}
+        <Link href="/qisas" className="text-brand-gold underline">
+          Read the Quranic stories
+        </Link>
+        .
+      </p>
+
       {listed.length > 0 ? (
         <ul className="mt-8 divide-y divide-ink/10">
           {listed.map((story) => (
