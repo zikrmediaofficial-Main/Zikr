@@ -2785,6 +2785,26 @@ async function seedWeeklyLaylEpisodeRequest(now: Date): Promise<number> {
     return 1;
   }
 
+  // One film, one row - the same rule the daily loop applies at its own insert.
+  //
+  // This path sits outside that loop. It checked the automation key and wrote film_hash, and never
+  // read it back, so two weeks that resolve to the same episode minted a second row for one film.
+  // The key is per week; the film is per episode, and only the film hash can tell them apart.
+  const laylFilmHash = filmHashFor(payload);
+  const laylCollision = filmSeedCollision(await requestsHoldingFilm(laylFilmHash, String(payload.category ?? ""), undefined), { automationKey });
+  if (laylCollision) {
+    await recordBranchSkip({
+      branch: String(payload.category ?? "other"),
+      automationKey,
+      cause: "duplicate",
+      reasonAr: filmSeedCollisionReason(laylCollision, { automationKey, filmHash: laylFilmHash }),
+      refusedIds: [],
+      publishSlotId: null,
+    });
+    console.log(`[template-video] ${automationKey}: ${describeFilmSeedCollision(laylCollision, laylFilmHash)}.`);
+    return 0;
+  }
+
   try {
     await supabaseServerAdminRequest("/rest/v1/video_generation_requests", {
       method: "POST",
@@ -2795,7 +2815,7 @@ async function seedWeeklyLaylEpisodeRequest(now: Date): Promise<number> {
         ...publishSlotStamp(),
         content_hash: contentHash,
         source_hash: sourceHashValue,
-        film_hash: filmHashFor(payload),
+        film_hash: laylFilmHash,
         provider: "template",
         template_version: VIDEO_TEMPLATE_VERSION,
       }),
@@ -2998,6 +3018,31 @@ export async function seedWeeklyHadyEpisodeRequest(now: Date): Promise<number> {
     console.log("[template-video] dry-run planned " + automationKey);
     return 1;
   }
+
+  // One film, one row - the same rule the daily loop applies at its own insert, and the same gap the
+  // Layl path had: this function checked the automation key, wrote film_hash, and never read it back.
+  // A week that resolves to an episode already filmed is not a second film.
+  const hadyFilmContent = {
+    ...content,
+    contentHash,
+    sourceHash: sourceHashValue,
+    templateVersion: VIDEO_TEMPLATE_VERSION,
+    longForm: hadyLengthClass === "long",
+  };
+  const hadyFilmHash = filmHashFor({ category: "other", description: episode.descriptionAr, content: hadyFilmContent });
+  const hadyCollision = filmSeedCollision(await requestsHoldingFilm(hadyFilmHash, "other", undefined), { automationKey });
+  if (hadyCollision) {
+    await recordBranchSkip({
+      branch: "other",
+      automationKey,
+      cause: "duplicate",
+      reasonAr: filmSeedCollisionReason(hadyCollision, { automationKey, filmHash: hadyFilmHash }),
+      refusedIds: [],
+      publishSlotId: null,
+    });
+    console.log(`[template-video] ${automationKey}: ${describeFilmSeedCollision(hadyCollision, hadyFilmHash)}.`);
+    return 0;
+  }
   try {
     await supabaseServerAdminRequest("/rest/v1/video_generation_requests", {
       method: "POST",
@@ -3010,11 +3055,7 @@ export async function seedWeeklyHadyEpisodeRequest(now: Date): Promise<number> {
           { ...content, contentHash, sourceHash: sourceHashValue, templateVersion: VIDEO_TEMPLATE_VERSION, longForm: hadyLengthClass === "long" },
           automationKey,
         ),
-        film_hash: filmHashFor({
-          category: "other",
-          description: episode.descriptionAr,
-          content: { ...content, contentHash, sourceHash: sourceHashValue, templateVersion: VIDEO_TEMPLATE_VERSION, longForm: hadyLengthClass === "long" },
-        }),
+        film_hash: hadyFilmHash,
         ...publishSlotStamp(),
         duration: 120,
         status: "pending",
