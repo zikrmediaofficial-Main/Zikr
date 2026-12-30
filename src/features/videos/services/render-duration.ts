@@ -21,13 +21,17 @@ export {
 } from "./duration-ceilings";
 
 import { MAX_AUTO_VIDEO_SECONDS, autoFilmMaxSeconds } from "./duration-ceilings";
+import { MEASURED_NARRATION_RATE } from "./narration-rate";
 
 
 /**
- * The speed the narration is read at, measured rather than assumed: 11 characters a second is the
- * arithmetic the factory's own budget uses, and it is the same number the renderer's audio lands on.
+ * The speed the narration is read at, from the one table that holds it.
+ *
+ * It was written here as a literal and repeated as two other literals in two other files - 90 words a
+ * minute in the beat sheets, 150 in the Hady show - so the same script was three different lengths
+ * depending on which file asked. The number is unchanged; its home is `narration-rate.ts`.
  */
-export const NARRATION_CHARS_PER_SECOND = 11;
+export const NARRATION_CHARS_PER_SECOND = MEASURED_NARRATION_RATE.value;
 
 /** How many seconds of audio a script of this length will need, by the measured rate. */
 export function estimatedNarrationSeconds(text: string): number {

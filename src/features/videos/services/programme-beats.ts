@@ -1,4 +1,5 @@
 import { countLaylNarrationWords } from "../data/layl-program";
+import { MEASURED_NARRATION_RATE, secondsForWords } from "./narration-rate";
 
 /**
  * One shape for every scripted ZIKR programme.
@@ -17,8 +18,14 @@ import { countLaylNarrationWords } from "../data/layl-program";
  *   beat sheet's seconds are the seconds the video will actually run, not a guess.
  */
 
-/** The rate every programme is narrated at; the same figure the duration contract uses. */
-export const NARRATION_WORDS_PER_MINUTE = 90;
+/**
+ * The rate every programme is narrated at, from the one table that holds it.
+ *
+ * This was pinned at 90 words a minute, and nothing anywhere recorded why: it matched neither the
+ * renderer's measured 11 characters a second (about 120 words a minute) nor the Hady show's 150. The
+ * beat sheets are planning documents, so they take the measured rate and the table carries the reason.
+ */
+export const NARRATION_WORDS_PER_MINUTE = MEASURED_NARRATION_RATE.wordsPerMinute;
 
 /**
  * What the clay character has to do. A beat marked `still` can be rendered from a single
@@ -70,7 +77,7 @@ export const HADY_BEATS: readonly Beat[] = [
 ];
 
 export function wordsToSeconds(words: number): number {
-  return Math.round((words / NARRATION_WORDS_PER_MINUTE) * 60 * 10) / 10;
+  return Math.round(secondsForWords(words) * 10) / 10;
 }
 
 export type BeatReading = Beat & {
