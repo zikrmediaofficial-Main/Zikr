@@ -68,14 +68,31 @@ assert.equal(longer.current, "الطابور");
 // counting that match printed «الرئيسية / تفاصيل» on each route taken off the sidebar - the four
 // OMNIS screens - instead of naming them.
 const WITH_HOME = [{ group: "الرئيسية", items: [{ href: "/admin", label: "لوحة التحكم" }] }, ...GROUPS];
+// A named route says its own name whether or not a section also contains it. The four OMNIS screens
+// sit under no section, so their trail is the name and the way home; /admin/security/step-up is
+// reached from /admin/security, so it keeps that parent link and still says «التحقق الإضافي» rather
+// than the «تفاصيل» fallback. Before 0099 that one label lived in a second map inside the breadcrumb
+// component, and this loop asserted every named route had no parent - true only while the map held
+// the OMNIS four alone.
 for (const [href, label] of Object.entries(ADMIN_ROUTE_LABELS)) {
   const trail = buildAdminRouteTrail(href, WITH_HOME);
   assert.ok(trail, `${href} must carry the back control`);
   assert.equal(trail.current, label, `${href} must say its own name, not «تفاصيل»`);
-  assert.equal(trail.group, null, `${href} does not sit under «الرئيسية»: the home is the back target`);
-  assert.equal(trail.parent, null);
   assert.equal(trail.backHref, "/admin");
+  if (trail.parent) {
+    assert.ok(
+      href.startsWith(`${trail.parent.href}/`),
+      `${href} is named but hangs under ${trail.parent.href}, which is not its section`,
+    );
+  } else {
+    assert.equal(trail.group, null, `${href} does not sit under «الرئيسية»: the home is the back target`);
+  }
 }
+
+const namedUnderSection = buildAdminRouteTrail("/admin/security/step-up", WITH_HOME);
+assert.ok(namedUnderSection, "the step-up screen must carry the back control");
+assert.equal(namedUnderSection.current, "التحقق الإضافي", "the step-up screen says its own name, not «تفاصيل»");
+assert.deepEqual(namedUnderSection.parent, { href: "/admin/security", label: "الأمان" });
 
 // The named fallback did not swallow the real one: a record page under a section still says it is
 // a detail page, and still links up to its section.
