@@ -27,6 +27,7 @@ const NOT_LIBRARY_CONTENT = {
   "sections/[group]": "section groups are a fixed taxonomy",
   "videos/[slug]": "a video is its own corpus, and a publish retires its own pages through the cache version bump - a library edit cannot move one",
   "dua/[slug]": "a dua is its own corpus, not a library article - a library edit cannot move one",
+  "qisas/[slug]": "a qisas entry is written from the committed narrative corpus at build time, not from a\n    library row - a library edit cannot move one",
 };
 
 function walk(dir) {
