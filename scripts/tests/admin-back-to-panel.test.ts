@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { buildAdminRouteTrail, ADMIN_BACK_LABEL } from "../../src/features/admin/config/route-trail";
+import { buildAdminRouteTrail, ADMIN_BACK_LABEL, ADMIN_ROUTE_LABELS } from "../../src/features/admin/config/route-trail";
 
 const GROUPS = [
   {
@@ -63,5 +63,31 @@ const longer = buildAdminRouteTrail("/admin/video/queue", [
 ]);
 assert.ok(longer);
 assert.equal(longer.current, "الطابور");
+
+// The panel home is the way back, not a section. Its "/admin" prefix matches every admin path, and
+// counting that match printed «الرئيسية / تفاصيل» on each route taken off the sidebar - the four
+// OMNIS screens - instead of naming them.
+const WITH_HOME = [{ group: "الرئيسية", items: [{ href: "/admin", label: "لوحة التحكم" }] }, ...GROUPS];
+for (const [href, label] of Object.entries(ADMIN_ROUTE_LABELS)) {
+  const trail = buildAdminRouteTrail(href, WITH_HOME);
+  assert.ok(trail, `${href} must carry the back control`);
+  assert.equal(trail.current, label, `${href} must say its own name, not «تفاصيل»`);
+  assert.equal(trail.group, null, `${href} does not sit under «الرئيسية»: the home is the back target`);
+  assert.equal(trail.parent, null);
+  assert.equal(trail.backHref, "/admin");
+}
+
+// The named fallback did not swallow the real one: a record page under a section still says it is
+// a detail page, and still links up to its section.
+const record = buildAdminRouteTrail("/admin/content/articles/abc-123", WITH_HOME);
+assert.ok(record);
+assert.equal(record.current, "تفاصيل");
+assert.deepEqual(record.parent, { href: "/admin/content", label: "المحتوى" });
+
+// A path with no name and no section is still home-ward, and says nothing it does not know.
+const unnamed = buildAdminRouteTrail("/admin/somewhere-new", WITH_HOME);
+assert.ok(unnamed);
+assert.equal(unnamed.current, null);
+assert.equal(unnamed.group, null);
 
 console.log("Admin back-to-panel contract passed: the control survives every admin path.");
