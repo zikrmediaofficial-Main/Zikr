@@ -7,7 +7,8 @@
         "160": "231",
         "212": "312",
         "1162": "2747",
-        "1218": "2951"
+        "1218": "2951",
+        "2916": "7324"
       }
     }
   },
@@ -38,6 +39,14 @@
       "corpus_number": "2951",
       "words": "انزعوا بني عبد المطلب، فلولا أن يغلبكم الناس على سقايتكم لنزعت معكم",
       "standard_source": "https://sunnah.com/muslim:1218",
+      "corpus_source": "public/offline-content/v1/hadith/muslim.json"
+    },
+    {
+      "standard": "muslim:2916",
+      "corpus_number": "7324",
+      "words": "تقتل عمارًا الفئة الباغية",
+      "standard_source": "hadith.dev/hadith/20345 · dorar.net/h/rhcCr3Kh · aqelai.com/صحيح مسلم/2916 · sunnah.com/search (2915a على المعنى نفسه)",
+      "note": "صفحة sunnah.com/muslim:2916 تُظهر عنوان الباب «باب لا تقوم الساعة حتى يمر الرجل بقبر الرجل…» فوق المتن، فقُرئ العنوان متنًا. المتن هو حديث عمار.",
       "corpus_source": "public/offline-content/v1/hadith/muslim.json"
     }
   ]
