@@ -195,6 +195,7 @@ const headingWriters = [];
 const noHeader = [];
 const noContainer = [];
 const unresolvedImports = [];
+const handWrittenTabs = [];
 
 for (const page of pages) {
   const rel = relative(ROOT, page);
@@ -212,6 +213,9 @@ for (const page of pages) {
     const code = stripComments(readFileSync(file, "utf8"));
     const route = HEADING_ROUTES.find(([, matcher]) => matcher.test(code));
     if (route) headingWriters.push(`${relative(ROOT, file)} - ${route[0]}`);
+    // A tab bar is one component too. A page or a component that draws its own nav of tabs is the
+    // same drift as a hand-written header, one row lower.
+    if (/<nav[^>]*aria-label="[^"]*تبويب|role="tablist"/.test(code)) handWrittenTabs.push(relative(ROOT, file));
   }
 }
 
@@ -219,6 +223,7 @@ const current = {
   pagesWithoutHeader: [...new Set(noHeader)].sort(),
   pagesWithoutContainer: [...new Set(noContainer)].sort(),
   headingWriters: [...new Set(headingWriters)].sort(),
+  handWrittenTabBars: [...new Set(handWrittenTabs)].sort(),
 };
 
 if (UPDATE) {
@@ -246,11 +251,13 @@ function grew(found, allowed) {
 const newHeaders = grew(current.pagesWithoutHeader, baseline.pagesWithoutHeader);
 const newContainers = grew(current.pagesWithoutContainer, baseline.pagesWithoutContainer);
 const newWriters = grew(current.headingWriters, baseline.headingWriters);
+const newTabs = grew(current.handWrittenTabBars, baseline.handWrittenTabBars ?? []);
 
 const shrunk = [
   ...baseline.pagesWithoutHeader.filter((entry) => !current.pagesWithoutHeader.includes(entry)),
   ...baseline.pagesWithoutContainer.filter((entry) => !current.pagesWithoutContainer.includes(entry)),
   ...baseline.headingWriters.filter((entry) => !current.headingWriters.includes(entry)),
+  ...(baseline.handWrittenTabBars ?? []).filter((entry) => !current.handWrittenTabBars.includes(entry)),
 ];
 if (shrunk.length > 0) {
   console.log(
@@ -261,9 +268,10 @@ if (shrunk.length > 0) {
 assert.deepEqual(newWriters, [], `these modules write a page heading instead of using AdminPageHeader:\n  ${newWriters.join("\n  ")}`);
 assert.deepEqual(newHeaders, [], `these admin pages do not render AdminPageHeader:\n  ${newHeaders.join("\n  ")}`);
 assert.deepEqual(newContainers, [], `these admin pages render outside a Container:\n  ${newContainers.join("\n  ")}`);
+assert.deepEqual(newTabs, [], `these modules draw their own tab bar instead of using AdminTabBar:\n  ${newTabs.join("\n  ")}`);
 
 console.log(
   `admin-page-frame: ${pages.length} pages (${stubs.size} redirect stubs skipped); ` +
     `remaining to convert: ${current.pagesWithoutHeader.length} headers, ${current.pagesWithoutContainer.length} Containers, ` +
-    `${current.headingWriters.length} heading writers`,
+    `${current.headingWriters.length} heading writers, ${current.handWrittenTabBars.length} hand-written tab bars`,
 );

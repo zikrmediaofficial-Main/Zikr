@@ -14,5 +14,10 @@
     "src/app/(ar)/admin/omnis/studio/page.tsx - an inline <h1> element",
     "src/app/(ar)/admin/omnis/video-pipeline/page.tsx - an inline <h1> element",
     "src/features/admin/video-studio/components/admin-video-studio-client.tsx - an inline <h1> element"
+  ],
+  "handWrittenTabBars": [
+    "src/app/(ar)/admin/social/social-client.tsx",
+    "src/features/admin/video-studio/components/quran-verse-picker.tsx",
+    "src/features/admin/video-studio/components/studio-panel-tabs.tsx"
   ]
 }

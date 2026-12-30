@@ -13,6 +13,7 @@ import { ContentLibraryPanel } from '@/features/admin/components/content-library
 import { ContentEditorialPanel } from '@/features/admin/components/content-editorial-panel';
 
 import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
+import { AdminTabBar } from "@/features/admin/components/ui/admin-tab-bar";
 export const metadata: Metadata = { title: 'المحتوى | الأدمن' };
 
 type TabKey = 'content' | 'library' | 'editorial';
@@ -47,22 +48,12 @@ export default async function ContentPage({ searchParams }: { searchParams?: Pro
         description="جرد المحتوى والمكتبة والسير التحريري في صفحة واحدة: ثلاث طرق للنظر إلى الجدول نفسه بدل ثلاث صفحات منفصلة."
       />
 
-      <nav aria-label="تبويبات المحتوى" className="flex flex-wrap gap-2">
-        {allowed.map((tab) => {
-          const isActive = tab.key === active?.key;
-          return (
-            <Link
-              key={tab.key}
-              href={`/admin/content?tab=${tab.key}`}
-              aria-current={isActive ? 'page' : undefined}
-              className={`rounded-xl border px-4 py-2 text-sm transition-colors ${isActive ? 'border-brand-gold/40 bg-brand-gold/15 text-brand-gold' : 'border-brand-gold/15 text-brand-cream/60 hover:border-brand-gold/30 hover:text-brand-gold'}`}
-            >
-              <span className="font-semibold">{tab.label}</span>
-              <span className="mr-2 text-[11px] text-brand-cream/40">{tab.description}</span>
-            </Link>
-          );
-        })}
-      </nav>
+      <AdminTabBar
+        label="تبويبات المحتوى"
+        items={allowed}
+        active={active?.key}
+        hrefFor={(key) => `/admin/content?tab=${key}`}
+      />
 
       {!active ? (
         <Card className="p-6 text-sm text-brand-cream/60">لا يملك دورك صلاحية أي تبويب من تبويبات المحتوى.</Card>
