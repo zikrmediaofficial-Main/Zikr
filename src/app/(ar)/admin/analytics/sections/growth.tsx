@@ -65,16 +65,20 @@ export async function GrowthAnalyticsSection({ ok, formError }: { ok?: string; f
               <p className="text-xs text-brand-cream/60">{fmt(t.posts)} منشور · {fmt(t.views)} مشاهدة · {fmt(t.likes)} إعجاب · {fmt(t.comments)} تعليق</p>
             </AdminCard>
           ))}
-          {!totals.length ? <AdminEmptyState title="لا توجد بيانات منشورات بعد." description="تظهر المنصات بعد أول لقطة إحصاءات." /> : null}
+          {!totals.length ? <AdminEmptyState title="لا توجد بيانات منصات في هذه اللقطة." description="ما يُعرض هنا هو ما وصل في لقطات الإحصاءات؛ غياب المنصات لا يعني عدم وجود منشورات." /> : null}
         </AdminCardGrid>
       </AdminCard>
       <AdminCard title="الاتجاه الأسبوعي">
-        <ul className="space-y-1 text-sm">
-          {trend.map((p) => <li key={p.week} className="flex justify-between rounded-lg border border-brand-gold/10 bg-black/15 px-3 py-2"><span dir="ltr">{p.week}</span><span>{fmt(p.posts)} منشور · {fmt(p.views)} مشاهدة</span></li>)}
-        </ul>
+        {trend.length ? (
+          <ul className="space-y-1 text-sm">
+            {trend.map((p) => <li key={p.week} className="flex justify-between rounded-lg border border-brand-gold/10 bg-black/15 px-3 py-2"><span dir="ltr">{p.week}</span><span>{fmt(p.posts)} منشور · {fmt(p.views)} مشاهدة</span></li>)}
+          </ul>
+        ) : (
+          <AdminEmptyState title="لا توجد صفوف اتجاه في هذه اللقطة." description="الاتجاه يُحسب من لقطات الإحصاءات؛ لقطة بلا صفوف ليست أسبوعًا بلا نشر." />
+        )}
       </AdminCard>
       <AdminCard title="الجمهور (مشتركو الإشعارات النشطون)">
-        <p className="text-sm text-brand-cream/70">{Object.keys(audience).length ? Object.entries(audience).map(([k, v]) => `${k}: ${v ?? `أقل من ${MIN_COHORT}`}`).join("، ") : "لا مشتركين نشطين حاليًا."}</p>
+        <p className="text-sm text-brand-cream/70">{Object.keys(audience).length ? Object.entries(audience).map(([k, v]) => `${k}: ${v ?? `أقل من ${MIN_COHORT}`}`).join("، ") : error ? "غير متاح: تعذّرت قراءة المشتركين في هذه اللقطة." : "لا مشتركين نشطين حاليًا."}</p>
         <p className="text-xs text-brand-cream/40">لا توجد شرائح جمهور تفصيلية: التطبيق لا يجمع بيانات ديموغرافية، وبيانات GA4 تحترم Consent Mode.</p>
       </AdminCard>
       <AdminCard title="الإيرادات">
