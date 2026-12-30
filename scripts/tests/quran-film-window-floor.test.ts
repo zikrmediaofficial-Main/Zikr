@@ -92,6 +92,32 @@ assert.match(
 );
 assert.equal(QURAN_FILM_MIN_SECONDS, QURAN_MIN_NARRATION_SECONDS, "the gate's floor is the recitation floor, not a second number");
 
+// A long-form row is still a quran span, and the span floor is about how much recitation the film carries
+// rather than about what length class the row declares. Asked the other way round - the class first - this
+// film was approved at 15.4 seconds because "long" hands out a floor of zero.
+const longFormSpan = factsFromRenderContent({
+  title: "سورة الإخلاص، الآيات ١-٢",
+  description: "سورة الإخلاص، الآيات ١-٢ من مصحف ذِكر.",
+  content: {
+    ...baseContent(15.367),
+    longForm: true,
+    quranWindow: { fromAyah: 1, toAyah: 2 },
+    audioStartMs: 0,
+    audioEndMs: 14_510,
+  },
+  renderDurationMs: 15_367,
+  templateVersion: null,
+  category: "quran",
+});
+assert.equal(longFormSpan.media.quranSpan, true, "a long-form row that names a window is still a span");
+const refusedLongFormSpan = decideFromRender(longFormSpan);
+assert.equal(
+  refusedLongFormSpan.approved,
+  false,
+  "15.4 seconds of a chosen passage is under the floor even when the row declares itself long-form",
+);
+assert.match(!refusedLongFormSpan.approved ? refusedLongFormSpan.reason : "", /15\.4s long/);
+
 const approvedChapter = decideFromRender(chapterRow);
 assert.equal(
   approvedChapter.approved,
