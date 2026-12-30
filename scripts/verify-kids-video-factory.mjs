@@ -1,10 +1,19 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync } from "node:fs";
+import { stripComments, stripYamlComments } from "./lib/source-code.mjs";
 
 const failures = [];
+// Every assertion in this file is a presence assertion on source text, so every one of them could be
+// satisfied by a comment that describes the thing instead of code that does it. Read through the
+// comment stripper: what is asserted here is what the file executes. A file with no comment scanner
+// (an .svg) holds no code to comment out and is read as it is.
 const read = (path) => {
   if (!existsSync(path)) { failures.push("missing required Kids Video Factory file: " + path); return ""; }
-  return readFileSync(path, "utf8");
+  const source = readFileSync(path, "utf8");
+  if (/\.(mjs|cjs|js|jsx|ts|tsx)$/i.test(path)) return stripComments(source);
+  if (/\.(yml|yaml)$/i.test(path)) return stripYamlComments(source);
+  // A .svg or a .json holds no comment syntax to strip.
+  return source;
 };
 
 const factory = read("src/features/videos/data/kids-story-factory.ts");
@@ -26,7 +35,15 @@ if (!worker.includes("resolveAutomatedVideoMode(day * 3 + slot)") ||
   failures.push("weighted 14-video rotation must retain recurring Kids episodes without requiring the legacy slot % 7 order");
 }
 const outcomePolicy = read("src/features/videos/services/background-job-outcome.ts");
-if (!outcomePolicy.includes("videoFailed > 0 && videoSucceeded > 0") ||
+// The property, not the expression. This used to look for the literal "videoFailed > 0 &&
+// videoSucceeded > 0", which was the old shape of "a batch where some films failed and some
+// succeeded is partial rather than fatal". A single-film dispatch has no successes to compare
+// against, so that shape made one bad film a failed night, and the expression changed. What has to
+// stay true is that a partial batch is named as partial, that the run is only fatal above the
+// threshold, and that a social or site-publishing failure is still fatal on its own.
+if (!outcomePolicy.includes("hasPartialVideoFailures") ||
+    !outcomePolicy.includes("videoFailed > 0 && fatalVideoFailures === 0") ||
+    !outcomePolicy.includes("MIN_FATAL_VIDEO_FAILURES") ||
     !outcomePolicy.includes("socialFailed > 0") ||
     !outcomePolicy.includes("sitePublishingFailed")) {
   failures.push("a partial video batch must retain failed-item audit data without suppressing successful downstream social publishing");
