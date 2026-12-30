@@ -79,6 +79,30 @@ function storedText(sourcesDir, slug, entrySlugs) {
   return { text: normalise(text), files: chosen, scoped: own.length > 0 };
 }
 
+
+/**
+ * المداخل التي لا مقطع مخزّن لها: دَين مُعلَن، لا استثناء.
+ *
+ * كان الفحص يعدّها «خارج النطاق» ويمضي، فيمرّ التشغيل وهو يحمل عشرة مداخل لا يفحص اقتباساتها شيء.
+ * وهذا هو العيب نفسه الذي بُني الفحص ليمنعه: دعوى تبدو مفحوصة لأن الفحص طبع سطرًا ومضى. فصار
+ * المدخل بلا نطاق **فشلًا** يُفشل التشغيل، وهذه القائمة تسمّي الدَين القائم ليُعرف الجديد من القديم،
+ * ولا تبيّض شيئًا: التشغيل يبقى فاشلًا حتى يُشطب آخر اسم منها بتخزين مقطعه.
+ *
+ * المصدر: تقرير ٢٠٢٦-١٢-٣٠ — عشر حزم مصادر لم تُدفع قط وماتت مع بيئة سابقة.
+ */
+const NO_RANGE_DEBT = new Set([
+  "content/narrative-corpus/prophets/ibrahim.json",
+  "content/narrative-corpus/prophets/lut.json",
+  "content/narrative-corpus/prophets/musa.json",
+  "content/narrative-corpus/prophets/shuayb.json",
+  "content/narrative-corpus/prophets/yusuf.json",
+  "content/narrative-corpus/seerah/abyssinia.json",
+  "content/narrative-corpus/seerah/building-the-state.json",
+  "content/narrative-corpus/seerah/farewell-and-death.json",
+  "content/narrative-corpus/seerah/khaybar-and-mutah.json",
+  "content/narrative-corpus/seerah/tabuk-and-delegations.json",
+]);
+
 export function inspectEntryFile(file, siblingSlugs = []) {
   const entry = JSON.parse(readFileSync(file, "utf8"));
   const dir = join(file, "..");
@@ -86,7 +110,22 @@ export function inspectEntryFile(file, siblingSlugs = []) {
   const { text, files } = storedText(join(dir, "sources"), slug, siblingSlugs);
   // لا نص مخزّن ⇒ لا فحص. المدخل الذي لم يُخزَّن له مقطع لا يُعدّ فاشلًا، بل خارج نطاق
   // الفحص حتى يُخزَّن مقطعه؛ والإعلان عن ذلك أصدق من تمرير اقتباس لم يُراجَع.
-  if (files.length === 0) return { file: relative(ROOT, file), quotes: 0, failures: [], sourceFiles: 0, skipped: true };
+  if (files.length === 0) {
+    const relativeFile = relative(ROOT, file).split(/[\\/]/).join("/");
+    const known = NO_RANGE_DEBT.has(relativeFile);
+    return {
+      file: relativeFile,
+      quotes: 0,
+      sourceFiles: 0,
+      skipped: true,
+      noRange: true,
+      failures: [
+        known
+          ? "لا مقطع مخزّن تحت sources/ — لا شيء يفحص اقتباسات هذا المدخل (دَين مُعلَن، يُشطب بتخزين مقطعه)"
+          : "لا مقطع مخزّن تحت sources/ وليس في دَين ٢٠٢٦-١٢-٣٠ — مدخل بلا نطاق مخزّن، وهذا خطأ جديد",
+      ],
+    };
+  }
   const haystack = text;
   const failures = [];
   let total = 0;
@@ -128,7 +167,8 @@ if (asJson) {
 } else {
   for (const result of results) {
     if (result.skipped) {
-      console.log(`skip ${result.file} — لا مقطع مخزّن تحت sources/`);
+      console.log(`FAIL ${result.file} — لا مقطع مخزّن تحت sources/`);
+      for (const failure of result.failures) console.log(`     ${failure}`);
       continue;
     }
     const mark = result.failures.length ? "FAIL" : "ok  ";
@@ -136,10 +176,12 @@ if (asJson) {
     for (const failure of result.failures) console.log(`     ${failure}`);
   }
   const checked = results.filter(result => !result.skipped);
+  const noRange = results.length - checked.length;
+  const unknownRange = results.filter(result => result.noRange && !NO_RANGE_DEBT.has(result.file)).length;
   const quotes = checked.reduce((sum, result) => sum + result.quotes, 0);
   console.log(
-    `corpus quotes: ${checked.length} entries checked · ${results.length - checked.length} without a stored range · ` +
-      `${quotes} quotations · ${failing.length} failing`,
+    `corpus quotes: ${checked.length} entries checked · ${noRange} without a stored range ` +
+      `(${noRange - unknownRange} known debt, ${unknownRange} new) · ${quotes} quotations · ${failing.length} failing`,
   );
 }
 process.exit(failing.length ? 1 : 0);

@@ -76,7 +76,15 @@ PROPHET_SECTION_TYPES = {
 
 
 def q(text: str) -> str:
-    """Dollar-quote a string with a tag its own text cannot close."""
+    """Dollar-quote a string with a tag its own text cannot close.
+
+    An empty string is written as '' and not as two dollar-quoted empties. `$tag$$tag$` is two
+    adjacent delimiters and PGlite reads it as a syntax error, so a station with no title turned
+    the whole load file into SQL that would not parse. The empty-field path is exercised by
+    scripts/tests/narrative-load-generator-empty-field.test.mjs.
+    """
+    if text == "":
+        return "''"
     tag = "q" + hashlib.md5(text.encode()).hexdigest()[:10]
     while tag in text:
         tag += "x"
@@ -164,7 +172,15 @@ def build(kinds: set[str] | None = None) -> str:
     add(f"-- Loads {len(battles)} battles ({n_battle_st} stations), {len(companions)} companions")
     add(f"-- ({n_comp_st} stations) and {len(prophets)} prophets ({n_prop_st} stations).")
     add("--")
-    add("-- proof: public.prophet_sections >= " + str(n_prop_st))
+    # Each file declares a floor for the table it actually writes. The old line named
+    # prophet_sections in all three files, so the battles and companions loads declared ">= 0" —
+    # a line that exists to satisfy the parser and proves nothing.
+    if prophets:
+        add("-- proof: public.prophet_sections >= " + str(n_prop_st))
+    elif battles:
+        add("-- proof: public.battle_events >= " + str(n_battle_st))
+    elif companions:
+        add("-- proof: public.companion_stories >= " + str(n_comp_st))
     add("")
     add("begin;")
     add("")

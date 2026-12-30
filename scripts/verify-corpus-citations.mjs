@@ -95,13 +95,19 @@ function walk(dir, skipSources) {
   return out;
 }
 
-function loadSources(sourcesDir, slug) {
+function loadSources(sourcesDir, slug, siblingSlugs = []) {
   let files = [];
   try {
-    files = walk(sourcesDir, false).filter((file) => basename(file).startsWith(`${slug}-`));
+    files = walk(sourcesDir, false);
   } catch {
     return [];
   }
+  // نفس قاعدة فاحص الاقتباس: ملفات باسم المدخل تحدّ نطاقه؛ ومجلد فيه ملفات بأسماء مداخل أخرى
+  // ولا ملف باسم هذا المدخل يعني أن المدخل خارج نطاقه، لا أنه مشترك. والمجلد الذي لا يحمل أي
+  // ملف باسم مدخل (كما في العلماء، وملفّاتهم بأسماء الأعمال) نطاقه مشترك، فيُقرأ كل ما فيه.
+  const own = files.filter((file) => basename(file).startsWith(`${slug}-`));
+  const dirIsScoped = files.some((file) => siblingSlugs.some((name) => basename(file).startsWith(`${name}-`)));
+  files = own.length > 0 ? own : dirIsScoped ? [] : files;
   return files.map((file) => {
     const parsed = JSON.parse(readFileSync(file, "utf8"));
     return {
@@ -136,12 +142,47 @@ function workMatches(source, citationWork) {
   return first.length > 2 && source.work.split(" ")[0] === first;
 }
 
+
+/**
+ * المداخل التي لا مقطع مخزّن لها — دَين مُعلَن لا استثناء.
+ *
+ * كان الفحص يتخطاها بصمت، فتمرّ إحالاتها بلا فحص. صارت فشلًا، والقائمة تسمّي الدَين القائم فقط
+ * ليُعرف الجديد من القديم؛ ولا تبيّض شيئًا، فالتشغيل يبقى فاشلًا حتى يُخزَّن آخر مقطع.
+ */
+const NO_RANGE_DEBT = new Set([
+  "content/narrative-corpus/prophets/ibrahim.json",
+  "content/narrative-corpus/prophets/lut.json",
+  "content/narrative-corpus/prophets/musa.json",
+  "content/narrative-corpus/prophets/shuayb.json",
+  "content/narrative-corpus/prophets/yusuf.json",
+  "content/narrative-corpus/seerah/abyssinia.json",
+  "content/narrative-corpus/seerah/building-the-state.json",
+  "content/narrative-corpus/seerah/farewell-and-death.json",
+  "content/narrative-corpus/seerah/khaybar-and-mutah.json",
+  "content/narrative-corpus/seerah/tabuk-and-delegations.json",
+]);
+
 export function inspectEntryCitations(file, siblingSlugs = []) {
   const entry = JSON.parse(readFileSync(file, "utf8"));
   const dir = join(file, "..");
   const slug = String(entry.slug ?? basename(file, ".json"));
-  const sources = loadSources(join(dir, "sources"), slug);
-  if (sources.length === 0) return { file: relative(ROOT, file), checked: 0, hadithOnly: 0, failures: [], skipped: true };
+  const sources = loadSources(join(dir, "sources"), slug, siblingSlugs);
+  if (sources.length === 0) {
+    const relativeFile = relative(ROOT, file).split(/[\\/]/).join("/");
+    const known = NO_RANGE_DEBT.has(relativeFile);
+    return {
+      file: relativeFile,
+      checked: 0,
+      hadithOnly: 0,
+      skipped: true,
+      noRange: true,
+      failures: [
+        known
+          ? "لا مقطع مخزّن تحت sources/ — لا شيء يفحص إحالات هذا المدخل (دَين مُعلَن، يُشطب بتخزين مقطعه)"
+          : "لا مقطع مخزّن تحت sources/ وليس في دَين ٢٠٢٦-١٢-٣٠ — مدخل بلا نطاق مخزّن، وهذا خطأ جديد",
+      ],
+    };
+  }
 
   const bodies = [
     ...(entry.stations ?? []).map((station) => ({ where: `station ${station.order}`, body: station.body })),
@@ -296,7 +337,6 @@ if (asJson) {
   console.log(JSON.stringify({ entries: results.length, failing: failing.length, results }, null, 2));
 } else {
   for (const result of results) {
-    if (result.skipped) continue;
     if (!result.failures.length) continue;
     console.log(`FAIL ${result.file} — ${result.checked} إحالة بصفحة، ${result.hadithOnly} برقم حديث`);
     for (const failure of result.failures) console.log(`     ${failure}`);
@@ -306,6 +346,8 @@ if (asJson) {
   const hadithOnly = results.reduce((sum, result) => sum + (result.hadithOnly ?? 0), 0);
   const unregistered = results.reduce((sum, result) => sum + ((result.unregistered ?? []).length), 0);
   const unlocated = results.reduce((sum, result) => sum + (result.unlocated ?? 0), 0);
-  console.log(`corpus citations: ${checked} إحالة بصفحة مخزّنة · ${hadithOnly} برقم حديث بلا خريطة · ${unregistered} غير مسجَّل · ${unlocated} بلا صفحة ولا رقم · ${failing.length} مدخلًا فاشلًا`);
+  const noRange = results.filter((result) => result.noRange).length;
+  const unknownRange = results.filter((result) => result.noRange && !NO_RANGE_DEBT.has(result.file)).length;
+  console.log(`corpus citations: ${checked} إحالة بصفحة مخزّنة · ${hadithOnly} برقم حديث بلا خريطة · ${unregistered} غير مسجَّل · ${unlocated} بلا صفحة ولا رقم · ${noRange} بلا نطاق مخزّن (${noRange - unknownRange} دَين معروف، ${unknownRange} جديد) · ${failing.length} مدخلًا فاشلًا`);
 }
 process.exit(failing.length ? 1 : 0);

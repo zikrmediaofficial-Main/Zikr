@@ -16,7 +16,7 @@
 -- Loads 22 battles (211 stations), 0 companions
 -- (0 stations) and 0 prophets (0 stations).
 --
--- proof: public.prophet_sections >= 0
+-- proof: public.battle_events >= 211
 
 begin;
 

@@ -16,7 +16,7 @@
 -- Loads 0 battles (0 stations), 9 companions
 -- (89 stations) and 0 prophets (0 stations).
 --
--- proof: public.prophet_sections >= 0
+-- proof: public.companion_stories >= 89
 
 begin;
 
