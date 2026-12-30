@@ -278,31 +278,35 @@ function durationEnvelope(
   lengthClass: RenderLengthClass,
   quran?: { span: boolean },
 ): { min: number; max: number; words: string } {
-  // The quran window is asked first, and the order is the rule: a quran span's floor is about how much
-  // recitation the film carries, not about what length class its row declares. Asked the other way, a
-  // long-form quran film - one whose content says longForm - had min 0 before the floor was consulted, so a
-  // 15-second span was approved as a film.
-  if (quran) {
-    // The quran window is not the shorts window and it is not a quality judgement either: the recitation
-    // floor puts a quran film past 25-30s by construction, so the film is measured against the render
-    // ceiling instead. A span is held to the floor; a whole chapter is measured against the ceiling alone.
-    return quran.span
-      ? {
-          min: QURAN_FILM_MIN_SECONDS,
-          max: QURAN_FILM_MAX_SECONDS,
-          words: `quran span ${QURAN_FILM_MIN_SECONDS}-${QURAN_FILM_MAX_SECONDS}s (its recitation floor to the render ceiling)`,
-        }
-      : {
-          min: 0,
-          max: QURAN_FILM_MAX_SECONDS,
-          words: `quran chapter up to ${QURAN_FILM_MAX_SECONDS}s (a whole chapter is filmed whole, so the ${QURAN_FILM_MIN_SECONDS}s span floor does not apply)`,
-        };
+  // A quran SPAN is asked first, and that order is the rule: the span floor is about how much recitation
+  // the film carries, not about what length class its row declares. Asked the other way, a long-form row
+  // had min 0 before the floor was consulted, so a 15-second span was approved as a film.
+  //
+  // Only the span is asked first. A quran CHAPTER is a film whose length is the surah's, so it is measured
+  // against the long-form ceiling when the row declares long-form and against the quran ceiling otherwise -
+  // asking every quran film first made a long chapter answer to the quran ceiling and lost it its ceiling.
+  if (quran?.span) {
+    return {
+      min: QURAN_FILM_MIN_SECONDS,
+      max: QURAN_FILM_MAX_SECONDS,
+      words: `quran span ${QURAN_FILM_MIN_SECONDS}-${QURAN_FILM_MAX_SECONDS}s (its recitation floor to the render ceiling)`,
+    };
   }
   if (lengthClass === "long") {
     return {
       min: 0,
       max: MEDIA_MAX_LONG_FORM_SECONDS,
       words: `long-form film: at most ${MEDIA_MAX_LONG_FORM_SECONDS}s (the ${AUTO_FILM_MIN_SECONDS}-${AUTO_FILM_MAX_SECONDS}s shorts envelope does not apply)`,
+    };
+  }
+  if (quran) {
+    // The quran window is not the shorts window and it is not a quality judgement either: the recitation
+    // floor puts a quran film past 25-30s by construction, so the film is measured against the render
+    // ceiling instead.
+    return {
+      min: 0,
+      max: QURAN_FILM_MAX_SECONDS,
+      words: `quran chapter up to ${QURAN_FILM_MAX_SECONDS}s (a whole chapter is filmed whole, so the ${QURAN_FILM_MIN_SECONDS}s span floor does not apply)`,
     };
   }
   return {
