@@ -10,19 +10,31 @@ type PurgeResult = {
   ok: true;
   scope: PurgeScope;
   automationResumed: boolean;
-  cloudinaryAssetsDeleted: number;
-  cloudinaryBytesDeleted: number;
-  storageObjectsDeleted: number;
+  // Counts the server did not report are null, not zero: a receipt that says "0 files deleted" when
+  // the server said nothing is a claim about the cleanup that nobody made.
+  cloudinaryAssetsDeleted: number | null;
+  cloudinaryBytesDeleted: number | null;
+  storageObjectsDeleted: number | null;
   socialQueueRowsPreserved: boolean;
   publicVideoCatalogPreserved: boolean;
   manualPublicVideoCatalogPreserved: boolean;
-  generatedCatalogRecordsHidden: number;
-  catalogRecordsHidden: number;
-  generationRowsRedacted: number;
-  automationRunsRedacted: number;
-  generationMediaPointersCleared: number;
+  generatedCatalogRecordsHidden: number | null;
+  catalogRecordsHidden: number | null;
+  generationRowsRedacted: number | null;
+  automationRunsRedacted: number | null;
+  generationMediaPointersCleared: number | null;
   externalSocialPostsDeleted: false;
 };
+
+const NOT_REPORTED = "لم يُبلّغ الخادم";
+
+function receiptCount(value: number | null) {
+  return value === null ? NOT_REPORTED : value.toLocaleString("ar-EG-u-nu-latn");
+}
+
+function receiptMiB(bytes: number | null) {
+  return bytes === null ? NOT_REPORTED : `${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
+}
 
 export function PurgeGeneratedVideosControl({
   onCompleted,
@@ -95,17 +107,17 @@ export function PurgeGeneratedVideosControl({
         ok: true,
         scope: payload.scope ?? (scope || "files"),
         automationResumed: payload.automationResumed === true,
-        cloudinaryAssetsDeleted: payload.cloudinaryAssetsDeleted ?? 0,
-        cloudinaryBytesDeleted: payload.cloudinaryBytesDeleted ?? 0,
-        storageObjectsDeleted: payload.storageObjectsDeleted ?? 0,
+        cloudinaryAssetsDeleted: payload.cloudinaryAssetsDeleted ?? null,
+        cloudinaryBytesDeleted: payload.cloudinaryBytesDeleted ?? null,
+        storageObjectsDeleted: payload.storageObjectsDeleted ?? null,
         socialQueueRowsPreserved: payload.socialQueueRowsPreserved === true,
         publicVideoCatalogPreserved: payload.publicVideoCatalogPreserved === true,
         manualPublicVideoCatalogPreserved: payload.manualPublicVideoCatalogPreserved === true || payload.publicVideoCatalogPreserved === true,
-        generatedCatalogRecordsHidden: payload.generatedCatalogRecordsHidden ?? payload.catalogRecordsHidden ?? 0,
-        catalogRecordsHidden: payload.catalogRecordsHidden ?? 0,
-        generationRowsRedacted: payload.generationRowsRedacted ?? 0,
-        automationRunsRedacted: payload.automationRunsRedacted ?? 0,
-        generationMediaPointersCleared: payload.generationMediaPointersCleared ?? 0,
+        generatedCatalogRecordsHidden: payload.generatedCatalogRecordsHidden ?? payload.catalogRecordsHidden ?? null,
+        catalogRecordsHidden: payload.catalogRecordsHidden ?? null,
+        generationRowsRedacted: payload.generationRowsRedacted ?? null,
+        automationRunsRedacted: payload.automationRunsRedacted ?? null,
+        generationMediaPointersCleared: payload.generationMediaPointersCleared ?? null,
         externalSocialPostsDeleted: false,
       };
       setResult(completed);
@@ -242,10 +254,10 @@ export function PurgeGeneratedVideosControl({
             النطاق: {result.scope === "files" ? "الملفات فقط" : result.scope === "memory" ? "ذاكرة المشروع فقط" : "الملفات والذاكرة"} · إعادة تشغيل التلقائي: {result.automationResumed ? "تمت إعادة تشغيله" : "ظل متوقفًا كما كان قبل العملية"}
           </p>
           <p>
-            ملفات Cloudinary: {result.cloudinaryAssetsDeleted} · المساحة المحررة: {(result.cloudinaryBytesDeleted / (1024 * 1024)).toFixed(1)} MiB · عناصر Storage: {result.storageObjectsDeleted}
+            ملفات Cloudinary: {receiptCount(result.cloudinaryAssetsDeleted)} · المساحة المحررة: {receiptMiB(result.cloudinaryBytesDeleted)} · عناصر Storage: {receiptCount(result.storageObjectsDeleted)}
           </p>
           <p>
-            طلبات التوليد المحجوبة: {result.generationRowsRedacted} · سجل المنصات التاريخي: {result.socialQueueRowsPreserved ? "محفوظ" : "غير مؤكد"} · سجلات الفيديوهات المولّدة المخفية: {result.generatedCatalogRecordsHidden} · الكتالوج اليدوي: {result.manualPublicVideoCatalogPreserved ? "محفوظ" : "غير مؤكد"} · سجلات التشغيل المحجوبة: {result.automationRunsRedacted} · مراجع ملفات الطلبات المنظّفة: {result.generationMediaPointersCleared}
+            طلبات التوليد المحجوبة: {receiptCount(result.generationRowsRedacted)} · سجل المنصات التاريخي: {result.socialQueueRowsPreserved ? "محفوظ" : "غير مؤكد"} · سجلات الفيديوهات المولّدة المخفية: {receiptCount(result.generatedCatalogRecordsHidden)} · الكتالوج اليدوي: {result.manualPublicVideoCatalogPreserved ? "محفوظ" : "غير مؤكد"} · سجلات التشغيل المحجوبة: {receiptCount(result.automationRunsRedacted)} · مراجع ملفات الطلبات المنظّفة: {receiptCount(result.generationMediaPointersCleared)}
           </p>
           <p className="mt-1 text-amber-100/90">
             لم يتم إرسال أي طلب حذف إلى منصات خارجية.

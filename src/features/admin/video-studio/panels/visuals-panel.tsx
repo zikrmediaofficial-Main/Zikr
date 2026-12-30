@@ -51,8 +51,12 @@ export default async function VisualsPanel({ spaceError }: { spaceError?: string
   const dryRuns = await Promise.all(visualProviders.map((provider) => explainProviderRouting(provider, flags)));
   const dryRunByProvider = new Map(dryRuns.map((run) => [run.provider, run]));
   const hfWanBudget = dryRuns.find((run) => run.provider === "hf_wan")?.budget ?? null;
+  // A report that arrived without a timestamp is not a report from this second. The null stays null,
+  // and the line says which of the two happened.
   const reportedLine = flags.source === "worker"
-    ? `آخر تقرير من المشغّل قبل ${flags.ageMinutes ?? 0} دقيقة`
+    ? flags.ageMinutes === null
+      ? "وصل تقرير المشغّل بلا وقت مسجّل، فلا يمكن القول إنه حديث؛ تُعرض القيم كما أبلغها"
+      : `آخر تقرير من المشغّل قبل ${flags.ageMinutes} دقيقة`
     : "لم يبلّغ المشغّل عن إعداداته بعد؛ تُعرض نسخة المستودع المكتوبة بخط اليد";
 
   return (
