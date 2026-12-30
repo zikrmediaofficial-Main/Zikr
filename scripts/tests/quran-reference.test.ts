@@ -1,12 +1,16 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { LAYL_EPISODES } from "../../src/features/videos/data/layl-program";
+import { hadithReferenceLabel } from "../../src/features/videos/services/hadith-reference";
 import {
+  arabicIndic,
   arabicSkeleton,
   checkVerseQuotations,
   normalizeArabic,
   parseQuranReference,
   quranReferenceLabel,
+  quranReferenceLabelFromUrl,
+  SURAH_NAMES_AR,
   quranReferenceUrl,
   type AyahRow,
 } from "../../src/features/videos/services/quran-reference";
@@ -85,5 +89,45 @@ assert.ok(
 const ghost = [{ ...LAYL_EPISODES.find((episode) => episode.number === 1)!, referenceUrl: "https://quran.com/39/99" }];
 const missing = checkVerseQuotations(ghost, ayahs, { hadithText });
 assert.ok(missing.failures.some((failure) => failure.status === "missing-ayah"), "a number that names nothing fails loudly");
+
+// ---- the label is built from the reference, not written beside it ------------------------------
+// The defect being closed: a label saying one surah while the URL names another, which nothing
+// noticed because the label was a string beside the URL. The verse half of every stored label must
+// be the one the URL names, and for the episodes written since the builders existed the whole label
+// must be the built one - a hand-written label cannot pass.
+assert.equal(quranReferenceLabelFromUrl("https://quran.com/39/53"), "القرآن الكريم — الزمر ٥٣");
+assert.equal(quranReferenceLabelFromUrl("https://quran.com/9/117-118"), "القرآن الكريم — التوبة ١١٧–١١٨");
+assert.equal(quranReferenceLabelFromUrl("https://quran.com/103"), null, "a surah names no verse, so it builds no label");
+
+const builtLabel = (episode: { referenceUrl?: string; references?: ReadonlyArray<{ bookSlug: string; number: number }> }) =>
+  [
+    quranReferenceLabelFromUrl(episode.referenceUrl),
+    ...(episode.references ?? []).map((reference) => hadithReferenceLabel(reference)),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+for (const episode of LAYL_EPISODES) {
+  const reference = parseQuranReference(episode.referenceUrl);
+  if (!reference) continue;
+  // Whatever the phrasing, the label must name the surah and the ayah the URL names. This is the
+  // check that would have caught a label written beside the URL from a remembered edition.
+  assert.ok(
+    episode.referenceLabel.includes(SURAH_NAMES_AR[reference.surah]),
+    `الحلقة ${episode.number}: العنوان لا يسمّي سورة ${SURAH_NAMES_AR[reference.surah]} التي يشير إليها الرابط — «${episode.referenceLabel}»`,
+  );
+  assert.ok(
+    episode.referenceLabel.includes(arabicIndic(reference.from)),
+    `الحلقة ${episode.number}: العنوان لا يذكر الآية ${arabicIndic(reference.from)} التي يشير إليها الرابط — «${episode.referenceLabel}»`,
+  );
+}
+
+// The six episodes written since the builders existed carry no hand-written label at all.
+for (const number of [1, 2, 3, 4, 6, 8]) {
+  const episode = LAYL_EPISODES.find((row) => row.number === number)!;
+  assert.equal(episode.referenceLabel, builtLabel(episode), `الحلقة ${number}: العنوان يجب أن يكون مبنيًا لا مكتوبًا`);
+}
+
+console.log("quran-reference: labels ok");
 
 console.log("quran-reference: ok");
