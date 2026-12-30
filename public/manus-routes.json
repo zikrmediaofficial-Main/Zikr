@@ -109,9 +109,6 @@
       "path": "/admin/omnis/studio"
     },
     {
-      "path": "/admin/omnis/video-pipeline"
-    },
-    {
       "path": "/admin/omnis/workflows"
     },
     {

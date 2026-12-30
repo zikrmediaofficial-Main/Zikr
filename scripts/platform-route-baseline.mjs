@@ -28,6 +28,8 @@
 // both trees rather than only in Arabic.
 // The newest one is /admin/video/library, the page the owner asked for by name: campaigns, generated
 // backgrounds and programme episodes with publish, use and next-episode actions.
+// One more admin page retired in phase four: /admin/omnis/video-pipeline showed what the video studio
+// already shows, so it is a rule onto /admin/video and the count drops by one.
 // Nine admin pages retired in one move: the aliases that existed only to redirect (/admin/library,
 // /admin/editorial, /admin/kids/analytics, /admin/omnis/growth, /admin/audio/adhan and the four
 // video aliases) are rules in public/_redirects now. A page whose whole body is a redirect still
@@ -45,13 +47,14 @@
 // at all. It joins the hand-written English auth set beside /en/auth/login.
 // The newest are the two disconnect confirmation pages: /profile/connections/[provider]/disconnect and
 // its English mirror, added on 2026-12-29 so a reader sees what is about to be deleted before it is.
-// This branch adds /kids/characters and its English mirror, the public cast page.
+// This branch adds /kids/characters and its English mirror, the public cast page, and retires
+// /admin/omnis/video-pipeline with the section move.
 //
-// 245, not 243 and not 254: the count is the tree's, not either side's. 243 was main after the nine
-// retired admin stubs went, and 254 was this branch measured before that retirement landed. Both
-// numbers were right about the tree they were written against and neither describes the merge, so
-// the value was counted from src/app after the merge rather than picked from the conflict.
-export const EXPECTED_PLATFORM_PAGES = 245;
+// 244, and it is the tree's number rather than either side's. 242 was this branch measured before
+// /kids/characters landed, 245 was main with the cast page and before the pipeline view was retired,
+// and neither describes the merge. The value was counted from src/app after the merge rather than
+// picked from the conflict, and public/manus-routes.json was regenerated from the same tree.
+export const EXPECTED_PLATFORM_PAGES = 244;
 // 95 Next.js route handlers. The three newest are the TikTok trio: the webhook
 // receiver the console requires, the connect entry point and the OAuth callback.
 // The last four are the video default rows the studio edits:
