@@ -1,3 +1,31 @@
+-- THE EXEMPTION REGISTER.
+--
+-- Every guard in this database whose refusal has an exemption keyed to a content field, with whether
+-- that exemption actually fires. It lives at the top of the newest trigger migration because the next
+-- person writing one reads this file, not a chat log, and a list that lives in a conversation does
+-- not stop the next dead exemption.
+--
+--   1. video_generation_request_requires_recitation - 20261222180000 (corrected by this migration)
+--        placement = 'manual'                 content key     fires
+--        type = 'prophet_story_episode'       content key     fires
+--        provider = 'claymation-manual'       COLUMN          never fired until this migration
+--   2. video_generation_request_source_text_guard - 20261230190000
+--        content.memoryPurged                 content key     fires (the admin purge)
+--        placement / claymation / story type  content key     unreachable: the category gate
+--                                                             returns before the exemptions
+--   3. video_generation_request_requires_source - 20261218130000
+--        content.workflow = 'prophet-story'   content key     fires; a scope, not an exemption
+--   4. videos_refuse_unreviewed_promotion - 20261216130000
+--        metadata source_verification_status                  the pass condition, not an escape
+--   5. enforce_source_on_publish - 20261125210000
+--        table allowlist in omnis_source_gate_config          gate off by default
+--   6. status CHECK constraints - 20261218200000, 20261220120000
+--                                                             value lists, not content-keyed
+--
+-- The rule the register exists to enforce: an exemption read from the wrong location never fires and
+-- reads as coverage. When you add one, write where the value lives and the line you read it from, and
+-- check that the condition in front of it can actually reach it.
+--
 -- The recitation guard's claymation exemption reads a column it was looking for inside content.
 --
 -- 20261222180000_video_request_recitation_guard.sql exempts two doors. The first, placement = 'manual',
