@@ -2,18 +2,20 @@ import type { Metadata } from "next";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { SiteAudioManager } from "@/features/admin/components/site-audio-manager";
 
+import { Container } from "@/components/ui/container";
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 export const metadata: Metadata = { title: "إدارة الصوت والأذان | الأدمن" };
 
 export default async function SiteAudioAdminPage() {
   await requireAdminPermission("audio.read");
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-7 sm:py-10">
-      <div className="mb-7">
-        <p className="text-sm text-brand-gold/70">إدارة الصوت</p>
-        <h1 className="mt-1 text-3xl font-bold text-brand-gold">مقاطع الأذان والتذكير</h1>
-        <p className="mt-2 text-brand-cream/60">إدارة الصوت الذي يسمعه مستخدمو منصة ذِكر.</p>
-      </div>
+    <Container className="max-w-5xl py-8 sm:py-10" dir="rtl">
+      <AdminPageHeader
+        eyebrow="إدارة الصوت"
+        title="مقاطع الأذان والتذكير"
+        description="إدارة الصوت الذي يسمعه مستخدمو منصة ذِكر."
+      />
       <SiteAudioManager />
-    </div>
+    </Container>
   );
 }

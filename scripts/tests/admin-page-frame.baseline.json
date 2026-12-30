@@ -12,15 +12,11 @@
     "src/app/(ar)/admin/prophets/page.tsx",
     "src/app/(ar)/admin/security/step-up/page.tsx",
     "src/app/(ar)/admin/seerah/page.tsx",
-    "src/app/(ar)/admin/site-audio/page.tsx",
     "src/app/(ar)/admin/social/page.tsx",
     "src/app/(ar)/admin/social/written-studio/page.tsx",
     "src/app/(ar)/admin/users/page.tsx"
   ],
-  "pagesWithoutContainer": [
-    "src/app/(ar)/admin/queues/page.tsx",
-    "src/app/(ar)/admin/site-audio/page.tsx"
-  ],
+  "pagesWithoutContainer": [],
   "headingWriters": [
     "src/app/(ar)/admin/android/page.tsx - an inline <h1> element",
     "src/app/(ar)/admin/battles/page.tsx - an inline <h1> element",
@@ -34,7 +30,6 @@
     "src/app/(ar)/admin/prophets/page.tsx - an inline <h1> element",
     "src/app/(ar)/admin/security/step-up/page.tsx - an inline <h1> element",
     "src/app/(ar)/admin/seerah/page.tsx - an inline <h1> element",
-    "src/app/(ar)/admin/site-audio/page.tsx - an inline <h1> element",
     "src/app/(ar)/admin/social/social-client.tsx - an inline <h1> element",
     "src/app/(ar)/admin/social/written-studio/written-studio-client.tsx - an inline <h1> element",
     "src/app/(ar)/admin/users/page.tsx - an inline <h1> element",
