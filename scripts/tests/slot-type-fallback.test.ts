@@ -49,17 +49,19 @@ for (let weekday = 0; weekday < 7; weekday += 1) {
 
 // The chain never offers the type the slot already is: a fallback that re-tries the empty pool is the
 // empty slot with extra reads.
-// The chain is every family the grid publishes now, not the two the series used to be. Written as the
-// chain's own contents minus the slot's mode, because the order is the chain's to declare and pinning a
-// literal here made the two-family list look like part of the contract.
+// The chain is every family the grid publishes now, not the two the series used to be.
 assert.deepEqual([...SERIES_SLOT_FALLBACK_MODES].sort((left, right) => left - right), [0, 1, 2, 3, 4, 5]);
-assert.deepEqual(slotTypeFallbackCandidates(3), SERIES_SLOT_FALLBACK_MODES.filter((mode) => mode !== 3));
-assert.deepEqual(slotTypeFallbackCandidates(0), SERIES_SLOT_FALLBACK_MODES.filter((mode) => mode !== 0));
-assert.deepEqual(slotTypeFallbackCandidates(3, SERIES_SLOT_FALLBACK_MODES), SERIES_SLOT_FALLBACK_MODES.filter((mode) => mode !== 3));
-// NOTE: SERIES_SLOT_FALLBACK_MODES is fallbackFamilyOrder(null), and that returns the grid order starting
-// at Quran, so the rotation it documents for a known family does not happen here - a hadith slot's first
-// substitute is still Quran. Asserted as it is and reported, rather than changed in a merge: which family
-// substitutes first is a decision, not a fix.
+// And the order a slot is offered is its own: the family next door first, wrapping, with Quran last. A
+// hadith slot (1) asks dua, adhkar, story, kids, then Quran - not Quran first, which is what a chain
+// handed out unrotated did and what the comment above the chain says must not happen.
+assert.deepEqual(slotTypeFallbackCandidates(0), [1, 2, 3, 4, 5], "a quran slot is offered every other family before wrapping to itself");
+assert.deepEqual(slotTypeFallbackCandidates(1), [2, 3, 4, 5, 0], "a hadith slot asks dua first and Quran last");
+assert.deepEqual(slotTypeFallbackCandidates(3), [4, 5, 0, 1, 2], "an adhkar slot asks story first and dua last");
+assert.deepEqual(slotTypeFallbackCandidates(5), [0, 1, 2, 3, 4], "the last family in the chain wraps to the first");
+// The rotation is the chain's order applied to the slot, so a caller that passes its own chain keeps that
+// chain's order - only the starting point moves.
+assert.deepEqual(slotTypeFallbackCandidates(3, SERIES_SLOT_FALLBACK_MODES), [4, 5, 0, 1, 2]);
+assert.deepEqual(slotTypeFallbackCandidates(2, [0, 3]), [0, 3], "a chain that does not hold the slot's own mode is offered unchanged");
 for (const mode of SERIES_SLOT_FALLBACK_MODES) {
   assert.ok(!slotTypeFallbackCandidates(mode).includes(mode), `mode ${mode} is not its own fallback`);
 }
