@@ -122,7 +122,7 @@ export default async function AdminNotificationsPage() {
         {!loaded ? (
           <AdminEmptyState tone="unavailable" title="تعذر قراءة التنبيهات." description="لم تُقرأ القائمة من قاعدة البيانات؛ هذا ليس صفرًا ولا يعني عدم وجود تنبيهات." />
         ) : rows.length === 0 ? (
-          <AdminEmptyState title="لا توجد تنبيهات." description="يظهر هنا كل تنبيه عام أُنشئ من هذه الصفحة أو من الأنظمة." />
+          <AdminEmptyState title="لا توجد تنبيهات مكتوبة." description="يظهر هنا كل تنبيه عام أُنشئ من هذه الصفحة أو من الأنظمة." />
         ) : null}
       </section>
     </Container>
