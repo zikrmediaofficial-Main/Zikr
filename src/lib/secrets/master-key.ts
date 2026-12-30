@@ -39,6 +39,9 @@ export type MasterKeyState = {
   key: Uint8Array | null;
   source: MasterKeySource;
   reason: string | null;
+  /** The sealed row this resolution read, when it read one. Display-only, and the reason the
+   *  status call below does not need a second read of the same row. */
+  row?: SealedRow | null;
 };
 
 type CachedState = MasterKeyState & { at: number };
@@ -104,7 +107,7 @@ export async function resolveMasterKey(force = false): Promise<MasterKeyState> {
       { ciphertext: row.sealed_key, iv: row.iv, algorithm: "AES-256-GCM" },
       base.key,
     );
-    return remember({ key, source: "sealed", reason: null });
+    return remember({ key, source: "sealed", reason: null, row });
   } catch {
     let row: SealedRow | null = null;
     try {
@@ -118,6 +121,7 @@ export async function resolveMasterKey(force = false): Promise<MasterKeyState> {
         key: null,
         source: "none",
         reason: `${VAULT_KEY_ENV} غير موجود، والخزنة مختومة تحت مشروع ${row.project_ref}، والمشروع الحالي ${currentRef}. المفتاح المختوم لا يُفتح هنا حتى يُعاد ختمه.`,
+        row,
       });
     }
     return remember({
@@ -126,6 +130,7 @@ export async function resolveMasterKey(force = false): Promise<MasterKeyState> {
       reason: `${VAULT_KEY_ENV} غير موجود، والنسخة المختومة لا تُفتح بمفتاح الخدمة الحالي${
         row?.key_fingerprint ? ` (بصمة الختم ${row.key_fingerprint})` : ""
       }.`,
+      row,
     });
   }
 }
@@ -202,12 +207,9 @@ export type MasterKeyStatus = {
 
 export async function masterKeyStatus(): Promise<MasterKeyStatus> {
   const state = await resolveMasterKey(true);
-  let row: SealedRow | null = null;
-  try {
-    row = await readSealedRow();
-  } catch {
-    row = null;
-  }
+  // resolveMasterKey has just read this row on the sealed path, so it is reused rather than fetched
+  // again; the environment path reads no row, and there the display fields still need one read.
+  const row: SealedRow | null = state.row ?? (await readSealedRow().catch(() => null));
   const base = vaultRestBase();
   const currentRef = base ? supabaseProjectRef(base.url) : null;
   const currentFingerprint = base ? await fingerprintKey(base.key) : null;

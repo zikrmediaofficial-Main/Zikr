@@ -694,9 +694,21 @@ export function getSecretDefinition(key: string): SecretDefinition | undefined {
   return SECRET_REGISTRY.find((entry) => entry.key === key);
 }
 
-export function secretsByGroup(): { id: SecretGroup; label: string; entries: SecretDefinition[] }[] {
-  return SECRET_GROUPS.map((group) => ({
-    ...group,
-    entries: SECRET_REGISTRY.filter((entry) => entry.group === group.id),
-  })).filter((group) => group.entries.length > 0);
+type SecretGroupView = { id: SecretGroup; label: string; entries: SecretDefinition[] };
+
+let grouped: SecretGroupView[] | null = null;
+
+/**
+ * The registry grouped for display. A pure function of two static lists: the answer cannot change
+ * between requests, so it is computed once per isolate instead of eleven filters over seventy-five
+ * entries on every render. Callers read the result; nothing mutates it.
+ */
+export function secretsByGroup(): SecretGroupView[] {
+  if (!grouped) {
+    grouped = SECRET_GROUPS.map((group) => ({
+      ...group,
+      entries: SECRET_REGISTRY.filter((entry) => entry.group === group.id),
+    })).filter((group) => group.entries.length > 0);
+  }
+  return grouped;
 }
