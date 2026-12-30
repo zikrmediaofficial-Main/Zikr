@@ -23,7 +23,10 @@
 import { assertCloudinaryVideoUrl } from "@/features/videos/services/video-media-url";
 import { defaultTargetPlatformsFor, type FilmFormat } from "@/features/social/services/social-target-platform-defaults";
 import {
+  cairoWallClockToUtc,
+  evaluateVideoPublishReservation,
   resolveNextVideoPublishAt,
+  VIDEO_PUBLISH_TIME_ZONE,
   type VideoPublishScheduleRow,
   type VideoPublishSlot,
 } from "@/features/social/services/video-publishing-schedule";
@@ -368,6 +371,23 @@ export function buildStudioEpisodeQueueRow(placement: StudioEpisodePlacement): S
 
 export type AdminRequestFn = <T>(path: string, init?: RequestInit) => Promise<T | null>;
 
+/** The schedule and the queue rows both decisions read: the allocator's answer and a chosen time's check. */
+async function loadStudioEpisodeSchedule(input: {
+  request: AdminRequestFn;
+  now: Date;
+}): Promise<{ slots: VideoPublishSlot[]; rows: VideoPublishScheduleRow[] }> {
+  const slots: VideoPublishSlot[] = await loadVideoPublishSlots(
+    (path) => input.request<unknown>(path, { method: "GET" }),
+  );
+  const cutoff = new Date(input.now.getTime() - 60 * 24 * 60 * 60 * 1000).toISOString();
+  const rows = await input.request<VideoPublishScheduleRow[]>(
+    "/rest/v1/social_publish_queue?content_type=like.*_video&status=in.(queued,partial,processing,published)&created_at=gte." +
+      encodeURIComponent(cutoff) +
+      "&select=id,status,target_platforms,scheduled_at,published_at,created_at&order=created_at.desc&limit=1000",
+  );
+  return { slots, rows: Array.isArray(rows) ? rows : [] };
+}
+
 /**
  * The first publish slot the schedule offers this row, or null when the next 60 days hold none.
  *
@@ -375,30 +395,176 @@ export type AdminRequestFn = <T>(path: string, init?: RequestInit) => Promise<T 
  * the control centre edits and the same queue the publisher claims from. That is what makes the
  * press a placement rather than a publish: the film takes a place in the schedule, next to whatever
  * else is queued, and the scheduler decides when that place arrives.
+ *
+ * This is the answer when no time was chosen. A time that was chosen is not allocated: it is checked
+ * (`studioEpisodeSlotVerdict`) and either placed exactly or refused.
  */
 export async function resolveStudioEpisodeSlot(input: {
   targets: readonly string[];
   request: AdminRequestFn;
   now?: Date;
 }): Promise<string | null> {
-  const slots: VideoPublishSlot[] = await loadVideoPublishSlots(
-    (path) => input.request<unknown>(path, { method: "GET" }),
-  );
   const now = input.now ?? new Date();
-  const cutoff = new Date(now.getTime() - 60 * 24 * 60 * 60 * 1000).toISOString();
-  const rows = await input.request<VideoPublishScheduleRow[]>(
-    "/rest/v1/social_publish_queue?content_type=like.*_video&status=in.(queued,partial,processing,published)&created_at=gte." +
-      encodeURIComponent(cutoff) +
-      "&select=id,status,target_platforms,scheduled_at,published_at,created_at&order=created_at.desc&limit=1000",
-  );
+  const { slots, rows } = await loadStudioEpisodeSchedule({ request: input.request, now });
   return resolveNextVideoPublishAt({
     now,
-    rows: Array.isArray(rows) ? rows : [],
+    rows,
     targetPlatforms: [...input.targets],
     slots,
     minimumLeadMinutes: 15,
     searchDays: 60,
   });
+}
+
+/**
+ * A publish instant as the clock the schedule and the panel use: Cairo wall-clock time.
+ *
+ * A refusal that says "16:00Z" makes the reader convert a zone in their head to answer "is that the
+ * slot I meant?". The minute is Cairo's, because that is what video_publish_slots stores.
+ */
+function cairoMinuteLabel(value: string): string {
+  const parsed = new Date(value);
+  if (!Number.isFinite(parsed.getTime())) return value;
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: VIDEO_PUBLISH_TIME_ZONE,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    })
+      .formatToParts(parsed)
+      .map((part) => [part.type, part.value]),
+  );
+  return parts.year + "-" + parts.month + "-" + parts.day + " " + parts.hour + ":" + parts.minute + " Cairo";
+}
+
+/** `2026-12-31T18:00`, the value a `datetime-local` input carries, with no zone on it. */
+const CAIRO_WALL_CLOCK = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::\d{2})?$/;
+
+/**
+ * The instant a time typed into the publish form means, or null when nothing was typed.
+ *
+ * A `datetime-local` input carries a wall-clock time with no zone, and every publish time in this
+ * system is Cairo wall clock: the slots are Cairo minutes, the panel prints Cairo times and the
+ * allocator reasons per Cairo day. So a typed time is read as Cairo, through the same conversion the
+ * worker uses, rather than as the server's zone (UTC on the workers), which would move it by the
+ * two or three hours Egypt is off UTC by, depending on the season.
+ *
+ * Empty means "no time chosen": the caller keeps the allocator in charge, exactly as before this
+ * argument existed. A value that is not a date is refused here rather than falling back to the
+ * allocator, because a press that names 31 February and lands on whatever slot happens to be free is
+ * the same silent displacement in another shape. An ISO instant with a zone is taken as written.
+ */
+export function parseStudioPublishTime(raw: string | null | undefined): string | null {
+  const text = String(raw ?? "").trim();
+  if (!text) return null;
+  const invalid = (): never => {
+    throw new StudioEpisodePlacementError("scheduled_at_invalid", "The publish time is not a date, so nothing was placed.");
+  };
+  const wallClock = CAIRO_WALL_CLOCK.exec(text);
+  if (wallClock) {
+    const parts = {
+      year: Number(wallClock[1]),
+      month: Number(wallClock[2]),
+      day: Number(wallClock[3]),
+      hour: Number(wallClock[4]),
+      minute: Number(wallClock[5]),
+    };
+    // Date.UTC rolls 31 February into March, so the parts are read back to refuse a day that does not
+    // exist instead of placing the film on the day the rollover landed on.
+    const sameDay = new Date(Date.UTC(parts.year, parts.month - 1, parts.day));
+    const isRealDate =
+      sameDay.getUTCFullYear() === parts.year &&
+      sameDay.getUTCMonth() === parts.month - 1 &&
+      sameDay.getUTCDate() === parts.day;
+    if (!isRealDate || parts.hour > 23 || parts.minute > 59) invalid();
+    return cairoWallClockToUtc(parts).toISOString();
+  }
+  const absolute = Date.parse(text);
+  if (!Number.isFinite(absolute)) invalid();
+  return new Date(absolute as number).toISOString();
+}
+
+export type StudioEpisodeSlotVerdict = { ok: true } | { ok: false; reason: string; message: string };
+
+/**
+ * Whether a chosen publish time is free, asked the way the allocator asks.
+ *
+ * The allocator (`resolveNextVideoPublishAt`) marks a slot taken per platform per Cairo day from the
+ * rows already queued or published. The same queue rows and the same schedule go to the publisher's
+ * reservation check (`evaluateVideoPublishReservation`), so a time this says is free is a time the
+ * allocator would not hand to a second film, and a time it refuses is a time the allocator would skip.
+ * A chosen time that was written unchecked would land on top of whatever already holds that minute.
+ */
+export async function studioEpisodeSlotVerdict(input: {
+  scheduledAt: string;
+  targets: readonly string[];
+  request: AdminRequestFn;
+  now?: Date;
+}): Promise<StudioEpisodeSlotVerdict> {
+  const now = input.now ?? new Date();
+  const { slots, rows } = await loadStudioEpisodeSchedule({ request: input.request, now });
+  const verdict = evaluateVideoPublishReservation({
+    scheduledAt: input.scheduledAt,
+    now,
+    rows,
+    targetPlatforms: [...input.targets],
+    slots,
+    minimumLeadMinutes: 15,
+  });
+  if (verdict.ok) return { ok: true };
+
+  const when = cairoMinuteLabel(input.scheduledAt);
+  if (verdict.reason === "occupied") {
+    const holder = verdict.heldBy?.id ? "queue row " + verdict.heldBy.id : "a film already in the queue";
+    const due = verdict.heldBy?.scheduledAt ? " (due " + cairoMinuteLabel(verdict.heldBy.scheduledAt) + ")" : "";
+    return {
+      ok: false,
+      reason: "slot_taken",
+      message:
+        "The time " + when + " is already held on " + (verdict.platform ?? "a target platform") + " by " + holder + due +
+        ". Nothing was written: a taken time is refused, not moved to another slot. Pick another time.",
+    };
+  }
+  if (verdict.reason === "day_full") {
+    return {
+      ok: false,
+      reason: "slot_day_full",
+      message:
+        "Every place " + (verdict.platform ?? "the platform") + " has on that Cairo day is already spent. Nothing was written. Pick another day.",
+    };
+  }
+  if (verdict.reason === "lead_time") {
+    return {
+      ok: false,
+      reason: "slot_too_soon",
+      message:
+        "The time " + when + " is less than 15 minutes away, which is shorter than the lead the publisher needs. Nothing was written. Pick a later time.",
+    };
+  }
+  if (verdict.reason === "off_day") {
+    return {
+      ok: false,
+      reason: "slot_off_day",
+      message:
+        "The time " + when + " is one of the schedule's slots, but not for that weekday - it belongs to another day's programme. Nothing was written. Pick one of the schedule's times for that day.",
+    };
+  }
+  return { ok: false, reason: "slot_invalid", message: "The time " + when + " cannot be reserved. Nothing was written." };
+}
+
+/** The same verdict, thrown: a refusal names its reason and nothing after it is written. */
+export async function assertStudioEpisodeSlotFree(input: {
+  scheduledAt: string;
+  targets: readonly string[];
+  request: AdminRequestFn;
+  now?: Date;
+}): Promise<void> {
+  const verdict = await studioEpisodeSlotVerdict(input);
+  if (!verdict.ok) throw new StudioEpisodePlacementError(verdict.reason, verdict.message);
 }
 
 export type StudioEpisodePlacementResult = {
@@ -426,6 +592,12 @@ export async function placeStudioEpisodeForPublish(
   adminRequest: AdminRequestFn,
   ensureRequest: (placement: StudioEpisodePlacement, row: StudioEpisodeQueueRow) => Promise<string | null>,
   resolveSlot: (row: StudioEpisodeQueueRow) => Promise<string | null>,
+  /**
+   * The check a chosen time must pass before anything is written. Optional because a placement that
+   * names no time has nothing to check: the allocator only ever hands out a free slot. A placement
+   * that does name one and passes no check is refused below, not written unchecked.
+   */
+  assertSlot?: (row: StudioEpisodeQueueRow, scheduledAt: string) => Promise<void>,
 ): Promise<StudioEpisodePlacementResult> {
   const row = buildStudioEpisodeQueueRow(placement);
 
@@ -443,6 +615,22 @@ export async function placeStudioEpisodeForPublish(
       targets: row.target_platforms,
       requestCreated: false,
     };
+  }
+
+  // A time the caller chose is checked against the queue before anything is written. Two things make
+  // that the right place for it: a refusal must not leave a generation request behind (the request is
+  // created below), and a refusal must name the row that holds the minute instead of moving the film
+  // to the next free one - silently re-slotting is how a chosen time becomes a different time. The
+  // placement module accepts any valid date, so this call is the only thing between a typed time and
+  // a collision; a caller that names a time and supplies no check is refused rather than trusted.
+  if (row.scheduled_at) {
+    if (!assertSlot) {
+      throw new StudioEpisodePlacementError(
+        "slot_check_missing",
+        "A publish time was chosen but not checked against the queue, so nothing was written.",
+      );
+    }
+    await assertSlot(row, row.scheduled_at);
   }
 
   let requestCreated = false;

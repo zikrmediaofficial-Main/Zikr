@@ -16,11 +16,14 @@ process.env.CLOUDINARY_CLOUD_NAME ??= "dcuveyab9";
  */
 
 const {
+  assertStudioEpisodeSlotFree,
   buildStudioEpisodeQueueRow,
+  parseStudioPublishTime,
   placeStudioEpisodeForPublish,
   resolveStudioEpisodeSlot,
   studioEpisodeAutomationKey,
   studioEpisodeCaption,
+  studioEpisodeSlotVerdict,
   sectionOf,
   sourceLinksOf,
   StudioEpisodePlacementError,
@@ -290,6 +293,211 @@ const placement = (over: Record<string, unknown> = {}) => ({
   await assert.rejects(
     () => resolveStudioEpisodeSlot({ targets: ["youtube"], request: adminRequest, now: new Date("2026-12-29T02:00:00.000Z") }),
     /video_publish_slots has no enabled slots/u,
+  );
+}
+
+// The schedule every case below reads: the four daily Cairo times, every day of the week.
+const SLOT_ROWS = [
+  { id: "s1", minute_of_day: 390, days_of_week: [0, 1, 2, 3, 4, 5, 6], enabled: true },
+  { id: "s2", minute_of_day: 480, days_of_week: [0, 1, 2, 3, 4, 5, 6], enabled: true },
+  { id: "s3", minute_of_day: 1080, days_of_week: [0, 1, 2, 3, 4, 5, 6], enabled: true },
+  { id: "s4", minute_of_day: 1200, days_of_week: [0, 1, 2, 3, 4, 5, 6], enabled: true },
+];
+
+// 10. A chosen time that is free is written exactly, and the allocator is never asked for one.
+{
+  const CHOSEN = "2026-12-31T16:00:00.000Z"; // 18:00 Cairo, Thursday
+  const writes: Array<{ path: string; init?: RequestInit }> = [];
+  const checked: Array<{ at: string; targets: string[] }> = [];
+  const adminRequest = async (path: string, init?: RequestInit): Promise<any> => {
+    writes.push({ path, init });
+    if (path.startsWith("/rest/v1/social_publish_queue?")) return [];
+    if (path === "/rest/v1/social_publish_queue") return [{ id: "row-3", status: "queued", scheduled_at: CHOSEN }];
+    return null;
+  };
+  const result = await placeStudioEpisodeForPublish(
+    placement({ scheduledAt: CHOSEN }) as never,
+    adminRequest,
+    async () => REQUEST_ID,
+    async () => {
+      throw new Error("a chosen time must not be replaced by the allocator's answer");
+    },
+    async (row, scheduledAt) => {
+      checked.push({ at: scheduledAt, targets: [...row.target_platforms] });
+    },
+  );
+  assert.equal(result.scheduledAt, CHOSEN, "the chosen time is the time written");
+  assert.deepEqual(
+    checked,
+    [{ at: CHOSEN, targets: ["youtube", "facebook_reels"] }],
+    "the chosen time is checked against the queue before it is written",
+  );
+  const post = writes.find((write) => write.path === "/rest/v1/social_publish_queue" && write.init?.method === "POST");
+  assert.ok(post, "the placement writes the queue row");
+  assert.equal(JSON.parse(String(post!.init?.body)).scheduled_at, CHOSEN, "the row carries the minute that was chosen");
+}
+
+// 11. A chosen time that is held is refused with the reason, and nothing at all is written.
+{
+  const HELD = "2026-12-31T16:00:00.000Z";
+  const writes: Array<{ path: string; init?: RequestInit }> = [];
+  let requestCreated = false;
+  const adminRequest = async (path: string, init?: RequestInit): Promise<any> => {
+    writes.push({ path, init });
+    if (path.startsWith("/rest/v1/social_publish_queue?")) return [];
+    return null;
+  };
+  await assert.rejects(
+    () =>
+      placeStudioEpisodeForPublish(
+        placement({ scheduledAt: HELD }) as never,
+        adminRequest,
+        async () => {
+          requestCreated = true;
+          return REQUEST_ID;
+        },
+        async () => {
+          throw new Error("a refused time must not be moved to another slot");
+        },
+        async () => {
+          throw new StudioEpisodePlacementError("slot_taken", "The time is already held.");
+        },
+      ),
+    (error: unknown) => error instanceof StudioEpisodePlacementError && error.reason === "slot_taken",
+    "a held time is refused, not written",
+  );
+  assert.equal(requestCreated, false, "a refused time must not create a generation request");
+  assert.equal(
+    writes.filter((write) => write.path === "/rest/v1/social_publish_queue" && write.init?.method === "POST").length,
+    0,
+    "a refused time writes no row",
+  );
+}
+
+// 12. No time still falls back to the allocator, and there is nothing to check.
+{
+  const writes: Array<{ path: string; init?: RequestInit }> = [];
+  let checked = 0;
+  const adminRequest = async (path: string, init?: RequestInit): Promise<any> => {
+    writes.push({ path, init });
+    if (path.startsWith("/rest/v1/social_publish_queue?")) return [];
+    if (path === "/rest/v1/social_publish_queue") return [{ id: "row-4", status: "queued", scheduled_at: null }];
+    return null;
+  };
+  const result = await placeStudioEpisodeForPublish(
+    placement(),
+    adminRequest,
+    async () => REQUEST_ID,
+    async () => "2026-12-30T14:00:00.000Z",
+    async () => {
+      checked += 1;
+    },
+  );
+  assert.equal(result.scheduledAt, "2026-12-30T14:00:00.000Z", "with no chosen time the allocator still decides");
+  assert.equal(checked, 0, "there is no chosen time to check");
+}
+
+// 13. A chosen time with no check is refused rather than written unchecked: the module accepts any date.
+{
+  const writes: Array<{ path: string; init?: RequestInit }> = [];
+  const adminRequest = async (path: string, init?: RequestInit): Promise<any> => {
+    writes.push({ path, init });
+    if (path.startsWith("/rest/v1/social_publish_queue?")) return [];
+    return null;
+  };
+  await assert.rejects(
+    () =>
+      placeStudioEpisodeForPublish(
+        placement({ scheduledAt: "2026-12-31T16:00:00.000Z" }) as never,
+        adminRequest,
+        async () => REQUEST_ID,
+        async () => "2026-12-30T14:00:00.000Z",
+      ),
+    (error: unknown) => error instanceof StudioEpisodePlacementError && error.reason === "slot_check_missing",
+    "an unchecked chosen time is refused",
+  );
+  assert.equal(writes.filter((write) => write.path === "/rest/v1/social_publish_queue").length, 0, "nothing is written");
+}
+
+// 14. The check asks the publisher's own reservation rule and names the row that holds the minute.
+{
+  const now = new Date("2026-12-30T10:00:00.000Z"); // 12:00 Cairo
+  const queue = [
+    {
+      id: "hold-1",
+      status: "queued",
+      target_platforms: ["youtube", "facebook_reels"],
+      scheduled_at: "2026-12-31T16:00:00.000Z",
+      published_at: null,
+      created_at: "2026-12-29T17:20:00.000Z",
+    },
+  ];
+  const adminRequest = async (path: string): Promise<any> => {
+    if (path.startsWith("/rest/v1/video_publish_slots")) return SLOT_ROWS;
+    if (path.startsWith("/rest/v1/social_publish_queue")) return queue;
+    return null;
+  };
+  await assert.rejects(
+    () =>
+      assertStudioEpisodeSlotFree({
+        scheduledAt: "2026-12-31T16:00:00.000Z",
+        targets: ["youtube", "facebook_reels"],
+        request: adminRequest,
+        now,
+      }),
+    (error: unknown) =>
+      error instanceof StudioEpisodePlacementError &&
+      error.reason === "slot_taken" &&
+      error.message.includes("hold-1") &&
+      error.message.includes("18:00 Cairo"),
+    "a held minute is refused, and the refusal names the row holding it and the time in Cairo",
+  );
+  const free = await studioEpisodeSlotVerdict({
+    scheduledAt: "2026-12-30T16:00:00.000Z", // the same clock on the day before: nothing holds it
+    targets: ["youtube", "facebook_reels"],
+    request: adminRequest,
+    now,
+  });
+  assert.equal(free.ok, true, "a minute nothing holds is free");
+}
+
+// 15. A time inside the publisher's lead is refused by name, not written.
+{
+  const now = new Date("2026-12-30T10:00:00.000Z");
+  const adminRequest = async (path: string): Promise<any> => {
+    if (path.startsWith("/rest/v1/video_publish_slots")) return SLOT_ROWS;
+    if (path.startsWith("/rest/v1/social_publish_queue")) return [];
+    return null;
+  };
+  const verdict = await studioEpisodeSlotVerdict({
+    scheduledAt: "2026-12-30T10:05:00.000Z",
+    targets: ["youtube"],
+    request: adminRequest,
+    now,
+  });
+  assert.equal(verdict.ok, false);
+  assert.equal(verdict.ok === false ? verdict.reason : "", "slot_too_soon");
+}
+
+// 16. A typed time is Cairo wall clock; a day that does not exist is refused, not rolled over.
+{
+  assert.equal(parseStudioPublishTime("2026-12-31T18:00"), "2026-12-31T16:00:00.000Z", "18:00 Cairo in December is 16:00Z");
+  assert.equal(parseStudioPublishTime(""), null, "empty means no time chosen");
+  assert.equal(parseStudioPublishTime(null), null, "a missing field means no time chosen");
+  assert.equal(
+    parseStudioPublishTime("2026-12-31T16:00:00.000Z"),
+    "2026-12-31T16:00:00.000Z",
+    "an instant that carries its zone is taken as written",
+  );
+  assert.throws(
+    () => parseStudioPublishTime("2026-02-31T10:00"),
+    (error: unknown) => error instanceof StudioEpisodePlacementError && error.reason === "scheduled_at_invalid",
+    "a date that does not exist is refused",
+  );
+  assert.throws(
+    () => parseStudioPublishTime("بكرة الصبح"),
+    (error: unknown) => error instanceof StudioEpisodePlacementError && error.reason === "scheduled_at_invalid",
+    "a time that is not a date is refused",
   );
 }
 

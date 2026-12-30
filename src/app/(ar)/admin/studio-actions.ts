@@ -9,6 +9,8 @@ import { hasAdminPermission } from "@/features/admin/services/permissions";
 import { readSeriesLibrary } from "@/features/studio/services/series-library-read";
 import { episodeLabel, episodeWriteFor, planNextEpisode } from "@/features/studio/services/series-library";
 import {
+  assertStudioEpisodeSlotFree,
+  parseStudioPublishTime,
   placeStudioEpisodeForPublish,
   resolveStudioEpisodeSlot,
   studioEpisodeTargets,
@@ -222,10 +224,15 @@ function cairoSlotLabel(iso: string): string {
  * The publish-now button, for one episode.
  *
  * What it does: takes one episode that is at `ready` with a film attached, and places it on the
- * social queue with its own film, title, caption and sources, on the first free publish slot the
- * schedule offers. What it does not do: publish. Nothing here uploads, and nothing here touches a
- * channel - the publisher claims the row at its slot, so quota, rate limits, the purge lock, media
- * validation and the retry accounting all stay in the one place they already live.
+ * social queue with its own film, title, caption and sources - on a publish time that is either the
+ * first free slot the schedule offers or the time the press named. What it does not do: publish.
+ * Nothing here uploads, and nothing here touches a channel - the publisher claims the row at its
+ * slot, so quota, rate limits, the purge lock, media validation and the retry accounting all stay in
+ * the one place they already live.
+ *
+ * A named time is not a suggestion: it is checked against the queue for that platform and Cairo day
+ * before anything is written, and refused with the reason when a film already holds it. The
+ * allocator is only asked when no time was named.
  *
  * The order is the design, and it is the same order the generate button uses:
  *   1. check the permission, so a reader cannot spend a channel's quota;
@@ -245,6 +252,21 @@ export async function publishStudioEpisodeAction(formData: FormData) {
 
   const episodeId = String(formData.get("episodeId") ?? "").trim();
   if (!UUID.test(episodeId)) back("معرّف الحلقة غير صالح.");
+
+  // A time is optional, and empty means "the schedule decides" - the behaviour the button had before
+  // it could be given one. A typed time is Cairo wall clock, because the input carries no zone and
+  // every publish time in this system is Cairo. It is read before the episode is, so a date that does
+  // not exist is refused before any read or write happens, rather than falling back to the allocator
+  // and placing the film somewhere nobody asked for.
+  let chosenTime: string | null = null;
+  try {
+    chosenTime = parseStudioPublishTime(formData.get("scheduledAt"));
+  } catch (error) {
+    if (!(error instanceof StudioEpisodePlacementError)) throw error;
+    back(
+      "الميعاد اللي اتكتب مش ميعاد صالح. الحلقة متلمستش — اكتب التاريخ والوقت بتوقيت القاهرة، أو سيب الخانة فاضية والنظام هيختار أول ميعاد فاضي.",
+    );
+  }
 
   const adminRequest: AdminRequestFn = async <T,>(path: string, init?: RequestInit): Promise<T | null> =>
     supabaseServerAdminRequest<T>(path, init as Parameters<typeof supabaseServerAdminRequest>[1]);
@@ -324,6 +346,8 @@ export async function publishStudioEpisodeAction(formData: FormData) {
     film: filmForPlacement,
     placedBy,
     placedAt: new Date().toISOString(),
+    // Null keeps the allocator in charge; a time is placed exactly, after the queue is checked for it.
+    scheduledAt: chosenTime,
     requestId: episode!.request_id,
     targets: studioEpisodeTargets(),
   };
@@ -389,6 +413,8 @@ export async function publishStudioEpisodeAction(formData: FormData) {
         return requestId;
       },
       (row) => resolveStudioEpisodeSlot({ targets: row.target_platforms, request: adminRequest }),
+      (row, scheduledAt) =>
+        assertStudioEpisodeSlotFree({ scheduledAt, targets: row.target_platforms, request: adminRequest }),
     );
   } catch (error) {
     if (error instanceof StudioEpisodePlacementError) back(error.message);
