@@ -30,10 +30,10 @@ import {
 
 // ---- what the grid says ------------------------------------------------------------------------
 
-assert.equal(VIDEO_DAY_GRID.length, 12, "twelve rows: five daily, two Friday-only, five that vary by weekday");
+assert.equal(VIDEO_DAY_GRID.length, 14, "fourteen rows: the daily times, Friday's two, and the weekday-specific families, with 20:00 now split four ways because Sunday and Wednesday make «مع ليل»");
 
 const counts = weeklyGridCounts();
-assert.deepEqual(counts, { quran: 9, hadith: 4, dua: 5, adhkar: 7, story: 5, kids: 7 }, "the week's mix");
+assert.deepEqual(counts, { quran: 9, hadith: 4, dua: 4, adhkar: 7, story: 4, kids: 7, layl: 2 }, "the week's mix");
 const total = GRID_FAMILIES.reduce((sum, family) => sum + counts[family], 0);
 assert.equal(total, 37, "five publish times a day plus Friday's two, and the mix has to add up to them");
 
@@ -63,7 +63,10 @@ assert.equal(familyForMinute(1080, 1), "hadith", "18:00 on Monday is hadith");
 assert.equal(familyForMinute(1080, 3), "story", "18:00 on Wednesday is story");
 assert.equal(familyForMinute(1080, 5), "dua", "18:00 on Friday is dua");
 assert.equal(familyForMinute(1200, 1), "dua", "20:00 on Monday is dua");
-assert.equal(familyForMinute(1200, 3), "story", "20:00 on Wednesday is story");
+assert.equal(familyForMinute(1200, 3), "layl", "20:00 on Wednesday is «مع ليل»");
+assert.equal(familyForMinute(1200, 0), "layl", "20:00 on Sunday is «مع ليل»");
+assert.equal(familyForMinute(1200, 1), "dua", "20:00 on Monday is still dua");
+assert.equal(familyForMinute(1200, 4), "story", "20:00 on Thursday is still story");
 assert.equal(familyForMinute(1200, 5), "quran", "20:00 on Friday is quran");
 assert.equal(familyForMinute(1200, 6), "quran", "20:00 on Saturday is quran");
 assert.equal(familyForMinute(1000, 1), null, "a minute the grid does not name is answered with null, not a guess");
@@ -98,8 +101,9 @@ for (const family of GRID_FAMILIES) {
 // Quran last.
 const fromHadith = fallbackFamilyOrder("hadith");
 assert.deepEqual(fromHadith, ["dua", "adhkar", "story", "kids", "quran"], "a hadith slot tries its neighbours first");
+assert.ok(!fallbackFamilyOrder("story").includes("layl"), "a serial episode is never a substitute for a slot");
 assert.equal(fromHadith.at(-1), "quran", "Quran is the last resort, not the default");
-assert.equal(fallbackFamilyOrder("quran").length, 5, "a quran slot may fall back to the other five");
+assert.equal(fallbackFamilyOrder("quran").length, 5, "a quran slot may fall back to the other five that are substitutable");
 assert.ok(!fallbackFamilyOrder("story").includes("story"), "a family never falls back to itself");
 
 // ---- the mix, measured against the grid --------------------------------------------------------
@@ -120,7 +124,7 @@ assert.equal(byFamily.quran.published, 2, "completed inside the week only: not t
 assert.equal(byFamily.quran.grid, 9, "against the nine the grid owes");
 assert.equal(byFamily.kids.published, 1);
 assert.equal(byFamily.story.published, 0, "a family that published nothing shows as zero, not as missing");
-assert.equal(mix.length, 6, "every family is a row, so a gap is visible");
+assert.equal(mix.length, 7, "every family is a row, so a gap is visible");
 
 // ---- every reader reads it ---------------------------------------------------------------------
 const scheduler = stripComments(readFileSync("scripts/jobs/publish-slot-scheduler.ts", "utf8"));

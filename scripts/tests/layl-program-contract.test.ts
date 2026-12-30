@@ -1,14 +1,16 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { stripComments } from "../lib/source-code.mjs";
-import { countLaylNarrationWords, LAYL_EPISODES, LAYL_MAX_DURATION_SECONDS, LAYL_MAX_NARRATION_WORDS, LAYL_PROGRAM_ID, LAYL_PROGRAM_TITLE, LAYL_VOICE_PROFILE, LAYL_VISUAL_THEME } from "../../src/features/videos/data/layl-program";
+import { countLaylNarrationWords, LAYL_EPISODES, LAYL_MAX_DURATION_SECONDS, LAYL_MAX_NARRATION_WORDS, LAYL_PROGRAM_ID, LAYL_PROGRAM_TITLE, LAYL_PROGRAM_TITLES, LAYL_VOICE_PROFILE, LAYL_VISUAL_THEME } from "../../src/features/videos/data/layl-program";
 import { reviewedDurationCeilingSeconds } from "../../scripts/jobs/template-video-automation";
-import { QURAN_MAX_VIDEO_SECONDS, resolveRenderDuration, MAX_AUTO_VIDEO_SECONDS } from "../../src/features/videos/services/render-duration";
+import { QURAN_MAX_VIDEO_SECONDS, resolveRenderDuration, MAX_AUTO_VIDEO_SECONDS, narrationCharacterBudget, estimatedNarrationSeconds } from "../../src/features/videos/services/render-duration";
 import { isoWeekKey, resolveNextScheduledLaylEpisode } from "../../src/features/videos/services/layl-program-schedule";
 import { resolveVideoCatalogDuration } from "../../src/features/videos/services/video-render-contract";
 
 assert.equal(LAYL_PROGRAM_ID, "dakitayn-ma3-layl");
-assert.equal(LAYL_PROGRAM_TITLE, "دقيقتين مع ليل");
+assert.equal(LAYL_PROGRAM_TITLE, "مع ليل");
+// The old title is still matched, because every film row written before the rename carries it.
+assert.ok(LAYL_PROGRAM_TITLES.includes("دقيقتين مع ليل"), "the rename keeps the old title matchable");
 assert.equal(LAYL_VOICE_PROFILE, "egyptian_male_story");
 assert.equal(LAYL_VISUAL_THEME, "layl");
 assert.equal(LAYL_EPISODES.length, 8);
@@ -20,11 +22,28 @@ const mondayWeek48 = new Date("2026-11-23T04:00:00.000Z");
 assert.equal(isoWeekKey(sundayWeek47), "2026-W47");
 assert.equal(isoWeekKey(sundayWeek48), "2026-W48");
 assert.equal(resolveNextScheduledLaylEpisode(sundayWeek47, null)?.number, 1);
-assert.equal(resolveNextScheduledLaylEpisode(mondayWeek48, null), null, "weekly Layl scheduling must only run on Sunday");
+assert.equal(resolveNextScheduledLaylEpisode(mondayWeek48, null), null, "the series advances on Sunday and Wednesday only");
 assert.equal(
   resolveNextScheduledLaylEpisode(sundayWeek47, { episodeNumber: 1, status: "completed", createdAt: "2026-11-22T01:00:00.000Z" }),
   null,
-  "a completed episode must not be duplicated again in the same ISO week",
+  "a completed episode must not be duplicated again in the same slot",
+);
+// Two slots a week since 30 December 2026: Sunday and Wednesday, one episode each.
+const wednesdayWeek48 = new Date("2026-11-25T04:00:00.000Z");
+assert.equal(
+  resolveNextScheduledLaylEpisode(wednesdayWeek48, { episodeNumber: 1, status: "completed", createdAt: "2026-11-22T01:00:00.000Z" })?.number,
+  2,
+  "Wednesday makes the next episode after Sunday's completed",
+);
+assert.equal(
+  resolveNextScheduledLaylEpisode(wednesdayWeek48, { episodeNumber: 2, status: "completed", createdAt: "2026-11-25T02:00:00.000Z" }),
+  null,
+  "Wednesday does not make a second episode once its own slot is served",
+);
+assert.equal(
+  resolveNextScheduledLaylEpisode(new Date("2026-11-26T04:00:00.000Z"), null),
+  null,
+  "Thursday is not a slot",
 );
 assert.equal(
   resolveNextScheduledLaylEpisode(sundayWeek48, { episodeNumber: 1, status: "completed", createdAt: "2026-11-22T01:00:00.000Z" })?.number,
@@ -44,10 +63,18 @@ assert.equal(
 
 for (const episode of LAYL_EPISODES) {
   assert.ok(episode.title.trim().length >= 5, "each Layl episode needs a title");
-  assert.ok(episode.script.length >= 300 && episode.script.length <= 2500, "episode script must fit the narration endpoint");
+  // The budget is derived from the programme's own ceiling at the measured rate, not a literal: 2500
+  // was written when Layl was a two-minute show with a 180-second ceiling, and it kept passing long
+  // after the ceiling moved to 360 - a number kept by hand beside a number that moved.
+  assert.ok(
+    episode.script.length >= 300 && episode.script.length <= narrationCharacterBudget(LAYL_MAX_DURATION_SECONDS),
+    "episode script must fit the narration endpoint",
+  );
   const narrationWords = countLaylNarrationWords(episode.script);
   assert.ok(narrationWords > 0 && narrationWords <= LAYL_MAX_NARRATION_WORDS, "episode must fit the preflight two-minute narration budget");
-  assert.ok((narrationWords / 90) * 60 <= LAYL_MAX_DURATION_SECONDS - 10, "episode must retain at least ten seconds of duration safety margin");
+  // 90 words a minute was one of the three rates the pipeline used to hold at once, and this
+  // assertion was one of its homes. The margin is measured with the same function the renderer uses.
+  assert.ok(estimatedNarrationSeconds(episode.script) <= LAYL_MAX_DURATION_SECONDS - 10, "episode must retain at least ten seconds of duration safety margin");
   assert.ok(/^https:\/\//.test(episode.referenceUrl), "each episode must expose an HTTPS source reference");
   assert.ok(episode.referenceLabel.trim().length >= 8, "each episode must name its religious/editorial source");
 }
@@ -64,7 +91,14 @@ assert.ok(api.includes("LAYL_EPISODES, LAYL_PROGRAM_ID"), "the server route must
 assert.ok(api.includes('content.workflow === "layl-program"'), "the server must recognize only the dedicated Layl workflow");
 assert.ok(api.includes('approvalStatus: "awaiting_automated_review"'), "new video requests must wait for automated QA rather than human approval");
 assert.ok(api.includes("reviewRequired: false"), "new video requests must not require routine human review");
-assert.ok(api.includes("submittedContent.sourceUrl === episode?.referenceUrl"), "the server must pin each episode to its canonical reference");
+// Asserted as the property, not the literal: the route checks the request against every label the
+// episode has carried (a corrected reference must not orphan a queued row), so pinning the old
+// `=== episode?.referenceUrl` would fail on a correct change rather than on a wrong one.
+assert.ok(
+  api.includes("submittedContent.sourceUrl === entry.referenceUrl") &&
+    api.includes("[episode, ...(episode.referenceHistory ?? [])]"),
+  "the server must pin each episode to a reference it actually carries",
+);
 assert.ok(api.includes('voiceProfile: "egyptian_male_story"'), "the server must choose the Egyptian male voice profile");
 assert.ok(api.includes("submittedContent.visualBackground === episode?.visualBackground"), "the API must reject a mismatched episode background");
 assert.ok(api.includes("visualBackground: episode.visualBackground"), "the API must pin the canonical episode background server-side");
@@ -164,8 +198,17 @@ assert.ok(worker.includes("const isVerifiedLaylEditorial = category === \"other\
 // The label and the URL are compared through the shared fold rather than with ===: an exact compare
 // made a row with Latin digits stop matching a catalogue entry with Arabic-Indic ones, and the film
 // silently stopped being a layl film. Asserted on the comparison the worker makes, not on its spelling.
-assert.ok(worker.includes("sameCatalogueValue(episode.referenceLabel, sourceLabel)"), "Layl source labels must match the canonical season references through the fold");
-assert.ok(worker.includes("sameCatalogueValue(episode.referenceUrl, sourceUrl)"), "Layl source URLs must match the canonical season references through the fold");
+// The comparison is asserted as the property, not as the spelling it had before a corrected reference
+// existed: the candidates are the episode and every label it has carried before (a reference fix must
+// not orphan the films already queued against the old one), and each candidate is compared through the
+// fold. Pinning the old literal would have failed the moment the candidate list widened, which is a
+// red on the shape of a correct change rather than on the change.
+assert.ok(
+  worker.includes("[episode, ...(episode.referenceHistory ?? [])].some("),
+  "Layl source labels must be checked against the episode and every label it has carried before",
+);
+assert.ok(worker.includes("sameCatalogueValue(entry.referenceLabel, sourceLabel)"), "Layl source labels must match the canonical season references through the fold");
+assert.ok(worker.includes("sameCatalogueValue(entry.referenceUrl, sourceUrl)"), "Layl source URLs must match the canonical season references through the fold");
 assert.ok(worker.includes("!isLaylProgram || voiceProfile === LAYL_VOICE_PROFILE"), "the audio QA gate must require the Egyptian male profile for Layl");
 // The QA duration exception is per class and stays per class: Layl 120, verified Hady 135, a
 // whole-chapter quran film its own 300-second ceiling, and everything else 60. The point of this

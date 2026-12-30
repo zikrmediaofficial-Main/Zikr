@@ -79,6 +79,11 @@ const approval = {
 const requestContent = {
   audience: "general",
   type: "prophet_story_episode",
+  // Stated rather than left to an exemption. The recitation guard exempts a claymation row by its
+  // provider (20261230193000), so this row would be accepted without the line - and the next reader
+  // would have to find that exemption to understand why a film with narration declares no recitation.
+  // A row that says what it is does not need a reader to reconstruct it from a guard's escape clause.
+  hasRecitation: false,
   series: { name: "أنبياء الله", episode: 1 },
   text: "قصة يونس عليه السلام كما جاءت في القرآن: خروجه من قريته، والسفينة، والقرعة، والتقام الحوت، والنداء في الظلمات، والنجاة، وشجرة اليقطين، وإيمان قومه.",
   ai: { model: null, scene: "sea", motion: "slow", provider: "claymation-manual", reflection: null, sourceLocked: true, generatedAt: reviewedAt, socialCaption: null },

@@ -10,8 +10,10 @@ import {
   wordsToSeconds,
 } from "../../src/features/videos/services/programme-beats";
 
-assert.equal(NARRATION_WORDS_PER_MINUTE, 90, "the beat sheet must read the same rate the duration contract uses");
-assert.equal(wordsToSeconds(90), 60);
+// The rate is the measured one now, and this assertion used to pin 90 - a number nothing recorded a
+// reason for, that matched neither the render budget (120) nor the Hady show (150).
+assert.equal(NARRATION_WORDS_PER_MINUTE, 120, "the beat sheet must read the measured rate the duration contract uses");
+assert.equal(wordsToSeconds(120), 60);
 
 // Hadi's budgets are the owner's numbers, not ours to drift.
 assert.deepEqual(HADY_BEATS.map((beat) => beat.words), [[24, 48], [55, 90], [105, 160], [34, 62], [18, 38]]);

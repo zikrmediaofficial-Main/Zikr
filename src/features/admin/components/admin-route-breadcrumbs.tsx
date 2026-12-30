@@ -5,10 +5,6 @@ import { usePathname } from "next/navigation";
 import type { AdminNavGroup } from "@/features/admin/components/admin-sidebar";
 import { buildAdminRouteTrail } from "@/features/admin/config/route-trail";
 
-const SPECIAL_LABELS: Record<string, string> = {
-  "/admin/security/step-up": "التحقق الإضافي",
-};
-
 /**
  * The way back, and the trail behind it.
  *
@@ -17,7 +13,7 @@ const SPECIAL_LABELS: Record<string, string> = {
  */
 export function AdminRouteBreadcrumbs({ groups }: { groups: AdminNavGroup[] }) {
   const pathname = usePathname();
-  const trail = buildAdminRouteTrail(pathname, groups, SPECIAL_LABELS);
+  const trail = buildAdminRouteTrail(pathname, groups);
   if (!trail) return null;
 
   return (

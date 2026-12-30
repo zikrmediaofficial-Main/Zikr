@@ -28,6 +28,9 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import {
+  HADY_MAX_VIDEO_SECONDS,
+  QURAN_MAX_VIDEO_SECONDS,
+  STORY_AUTO_VIDEO_SECONDS,
   VIDEO_DURATION_CEILINGS,
   type VideoDurationClass,
   allowedRenderEnvelopeSeconds,
@@ -35,6 +38,7 @@ import {
   resolveVideoDurationClass,
   reviewedCeilingSeconds,
 } from "../../src/features/videos/services/duration-ceilings";
+import { LAYL_MAX_DURATION_SECONDS } from "../../src/features/videos/data/layl-program";
 import { MAX_AUTO_VIDEO_SECONDS, resolveRenderDuration } from "../../src/features/videos/services/render-duration";
 import { resolveVideoCatalogDuration } from "../../src/features/videos/services/video-render-contract";
 import { reviewedDurationCeilingSeconds } from "../../scripts/jobs/template-video-automation";
@@ -123,11 +127,22 @@ for (const videoClass of CLASSES) {
   );
 }
 
-// The two ceilings that were being defeated by the whitelist before this table.
-assert.equal(renderEnvelopeSeconds("story"), 90, "story keeps the 90 its own constant declares");
-assert.equal(renderEnvelopeSeconds("layl"), 180, "layl keeps the 180 the programme raised it to on 22 December");
-assert.equal(renderEnvelopeSeconds("hady"), 135, "hady keeps 135");
-assert.equal(renderEnvelopeSeconds("quran"), 300, "quran keeps 300");
+// The ceilings that were being defeated by the whitelist before this table. Each class renders at
+// the ceiling its own declaration names, not at a number this file remembers: the 180 written here
+// until 30 December outlived the two-minute programme it was set for, and the pin is what kept it
+// alive in a test after the table had moved on.
+assert.equal(renderEnvelopeSeconds("story"), STORY_AUTO_VIDEO_SECONDS, "story renders at the ceiling its own constant declares");
+assert.equal(renderEnvelopeSeconds("layl"), LAYL_MAX_DURATION_SECONDS, "layl renders at the programme's own maximum");
+assert.equal(renderEnvelopeSeconds("hady"), HADY_MAX_VIDEO_SECONDS, "hady renders at the show's own episode maximum");
+assert.equal(renderEnvelopeSeconds("quran"), QURAN_MAX_VIDEO_SECONDS, "quran renders at its own ceiling");
+
+// The invariant behind the old 180, which does not care what the number is: layl's ceiling has to
+// leave room for the episodes already stored, which run 121 to 127 seconds. A ceiling that fell to
+// the short-format cap would clamp every one of them.
+assert.ok(
+  renderEnvelopeSeconds("layl") > MAX_AUTO_VIDEO_SECONDS,
+  `layl's ceiling is ${renderEnvelopeSeconds("layl")}s, which is not above the ${MAX_AUTO_VIDEO_SECONDS}s short-format cap its stored episodes need to clear`,
+);
 
 // A row written before the layl ceiling moved asks for 120 and must still render at 120 rather than
 // being clamped to the short-format cap.

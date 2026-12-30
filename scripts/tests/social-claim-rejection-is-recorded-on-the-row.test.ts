@@ -8,6 +8,7 @@ import {
 } from "../../src/features/social/services/social-claim-rejection-record";
 import { classifyOverdueQueueRow, evaluateOverdueQueueRows } from "../../src/features/videos/services/background-job-outcome";
 import { stripComments } from "../lib/source-code.mjs";
+import { LAYL_MAX_DURATION_SECONDS } from "../../src/features/videos/data/layl-program";
 
 /**
  * A row passed over by the claim must carry its own reason, and the pass must tell two cases apart.
@@ -118,7 +119,13 @@ assert.equal(clearable!.body.metadata.claimRejectedState, "clearable");
 assert.equal(clearable!.body.metadata.approvalBlocked, undefined, "a re-judged film is not waiting on a person");
 assert.equal(clearable!.body.metadata.claimRejectedDefect, null, "nothing is wrong with a re-judged film");
 assert.match(clearable!.body.error_message, /^Row clearable, not blocked/);
-assert.match(clearable!.body.error_message, /180s/, "the sentence names the ceiling in force now");
+// The sentence has to name the ceiling in force, and the ceiling moves: this read /180s/ until the
+// layl programme's maximum changed. It is the same shape as the other pins in this chain - a literal
+// where the property is "whatever the ceiling is now".
+assert.ok(
+  clearable!.body.error_message.includes(`${LAYL_MAX_DURATION_SECONDS}s`),
+  `the sentence names the ceiling in force now (${LAYL_MAX_DURATION_SECONDS}s): ${clearable!.body.error_message}`,
+);
 // Quiet in the pass, and named: it lands in the explained bucket rather than held or blocked.
 assert.equal(classifyOverdueQueueRow({ reason: clearable!.body.error_message, claimRejectedState: "clearable" }), "explained");
 assert.equal(

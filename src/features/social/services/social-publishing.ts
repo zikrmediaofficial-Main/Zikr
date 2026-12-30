@@ -1,6 +1,7 @@
 import { assertApprovedAudioSource } from "@/features/media/services/video-audio-source";
 import { supabaseServerAdminRequest } from "@/lib/supabase/admin-rest";
 import { retireCacheForPublishOutcome } from "@/features/social/services/publish-cache-retirement";
+import { refusePublishedFilmAtClaim } from "@/features/social/services/film-hash-publish-guard";
 import { assertCloudinaryVideoUrl } from "@/features/videos/services/video-media-url";
 import { type VideoCatalogPublicationDecision } from "@/features/social/services/video-catalog-publication-policy";
 import { VIDEO_CATALOG_PUBLICATION_GATE_VERSION } from "@/features/social/services/video-catalog-verdict";
@@ -2196,6 +2197,30 @@ export async function processSocialPublishItem(
   options: { alreadyClaimed?: boolean; enabledPlatforms?: readonly SocialPlatform[] } = {},
 ): Promise<"published" | "awaiting_creator" | "auth_blocked" | "approval_blocked" | "deferred" | "failed"> {
   let claimUpdatedAt = "";
+  // A film that has already published on a platform is not published again by a second queue row.
+  //
+  // Four paths put a row back into `queued` - the YouTube auth-block release, the Facebook media
+  // recovery, the quota-cap leg, and the enqueue sweep - and none of them asks whether the film is
+  // already out. Layl 4 published three times that way (27, 28 and 29 December). This runs BEFORE the
+  // claim, so a refused row never becomes `processing` and no platform call is made; it keys on the
+  // film hash rather than content_id, because content_id is the field that differs between two rows
+  // for one film, and it treats a quota-cap leg (metadata.youtubeLegOf) as the same film.
+  //
+  // The function retires the row itself, with a message naming the twin that got there first. A read
+  // failure throws rather than answering "no duplicate": a guard that publishes because the database
+  // was slow is not a guard.
+  if (!options.alreadyClaimed && isVideoContentType(item.content_type)) {
+    const duplicate = await refusePublishedFilmAtClaim({
+      id: item.id,
+      status: item.status,
+      content_id: item.content_id ?? null,
+      content_type: item.content_type ?? null,
+      target_platforms: item.target_platforms ?? null,
+      metadata: (item.metadata ?? null) as Record<string, unknown> | null,
+      updated_at: item.updated_at ?? null,
+    });
+    if (duplicate) return "failed";
+  }
   if (options.alreadyClaimed) {
     if (item.status !== "processing" || !Number.isFinite(Date.parse(item.updated_at))) {
       return "deferred";

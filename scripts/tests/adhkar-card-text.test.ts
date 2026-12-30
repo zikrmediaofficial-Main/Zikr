@@ -8,6 +8,10 @@ import {
   resolveAdhkarEntry,
 } from "../../src/features/videos/data/curated-content";
 import {
+  adhkarTimeOfDayFor,
+  adhkarTimeOfDayReason,
+} from "../../src/features/videos/data/adhkar-time-of-day";
+import {
   adhkarCardCaption,
   assertAdhkarCardText,
   findAdhkarCardTextProblem,
@@ -139,17 +143,44 @@ for (const source of CURATED_ADHKAR_SOURCES) {
 
 // A morning request never gets an evening dhikr, and the other way round. This is the defect
 // behind 5216f6df: a morning slot seeded from an entry that says "من أذكار المساء".
+//
+// The stored tag is not what the assertion reads, because the stored tag is the thing that was
+// wrong in 5216f6df and the resolver is what decides now. So the guard asks the resolver what a
+// drawn dhikr's time is, and it separately requires that a stored tag the resolver overrides
+// carries a written reason: an override nobody recorded is the same defect in a new place.
 for (let day = 1; day <= 40; day += 1) {
   const morning = RESOLVED_POOL[pickAdhkarSlotIndex(RESOLVED_POOL, day, 1, "morning")];
   const evening = RESOLVED_POOL[pickAdhkarSlotIndex(RESOLVED_POOL, day, 2, "evening")];
-  assert.notEqual(morning.timeOfDay, "evening", "day " + day + ": morning slot got an evening dhikr");
-  assert.notEqual(evening.timeOfDay, "morning", "day " + day + ": evening slot got a morning dhikr");
+  assert.notEqual(
+    adhkarTimeOfDayFor(morning),
+    "evening",
+    "day " + day + ": morning slot got a dhikr that belongs to the evening",
+  );
+  assert.notEqual(
+    adhkarTimeOfDayFor(evening),
+    "morning",
+    "day " + day + ": evening slot got a dhikr that belongs to the morning",
+  );
+  for (const drawn of [morning, evening]) {
+    if (adhkarTimeOfDayFor(drawn) === drawn.timeOfDay) continue;
+    assert.ok(
+      adhkarTimeOfDayReason(drawn),
+      "curated adhkar source " + drawn.id + " is drawn as " + adhkarTimeOfDayFor(drawn) +
+        " while its stored tag says " + drawn.timeOfDay + ", and no reason records the override",
+    );
+  }
 }
 
 // A slot with no eligible source fails loudly instead of falling back to an unrelated dhikr.
+//
+// The dhikr below belongs to the evening in its stored tag and in its own words, so a morning slot
+// has nothing to draw. The previous fixture was «أعوذ بكلمات الله التامات من شر ما خلق», which the
+// resolver reads as an any-hour form - it is said on alighting anywhere - so it was never the
+// evening-only source this assertion needs, and the assertion was passing on its tag rather than
+// on the pool.
 assert.throws(
   () => pickAdhkarSlotIndex(
-    [{ timeOfDay: "evening" as const, text: "أعوذ بكلمات الله التامات من شر ما خلق." }],
+    [{ timeOfDay: "evening" as const, text: "أمسينا وأمسى الملك لله، والحمد لله." }],
     1,
     1,
     "morning",

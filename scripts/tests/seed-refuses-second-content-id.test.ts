@@ -42,8 +42,15 @@ assert.match(collisionBranch, /continue;/, "a collided film ends the slot");
 //    type. The walk itself is pickAdhkarCandidate, shared with the supply probe that decides whether the
 //    slot can be filled by adhkar at all, so the two cannot answer differently.
 assert.match(WORKER, /adhkarSlotCandidates\(pool as never, day, slotPosition, adhkarType\)/, "the adhkar branch must walk the rotation");
-assert.match(WORKER, /pickAdhkarCandidate\(pool, filmedAdhkar, adhkarCandidates\)/, "the walk must be the shared picker, not a second copy");
-assert.match(WORKER, /filmedFilmHashes\("adhkar", signal\)/, "the walk must know which dhikr already have films");
+// The call gained an options argument when the walk learned to prefer the dhikr that has rested
+// longest, so the assertion matches the call and its arguments rather than the exact closing paren:
+// what it is protecting is that the walk IS the shared picker, not that the picker takes three
+// arguments forever.
+assert.match(WORKER, /pickAdhkarCandidate\(pool, filmedAdhkar, adhkarCandidates\b/, "the walk must be the shared picker, not a second copy");
+// The set now comes with the date each film was made, because the walk prefers the dhikr that has
+// rested longest. Either reader is fine; what the assertion protects is that the walk is told what
+// already has a film, not which function supplies it.
+assert.match(WORKER, /filmedFilm(?:Hashes|Dates)\("adhkar", signal\)/, "the walk must know which dhikr already have films");
 assert.doesNotMatch(
   WORKER,
   /pool\[pickAdhkarSlotIndex\(/,

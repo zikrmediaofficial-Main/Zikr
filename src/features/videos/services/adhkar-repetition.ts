@@ -54,3 +54,61 @@ export function adhkarRepetitionsToClearFloor(input: {
   }
   return null;
 }
+
+/**
+ * The most a set film says any one dhikr, whatever its own count states.
+ *
+ * A set film walks a whole sitting - «أذكار الصباح» in order, each dhikr with its own count - because
+ * that is how the adhkar are practised and because the corpus already groups them that way. The
+ * trouble is that two dhikr in the morning sitting state a hundred repetitions each: at the gate's
+ * own rate they are 273 and 1,073 seconds, and a film that says them both is twenty-four minutes long,
+ * which is not a daily film and is not what the sitting is for on a phone.
+ *
+ * So the audio says each dhikr up to five times and the card shows the count the dhikr states -
+ * «×١٠٠» on screen, five heard. Nothing is invented: the count is the dhikr's own and it is displayed
+ * rather than asserted by the narration, and a listener who wants the full count has the long film
+ * of that dhikr, which exists for exactly the two that can carry it. Five is the cap because it is the
+ * largest count the corpus states short of the hundreds (three and thirty-three are common, a hundred
+ * is the outlier), so a five-fold saying stays inside the shape the adhkar already have.
+ */
+export const ADHKAR_SET_MAX_REPETITIONS = 5;
+
+/**
+ * A dhikr that states this many repetitions carries a long film of its own.
+ *
+ * A hundred is the corpus's own line: it is the count that makes a dhikr un-filmable inside a set and
+ * worth watching on its own. Two dhikr in the corpus state it, and they are the two the owner named.
+ */
+export const ADHKAR_LONG_FORM_MIN_COUNT = 100;
+
+/** How many times a set film says this dhikr: its own count, capped, and never less than once. */
+export function adhkarSetSegmentRepetitions(statedCount: number | null | undefined): number {
+  const stated = typeof statedCount === "number" && Number.isFinite(statedCount)
+    ? Math.trunc(statedCount)
+    : 1;
+  return Math.min(Math.max(1, stated), ADHKAR_SET_MAX_REPETITIONS);
+}
+
+export type AdhkarSetItem = { text: string; count?: number | null };
+
+/**
+ * The narration of a whole sitting, in the order the corpus lists it.
+ *
+ * The segments are returned alongside the text so the card can say which dhikr of how many is on
+ * screen without counting separators, and so a renderer never has to re-derive the set's shape.
+ */
+export function adhkarSetNarration(items: readonly AdhkarSetItem[]): { text: string; segments: number } {
+  const spoken = items
+    .map((item) => (item.text ?? "").trim())
+    .filter(Boolean)
+    .map((text, index) => adhkarNarrationText(text, adhkarSetSegmentRepetitions(items[index]?.count)));
+  return { text: spoken.join(ADHKAR_REPETITION_SEPARATOR), segments: spoken.length };
+}
+
+/** The dhikr that can carry a long film on their own, at their full stated count. */
+export function adhkarLongFormItems<T extends AdhkarSetItem>(
+  items: readonly T[],
+  minimumCount: number = ADHKAR_LONG_FORM_MIN_COUNT,
+): T[] {
+  return items.filter((item) => Math.max(1, Math.trunc(Number(item.count) || 1)) >= minimumCount);
+}

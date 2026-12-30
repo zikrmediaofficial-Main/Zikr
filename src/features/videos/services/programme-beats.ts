@@ -1,4 +1,5 @@
 import { countLaylNarrationWords } from "../data/layl-program";
+import { MEASURED_NARRATION_RATE, secondsForWords } from "./narration-rate";
 
 /**
  * One shape for every scripted ZIKR programme.
@@ -17,8 +18,14 @@ import { countLaylNarrationWords } from "../data/layl-program";
  *   beat sheet's seconds are the seconds the video will actually run, not a guess.
  */
 
-/** The rate every programme is narrated at; the same figure the duration contract uses. */
-export const NARRATION_WORDS_PER_MINUTE = 90;
+/**
+ * The rate every programme is narrated at, from the one table that holds it.
+ *
+ * This was pinned at 90 words a minute, and nothing anywhere recorded why: it matched neither the
+ * renderer's measured 11 characters a second (about 120 words a minute) nor the Hady show's 150. The
+ * beat sheets are planning documents, so they take the measured rate and the table carries the reason.
+ */
+export const NARRATION_WORDS_PER_MINUTE = MEASURED_NARRATION_RATE.wordsPerMinute;
 
 /**
  * What the clay character has to do. A beat marked `still` can be rendered from a single
@@ -45,16 +52,49 @@ export type Beat = {
 };
 
 /**
- * Layl's five beats, in the order he speaks them. The budgets add up to 150 to 215 words,
- * which at the pinned rate is 100 to 143 seconds: inside the two-minute ceiling with room
- * for the pause the renderer inserts between paragraphs.
+ * Layl's five beats, in the order he speaks them.
+ *
+ * The intent of this sheet is the duration, not the word count: «مع ليل» is a five-minute show and the
+ * words are the means to it. The budgets are set from the duration at the measured rate - 445 to 605
+ * words is 222 to 302 seconds at 120 words a minute - against a 300-second target and a 360-second
+ * ceiling, so a script written slightly long is not trimmed.
+ *
+ * Seven movements, not five stretched. A five-minute episode is a different piece of work from a
+ * two-minute one: it tells a story rather than announcing one, and it needs the turn inside that story
+ * and the meaning drawn out afterwards. `turn` and `meaning` are the two beats that did not exist at two
+ * minutes, and they are where the resolved hadith actually live - Bukhari 4418 alone holds a whole arc,
+ * and the arc is the shape this sheet follows.
+ */
+/**
+ * Layl's seven beats, with the budgets the owner set.
+ *
+ * Two of these numbers were wrong in the same way, and the way matters more than the numbers.
+ *
+ * The source band was 40 to 55, derived from episode 1, which quotes one short verse. It was then
+ * applied as though it were a property of the show. Episode 2 quotes the du'a of Yunus in full and
+ * the verse it belongs to, and lands at 107 words; episode 3 quotes a hadith of Ka'b ibn Malik and
+ * the verse of at-Tawbah, and lands at 63. Neither is a badly shaped episode. They are differently
+ * shaped episodes, and a band written for the one case its author had in front of them flags every
+ * case that is not that one - the same defect as the 180-second ceiling and the 90-word narration
+ * rate. So the source band now says what a source beat is: one to three short texts, whose length
+ * follows the quotation rather than a word count. The floor is 40 because a beat with less than that
+ * has not really read the text it names. The ceiling is 110, and a source beat over it means the
+ * episode is quoting too much at once - three long texts stacked - not that the episode is wrong.
+ *
+ * The hook was 30 to 45, and two finished episodes came in at 46 and 51 words. A band that is a word
+ * too tight is not catching writing that is a word too long; it is reporting itself. It is now 30 to
+ * 55, which is the length of a spoken opening that sets up a five-minute episode without becoming
+ * the episode.
  */
 export const LAYL_BEATS: readonly Beat[] = [
-  { id: "hook", labelAr: "الخطّاف", words: [18, 30], movement: "to-camera" },
-  { id: "story", labelAr: "الحكاية", words: [55, 80], movement: "still" },
-  { id: "source", labelAr: "النص والمرجع", words: [25, 40], movement: "lantern" },
-  { id: "step", labelAr: "خطوة عملية", words: [30, 45], movement: "hand-on-chest" },
-  { id: "close", labelAr: "الخاتمة", words: [12, 20], movement: "to-camera" },
+  { id: "hook", labelAr: "الخطّاف", words: [30, 55], movement: "to-camera" },
+  { id: "story", labelAr: "الحكاية", words: [150, 200], movement: "still" },
+  { id: "turn", labelAr: "التحوّل", words: [70, 95], movement: "lantern" },
+  // The band follows the quotation. Over 110 means the episode is quoting too much at once.
+  { id: "source", labelAr: "النص والمرجع", words: [40, 110], movement: "lantern" },
+  { id: "meaning", labelAr: "المعنى", words: [80, 105], movement: "hand-on-chest" },
+  { id: "step", labelAr: "خطوة عملية", words: [50, 70], movement: "hand-on-chest" },
+  { id: "close", labelAr: "الخاتمة", words: [25, 35], movement: "to-camera" },
 ];
 
 /**
@@ -70,7 +110,7 @@ export const HADY_BEATS: readonly Beat[] = [
 ];
 
 export function wordsToSeconds(words: number): number {
-  return Math.round((words / NARRATION_WORDS_PER_MINUTE) * 60 * 10) / 10;
+  return Math.round(secondsForWords(words) * 10) / 10;
 }
 
 export type BeatReading = Beat & {
