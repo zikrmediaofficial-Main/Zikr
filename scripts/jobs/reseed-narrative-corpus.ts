@@ -176,7 +176,7 @@ async function main(): Promise<number> {
   const client = new pg.Client({ connectionString: connectionString(), ssl: { rejectUnauthorized: false } });
   const notices: string[] = [];
   // NOTICEs carry the unowned-row list the generated SQL raises; keep them for the report.
-  client.on("notice", (notice: { message: string }) => notices.push(notice.message));
+  client.on("notice", (notice) => notices.push(notice.message));
   await client.connect();
 
   try {
