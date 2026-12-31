@@ -54,6 +54,26 @@ type FailedContentRow = { id: string; content_table?: string | null; content_id?
  * Pure, so the verdict's wording is asserted without a database: an unreadable list and an empty one
  * are the same shape and opposite meanings, and the difference has to survive in the words.
  */
+/**
+ * The rows that have been refused longer than the threshold, so the run turns red.
+ *
+ * Age comes from the row's own updated_at, which is the only honest clock on it: error_message is a
+ * sentence for a person and carries no time. A row with no updated_at has an unknown age, and unknown
+ * is not "over the line" - it is reported in the issue as unknown and left for a person to look at.
+ */
+export function failedRowsOverAge(
+  rows: readonly FailedContentRow[],
+  now: number,
+  hours: number = FAILED_CONTENT_RED_AFTER_HOURS,
+): FailedContentRow[] {
+  return rows.filter((row) => {
+    if (!row.updated_at) return false;
+    const updated = Date.parse(row.updated_at);
+    if (!Number.isFinite(updated)) return false;
+    return (now - updated) / 3_600_000 >= hours;
+  });
+}
+
 export function describeFailedContentRows(
   rows: readonly FailedContentRow[],
   readError: string | null,
@@ -808,6 +828,18 @@ async function sendEmail(subject: string, text: string) {
 
 const STALL_TITLE_PREFIX = "STALL: publishing stopped";
 
+/**
+ * A refused publish is NOT a stall: the publisher is draining, it refused these rows. So it gets its
+ * own issue, its own lifecycle, and a GREEN run while that issue does the work - a red cron that is
+ * expected is a red cron nobody reads, which is how the failed rows stayed invisible for a week.
+ *
+ * The one exception is age. A row that has been failed past FAILED_CONTENT_RED_AFTER_HOURS has stopped
+ * being news: the issue has been open long enough to be seen, and a film cannot sit refused for a week
+ * inside a green pipeline. That is when the run turns red, and it names the row and since when.
+ */
+const FAILED_CONTENT_TITLE_PREFIX = "FAILED: a publish was refused and nothing retries it";
+export const FAILED_CONTENT_RED_AFTER_HOURS = 24;
+
 /** A deploy that finished without shipping all three Workers. */
 const DEPLOY_TITLE_PREFIX = "STALL: a deploy did not ship every Worker";
 
@@ -1375,7 +1407,7 @@ async function main() {
     queuedRows: queued.length,
     failedContentRows: failedContent.length,
     failedContentReadError,
-    failedContentRowIds: failedContent.slice(0, 10).map((row) => row.id),
+    failedContentRowIds: failedContent.map((row) => row.id),
     retiredRows: retiredRows.length,
     lateRows: lateRows.map((row) => ({ id: row.id, title: row.title, scheduledAt: row.scheduled_at, reason: queuedRowReason(row) })),
     earliestQueuedScheduledAt: earliestQueuedScheduledAt(queued),
@@ -1403,8 +1435,8 @@ async function main() {
   let reason = [stalledReason, authReason].filter((part): part is string => Boolean(part)).join("; ");
   // A failed publish is not a stall - the publisher is draining, it refused these - so it raises the
   // attention path rather than the stall one, and it is named with its own reason on the row.
-  const failedContentReason = describeFailedContentRows(failedContent, failedContentReadError);
-  reason = [reason, failedContentReason].filter((part): part is string => Boolean(part)).join("; ");
+  // Deliberately NOT folded into `reason`: that string decides the stall alarm, and a refused publish is
+  // not a stall. It is handled on its own below, with its own issue and its own exit code.
   const kindLine = kind === "publisher_stuck"
     ? "publisher stuck - " + lateRows.length + " row(s) past due and still queued, so the publisher is not draining the queue. Look at the publisher."
     : kind === "publisher_declining"
@@ -1536,6 +1568,61 @@ async function main() {
     console.log("[publish-stall-guard] " + closed);
   }
 
+  // FAILED CONTENT: its own issue, its own lifecycle, and a green run while that issue is doing the
+  // work - unless a row has been failed longer than the threshold, which is when the run turns red.
+  const failedAges = failedContent.map((row) => ({
+    row,
+    ageHours: row.updated_at ? (now - Date.parse(row.updated_at)) / 3_600_000 : null,
+  }));
+  const overAgeIds = new Set(failedRowsOverAge(failedContent, now).map((row) => row.id));
+  const overAge = failedAges.filter((entry) => overAgeIds.has(entry.row.id));
+  const describeAge = (entry: { ageHours: number | null }): string =>
+    entry.ageHours === null ? "age unknown (no updated_at)" : entry.ageHours.toFixed(1) + "h failed";
+  if (failedContent.length === 0 && !failedContentReadError) {
+    const closedFailed = dryRun
+      ? "failed content issue: dry run, not closed"
+      : await closeStallIssues(
+        "No refused publish at " + report.checkedAt + ": no row is in status failed. Closing.",
+        FAILED_CONTENT_TITLE_PREFIX,
+      );
+    console.log("[publish-stall-guard] " + closedFailed);
+  } else {
+    const failedBody = [
+      "The publish queue holds " + failedContent.length + " row(s) in status failed. The publisher is"
+        + " draining; it refused these rows, and nothing retries them.",
+      "",
+      ...failedAges.map((entry) =>
+        "- `" + entry.row.id + "` (" + String(entry.row.content_table ?? "?") + " " + String(entry.row.content_id ?? "?")
+        + "), " + describeAge(entry) + ": " + String(entry.row.error_message ?? "no reason recorded on the row")),
+      ...(failedContentReadError ? ["- The list could not be read completely: " + failedContentReadError] : []),
+      "",
+      overAge.length > 0
+        ? "**" + overAge.length + " row(s) have been failed for " + FAILED_CONTENT_RED_AFTER_HOURS
+          + " hours or more, so this run is red:** "
+          + overAge.map((entry) => "`" + entry.row.id + "` since " + String(entry.row.updated_at ?? "unknown")).join(", ") + "."
+        : "Every row is inside the " + FAILED_CONTENT_RED_AFTER_HOURS
+          + "-hour window, so the run stays green and this issue carries the signal.",
+      "",
+      "This issue closes itself when no row is in status failed.",
+    ].join("\n");
+    const failedResult = dryRun
+      ? "failed content issue: dry run, not opened"
+      : await openOrUpdateStallIssue(
+        FAILED_CONTENT_TITLE_PREFIX + " (" + failedContent.length + " row" + (failedContent.length === 1 ? "" : "s") + ")",
+        failedBody,
+        FAILED_CONTENT_TITLE_PREFIX,
+      );
+    console.log("[publish-stall-guard] " + failedResult);
+    if (overAge.length > 0) {
+      console.error(
+        "[publish-stall-guard] FAILED: " + overAge.length + " refused publish row(s) are older than "
+        + FAILED_CONTENT_RED_AFTER_HOURS + " hours: "
+        + overAge.map((entry) => entry.row.id + " since " + String(entry.row.updated_at ?? "unknown")).join(", "),
+      );
+      process.exitCode = 1;
+    }
+  }
+
   if (!reason) {
     const closed = await closeStallIssues(
       "No stall at " + report.checkedAt + ": " + queued.length + " row(s) queued, "
@@ -1596,7 +1683,7 @@ async function main() {
     "- Kind: " + kindLine,
     "- Queued rows: " + queued.length,
     "- Failed content rows: " + failedContent.length + (failedContentReadError ? " (read failed: " + failedContentReadError + ")" : ""),
-    ...failedContent.slice(0, 10).map((row) => "- Failed row `" + row.id + "` (" + String(row.content_table ?? "?") + " " + String(row.content_id ?? "?") + "): " + (row.error_message ?? "no reason recorded on the row")),
+    ...failedContent.map((row) => "- Failed row `" + row.id + "` (" + String(row.content_table ?? "?") + " " + String(row.content_id ?? "?") + "): " + (row.error_message ?? "no reason recorded on the row")),
     "- Earliest queued row: " + (report.earliestQueuedScheduledAt ?? "none carries a scheduled time"),
     "- Deferred by the publisher: " + report.deferredQueuedRows + " of " + queued.length + " queued row(s) carry a deferral history",
     "- Read an empty overdue list with care: a deferred row is pushed six hours forward each time it comes due, so it never becomes overdue. Check whether the earliest queued row moved before calling the queue healthy.",
