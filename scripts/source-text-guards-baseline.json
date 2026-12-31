@@ -150,7 +150,7 @@
   "scripts/verify-admin-module-registry.ts  1 source assertion(s) read raw",
   "scripts/verify-admin-omnis.mjs  50 source assertion(s) read raw",
   "scripts/verify-admin-presentation.mjs  2 source assertion(s) read raw",
-  "scripts/verify-admin-video-factory.mjs  142 source assertion(s) read raw",
+  "scripts/verify-admin-video-factory.mjs  143 source assertion(s) read raw",
   "scripts/verify-adsense-readiness.mjs  15 source assertion(s) read raw",
   "scripts/verify-ai-visual-factory.mjs  25 source assertion(s) read raw",
   "scripts/verify-ci-architecture.mjs  20 source assertion(s) read raw",

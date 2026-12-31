@@ -1,4 +1,5 @@
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
+import { ContentPublishRefusal, failureMessageFor, videoEligibilityFailures } from "../../src/features/videos/services/content-publish-refusal";
 import { inspectVideoQueueItemApproval } from "../../src/features/videos/services/video-publish-approval";
 import { assertPublishedMediaIsReleaseBacked, isApprovedZikrOwnedMedia, resolveVideoMediaUrl } from "../../src/features/videos/services/video-media-contract";
 import { describePurgeLease, purgeLeaseBlocksGeneration, readPurgeLease } from "../../src/features/videos/services/video-purge-lease";
@@ -65,7 +66,7 @@ async function validateScheduledStoryForPublication(storyId: string): Promise<st
   );
   const story = rows?.[0];
   if (!story || story.published !== false || story.is_approved !== true || story.user_id !== null || !story.updated_at) {
-    throw new Error("Scheduled story is no longer an unpublished, approved public story; publication was blocked.");
+    throw new ContentPublishRefusal("draft_changed", "Scheduled story is no longer an unpublished, approved public story; publication was blocked.", { retryable: false });
   }
   return story.updated_at;
 }
@@ -85,7 +86,7 @@ async function validateScheduledArticleForPublication(articleId: string): Promis
     ? article.metadata
     : {};
   if (!article || article.published !== false || metadata.automationPublicationHold === true || !article.updated_at) {
-    throw new Error("Scheduled article is already published, missing, or protected by an explicit unpublish hold; publication was blocked.");
+    throw new ContentPublishRefusal("draft_changed", "Scheduled article is already published, missing, or protected by an explicit unpublish hold; publication was blocked.", { retryable: false });
   }
   // A published article with no shelf is live and reachable from nowhere: the library lists it on no
   // shelf, the chip counts it nowhere, and its page has no shelf to link up to. Six rows were in
@@ -110,7 +111,7 @@ async function validateSimpleScheduledContentForPublication(table: string, conte
   );
   const content = rows?.[0];
   if (!content || content.published !== false || !content.updated_at) {
-    throw new Error("Scheduled content is missing or is no longer an unpublished draft; publication was blocked.");
+    throw new ContentPublishRefusal("draft_changed", "Scheduled content is missing or is no longer an unpublished draft; publication was blocked.", { retryable: false });
   }
   return content.updated_at;
 }
@@ -169,10 +170,36 @@ async function validateInternalVideoForPublication(videoId: string): Promise<str
   const kidsQaPassed = audience !== "kids" ||
     (metadata.kidsVideoQaStatus === "passed" && automatedQa.status === "passed");
 
-  if (!row || row.published !== false || !row.updated_at || !approvedOwnedMedia || !hasPlayableMedia || !audienceEligible || !approval.approved || !kidsQaPassed) {
-    throw new Error("Generated video is not an unpublished, verified, QA-approved, available ZIKR-owned media asset.");
+  let mediaHost = "";
+  try {
+    mediaHost = mediaUrl ? new URL(mediaUrl).hostname : "";
+  } catch {
+    mediaHost = "";
   }
-  return row.updated_at;
+  const failures = videoEligibilityFailures({
+    row: row ? { published: row.published ?? null, updated_at: row.updated_at ?? null } : null,
+    approvedOwnedMedia,
+    mediaHost,
+    hasPlayableMedia,
+    audience,
+    approval: {
+      approved: approval.approved,
+      reason: approval.reason,
+      missingChecks: approval.missingChecks,
+      approvalStatus: approval.approvalStatus,
+    },
+    kidsQaPassed,
+    kidsVideoQaStatus: metadata.kidsVideoQaStatus,
+    automatedQaStatus: automatedQa.status,
+  });
+  if (failures.length > 0) {
+    throw new ContentPublishRefusal(
+      "media_asset",
+      "Generated video is not an unpublished, verified, QA-approved, available ZIKR-owned media asset.",
+      { retryable: false, diagnostics: failures.join("; ") },
+    );
+  }
+  return String(row?.updated_at);
 }
 
 async function validateScheduledContentForPublication(item: QueueItem): Promise<string> {
@@ -284,7 +311,7 @@ export async function processScheduledContent(limit = 20) {
       );
       const updatedRow = updatedContent?.find(row => row.id === item.content_id);
       if (!updatedRow || typeof updatedRow.updated_at !== "string" || !updatedRow.updated_at) {
-        throw new Error("Scheduled content update did not return its committed version; the queue item was not marked published.");
+        throw new ContentPublishRefusal("commit_unconfirmed", "Scheduled content update did not return its committed version; the queue item was not marked published.", { retryable: true });
       }
       contentPublishedUpdatedAt = updatedRow.updated_at;
       contentPublished = true;
@@ -308,7 +335,7 @@ export async function processScheduledContent(limit = 20) {
           contentPublished = false;
           continue;
         }
-        throw new Error("Scheduled content lost its processing claim before publication was committed.");
+        throw new ContentPublishRefusal("claim_lost", "Scheduled content lost its processing claim before publication was committed.", { retryable: true });
       }
 
       contentPublished = false;
@@ -338,7 +365,7 @@ export async function processScheduledContent(limit = 20) {
           headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
           body: JSON.stringify({
             status: "failed",
-            error_message: error instanceof Error ? error.message.slice(0, 500) : "unknown",
+            error_message: failureMessageFor(error),
             updated_at: buildNextRowVersionUpdatedAt(claimUpdatedAt),
           }),
         },

@@ -558,15 +558,22 @@ if (approvalRoute.includes("publishedInternally: true") || approvalRoute.include
 // video-media-contract; the publisher must still call it and the predicate must still refuse
 // retired media, so both halves are asserted where they now live.
 const videoMediaContract = read("src/features/videos/services/video-media-contract.ts");
+// The approval revalidation is the same property it always was, and it moved: the publisher hands the
+// source-bound snapshot to videoEligibilityFailures, and that function is what refuses an unapproved
+// video. Asserting only the old spelling here would pass on a publisher that stopped passing the
+// snapshot, and asserting only the gate would pass on a gate nobody calls, so both halves are checked
+// where they now live.
+const contentPublishRefusal = read("src/features/videos/services/content-publish-refusal.ts");
 if (!contentPublisher.includes("content_publish_queue") ||
     !contentPublisher.includes("inspectVideoQueueItemApproval") ||
-    !contentPublisher.includes("!approval.approved") ||
+    !contentPublisher.includes("approved: approval.approved") ||
+    !contentPublishRefusal.includes("if (!input.approval.approved)") ||
     !contentPublisher.includes("isApprovedZikrOwnedMedia(metadata)") ||
     !contentPublisher.includes("assertPublishedMediaIsReleaseBacked({") ||
     !videoMediaContract.includes('metadata.mediaState !== "purged"') ||
     !videoMediaContract.includes('metadata.mediaState !== "unlinked"') ||
     !videoMediaContract.includes('parsed.pathname.includes("/video/upload/")') ||
-    !contentPublisher.includes("row.published !== false")) {
+    !contentPublishRefusal.includes("input.row.published !== false")) {
   failures.push("Internal video publication must remain behind the scheduled content queue's QA and media-state checks");
 }
 if (!backgroundRunner.includes("processScheduledContent(20)") ||

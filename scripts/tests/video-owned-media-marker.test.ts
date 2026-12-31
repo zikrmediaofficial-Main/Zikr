@@ -21,6 +21,10 @@ import {
 const CLOUDINARY = "https://res.cloudinary.com/dcuveyab9/video/upload/v1797511403/zikr/hud-v2.mp4";
 const RELEASE = "https://github.com/zikrmediaofficial-Main/Zikr/releases/download/media-archive-2026-12-20/auto-hud-v2-4b590d8a.mp4";
 const job = stripComments(readFileSync("scripts/jobs/content-publishing.ts", "utf8"));
+// The eligibility predicates moved into videoEligibilityFailures with the refusal vocabulary. Each
+// condition below is asserted where it now refuses, and the publisher is asserted to hand the values
+// over, so neither half can pass while the other is missing.
+const gate = stripComments(readFileSync("src/features/videos/services/content-publish-refusal.ts", "utf8"));
 const approval = stripComments(readFileSync("src/features/videos/services/video-publish-approval.ts", "utf8"));
 
 test("the legacy factory marker still means ZIKR-owned media", () => {
@@ -124,11 +128,12 @@ test("the publication gate asks the host question once, and refuses the mixed ro
 });
 
 test("the flag does not touch any other publication condition", () => {
-  assert.match(job, /row\.published !== false/, "a published or missing row is still refused");
-  assert.match(job, /audience === "general" \|\| audience === "kids"/, "the audience check still applies");
-  assert.match(job, /!approval\.approved/, "the approval record still decides the five reviews");
+  assert.match(gate, /input\.row\.published !== false/, "a published or missing row is still refused");
+  assert.match(gate, /input\.audience === "general" \|\| input\.audience === "kids"/, "the audience check still applies");
+  assert.match(gate, /!input\.approval\.approved/, "the approval record still decides the five reviews");
   assert.match(job, /metadata\.kidsVideoQaStatus === "passed" && automatedQa\.status === "passed"/, "Kids QA still applies");
-  assert.match(job, /!hasPlayableMedia/, "a film with no playable media is still refused");
+  assert.match(gate, /!input\.hasPlayableMedia/, "a film with no playable media is still refused");
+  assert.match(job, /hasPlayableMedia,/, "the publisher must hand the playable-media answer to the gate");
 });
 
 test("the flag settles provenance only, never the reviews", () => {
