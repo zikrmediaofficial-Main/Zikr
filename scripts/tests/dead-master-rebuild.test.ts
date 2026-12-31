@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
+  buildRebuildMarker,
+  hasDeadProbeRebuildMarker,
   parseRebuildArgs,
   rebuildPatch,
   rebuildRefusal,
   type RebuildableRow,
 } from "../../src/features/videos/services/dead-master-rebuild-policy";
+import { catalogSlugForRequestId, splitAlreadyPublishedRequests } from "../../src/features/videos/services/published-film-guards";
 
 // The safety of the rebuild, as values.
 //
@@ -46,7 +49,8 @@ assert.match(String(rebuildRefusal(row({ video_url: "  " }), "dead")), /no video
 // THE PATCH: the film that no longer exists is described by content.render and content.mediaStorage, so
 // both go. Everything the rebuild renders FROM stays - clearing the source would turn a rebuild into a
 // re-authoring.
-const patch = rebuildPatch(row(), new Date("2026-12-31T21:00:00Z"));
+const marker = buildRebuildMarker({ url: DEAD, outcome: "http", status: 404, now: new Date("2026-12-31T21:00:00Z") });
+const patch = rebuildPatch(row(), new Date("2026-12-31T21:00:00Z"), marker);
 assert.equal(patch.status, "pending");
 assert.equal(patch.video_url, null);
 assert.equal(patch.thumbnail_url, null);
@@ -57,6 +61,74 @@ assert.ok(!("render" in content), "the dead film's render record is dropped");
 assert.ok(!("mediaStorage" in content), "and its stored bytes record");
 assert.equal(content.textAr, "نص", "the source text survives");
 assert.equal(content.longForm, true, "and the length class, so the rebuild is not re-measured as a short");
+assert.deepEqual(
+  content.rebuildPending,
+  { probedUrl: DEAD, probeOutcome: "http", probeStatus: 404, probedAt: "2026-12-31T21:00:00.000Z" },
+  "the marker carries the probe that justified the flip, not a boolean",
+);
+
+// ---- the marker, and what the claim guard may do with it -------------------------------------------
+// 45 published films have a master that returns 404. The claim guard that stops a published film being
+// re-rendered is right for a watchable film and wrong for those, so the rebuild leaves this evidence and
+// the guard honours exactly this shape. Everything below is a way it must NOT be honoured.
+const flipped = { status: "pending", video_url: null, content: { ...content } };
+assert.equal(hasDeadProbeRebuildMarker(flipped), true, "a published row with dead-probe evidence is rebuildable");
+assert.equal(
+  hasDeadProbeRebuildMarker({ ...flipped, content: { ...content, rebuildPending: { ...marker, probeStatus: 500 } } }),
+  false,
+  "a 500 is not evidence the master is gone",
+);
+assert.equal(
+  hasDeadProbeRebuildMarker({ ...flipped, content: { ...content, rebuildPending: { ...marker, probeOutcome: "dns" } } }),
+  false,
+  "a dns marker without a null status is not the dns case",
+);
+assert.equal(
+  hasDeadProbeRebuildMarker({ ...flipped, content: { ...content, rebuildPending: { probedUrl: DEAD, probeOutcome: "http", probeStatus: 404 } } }),
+  false,
+  "a marker with no probedAt is not evidence",
+);
+assert.equal(
+  hasDeadProbeRebuildMarker({ ...flipped, content: { ...content, rebuildPending: { ...marker, probedUrl: " " } } }),
+  false,
+  "a marker that does not name the URL it probed is not evidence",
+);
+assert.equal(hasDeadProbeRebuildMarker({ ...flipped, content: { textAr: "نص" } }), false, "no marker, no exception");
+assert.equal(
+  hasDeadProbeRebuildMarker({ ...flipped, status: "completed" }),
+  false,
+  "a completed row is never claimed on a marker",
+);
+assert.equal(
+  hasDeadProbeRebuildMarker({ ...flipped, video_url: "https://example.com/live.mp4" }),
+  false,
+  "a row that points at a file is not waiting on a rebuild - this is what makes the marker expire on completion",
+);
+
+// ---- the guard itself ------------------------------------------------------------------------------
+const publishedId = "b6cbb6dd-c71c-483e-8eb4-3e6d381ae6d4";
+const published = new Set([catalogSlugForRequestId(publishedId)]);
+assert.deepEqual(
+  splitAlreadyPublishedRequests([{ id: publishedId, status: "pending", video_url: null, content: { textAr: "نص" } }], published),
+  { claimable: [], skipped: [{ id: publishedId, status: "pending", video_url: null, content: { textAr: "نص" } }] },
+  "a published row with no marker is still skipped - the guard against re-rendering a live film is unchanged",
+);
+assert.equal(
+  splitAlreadyPublishedRequests([flippedRow()], published).claimable.length,
+  1,
+  "a published row carrying dead-probe evidence is claimable",
+);
+assert.equal(
+  splitAlreadyPublishedRequests(
+    [{ id: publishedId, status: "pending", video_url: null, content: { ...content, rebuildPending: { ...marker, probeStatus: 200 } } }],
+    published,
+  ).skipped.length,
+  1,
+  "a marker whose probe says the master answers is not honoured",
+);
+function flippedRow() {
+  return { id: publishedId, status: "pending", video_url: null, content: { ...content } };
+}
 
 // THE CONFIRMATION, and the count is the count of distinct ids.
 const P = "ntflviervzcsrxndbpuk";
@@ -72,12 +144,18 @@ assert.throws(() => parseRebuildArgs(["--ids", "nope"], P), /Not a request id/);
 const job = readFileSync("scripts/jobs/rebuild-dead-masters.ts", "utf8");
 assert.match(job, /response\.status === 404 \|\| response\.status === 410/, "404 and 410 are dead");
 assert.match(job, /ENOTFOUND/, "a hostname that does not resolve is dead");
-assert.match(job, /return "unknown";/, "and everything else is unknown, not dead");
+assert.match(job, /verdict: "unknown"/, "and everything else is unknown, not dead");
 // A temporary resolver failure is NOT death. It was mapped to "dead" in the first cut, and the assertion
 // above passed anyway because it only looked for ENOTFOUND: a batch of ten rows would have had their
 // masters cleared on one bad minute of DNS.
+// Comments in that file name EAI_AGAIN to explain why it is not there, so the assertion reads the code:
+// a line that is not a comment must never branch on it.
+const jobCode = job
+  .split("\n")
+  .filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line))
+  .join("\n");
 assert.equal(
-  /cause\?\.code === "EAI_AGAIN"\s*\)\s*return "dead"/.test(job),
+  /EAI_AGAIN/.test(jobCode),
   false,
   "EAI_AGAIN is a temporary resolver failure, not evidence that the master is gone",
 );

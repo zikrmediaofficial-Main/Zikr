@@ -29,6 +29,7 @@
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
 import { installQueueBackend } from "../lib/install-queue-backend";
 import {
+  buildRebuildMarker,
   parseRebuildArgs,
   rebuildPatch,
   rebuildRefusal,
@@ -46,24 +47,31 @@ const PROJECT_REF = "ntflviervzcsrxndbpuk";
  * this sweep. Everything else (timeout, 5xx, connection reset) is "unknown": the guard refuses rather
  * than guessing, because guessing here deletes a working film's record.
  */
-export async function probeMaster(url: string): Promise<MasterProbe> {
+export type ProbeResult = {
+  verdict: MasterProbe;
+  /** What kind of answer produced it, and the status, so the marker can carry the evidence. */
+  outcome: "http" | "dns";
+  status: number | null;
+};
+
+export async function probeMaster(url: string): Promise<ProbeResult> {
   try {
     const response = await fetch(url, {
       headers: { Range: "bytes=0-1023" },
       redirect: "follow",
       signal: AbortSignal.timeout(15_000),
     });
-    if (response.status === 200 || response.status === 206) return "live";
-    if (response.status === 404 || response.status === 410) return "dead";
-    return "unknown";
+    if (response.status === 200 || response.status === 206) return { verdict: "live", outcome: "http", status: response.status };
+    if (response.status === 404 || response.status === 410) return { verdict: "dead", outcome: "http", status: response.status };
+    return { verdict: "unknown", outcome: "http", status: response.status };
   } catch (error) {
     const cause = (error as { cause?: { code?: string } })?.cause;
     // ENOTFOUND only. EAI_AGAIN is "temporary failure in name resolution" - a resolver blip, not a host
     // that has gone - and this function's whole job is to refuse what it cannot prove. Treating a
     // temporary DNS failure as death would clear the master of every row in a batch at once, on the same
     // bad minute of network, which is the failure this tool exists to prevent.
-    if (cause?.code === "ENOTFOUND") return "dead";
-    return "unknown";
+    if (cause?.code === "ENOTFOUND") return { verdict: "dead", outcome: "dns", status: null };
+    return { verdict: "unknown", outcome: "dns", status: null };
   }
 }
 
@@ -89,8 +97,9 @@ async function main() {
       refused.push({ id, reason: "no such request" });
       continue;
     }
-    const probe = row.video_url ? await probeMaster(row.video_url) : "unknown";
-    console.log(`${id}: status=${row.status ?? "null"} category=${row.category ?? "null"} probe=${probe}`);
+    const probed = row.video_url ? await probeMaster(row.video_url) : { verdict: "unknown" as MasterProbe, outcome: "dns" as const, status: null };
+    const probe = probed.verdict;
+    console.log(`${id}: status=${row.status ?? "null"} category=${row.category ?? "null"} probe=${probe}${probed.status === null ? "" : ` (http ${probed.status})`}`);
     console.log(`  url: ${row.video_url ?? "(none)"}`);
 
     const refusal = rebuildRefusal(row, probe);
@@ -104,7 +113,14 @@ async function main() {
       continue;
     }
 
-    const patch = rebuildPatch(row, new Date());
+    // The marker carries the probe that justified the flip: which URL, how it answered, when. The claim
+    // guard reads it to tell a published film that is watchable from one whose master is gone.
+    const now = new Date();
+    const patch = rebuildPatch(
+      row,
+      now,
+      buildRebuildMarker({ url: row.video_url as string, outcome: probed.outcome, status: probed.status, now }),
+    );
     // Filtered on the row still being completed with the same URL: if it moved while this ran, the
     // write matches nothing and is reported as a refusal rather than as a rebuild.
     const updated = await supabaseServerAdminRequest<Array<{ id: string }>>(
