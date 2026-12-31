@@ -77,4 +77,36 @@ function fakeClient(statements: Statement[]): PgClient {
   );
 }
 
+// 4. The read-back says the two things the apply says and it did not: how many rows are typed lessons
+// against the corpus, and every slug's station count against the corpus. Asserted on the printed
+// report, because a check that exists and is never printed is the defect this file was written for.
+{
+  const statements: Statement[] = [];
+  const printed: string[] = [];
+  const realLog = console.log;
+  console.log = (...args: unknown[]) => {
+    printed.push(args.map(String).join(" "));
+  };
+  try {
+    await run(fakeClient(statements), { apply: false, confirmation: null, only: ["prophets"], readback: true });
+  } finally {
+    console.log = realLog;
+  }
+  const report = printed.join("\n");
+  assert.match(
+    report,
+    /FAIL prophet_sections rows typed lessons match the corpus \(corpus \d+, database \d+\)/,
+    "the read-back must compare the count of rows typed lessons to the corpus",
+  );
+  assert.match(
+    report,
+    /FAIL prophets: every corpus slug has the corpus station count in the database \(\d+ corpus slug\(s\), \d+ differ/,
+    "the read-back must compare every corpus slug's station count to the database",
+  );
+  assert.ok(
+    statements.some((statement) => /count\(\*\) as n from public\.prophet_sections where section_type = 'lessons'/i.test(statement.text)),
+    "the lessons check reads the count it reports",
+  );
+}
+
 console.log("reseed dry run: read-only before the first statement, no migration executed, read-back reads only");
