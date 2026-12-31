@@ -1,0 +1,85 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import {
+  parseRebuildArgs,
+  rebuildPatch,
+  rebuildRefusal,
+  type RebuildableRow,
+} from "../../src/features/videos/services/dead-master-rebuild-policy";
+
+// The safety of the rebuild, as values.
+//
+// The case: 45 completed requests whose master no longer resolves, invisible to every repair path -
+// the worker claims pending/retry_wait only, the seeder treats completed as a live film. The flip to
+// pending is the only way back, and the two things that must never happen are: a row with a WORKING
+// master being flipped (which throws away a film), and a flip on evidence that does not exist.
+
+const DEAD = "https://res.cloudinary.com/dcuveyab9/video/upload/v1797330022/auto-quran-qa-12-108-dc6aeee0258d16df.mp4";
+const row = (over: Partial<RebuildableRow> = {}): RebuildableRow => ({
+  id: "b6cbb6dd-c71c-483e-8eb4-3e6d381ae6d4",
+  status: "completed",
+  video_url: DEAD,
+  category: "other",
+  content: { textAr: "نص", longForm: true, render: { cardText: "x" }, mediaStorage: { publicId: "auto-x" } },
+  ...over,
+});
+
+// RED: a dead master on a completed row is the case this exists for.
+assert.equal(rebuildRefusal(row(), "dead"), null);
+
+// RED: a master that still resolves is never rebuilt over. That is every row already restored from the
+// release archive, and flipping one would throw away a working film to re-render it.
+assert.equal(rebuildRefusal(row(), "live"), "the master still resolves; nothing to rebuild");
+
+// RED: a probe that could not prove death is not evidence of death.
+assert.match(String(rebuildRefusal(row(), "unknown")), /could not prove the master is dead/);
+
+// RED: only completed rows. A pending row is already the worker's; a failed row has its own path.
+for (const status of ["pending", "retry_wait", "processing", "failed", "cancelled", null]) {
+  assert.match(String(rebuildRefusal(row({ status }), "dead")), /not completed/, `status ${String(status)} is refused`);
+}
+
+// RED: no URL means nothing to prove.
+assert.match(String(rebuildRefusal(row({ video_url: null }), "dead")), /no video_url/);
+assert.match(String(rebuildRefusal(row({ video_url: "  " }), "dead")), /no video_url/);
+
+// THE PATCH: the film that no longer exists is described by content.render and content.mediaStorage, so
+// both go. Everything the rebuild renders FROM stays - clearing the source would turn a rebuild into a
+// re-authoring.
+const patch = rebuildPatch(row(), new Date("2026-12-31T21:00:00Z"));
+assert.equal(patch.status, "pending");
+assert.equal(patch.video_url, null);
+assert.equal(patch.thumbnail_url, null);
+assert.equal(patch.error_message, null);
+assert.equal(patch.updated_at, "2026-12-31T21:00:00.000Z");
+const content = patch.content as Record<string, unknown>;
+assert.ok(!("render" in content), "the dead film's render record is dropped");
+assert.ok(!("mediaStorage" in content), "and its stored bytes record");
+assert.equal(content.textAr, "نص", "the source text survives");
+assert.equal(content.longForm, true, "and the length class, so the rebuild is not re-measured as a short");
+
+// THE CONFIRMATION, and the count is the count of distinct ids.
+const P = "ntflviervzcsrxndbpuk";
+const ID = "b6cbb6dd-c71c-483e-8eb4-3e6d381ae6d4";
+assert.throws(() => parseRebuildArgs(["--ids", ID, "--apply"], P), /Refusing to write without the exact confirmation\. Type: REBUILD_DEAD_MASTERS 1 ntflviervzcsrxndbpuk/);
+assert.throws(() => parseRebuildArgs(["--ids", ID, "--apply", "--confirmation", "REBUILD_DEAD_MASTERS 2 ntflviervzcsrxndbpuk"], P), /Refusing to write/);
+assert.equal(parseRebuildArgs(["--ids", `${ID},${ID}`, "--apply", "--confirmation", "REBUILD_DEAD_MASTERS 1 ntflviervzcsrxndbpuk"], P).ids.length, 1);
+assert.equal(parseRebuildArgs(["--ids", ID], P).apply, false, "a dry run needs no confirmation");
+assert.throws(() => parseRebuildArgs(["--ids", "nope"], P), /Not a request id/);
+
+// THE PROBE, pinned at the source: it must treat a hostname that does not resolve as dead (that is the
+// row on the Supabase project that is gone) and everything it cannot classify as unknown.
+const job = readFileSync("scripts/jobs/rebuild-dead-masters.ts", "utf8");
+assert.match(job, /response\.status === 404 \|\| response\.status === 410/, "404 and 410 are dead");
+assert.match(job, /ENOTFOUND/, "a hostname that does not resolve is dead");
+assert.match(job, /return "unknown";/, "and everything else is unknown, not dead");
+// A temporary resolver failure is NOT death. It was mapped to "dead" in the first cut, and the assertion
+// above passed anyway because it only looked for ENOTFOUND: a batch of ten rows would have had their
+// masters cleared on one bad minute of DNS.
+assert.equal(
+  /cause\?\.code === "EAI_AGAIN"\s*\)\s*return "dead"/.test(job),
+  false,
+  "EAI_AGAIN is a temporary resolver failure, not evidence that the master is gone",
+);
+
+console.log("dead master rebuild: flips only proven-dead completed rows, keeps the source, refuses the rest");
