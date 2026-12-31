@@ -4,7 +4,20 @@ import { readFileSync } from "node:fs";
 const workflow = readFileSync(".github/workflows/ops-purge-paths.yml", "utf8");
 assert.ok(workflow.includes("confirmation:"), "confirmation input must exist");
 assert.ok(workflow.includes("PURGE_PRODUCTION_CACHE_PATHS"), "typed confirmation token must exist");
-assert.ok(workflow.includes("if: github.ref == 'refs/heads/main' && inputs.confirmation == 'PURGE_PRODUCTION_CACHE_PATHS'"), "job must be main-only");
+// The job must be main-only and confirmation-gated, asserted as the property rather than as one exact
+// string. The purge grew a second, wider mode (purge_everything, behind its own word), and a guard that
+// pins the whole condition can only be satisfied by never changing the workflow - which is how a guard
+// turns into a reason not to fix the thing it guards.
+const jobCondition = workflow.split("\n").find((line) => line.trim().startsWith("if: github.ref"));
+assert.ok(jobCondition && jobCondition.includes("refs/heads/main"), "the purge job's own condition must be main-only");
+assert.ok(
+  jobCondition && jobCondition.includes("inputs.confirmation == 'PURGE_PRODUCTION_CACHE_PATHS'"),
+  "the named-path purge must still require its typed confirmation",
+);
+assert.ok(
+  jobCondition && jobCondition.includes("inputs.everything == true && inputs.confirmation == 'PURGE_ENTIRE_ZONE'"),
+  "the whole-zone purge must require the everything flag AND its own typed confirmation, not either alone",
+);
 assert.ok(workflow.includes("environment: production"), "protected production environment must be required");
 assert.ok(workflow.includes("between 1 and 20 non-empty comma-separated paths"), "path count must be bounded");
 assert.ok(workflow.includes("Duplicate cache purge paths are not allowed"), "duplicate paths must be refused");
