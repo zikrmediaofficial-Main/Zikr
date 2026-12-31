@@ -340,6 +340,18 @@ by whoever happens to look.
 The 2026-12-14 observations below still hold, with one correction: the effect is still what answers
 "did this change anything", but the merge now answers "was it applied".
 
+## A data write after a deploy is invisible until something purges, added 2026-12-31
+
+`deploy-cloudflare.yml` purges the whole zone after every deploy and then warms it. So a content write
+that lands *after* the purge and the warm leaves a cache holding the previous render, and nothing in the
+pipeline notices: on 2026-12-31 the corpus was written to the database at 16:23:40, eleven minutes after
+the last deploy's purge, and `/prophets/nuh` kept serving the pre-correction page for two hours - through
+a named purge of its own path, which reported success.
+
+The rule is therefore: a data write either bumps `content_cache_version` (`scripts/ci/bump-cache-version.mjs`)
+or is followed by a purge of the paths it changed. Nothing else counts as done, and "the deploy will pick
+it up" is not a statement about the cache.
+
 Two traps when checking production:
 
 - **The schema is part of the name.** `normalize_arabic_search_text` lives in **`private`**, not
