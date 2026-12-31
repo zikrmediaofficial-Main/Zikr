@@ -414,28 +414,63 @@ def build(kinds: set[str] | None = None) -> str:
     return "\n".join(out)
 
 
+def committed_loads(kind: str) -> list[pathlib.Path]:
+    """Every committed migration that loads this kind, newest name last."""
+    return sorted((ROOT / "supabase" / "migrations").glob("*_narrative_corpus_*_" + kind + ".sql"))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--check", action="store_true", help="fail if the committed files are stale")
+    parser.add_argument("--check", action="store_true", help="fail if no committed load migration matches the corpus")
+    parser.add_argument(
+        "--stamp",
+        help="write NEW migrations named <stamp>_narrative_corpus_reseed_<kind>.sql instead of rewriting the "
+        "canonical load files. This is the re-seed path: a load file already recorded in schema_migrations must "
+        "stay as the record of what ran then, so the re-seed gets its own version.",
+    )
     args = parser.parse_args()
-    stale: list[str] = []
-    for kind, path in OUTS.items():
-        sql = build({kind})
-        if args.check:
-            current = path.read_text() if path.exists() else ""
-            if current != sql:
-                stale.append(path.name)
-            continue
-        path.write_text(sql)
-        print(f"wrote {path.relative_to(ROOT)}: {len(sql.encode()):,} bytes")
+    if args.check and args.stamp:
+        parser.error("--check and --stamp are different questions; ask one at a time")
+
     if args.check:
+        stale: list[str] = []
+        for kind in OUTS:
+            sql = build({kind})
+            match = next((p for p in reversed(committed_loads(kind)) if p.read_text() == sql), None)
+            if match is None:
+                stale.append(kind)
+            else:
+                print(f"{kind}: corpus matches {match.relative_to(ROOT)}")
         if stale:
             print(
-                "stale load migrations: " + ", ".join(stale) + " - run scripts/generate-narrative-corpus-load.py",
+                "no committed load migration matches the corpus for: "
+                + ", ".join(stale)
+                + " - run scripts/generate-narrative-corpus-load.py --stamp <yyyymmddhhmm> and commit the result",
                 file=sys.stderr,
             )
             return 1
-        print(f"{len(OUTS)} load migrations match the corpus")
+        print(f"all {len(OUTS)} kinds have a committed load migration that matches the corpus")
+        return 0
+
+    if args.stamp:
+        if not args.stamp.isdigit() or len(args.stamp) != 14:
+            parser.error("--stamp must be 14 digits, yyyymmddhhmmss")
+        # A migration version has to be unique across the repository, and three files written from one
+        # stamp share it. The gate says so: "Supabase migration version prefixes must be unique across
+        # the entire repository". So the stamp names the moment and each kind takes the next second.
+        targets = {}
+        for index, kind in enumerate(OUTS):
+            version = str(int(args.stamp) + index)
+            targets[kind] = ROOT / "supabase" / "migrations" / f"{version}_narrative_corpus_reseed_{kind}.sql"
+    else:
+        targets = dict(OUTS)
+
+    for kind, path in targets.items():
+        if args.stamp and path.exists():
+            parser.error(f"refusing to overwrite an existing migration: {path.relative_to(ROOT)}")
+        sql = build({kind})
+        path.write_text(sql)
+        print(f"wrote {path.relative_to(ROOT)}: {len(sql.encode()):,} bytes")
     return 0
 
 
