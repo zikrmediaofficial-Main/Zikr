@@ -28,6 +28,11 @@ on:
         required: false
         default: false
         type: boolean
+      accept_replaced_master:
+        description: "Record the file's own digest even when the row already stores different values. Prints both sets; for a master that was replaced after its identity was recorded."
+        required: false
+        default: false
+        type: boolean
       confirmation:
         description: "When apply=true, enter exactly RECORD_FILM_IDENTITY <count> ntflviervzcsrxndbpuk, e.g. RECORD_FILM_IDENTITY 1 ntflviervzcsrxndbpuk."
         required: false
@@ -108,9 +113,13 @@ jobs:
           IDS: ${{ inputs.ids }}
           APPLY: ${{ inputs.apply }}
           CONFIRMATION: ${{ inputs.confirmation }}
+          ACCEPT_REPLACED_MASTER: ${{ inputs.accept_replaced_master }}
         run: |
           set -euo pipefail
           args=(--ids "$IDS")
+          if [ "${ACCEPT_REPLACED_MASTER}" = "true" ]; then
+            args+=(--accept-replaced-master)
+          fi
           if [ "${APPLY}" = "true" ]; then
             echo "mode=apply ids=$IDS"
             args+=(--apply --confirmation "$CONFIRMATION")

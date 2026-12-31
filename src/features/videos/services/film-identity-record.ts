@@ -131,15 +131,51 @@ export function identityPatch(row: IdentityRequestRow, computed: RecordedFilmIde
   };
 }
 
-export type RecordIdentityArgs = { ids: string[]; apply: boolean; confirmation: string };
+/**
+ * The one approval a hand-placed film may actually carry: the publication to its channel.
+ *
+ * The owner's decision is that a channel approval and a site approval are the same approval. For a film
+ * placed by hand there is no render QA record and no named reviewer; what exists is the moment it went
+ * out on YouTube or Facebook. That is evidence, not an assumption - it has a platform, a time and a
+ * queue row - and a film with no such record has no approval of any kind.
+ */
+export type ChannelPublicationEvidence = {
+  rowId: string;
+  platforms: string[];
+  publishedAt: string;
+};
+
+export function channelPublicationEvidence(rows: ReadonlyArray<{
+  id: string;
+  status?: string | null;
+  target_platforms?: string[] | null;
+  published_at?: string | null;
+}>): ChannelPublicationEvidence | null {
+  for (const row of rows) {
+    if (row.status !== "published") continue;
+    const publishedAt = typeof row.published_at === "string" ? row.published_at.trim() : "";
+    if (!publishedAt || !Number.isFinite(Date.parse(publishedAt))) continue;
+    const platforms = (row.target_platforms ?? []).filter((platform): platform is string => typeof platform === "string" && platform.trim().length > 0);
+    if (platforms.length === 0) continue;
+    return { rowId: row.id, platforms, publishedAt };
+  }
+  return null;
+}
+
+export type RecordIdentityArgs = { ids: string[]; apply: boolean; confirmation: string; acceptReplacedMaster: boolean };
 
 export function parseRecordIdentityArgs(argv: string[], projectRef: string): RecordIdentityArgs {
   const ids: string[] = [];
   let apply = false;
   let confirmation = "";
+  let acceptReplacedMaster = false;
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === "--apply") apply = true;
+    // A replaced master makes the stored values disagree with the file. Recording the file's own digest
+    // is factual; overwriting a disagreement without saying so is not, so this is a separate, explicit
+    // act and the job prints both sets of values when it is used.
+    else if (arg === "--accept-replaced-master") acceptReplacedMaster = true;
     else if (arg === "--ids") ids.push(...String(argv[++i] ?? "").split(",").map((value) => value.trim()).filter(Boolean));
     else if (arg === "--confirmation") confirmation = String(argv[++i] ?? "").trim();
     else if (!arg.startsWith("--")) ids.push(arg);
@@ -157,7 +193,7 @@ export function parseRecordIdentityArgs(argv: string[], projectRef: string): Rec
       throw new Error(`Refusing to write without the exact confirmation. Type: ${expected}`);
     }
   }
-  return { ids: unique, apply, confirmation };
+  return { ids: unique, apply, confirmation, acceptReplacedMaster };
 }
 
 /** The digest of the bytes, which is the only thing here that cannot be derived. */

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 
 import {
+  channelPublicationEvidence,
   identityPatch,
   identityRefusal,
   parseRecordIdentityArgs,
@@ -109,5 +110,30 @@ assert.throws(
   /exact confirmation/,
 );
 assert.equal(parseRecordIdentityArgs(["--ids", row.id], "ntflviervzcsrxndbpuk").apply, false, "a run without --apply writes nothing");
+
+// The one approval a hand-placed film can carry is the moment it went out on its channel, and that is
+// evidence with a platform and a time - never an assumption. No published row means no approval.
+assert.equal(channelPublicationEvidence([]), null, "no rows is no publication");
+assert.equal(
+  channelPublicationEvidence([{ id: "r1", status: "failed", target_platforms: ["youtube"], published_at: "2026-12-30T10:00:00.000Z" }]),
+  null,
+  "a row that did not publish is not an approval",
+);
+assert.equal(
+  channelPublicationEvidence([{ id: "r2", status: "published", target_platforms: ["youtube"], published_at: null }]),
+  null,
+  "a published row with no time cannot be pointed at",
+);
+assert.deepEqual(
+  channelPublicationEvidence([{ id: "r3", status: "published", target_platforms: ["youtube", "facebook"], published_at: "2026-12-30T10:00:00.000Z" }]),
+  { rowId: "r3", platforms: ["youtube", "facebook"], publishedAt: "2026-12-30T10:00:00.000Z" },
+);
+
+// A replaced master is recorded only when the caller says so, and the values are printed either way.
+assert.equal(parseRecordIdentityArgs(["--ids", row.id], "ntflviervzcsrxndbpuk").acceptReplacedMaster, false);
+assert.equal(
+  parseRecordIdentityArgs(["--ids", row.id, "--accept-replaced-master"], "ntflviervzcsrxndbpuk").acceptReplacedMaster,
+  true,
+);
 
 console.log("film-identity-record: ok (a handmade film's three hashes come from its own file, and a disagreement is a finding)");
