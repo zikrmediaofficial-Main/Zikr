@@ -20,6 +20,7 @@ const templatesRoute = read("src/app/api/admin/video/templates/route.ts");
 const narrationUploadRoute = read("src/app/api/admin/video-generation/narration-upload/route.ts");
 const videoUploadRoute = read("src/app/api/admin/videos/upload/route.ts");
 const contentPublisher = read("scripts/jobs/content-publishing.ts");
+const contentPublishRefusal = read("src/features/videos/services/content-publish-refusal.ts");
 const videoMediaContract = read("src/features/videos/services/video-media-contract.ts");
 const studioClient = read("src/features/admin/video-studio/components/admin-video-studio-client.tsx");
 const templateClient = read("src/features/admin/video-templates/components/template-studio-client.tsx");
@@ -110,8 +111,14 @@ assert.match(contentPublisher, /isApprovedZikrOwnedMedia\(metadata\)/,
   "scheduled video publication must use the canonical ZIKR-owned media predicate, on either host");
 assert.match(contentPublisher, /assertPublishedMediaIsReleaseBacked\(\{/,
   "scheduled video publication must refuse a release master published beside a Cloudinary poster");
-assert.match(contentPublisher, /!approval\.approved/,
-  "scheduled video publication must revalidate the source-bound approval snapshot");
+// The revalidation itself moved into videoEligibilityFailures when the refusal vocabulary did, so the
+// assertion follows it rather than the spelling that used to sit in the publisher: the publisher hands
+// the source-bound snapshot over, and the gate refuses on it in its own words. Both halves are asserted
+// because either one alone can be true while the video publishes without its approval being checked.
+assert.match(contentPublisher, /approval:\s*\{\s*approved:\s*approval\.approved,\s*reason:\s*approval\.reason,\s*missingChecks:\s*approval\.missingChecks,\s*approvalStatus:\s*approval\.approvalStatus,/,
+  "scheduled video publication must hand the source-bound approval snapshot to the eligibility gate");
+assert.match(contentPublishRefusal, /if \(!input\.approval\.approved\)/,
+  "the eligibility gate must refuse a video whose approval snapshot is not approved");
 
 assert.match(studioClient, /redirectToAdminStepUp/);
 assert.match(studioClient, /payload\.error === ["']step_up_required["'][\s\S]*?redirectToAdminStepUp\(payload\.nextPath\)/);
