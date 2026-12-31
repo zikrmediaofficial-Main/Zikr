@@ -1,0 +1,294 @@
+{
+  "releaseTag": "media-archive-2026-12-20",
+  "sweptAt": "2026-12-31",
+  "rows": [
+    {
+      "id": "70abc01e-54b7-4b59-b155-bbb61da288ab",
+      "category": "quran",
+      "created": "2026-12-12",
+      "asset": "auto-quran-khatmah-9-18-1dc15f3f7d90567a-1d8c740e.mp4",
+      "bytes": 2549783,
+      "sha256": "1dc15f3f7d90567ad8cadebae5bcaa88f1c063d28ab71ec63a4e6057139651b3",
+      "deadUrl": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797153473/auto-quran-khatmah-9-18-1dc15f3f7d90567a.mp4"
+    },
+    {
+      "id": "2e0f15e8-0b0a-47dc-90da-40e44672ef68",
+      "category": "adhkar",
+      "created": "2026-12-12",
+      "asset": "auto-adhkar-morning-9-b5e149ef7aee5a29-9f2c164c.mp4",
+      "bytes": 4446430,
+      "sha256": "b5e149ef7aee5a2947cacfbb47c4d2dae920b47e384525d836d1db5ade158faa",
+      "deadUrl": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797114834/auto-adhkar-morning-9-b5e149ef7aee5a29.mp4"
+    },
+    {
+      "id": "0abf9e54-bd1b-46a9-803a-9b8607673a6b",
+      "category": "quran",
+      "created": "2026-12-13",
+      "asset": "auto-0abf9e54-bd1b-46a9-803a-9b8607673a6b-2909f98f2b4a00b2-d367c247.mp4",
+      "bytes": 2476825,
+      "sha256": "2909f98f2b4a00b263d7d653ad3e85740e51c5d39ed15c7f7e202bac568cbc4e",
+      "deadUrl": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797247708/auto-0abf9e54-bd1b-46a9-803a-9b8607673a6b-2909f98f2b4a00b2.mp4"
+    },
+    {
+      "id": "80edb4e6-b41b-4c3f-a027-b1ed67b1067c",
+      "category": "quran",
+      "created": "2026-12-14",
+      "asset": "auto-quran-khatmah-10-20-bc6a7f31dd84202c-3103c516.mp4",
+      "bytes": 5002361,
+      "sha256": "bc6a7f31dd84202c886a3376efb0ccc145c39f9aa7f3b089ef673f33e780c757",
+      "deadUrl": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797248080/auto-quran-khatmah-10-20-bc6a7f31dd84202c.mp4"
+    },
+    {
+      "id": "a802835d-7a14-4d90-befd-a43e610129d8",
+      "category": "adhkar",
+      "created": "2026-12-14",
+      "asset": "auto-adhkar-morning-10-abb8203e6e9aca49-16c10465.mp4",
+      "bytes": 5188398,
+      "sha256": "abb8203e6e9aca49c49b1598b8047bf212045422c632695a10f935423066be03",
+      "deadUrl": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797224563/auto-adhkar-morning-10-abb8203e6e9aca49.mp4"
+    },
+    {
+      "id": "45fd01e3-98e0-4ad1-b980-5ab703fef843",
+      "category": "quran",
+      "created": "2026-12-14",
+      "asset": "auto-quran-khatmah-10-21-0b601475ede10fc7-fa61cfc0.mp4",
+      "bytes": 2316982,
+      "sha256": "0b601475ede10fc7fec10dcf64bd07fec794eb0e054c575a982b5e942cd1bb7c",
+      "deadUrl": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797248108/auto-quran-khatmah-10-21-0b601475ede10fc7.mp4"
+    },
+    {
+      "id": "94d2bd73-cff4-455c-81ac-714dc279bc36",
+      "category": "adhkar",
+      "created": "2026-12-14",
+      "asset": "auto-adhkar-evening-10-0206b6ac9648d950-2d1345cb.mp4",
+      "bytes": 4253284,
+      "sha256": "0206b6ac9648d95087d2673065caa2f40a98873b7dcbdcf352fc5b43188a7804",
+      "deadUrl": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797224651/auto-adhkar-evening-10-0206b6ac9648d950.mp4"
+    },
+    {
+      "id": "4403051e-5b2a-4e24-bcc0-012d4dde20a3",
+      "category": "quran",
+      "created": "2026-12-14",
+      "asset": "auto-quran-khatmah-11-22-5e851d57962b0000-e3ac48c6.mp4",
+      "bytes": 3368917,
+      "sha256": "5e851d57962b00007aaea99c63fe886f2c457244c2a8f59e509bda216450898d",
+      "deadUrl": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797287754/auto-quran-khatmah-11-22-5e851d57962b0000.mp4"
+    },
+    {
+      "id": "5216f6df-1da7-4f3e-80ef-7eb1a4604e4f",
+      "category": "adhkar",
+      "created": "2026-12-14",
+      "asset": "auto-adhkar-morning-11-7f13856246a11aa3-dfd293fd.mp4",
+      "bytes": 2370854,
+      "sha256": "7f13856246a11aa34b73c9fded5db14ff8dd099b7bf737af2f9283d16c784407",
+      "deadUrl": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797338462/auto-adhkar-morning-11-7f13856246a11aa3.mp4"
+    },
+    {
+      "id": "f1383c11-257a-48d6-acca-861763cea40c",
+      "category": "quran",
+      "created": "2026-12-14",
+      "asset": "auto-quran-khatmah-11-23-829577d75fa87f7b-c619fb86.mp4",
+      "bytes": 4753862,
+      "sha256": "829577d75fa87f7b3ab66c419062033db5e77cb0dfe4ab2a6a4bda1f0e617b67",
+      "deadUrl": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797287833/auto-quran-khatmah-11-23-829577d75fa87f7b.mp4"
+    },
+    {
+      "id": "a425852f-3b6a-4246-a88a-25597d061ca9",
+      "category": "adhkar",
+      "created": "2026-12-14",
+      "asset": "auto-adhkar-evening-11-d02319d9ca0dd383-78b00131.mp4",
+      "bytes": 4673862,
+      "sha256": "d02319d9ca0dd383b2873c296d1f34f99ed30ff5a6d78161b097f4ad839292e1",
+      "deadUrl": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797334777/auto-adhkar-evening-11-d02319d9ca0dd383.mp4"
+    },
+    {
+      "id": "d98cbd4b-84bb-4748-8019-0ac849dead5a",
+      "category": "quran",
+      "created": "2026-12-15",
+      "asset": "auto-quran-qa-11-103-14cdba953bb26f6b-0255b80e.mp4",
+      "bytes": 6377119,
+      "sha256": "14cdba953bb26f6b6d0bab1d9d4eb8e467d75ba272184d431e9e69ef29f8ae9f",
+      "deadUrl": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797327434/auto-quran-qa-11-103-14cdba953bb26f6b.mp4"
+    },
+    {
+      "id": "da469fb1-09be-470f-8f5c-636afb2b9a68",
+      "category": "quran",
+      "created": "2026-12-15",
+      "asset": "auto-quran-qa-12-108-dc6aeee0258d16df-9a970bc4.mp4",
+      "bytes": 6105394,
+      "sha256": "dc6aeee0258d16df26bfddede21346c2c5d17e554771d1a806e1630b4a4a7eda",
+      "deadUrl": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797330022/auto-quran-qa-12-108-dc6aeee0258d16df.mp4"
+    },
+    {
+      "id": "71de7e1f-dad1-4e1d-80f3-aec848ae7a1b",
+      "category": "quran",
+      "created": "2026-12-15",
+      "asset": "auto-quran-khatmah-12-24-021c5ff5533dd212-fa830b93.mp4",
+      "bytes": 9611138,
+      "sha256": "021c5ff5533dd21274fe647045f5faacae180e2813292fbe9105823fdf55d114",
+      "deadUrl": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797374456/auto-quran-khatmah-12-24-021c5ff5533dd212.mp4"
+    },
+    {
+      "id": "69aaa560-15e5-4226-8810-4a7132acbeb6",
+      "category": "quran",
+      "created": "2026-12-15",
+      "asset": "auto-quran-khatmah-12-25-c2179c665179a1d5-45cbc82b.mp4",
+      "bytes": 7852428,
+      "sha256": "c2179c665179a1d54a92cde52796ba9c76d5129d6bfc4dcce278e943a6530d77",
+      "deadUrl": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797374555/auto-quran-khatmah-12-25-c2179c665179a1d5.mp4"
+    },
+    {
+      "id": "4806ab4f-14df-4546-8d44-b5962ef80538",
+      "category": "quran",
+      "created": "2026-12-16",
+      "asset": "auto-4806ab4f-14df-4546-8d44-b5962ef80538-f7a8217b71d12b71-06e416af.mp4",
+      "bytes": 37183028,
+      "sha256": "f7a8217b71d12b718b04bd2d211eabadcf86c9e931152b4c298b7264f632ce7c",
+      "deadUrl": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797434660/auto-4806ab4f-14df-4546-8d44-b5962ef80538-f7a8217b71d12b71.mp4"
+    },
+    {
+      "id": "7301f581-6548-4c11-bc5c-9cc36e7b5a87",
+      "category": "dua",
+      "created": "2026-12-16",
+      "asset": "auto-7301f581-6548-4c11-bc5c-9cc36e7b5a87-6ed8d0ea244e6041-31065482.mp4",
+      "bytes": 6084630,
+      "sha256": "6ed8d0ea244e60416b4cc77ee142f2b86efbae9f2910bbfc29b373de3df94114",
+      "deadUrl": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797413157/auto-7301f581-6548-4c11-bc5c-9cc36e7b5a87-6ed8d0ea244e6041.mp4"
+    },
+    {
+      "id": "a6f7ba36-30bc-4230-aba2-1083778f84d6",
+      "category": "story",
+      "created": "2026-12-16",
+      "asset": "auto-a6f7ba36-30bc-4230-aba2-1083778f84d6-1c289159ecd565cd-62f0495c.mp4",
+      "bytes": 14603779,
+      "sha256": "1c289159ecd565cd061cf2f41bea2c242fd4c74788fa4c5042bdb50bd7ac6b7c",
+      "deadUrl": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797540157/auto-a6f7ba36-30bc-4230-aba2-1083778f84d6-1c289159ecd565cd.mp4"
+    },
+    {
+      "id": "b7eda02f-0cb8-4721-be6b-7609520e4902",
+      "category": "other",
+      "created": "2026-12-16",
+      "asset": "auto-b7eda02f-0cb8-4721-be6b-7609520e4902-f325cece8d12d9bc-80b2371e.mp4",
+      "bytes": 14488091,
+      "sha256": "f325cece8d12d9bca4614dbee750003a96d4634957f14b800a6e3d2cdf6cb372",
+      "deadUrl": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797477864/auto-b7eda02f-0cb8-4721-be6b-7609520e4902-f325cece8d12d9bc.mp4"
+    },
+    {
+      "id": "769e5d92-abf3-4f47-84ad-aeb2e46774b1",
+      "category": "quran",
+      "created": "2026-12-17",
+      "asset": "auto-quran-khatmah-13-26-8c7bd0db0471cad0-5c6da695.mp4",
+      "bytes": 11315731,
+      "sha256": "8c7bd0db0471cad04d0681fa325a3596708147abe9597990f32d3b11b47b0f4e",
+      "deadUrl": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797477964/auto-quran-khatmah-13-26-8c7bd0db0471cad0.mp4"
+    },
+    {
+      "id": "2854ce9b-7ae6-4286-8bd6-d3abdb259872",
+      "category": "adhkar",
+      "created": "2026-12-17",
+      "asset": "auto-adhkar-morning-13-2bfd4e8c33c26e84-24a6c033.mp4",
+      "bytes": 2423922,
+      "sha256": "2bfd4e8c33c26e84c558583863b852a194f93d72705544264ae4c04649e52232",
+      "deadUrl": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797478010/auto-adhkar-morning-13-2bfd4e8c33c26e84.mp4"
+    },
+    {
+      "id": "055163d4-1ca9-4187-a1bf-e9e50bdf3fdb",
+      "category": "adhkar",
+      "created": "2026-12-17",
+      "asset": "auto-adhkar-evening-13-cd2b7d88d9c68390-d0fd71e9.mp4",
+      "bytes": 2258019,
+      "sha256": "cd2b7d88d9c683909be5d5c468c9dd81499520196626706e248801f9e0c22f36",
+      "deadUrl": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797478143/auto-adhkar-evening-13-cd2b7d88d9c68390.mp4"
+    },
+    {
+      "id": "915af3bb-78d3-4913-9fd3-c560b61c78c3",
+      "category": "other",
+      "created": "2026-12-17",
+      "asset": "auto-915af3bb-78d3-4913-9fd3-c560b61c78c3-b23f9cc0f5cfb632-ec029b03.mp4",
+      "bytes": 4721624,
+      "sha256": "b23f9cc0f5cfb632e3a51d4a69ab62b376918242fad13a040a70fc98c98c311b",
+      "deadUrl": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797715959/auto-915af3bb-78d3-4913-9fd3-c560b61c78c3-b23f9cc0f5cfb632.mp4"
+    },
+    {
+      "id": "f336f5a5-383b-4a04-a002-58a39fd75b38",
+      "category": "other",
+      "created": "2026-12-17",
+      "asset": "auto-f336f5a5-383b-4a04-a002-58a39fd75b38-19a7c18c58267bb6-f6c00e9b.mp4",
+      "bytes": 4492632,
+      "sha256": "19a7c18c58267bb6c40c1813d22fae2bb416482153c0ce10e309ea1d66ff0fe1",
+      "deadUrl": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797715790/auto-f336f5a5-383b-4a04-a002-58a39fd75b38-19a7c18c58267bb6.mp4"
+    },
+    {
+      "id": "f31d4299-ff2e-42be-87e3-d184a95d5b85",
+      "category": "other",
+      "created": "2026-12-17",
+      "asset": "auto-f31d4299-ff2e-42be-87e3-d184a95d5b85-d70671400b72595a-2ca00bae.mp4",
+      "bytes": 4850824,
+      "sha256": "d70671400b72595a04405458e20ca749a993f065095ed125ddab3cbe1af254ba",
+      "deadUrl": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797715870/auto-f31d4299-ff2e-42be-87e3-d184a95d5b85-d70671400b72595a.mp4"
+    },
+    {
+      "id": "e3618b52-48b3-493f-84bb-0bea690ebaab",
+      "category": "other",
+      "created": "2026-12-17",
+      "asset": "auto-e3618b52-48b3-493f-84bb-0bea690ebaab-a893189a33b8f2b7-2cb5a918.mp4",
+      "bytes": 5126936,
+      "sha256": "a893189a33b8f2b7f3c360e01102293f28ed0f3101d0cc90600f88c3cac79dd5",
+      "deadUrl": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797715905/auto-e3618b52-48b3-493f-84bb-0bea690ebaab-a893189a33b8f2b7.mp4"
+    },
+    {
+      "id": "3590000e-1363-4d5b-baf6-6bd5bfbec2ad",
+      "category": "other",
+      "created": "2026-12-17",
+      "asset": "auto-3590000e-1363-4d5b-baf6-6bd5bfbec2ad-35ce3e593a5c5699-8f029fbc.mp4",
+      "bytes": 23869502,
+      "sha256": "35ce3e593a5c5699aa5833d84f007b2d4ca7a2966459f74e98cffc687093afd8",
+      "deadUrl": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797540325/auto-3590000e-1363-4d5b-baf6-6bd5bfbec2ad-35ce3e593a5c5699.mp4"
+    },
+    {
+      "id": "036baaef-960d-4437-8b7d-ef418f4e91cc",
+      "category": "quran",
+      "created": "2026-12-18",
+      "asset": "auto-quran-109-replacement-20261218-4800ea81188764b8-2a10dbde.mp4",
+      "bytes": 13729951,
+      "sha256": "4800ea81188764b892f64ef928d98fd18d735f09b993bcf88915d514c4d2d853",
+      "deadUrl": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797580265/auto-quran-109-replacement-20261218-4800ea81188764b8.mp4"
+    },
+    {
+      "id": "9cd628ae-66d3-4979-be9b-c2efb679e816",
+      "category": "quran",
+      "created": "2026-12-18",
+      "asset": "auto-friday-quran-2026-12-18-5005118bfc64b487-09dca9e3.mp4",
+      "bytes": 46045534,
+      "sha256": "5005118bfc64b487cb8a24b82ad154a7298075ecacce3f32f5b7b5f6d9e67481",
+      "deadUrl": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797602316/auto-friday-quran-2026-12-18-5005118bfc64b487.mp4"
+    },
+    {
+      "id": "772dee31-30c7-4a45-a752-ed9fb5c17d98",
+      "category": "quran",
+      "created": "2026-12-19",
+      "asset": "auto-quran-khatmah-15-30-5d6e00206660e21c-300e29f4.mp4",
+      "bytes": 17324351,
+      "sha256": "5d6e00206660e21cd928a6eeb3a3809412c7ce0dda0c372e1863cf098a41c89b",
+      "deadUrl": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797715383/auto-quran-khatmah-15-30-5d6e00206660e21c.mp4"
+    },
+    {
+      "id": "b9f53090-5461-418c-b861-1f2cfa9e5ec4",
+      "category": "quran",
+      "created": "2026-12-19",
+      "asset": "auto-quran-khatmah-15-31-4e89c35667209070-d54e62a9.mp4",
+      "bytes": 9314930,
+      "sha256": "4e89c35667209070208865a9c275dc298d71fa5c2045b0f17b89fb3ac2922f31",
+      "deadUrl": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797650712/auto-quran-khatmah-15-31-4e89c35667209070.mp4"
+    },
+    {
+      "id": "57e1487e-f942-44fb-bcfb-d973a45ebe93",
+      "category": "quran",
+      "created": "2026-12-20",
+      "asset": "auto-quran-khatmah-16-32-005395a3d41fd4be-d0cfadd3.mp4",
+      "bytes": 15233859,
+      "sha256": "005395a3d41fd4bedd53dc6b28c387b592961780bd482a83e2497973dd5835a0",
+      "deadUrl": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797737557/auto-quran-khatmah-16-32-005395a3d41fd4be.mp4"
+    }
+  ]
+}
