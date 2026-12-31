@@ -108,6 +108,12 @@ const CHECKS = [
   // by whoever reads CI. Add a generator to this list when you add one, not "remember to run it".
   "node scripts/generate-approved-sources.mjs --check",
   "node scripts/generate-clay-manifest-index.mjs --check",
+  // The narrative corpus loader. Its --check compares the committed load migrations against the
+  // corpus they are generated from and fails when none of them matches. On 2026-12-31 the loader in
+  // the repository was two days stale while the database it feeds was older still, and nothing in the
+  // suite looked: the corpus checkers verify the JSON, and nothing verified that the SQL carrying that
+  // JSON to the reader still said the same thing. The check existed and was not run.
+  "python3 scripts/generate-narrative-corpus-load.py --check",
   // The verse gate's own test. It existed beside the gate and nothing ran it - the same shape as the gate
   // itself, which the build never called until this change. Its manifest index is what ties a film to the
   // manifest it was built from, and that module is generated, so it is checked here too.
