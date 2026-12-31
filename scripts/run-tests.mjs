@@ -122,6 +122,13 @@ const CHECKS = [
   // stored corpus with the words matching; it fails on an entry with no stored range rather than
   // skipping it, and it carries no allowlist.
   "node scripts/verify-english-quotes.mjs",
+  // The rest of the corpus gates. They were all run by hand until 2026-12-31, which is how a quote
+  // checker blind to every English body stayed blind with every gate green. Each fails rather than
+  // skipping: an entry with no stored range is a failure, and none of them carries an allowlist.
+  "node scripts/verify-corpus-quotes.mjs",
+  "node scripts/verify-corpus-citations.mjs",
+  "node scripts/verify-lessons-quotations.mjs",
+  "node scripts/validate-narrative-corpus.mjs",
 ];
 
 /** The plan: what this runner would execute, in order, as { label, command, args }. */
