@@ -97,20 +97,10 @@ export function uploadQuotaPlan(input: {
  * and inside the quota window is a slot and must never be deferred for quota; everything else - no
  * time at all, or a time already past - is backlog and may be.
  */
-export function partitionYoutubeDeferralCandidates<T extends { scheduled_at: string | null }>(
-  rows: readonly T[],
-  now: Date,
-  quotaDayEndsAt: Date,
-): { backlog: T[]; slots: T[] } {
-  const backlog: T[] = [];
-  const slots: T[] = [];
-  for (const row of rows) {
-    const due = row.scheduled_at ? Date.parse(row.scheduled_at) : Number.NaN;
-    if (Number.isFinite(due) && due > now.getTime() && due < quotaDayEndsAt.getTime()) slots.push(row);
-    else backlog.push(row);
-  }
-  return { backlog, slots };
-}
+// The partition and the predicates that keep a deferred leg from starving live in
+// youtube-leg-promise.ts, where they have no imports and can be asserted without a database. They are
+// re-exported here because this is where the quota planner's callers look for them.
+export { countsTowardSlotsAhead, isYoutubeLeg, partitionYoutubeDeferralCandidates } from "./youtube-leg-promise";
 
 /**
  * Uploads this quota day has already spent, counted by the RECEIPT time of each upload.
