@@ -32,7 +32,8 @@
       "corpus_number": "2747",
       "words": "ذاك يوم ولدت فيه وأنزل علي فيه",
       "standard_source": "https://sunnah.com/muslim:1162 (الصفحة لم تُعطِ المتن كاملًا؛ المطابقة على ألفاظ الاقتباس في المخزّن)",
-      "corpus_source": "public/offline-content/v1/hadith/muslim.json"
+      "corpus_source": "public/offline-content/v1/hadith/muslim.json",
+      "note": "ألفاظ الاقتباس توجد في المخزّن ٢٧٤٧، لكن بلفظ «ويوم بعثت أو أنزل علي فيه» لا «وأنزل علي فيه» وحده: الصفّ يثبت الرقم لا مطابقة اللفظ كاملًا. الاقتباس في المدخل لم يُغيَّر، وهو باقٍ فاشلًا حتى تُقرأ الصفحة المعيارية."
     },
     {
       "standard": "muslim:1218",
