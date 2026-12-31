@@ -134,6 +134,8 @@ export type InternalVideoPublicationVerdict = {
   /** The request's own master, for a caller whose catalog row carries no media URL. */
   requestVideoUrl: string | null;
   requestId: string;
+  /** Which approval route the gate accepted, so a caller can print it rather than infer it. */
+  approvalRoute: string | null;
 };
 
 /**
@@ -235,6 +237,7 @@ export async function judgeInternalVideoForPublication(videoId: string): Promise
     mediaUrl,
     requestVideoUrl: typeof requests?.[0]?.video_url === "string" ? requests[0].video_url : null,
     requestId,
+    approvalRoute: approval.approvalRoute ?? null,
   };
 }
 

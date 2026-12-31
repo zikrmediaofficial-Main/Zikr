@@ -81,7 +81,7 @@ async function main() {
     const verdict = await judgeInternalVideoForPublication(String(row.content_id));
     console.log(
       verdict.failures.length === 0
-        ? "  today's gate: passes"
+        ? "  today's gate: passes" + (verdict.approvalRoute ? ` (route: ${verdict.approvalRoute})` : "")
         : "  today's gate: refuses - " + verdict.failures.join("; "),
     );
 
