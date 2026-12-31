@@ -99,6 +99,24 @@ const READ_BACK = [
   },
 ];
 
+
+/**
+ * Run the read-back against the database as it stands now.
+ *
+ * The same five checks answer two different questions: before a write, which of them are still wrong
+ * (so the dry run can show the failing values beside the check that will catch them); after a write,
+ * whether they are now right. One function, so the two answers cannot be about different things.
+ */
+async function readBackNow(client: PgClient): Promise<Array<{ what: string; detail: string; ok: boolean; value: string }>> {
+  const results = [];
+  for (const check of READ_BACK) {
+    const { rows } = await client.query<Record<string, string>>(check.sql, [check.slug, check.orderNum]);
+    const value = rows[0] ? String(Object.values(rows[0])[0] ?? "") : "";
+    results.push({ what: check.what, detail: check.detail, ok: rows.length > 0 && check.check(value), value });
+  }
+  return results;
+}
+
 type CorpusEntry = { slug: string; stations: number };
 
 function readCorpus(kind: string): CorpusEntry[] {
@@ -222,6 +240,17 @@ async function main(): Promise<number> {
     console.log(`stations typed lessons before: ${lessonsBefore}`);
 
     if (!apply) {
+      // The read-back, run read-only, BEFORE any write: the values the apply will be judged on, as they
+      // are now. A dry run that only counted rows would call this database healthy - the counts agree,
+      // the text does not.
+      const before = await readBackNow(client);
+      for (const row of before) {
+        console.log(
+          `before: ${row.what} - ${row.ok ? "already true" : "still wrong"} (${row.detail})` +
+            (row.value ? `; now: ${row.value.slice(0, 160)}` : "; now: absent"),
+        );
+      }
+      console.log(`before: ${before.filter((row) => !row.ok).length} of ${before.length} read-back checks are still wrong`);
       console.log("dry run: nothing written. Re-run with --apply --confirmation \"" + expectedConfirmation + "\"");
       return 0;
     }
@@ -246,14 +275,11 @@ async function main(): Promise<number> {
     // AFTER: prove a change, not a count.
     let failures = 0;
     const lessonsAfter = await lessonsCount(client);
-    for (const check of READ_BACK) {
-      const { rows } = await client.query<Record<string, string>>(check.sql, [check.slug, check.orderNum]);
-      const value = rows[0] ? String(Object.values(rows[0])[0] ?? "") : "";
-      const ok = rows.length > 0 && check.check(value);
-      console.log(`${ok ? "PASS" : "FAIL"} ${check.what} (${check.detail})`);
-      if (!ok) {
+    for (const row of await readBackNow(client)) {
+      console.log(`${row.ok ? "PASS" : "FAIL"} ${row.what} (${row.detail})`);
+      if (!row.ok) {
         failures += 1;
-        console.log(`  row: ${rows.length === 0 ? "absent" : value.slice(0, 200)}`);
+        console.log(`  row: ${row.value ? row.value.slice(0, 200) : "absent"}`);
       }
     }
     console.log(`stations typed lessons: ${lessonsBefore} -> ${lessonsAfter}`);
