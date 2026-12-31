@@ -1,5 +1,6 @@
 import { supabaseServerAdminRequest } from "@/lib/supabase/admin-rest";
 import { recordPlatformsMovedToLeg } from "@/features/social/services/social-target-platform-defaults";
+import { partitionYoutubeDeferralCandidates } from "./youtube-leg-promise";
 
 /**
  * How many YouTube uploads this factory will make in one quota day.
