@@ -129,16 +129,96 @@ function storedText(sourcesDir, slug, entrySlugs) {
   try {
     files = walk(sourcesDir, false);
   } catch {
-    return { text, files, scoped: false };
+    return { text, files, scoped: false, pages: [] };
   }
   const own = files.filter((file) => basename(file).startsWith(`${slug}-`));
   const dirIsScoped = files.some((file) => entrySlugs.some((name) => basename(file).startsWith(`${name}-`)));
   const chosen = own.length > 0 ? own : dirIsScoped ? [] : files;
+  const pages = [];
   for (const file of chosen) {
     const parsed = JSON.parse(readFileSync(file, "utf8"));
-    for (const page of parsed.pages ?? []) text += ` ${page.text ?? ""}`;
+    for (const page of parsed.pages ?? []) {
+      text += ` ${page.text ?? ""}`;
+      pages.push({ file, page: page.page, ...pageShape(String(page.text ?? "")) });
+    }
   }
-  return { text: normalise(text), files: chosen, scoped: own.length > 0 };
+  return { text: normalise(text), files: chosen, scoped: own.length > 0, pages };
+}
+
+/**
+ * الصفحة المخزّنة مع خريطة مواضع: النص المطبَّع نفسه الذي يطبّعه الفحص، ومعه لكل حرف موضعه في
+ * النص الخام. الخريطة ضرورية لسؤال الموضع: أين ينتهي الاقتباس في الصفحة نفسها.
+ */
+const DELETED_IN_PAGE = /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640\u0621\uFDFA\uFDFB]/;
+function pageShape(raw) {
+  const norm = [];
+  const map = [];
+  let pendingSpace = false;
+  const text = String(raw ?? "").normalize("NFKC");
+  for (let i = 0; i < text.length; i += 1) {
+    let ch = text[i];
+    if (DELETED_IN_PAGE.test(ch)) continue;
+    if (/[أإآٱ]/.test(ch)) ch = "ا";
+    else if (ch === "ى") ch = "ي";
+    else if (ch === "ة") ch = "ه";
+    else if (ch === "ؤ") ch = "و";
+    else if (ch === "ئ") ch = "ي";
+    if (!/[\u0621-\u064A0-9]/.test(ch)) {
+      pendingSpace = norm.length > 0;
+      continue;
+    }
+    if (pendingSpace && norm[norm.length - 1] !== " ") {
+      norm.push(" ");
+      map.push(i);
+    }
+    pendingSpace = false;
+    norm.push(ch);
+    map.push(i);
+  }
+  // النص المطبَّع بـNFKC هو مرجع المواضع، لأن الخريطة بُنيت عليه؛ قراءة الحرف التالي من
+  // النص الخام قبل NFKC تُزيح الموضع حين يغيّر NFKC طول الرسم (ﷺ ونحوها).
+  return { norm: norm.join(""), map, raw: text };
+}
+
+/**
+ * هل ينتهي الاقتباس في وسط كلمة؟
+ *
+ * مطابقة الاقتباس بالصفحة تقول إن حروفه موجودة، ولا تقول أين يقف حدّه: «…فَجَ» تُطابَق لأن
+ * «فَجَعَلُوا» تبدأ بها. فالاقتباس صحيح الحروف مقطوع الكلمة، وهو عيب لا يراه فحص الوجود، وأخطر
+ * من النقص لأنه يُوهم أن النقل تامّ. فيُسأل الموضع: الحرف الذي يلي الاقتباس في الصفحة بعد إسقاط
+ * التشكيل والهمزة المفردة؛ فإن كان حرفًا عربيًّا فالاقتباس قطع كلمة.
+ *
+ * ولا يُعدّ قطعًا إذا وُجد للاقتباس موضعٌ تامّ في الصفحة، لأن الاقتباس حينئذٍ منقولٌ كاملًا في
+ * موضعه ولو صادف حروفه أولُ كلمةٍ أخرى.
+ */
+export function cutsWord(pages, needle) {
+  const target = String(needle ?? "").trim();
+  if (!target) return null;
+  let truncated = null;
+  let seen = false;
+  for (const page of pages) {
+    if (!page.norm) continue;
+    let from = 0;
+    for (;;) {
+      const at = page.norm.indexOf(target, from);
+      if (at < 0) break;
+      from = at + 1;
+      seen = true;
+      const end = page.map[at + target.length - 1];
+      let k = end + 1;
+      while (k < page.raw.length && DELETED_IN_PAGE.test(page.raw[k])) k += 1;
+      const next = page.raw[k] ?? "";
+      if (!/[\u0621-\u064A]/.test(next)) return null;
+      if (!truncated) {
+        truncated = {
+          file: page.file,
+          page: page.page,
+          next: page.raw.slice(k, k + 14).replace(/\s+/g, " "),
+        };
+      }
+    }
+  }
+  return seen ? truncated : null;
 }
 
 
@@ -169,7 +249,7 @@ export function inspectEntryFile(file, siblingSlugs = []) {
   const entry = JSON.parse(readFileSync(file, "utf8"));
   const dir = join(file, "..");
   const slug = String(entry.slug ?? basename(file, ".json"));
-  const { text, files } = storedText(join(dir, "sources"), slug, siblingSlugs);
+  const { text, files, pages } = storedText(join(dir, "sources"), slug, siblingSlugs);
   // لا نص مخزّن ⇒ لا فحص. المدخل الذي لم يُخزَّن له مقطع لا يُعدّ فاشلًا، بل خارج نطاق
   // الفحص حتى يُخزَّن مقطعه؛ والإعلان عن ذلك أصدق من تمرير اقتباس لم يُراجَع.
   if (files.length === 0) {
@@ -192,6 +272,7 @@ export function inspectEntryFile(file, siblingSlugs = []) {
   const failures = [];
   let total = 0;
   let spacingOnly = 0;
+  let cutWords = 0;
   const bodies = [
     ...(entry.stations ?? []).map(station => ({ where: `station ${station.order}`, body: station.body })),
     ...(entry.weak_reports ?? []).map((item, index) => ({ where: `weak ${index + 1}`, body: item.report })),
@@ -206,10 +287,22 @@ export function inspectEntryFile(file, siblingSlugs = []) {
       if (missing.length > 0) {
         const which = missing.length === segments.length ? "لم يُوجد في النص المخزّن" : "جزء من الاقتباس لم يُوجد في النص المخزّن";
         failures.push(`${where}: ${which}: ${missing[0].slice(0, 60)}`);
+        continue;
+      }
+      // الاقتباس موجود، ويُسأل بعد ذلك عن حدّه: هل قطع كلمة في الصفحة؟
+      for (let index = 0; index < segments.length; index += 1) {
+        if (!results[index].found || results[index].spacingOnly) continue;
+        const cut = cutsWord(pages, normalise(segments[index]));
+        if (!cut) continue;
+        cutWords += 1;
+        failures.push(
+          `${where}: الاقتباس ينتهي في وسط الكلمة: …${segments[index].trim().slice(-40)} — ` +
+            `الصفحة تكمل «${cut.next}» (${basename(cut.file)} ص${cut.page})`,
+        );
       }
     }
   }
-  return { file: relative(ROOT, file), quotes: total, failures, sourceFiles: files.length, skipped: false, spacingOnly };
+  return { file: relative(ROOT, file), quotes: total, failures, sourceFiles: files.length, skipped: false, spacingOnly, cutWords };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
