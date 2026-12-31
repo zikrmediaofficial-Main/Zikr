@@ -36,6 +36,11 @@ on:
         required: false
         default: ""
         type: string
+      readback:
+        description: "Read only: run the five read-back checks against the database and report each value. Cannot be combined with apply."
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -101,11 +106,20 @@ jobs:
           QUEUE_BACKEND: postgres
           ONLY: ${{ inputs.only }}
           APPLY: ${{ inputs.apply }}
+          READBACK: ${{ inputs.readback }}
           CONFIRMATION: ${{ inputs.confirmation }}
         run: |
           set -euo pipefail
           args=()
           if [ -n "${ONLY:-}" ]; then args+=(--only "$ONLY"); fi
+          if [ "${READBACK}" = "true" ] && [ "${APPLY}" = "true" ]; then
+            echo "::error::readback and apply cannot both be set: one reads, the other writes." >&2
+            exit 1
+          fi
+          if [ "${READBACK}" = "true" ]; then
+            echo "mode=readback only=${ONLY:-all}"
+            args+=(--readback)
+          fi
           if [ "${APPLY}" = "true" ]; then
             echo "mode=apply only=${ONLY:-all}"
             args+=(--apply --confirmation "$CONFIRMATION")

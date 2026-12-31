@@ -28,6 +28,7 @@
  */
 
 import { readFileSync, readdirSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 import path from "node:path";
 import pg from "pg";
 import type { Client as PgClient } from "pg";
@@ -99,6 +100,24 @@ const READ_BACK = [
   },
 ];
 
+
+/**
+ * Run the read-back against the database as it stands now.
+ *
+ * The same five checks answer two different questions: before a write, which of them are still wrong
+ * (so the dry run can show the failing values beside the check that will catch them); after a write,
+ * whether they are now right. One function, so the two answers cannot be about different things.
+ */
+async function readBackNow(client: PgClient): Promise<Array<{ what: string; detail: string; ok: boolean; value: string }>> {
+  const results = [];
+  for (const check of READ_BACK) {
+    const { rows } = await client.query<Record<string, string>>(check.sql, [check.slug, check.orderNum]);
+    const value = rows[0] ? String(Object.values(rows[0])[0] ?? "") : "";
+    results.push({ what: check.what, detail: check.detail, ok: rows.length > 0 && check.check(value), value });
+  }
+  return results;
+}
+
 type CorpusEntry = { slug: string; stations: number };
 
 function readCorpus(kind: string): CorpusEntry[] {
@@ -154,14 +173,18 @@ async function unownedRows(client: PgClient, spec: KindSpec, corpusSlugs: Set<st
   return unowned;
 }
 
-async function main(): Promise<number> {
-  const argv = process.argv.slice(2);
-  const apply = argv.includes("--apply");
-  const confirmation = argValue(argv, "--confirmation");
-  const only = (argValue(argv, "--only") ?? "")
-    .split(",")
-    .map((value) => value.trim())
-    .filter(Boolean);
+export type RunOptions = {
+  apply: boolean;
+  confirmation: string | null;
+  only: string[];
+  readback: boolean;
+  /** NOTICEs the generated SQL raises; the caller attaches the listener and passes the buffer. */
+  notices?: string[];
+};
+
+export async function run(client: PgClient, options: RunOptions): Promise<number> {
+  const { apply, confirmation, only, readback } = options;
+  const notices = options.notices ?? [];
 
   const selected = only.length > 0 ? KINDS.filter((spec) => only.includes(spec.kind)) : KINDS;
   if (selected.length === 0) throw new Error("--only named no known kind: " + only.join(", "));
@@ -173,18 +196,31 @@ async function main(): Promise<number> {
   );
   const expectedConfirmation = `RESEED_NARRATIVE_CORPUS ${totalStations} ${PROJECT_REF}`;
 
-  const client = new pg.Client({ connectionString: connectionString(), ssl: { rejectUnauthorized: false } });
-  const notices: string[] = [];
-  // NOTICEs carry the unowned-row list the generated SQL raises; keep them for the report.
-  client.on("notice", (notice) => {
-    if (notice.message) notices.push(notice.message);
-  });
-  await client.connect();
-
   try {
-    console.log(`mode=${apply ? "apply" : "dry-run"} kinds=${selected.map((spec) => spec.kind).join(",")}`);
+    // STRUCTURAL, not a discipline. A run that is not applying puts its own connection in read-only
+    // mode before it issues a single statement, so a write from a path that should not write fails
+    // with "cannot execute ... in a read-only transaction" instead of depending on a flag being read
+    // in the right place. On 2026-12-31 a dry run reported "nothing written" while the tables were
+    // rewritten underneath it; this is the guard that makes that impossible to repeat by accident.
+    if (!apply) await client.query("SET default_transaction_read_only = on");
+
+    console.log(`mode=${apply ? "apply" : readback ? "readback" : "dry-run"} kinds=${selected.map((spec) => spec.kind).join(",")}`);
     console.log(`corpus: ${totalStations} stations across ${selected.reduce((n, s) => n + (corpus.get(s.kind)?.length ?? 0), 0)} entries`);
     console.log(`confirmation for a write: ${expectedConfirmation}`);
+
+    if (readback) {
+      // Reads only, and the connection is already read-only. Prints the same five checks the apply is
+      // judged on, with the value each one is reading, and fails when any of them is wrong.
+      const rows = await readBackNow(client);
+      for (const row of rows) {
+        console.log(
+          `${row.ok ? "PASS" : "FAIL"} ${row.what} (${row.detail})` + (row.value ? `; now: ${row.value.slice(0, 200)}` : "; now: absent"),
+        );
+      }
+      const wrong = rows.filter((row) => !row.ok).length;
+      console.log(`readback: ${rows.length - wrong} of ${rows.length} checks pass; nothing written`);
+      return wrong === 0 ? 0 : 1;
+    }
 
     const lessonsBefore = await lessonsCount(client);
 
@@ -222,6 +258,17 @@ async function main(): Promise<number> {
     console.log(`stations typed lessons before: ${lessonsBefore}`);
 
     if (!apply) {
+      // The read-back, run read-only, BEFORE any write: the values the apply will be judged on, as they
+      // are now. A dry run that only counted rows would call this database healthy - the counts agree,
+      // the text does not.
+      const before = await readBackNow(client);
+      for (const row of before) {
+        console.log(
+          `before: ${row.what} - ${row.ok ? "already true" : "still wrong"} (${row.detail})` +
+            (row.value ? `; now: ${row.value.slice(0, 160)}` : "; now: absent"),
+        );
+      }
+      console.log(`before: ${before.filter((row) => !row.ok).length} of ${before.length} read-back checks are still wrong`);
       console.log("dry run: nothing written. Re-run with --apply --confirmation \"" + expectedConfirmation + "\"");
       return 0;
     }
@@ -246,14 +293,11 @@ async function main(): Promise<number> {
     // AFTER: prove a change, not a count.
     let failures = 0;
     const lessonsAfter = await lessonsCount(client);
-    for (const check of READ_BACK) {
-      const { rows } = await client.query<Record<string, string>>(check.sql, [check.slug, check.orderNum]);
-      const value = rows[0] ? String(Object.values(rows[0])[0] ?? "") : "";
-      const ok = rows.length > 0 && check.check(value);
-      console.log(`${ok ? "PASS" : "FAIL"} ${check.what} (${check.detail})`);
-      if (!ok) {
+    for (const row of await readBackNow(client)) {
+      console.log(`${row.ok ? "PASS" : "FAIL"} ${row.what} (${row.detail})`);
+      if (!row.ok) {
         failures += 1;
-        console.log(`  row: ${rows.length === 0 ? "absent" : value.slice(0, 200)}`);
+        console.log(`  row: ${row.value ? row.value.slice(0, 200) : "absent"}`);
       }
     }
     console.log(`stations typed lessons: ${lessonsBefore} -> ${lessonsAfter}`);
@@ -276,13 +320,43 @@ async function main(): Promise<number> {
 
     return failures === 0 ? 0 : 1;
   } finally {
+    // nothing to tear down here: the caller owns the connection
+  }
+}
+
+async function main(): Promise<number> {
+  const argv = process.argv.slice(2);
+  const notices: string[] = [];
+  const client = new pg.Client({ connectionString: connectionString(), ssl: { rejectUnauthorized: false } });
+  client.on("notice", (notice) => {
+    if (notice.message) notices.push(notice.message);
+  });
+  await client.connect();
+  try {
+    return await run(client, {
+      apply: argv.includes("--apply"),
+      confirmation: argValue(argv, "--confirmation"),
+      only: (argValue(argv, "--only") ?? "")
+        .split(",")
+        .map((value) => value.trim())
+        .filter(Boolean),
+      readback: argv.includes("--readback"),
+      notices,
+    });
+  } finally {
     await client.end().catch(() => undefined);
   }
 }
 
-main()
-  .then((code) => process.exit(code))
-  .catch((error: unknown) => {
-    console.error(error instanceof Error ? error.message : String(error));
-    process.exit(1);
-  });
+// Only run when this file is the entry point. The suite imports `run` to prove the dry path cannot
+// write; a module that opens a connection and exits the process on import cannot be tested that way,
+// and a test that cannot import the thing it tests tests nothing.
+const invokedDirectly = process.argv[1] ? import.meta.url === pathToFileURL(process.argv[1]).href : false;
+if (invokedDirectly) {
+  main()
+    .then((code) => process.exit(code))
+    .catch((error: unknown) => {
+      console.error(error instanceof Error ? error.message : String(error));
+      process.exit(1);
+    });
+}
