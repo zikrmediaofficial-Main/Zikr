@@ -241,7 +241,7 @@ import { createVideoProviderRouter } from "../../src/features/videos/providers/p
 import { isClipLibraryRightsSnapshotValid } from "../../src/features/videos/providers/clip-library";
 import { buildClipSequence, shouldBuildClipSequence } from "../../src/features/videos/providers/clip-sequence";
 import { SupabaseClipLibraryStore } from "../../src/features/videos/providers/clip-library-supabase-store";
-import { MAX_PROVIDER_VIDEO_BYTES, readBoundedMediaResponse } from "../../src/features/videos/providers/media-response";
+import { MAX_PROVIDER_VIDEO_BYTES, ZIKR_MEDIA_FETCH_USER_AGENT, readBoundedMediaResponse } from "../../src/features/videos/providers/media-response";
 import { assertCloudinaryVideoUrl } from "../../src/features/videos/services/video-media-url";
 import { selectVideoVoiceProfile, resolveVideoAudioRenderPolicy, buildVerifiedVideoCaptionTrack, VIDEO_AUDIO_POLICY_VERSION } from "../../src/features/videos/services/video-audio-policy";
 import { evaluateArabicNarrationText } from "../../src/features/videos/services/narration-quality";
@@ -9111,7 +9111,7 @@ export async function revalidateLegacyRendersWithP08(
     const factoryRender = isFactoryRender(row.content);
     const temp = await mkdtemp(tmpdir() + "/zikr-p08-revalidate-");
     try {
-      const response = await fetch(row.video_url);
+      const response = await fetch(row.video_url, { headers: { "User-Agent": ZIKR_MEDIA_FETCH_USER_AGENT } });
       if (!response.ok) throw new Error("The stored MP4 could not be downloaded: HTTP " + String(response.status) + ".");
       const bytes = await readBoundedMediaResponse(response, MAX_PROVIDER_VIDEO_BYTES);
       const filePath = path.join(temp, "legacy.mp4");

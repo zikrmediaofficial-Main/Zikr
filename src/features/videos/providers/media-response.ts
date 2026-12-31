@@ -1,3 +1,14 @@
+/**
+ * The User-Agent our own media fetches send.
+ *
+ * The public host answers 403 to curl's default, python-requests, Go-http-client and node's default
+ * User-Agent, and 200/307 to anything else including custom strings - measured 2026-12-31 against
+ * https://zikrmediaofficial.dpdns.org/admin, which is the same edge rule. A fetch that omits the
+ * header is refused for a reason that has nothing to do with the file, and the caller reads that
+ * refusal as "the media is gone", which is how a healthy film gets set back to pending.
+ */
+export const ZIKR_MEDIA_FETCH_USER_AGENT = "zikr-media/1.0 (+https://zikrmediaofficial.dpdns.org)";
+
 export const MAX_PROVIDER_VIDEO_BYTES = 50 * 1024 * 1024;
 
 export async function readBoundedMediaResponse(
