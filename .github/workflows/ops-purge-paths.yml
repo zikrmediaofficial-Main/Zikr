@@ -16,21 +16,27 @@ on:
         required: true
         type: string
       paths:
-        description: "Comma-separated public paths to purge, e.g. /videos,/en/videos"
-        required: true
+        description: "Comma-separated public paths to purge, e.g. /videos,/en/videos. Ignored when everything=true."
+        required: false
         default: "/videos,/en/videos"
+      everything:
+        description: "Purge the entire zone cache instead of named paths. Needs confirmation=PURGE_ENTIRE_ZONE."
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
 
 jobs:
   purge:
-    if: github.ref == 'refs/heads/main' && inputs.confirmation == 'PURGE_PRODUCTION_CACHE_PATHS'
+    if: github.ref == 'refs/heads/main' && (inputs.confirmation == 'PURGE_PRODUCTION_CACHE_PATHS' || (inputs.everything == true && inputs.confirmation == 'PURGE_ENTIRE_ZONE'))
     environment: production
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Validate bounded path input before any purge
+        if: ${{ inputs.everything != true }}
         id: paths
         env:
           PATHS: ${{ inputs.paths }}
@@ -62,6 +68,7 @@ jobs:
           NODE
 
       - name: Purge the named paths
+        if: ${{ inputs.everything != true }}
         env:
           CACHE_PURGE_SECRET: ${{ secrets.CACHE_PURGE_SECRET }}
           SITE_URL: ${{ vars.SITE_URL || 'https://zikrmediaofficial.dpdns.org' }}
@@ -102,12 +109,22 @@ jobs:
           CLOUDFLARE_ZONE_ID: ${{ secrets.CLOUDFLARE_ZONE_ID || '0911e4e9448d31f2be1a206becf266c6' }}
           SITE_URL: ${{ vars.SITE_URL || 'https://zikrmediaofficial.dpdns.org' }}
           PATHS: ${{ steps.paths.outputs.paths }}
+          EVERYTHING: ${{ inputs.everything }}
         run: |
           set -euo pipefail
           if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then echo "::error::CLOUDFLARE_API_TOKEN is missing, so the edge cache cannot be purged"; exit 1; fi
           site="${SITE_URL%/}"
-          files="$(printf '%s' "$PATHS" | tr ',' '\n' | sed '/^$/d' | sed "s#^#${site}#" | jq -R . | jq -s '{files: .}')"
-          echo "purging at the edge: $files"
+          if [ "${EVERYTHING}" = "true" ]; then
+            # The whole zone. Used when a named purge reports success and the page does not move:
+            # the deploy workflow purges everything after every deploy, so a stale page that survives
+            # that purge was warmed back from the origin after it. This is the widest cache action
+            # available and it carries its own confirmation word for that reason.
+            files='{"purge_everything":true}'
+            echo "purging the entire zone cache"
+          else
+            files="$(printf '%s' "$PATHS" | tr ',' '\n' | sed '/^$/d' | sed "s#^#${site}#" | jq -R . | jq -s '{files: .}')"
+            echo "purging at the edge: $files"
+          fi
           code="$(curl -sS -o /tmp/edge-purge.json -w '%{http_code}' -X POST \
             "https://api.cloudflare.com/client/v4/zones/$CLOUDFLARE_ZONE_ID/purge_cache" \
             -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
@@ -115,4 +132,8 @@ jobs:
             --data "$files")"
           echo "HTTP $code"
           jq -e '.success == true' /tmp/edge-purge.json > /dev/null || { echo "::error::the edge purge was refused"; jq -r '.errors[]?.message' /tmp/edge-purge.json; exit 1; }
-          echo "EDGE CACHE: the zone accepted the purge for $(jq -r '.result.files | length' /tmp/edge-purge.json) files."
+          if [ "${EVERYTHING}" = "true" ]; then
+            echo "EDGE CACHE: the zone accepted a purge of everything: $(cat /tmp/edge-purge.json)"
+          else
+            echo "EDGE CACHE: the zone accepted the purge for $(jq -r '.result.files | length' /tmp/edge-purge.json) files."
+          fi
