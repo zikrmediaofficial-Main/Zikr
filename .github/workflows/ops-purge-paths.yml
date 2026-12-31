@@ -135,5 +135,10 @@ jobs:
           if [ "${EVERYTHING}" = "true" ]; then
             echo "EDGE CACHE: the zone accepted a purge of everything: $(cat /tmp/edge-purge.json)"
           else
-            echo "EDGE CACHE: the zone accepted the purge for $(jq -r '.result.files | length' /tmp/edge-purge.json) files."
+            # What is reported is what was SENT, not a field in the reply. A purge by URL answers
+            # {"success":true,"result":{}} - there is no files array to count - so the old line printed
+            # "0 files" for a purge of nine paths and read like a purge that cleared nothing. A number
+            # printed beside a list has to be measured from something that exists.
+            sent="$(printf '%s' "$files" | jq '.files | length')"
+            echo "EDGE CACHE: the zone accepted the purge of $sent path(s): $(cat /tmp/edge-purge.json)"
           fi
