@@ -26,6 +26,7 @@
  */
 import { readFileSync } from "node:fs";
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
+import { installQueueBackend } from "../lib/install-queue-backend";
 import {
   confirmationString,
   applyRefusal,
@@ -47,6 +48,7 @@ async function loadCurrent(id: string): Promise<{ id: string; video_url: string 
 }
 
 async function main() {
+  await installQueueBackend("[restore-dead-masters]");
   const args = parseRestoreArgs(process.argv.slice(2), PROJECT_REF, DEFAULT_FILE);
   const manifest = JSON.parse(readFileSync(args.file, "utf8")) as Manifest;
   const tag = typeof manifest.releaseTag === "string" && manifest.releaseTag.trim() ? manifest.releaseTag.trim() : undefined;
