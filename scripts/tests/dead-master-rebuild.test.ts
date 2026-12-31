@@ -165,18 +165,25 @@ assert.equal(
 // The rebuild and the marker did not land together, so b6cbb6dd sits pending with no master and no
 // evidence and the claim guard correctly refuses it. Stamping records the probe and nothing else: it
 // writes no status and no master, and it only touches a row that is already waiting on a claim.
-const alreadyFlipped = { status: "pending", video_url: null, content: { textAr: "نص" } };
-assert.equal(stampRefusal(alreadyFlipped as RebuildableRow, "dead"), null, "a pending row with no master may be stamped");
+const alreadyFlipped = (over: Partial<RebuildableRow> = {}): RebuildableRow => ({
+  id: "b6cbb6dd-c71c-483e-8eb4-3e6d381ae6d4",
+  status: "pending",
+  video_url: null,
+  category: "other",
+  content: { textAr: "نص" },
+  ...over,
+});
+assert.equal(stampRefusal(alreadyFlipped(), "dead"), null, "a pending row with no master may be stamped");
 assert.match(
-  String(stampRefusal({ ...alreadyFlipped, status: "completed" } as RebuildableRow, "dead")),
+  String(stampRefusal(alreadyFlipped({ status: "completed" }), "dead")),
   /only a row already waiting on a claim can be stamped/,
 );
 assert.match(
-  String(stampRefusal({ ...alreadyFlipped, video_url: "https://example.com/live.mp4" } as RebuildableRow, "dead")),
+  String(stampRefusal(alreadyFlipped({ video_url: "https://example.com/live.mp4" }), "dead")),
   /still names a master/,
 );
-assert.match(String(stampRefusal(alreadyFlipped as RebuildableRow, "live")), /still resolves/);
-assert.match(String(stampRefusal(alreadyFlipped as RebuildableRow, "unknown")), /could not prove/);
+assert.match(String(stampRefusal(alreadyFlipped(), "live")), /still resolves/);
+assert.match(String(stampRefusal(alreadyFlipped(), "unknown")), /could not prove/);
 assert.equal(
   parseRebuildArgs(["--ids", ID, "--stamp-marker", "https://example.com/gone.mp4"], P).stampUrl,
   "https://example.com/gone.mp4",
