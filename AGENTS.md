@@ -306,6 +306,11 @@ What follows from it:
   documented in this repository and has not been observed here. Write every migration so that a partial
   failure cannot commit: one transaction, guards before any write, and a read-back before the commit.
   That is the shape `scripts/generate-narrative-corpus-load.py` emits, and the reason it does.
+- **A migration that cannot be undone says so in its own body and in the PR.** A drop, a delete, a
+  rewrite of a column that is not derived from anything - anything where a failed merge is not a no-op
+  - carries that sentence at the top of the file, so the reviewer knows what the merge costs if the
+  integration applies half of it. The rule is not "do not merge destructive migrations"; it is "say
+  which ones they are, in the file, where the person reading the diff will see it".
 
 The 2026-12-14 observations below still hold, with one correction: the effect is still what answers
 "did this change anything", but the merge now answers "was it applied".
