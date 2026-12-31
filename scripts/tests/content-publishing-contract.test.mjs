@@ -3,6 +3,9 @@ import { readFileSync } from "node:fs";
 import { stripComments, stripSqlComments } from "../lib/source-code.mjs";
 
 const job = stripComments(readFileSync("scripts/jobs/content-publishing.ts", "utf8"));
+// The video eligibility predicates moved into videoEligibilityFailures; the assertions below follow
+// them rather than the spelling that used to sit in the publisher.
+const refusal = stripComments(readFileSync("src/features/videos/services/content-publish-refusal.ts", "utf8"));
 const adminContent = stripComments(readFileSync("src/features/admin/services/content.ts", "utf8"));
 const contentUpdate = job.indexOf("const updatedContent = await supabaseServerAdminRequest");
 const missingRowGuard = job.indexOf("if (!updatedRow || typeof updatedRow.updated_at !== \"string\" || !updatedRow.updated_at)");
@@ -41,7 +44,9 @@ assert.match(job, /resolveVideoMediaUrl\(/,
   "scheduled video publication must use the same canonical playable-media resolver as public video routes");
 assert.match(job, /select=id,updated_at,published,youtube_id,thumbnail_url,metadata/,
   "scheduled video publication must load the poster and the YouTube fallback identifier the canonical resolvers read");
-assert.match(job, /!hasPlayableMedia/,
+assert.match(job, /hasPlayableMedia,/,
+  "the publisher must hand the playable-media answer to the eligibility gate");
+assert.match(refusal, /if \(!input\.hasPlayableMedia\)/,
   "a video with a known missing Cloudinary master and no confirmed YouTube fallback must not be published");
 
 assert.match(

@@ -573,7 +573,7 @@ if (!contentPublisher.includes("content_publish_queue") ||
     !videoMediaContract.includes('metadata.mediaState !== "purged"') ||
     !videoMediaContract.includes('metadata.mediaState !== "unlinked"') ||
     !videoMediaContract.includes('parsed.pathname.includes("/video/upload/")') ||
-    !contentPublisher.includes("row.published !== false")) {
+    !contentPublishRefusal.includes("input.row.published !== false")) {
   failures.push("Internal video publication must remain behind the scheduled content queue's QA and media-state checks");
 }
 if (!backgroundRunner.includes("processScheduledContent(20)") ||
