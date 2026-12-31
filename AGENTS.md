@@ -312,6 +312,31 @@ What follows from it:
   integration applies half of it. The rule is not "do not merge destructive migrations"; it is "say
   which ones they are, in the file, where the person reading the diff will see it".
 
+## Building a commit without a checkout: one call, and compare the tree, added 2026-12-31
+
+Commits here are sometimes built without a checkout - `GIT_INDEX_FILE=/tmp/idx`, `git read-tree <base>`,
+`git update-index` the changed blobs, `git write-tree`, `git commit-tree`, `git push` - because a blobless
+clone with no working tree is faster than one that has to fetch everything.
+
+On 2026-12-31 that produced a commit whose tree was git's empty tree (`4b825dc6`): the pull request would
+have deleted every file in the repository. The cause was a shell boundary. `GIT_INDEX_FILE` was set in the
+call that built the index, and `git write-tree` ran in a *later* call, where the variable was gone, so it
+wrote the repository's default index - which in a clone with no checkout is empty. The correct one-file
+diff had been printed a minute earlier, from the index that existed at the time.
+
+Three rules, and the last two are what catch the first:
+
+- **write-tree and commit-tree in the same shell invocation**, with `GIT_INDEX_FILE` exported there.
+- **Compare the new tree to the base before the commit**: `git rev-parse <base>^{tree}` against the tree
+  about to be committed, and `git diff --stat <base> <tree>` from that same call. A tree that differs from
+  the base by exactly the files you meant is the only evidence that the commit is the change you described.
+- **After the pull request exists, read its `changed_files` and `mergeable_state`.** A pull request with no
+  checks is not always a busy queue; "dirty" with a five-figure diff is an accident.
+
+`pr-diff-guard.yml` fails a pull request that removes more than 25 files or touches more than 400 unless
+its body carries `bulk-diff: <why>`, so the same accident is caught when the pull request opens rather than
+by whoever happens to look.
+
 The 2026-12-14 observations below still hold, with one correction: the effect is still what answers
 "did this change anything", but the merge now answers "was it applied".
 
