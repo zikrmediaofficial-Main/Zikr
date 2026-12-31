@@ -116,6 +116,12 @@ const CHECKS = [
   // match, and - since 2026-12-19 - a manifest that names no source at all, which the gate used to
   // fill in for itself. It runs here because it lived beside the gate and nothing ran it.
   "python3 scripts/clay-series/recitation/test_gate.py",
+  // The English-body quote check. It existed and ran nowhere, which is the shape of guard this
+  // repository keeps finding: a check that passes by not running. Its two ways to pass are the
+  // entry's stored pages (compared by printed page, never page_id) and a cited hadith in the
+  // stored corpus with the words matching; it fails on an entry with no stored range rather than
+  // skipping it, and it carries no allowlist.
+  "node scripts/verify-english-quotes.mjs",
 ];
 
 /** The plan: what this runner would execute, in order, as { label, command, args }. */
