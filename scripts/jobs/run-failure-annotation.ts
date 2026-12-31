@@ -18,7 +18,16 @@ export function formatRunFailureAnnotation(error: unknown): string {
   return `::error::[background-jobs] Run failed: ${escaped}`.slice(0, ANNOTATION_LIMIT);
 }
 
-export type FailedVideoItem = { id: string; reason?: string };
+export type FailedVideoItem = {
+  id: string;
+  reason?: string;
+  /**
+   * True when the gate refused this film for something a re-render cannot change - a length outside
+   * the envelope is the case. It is still a failure on the row, but it is not the run's verdict: the
+   * gate did its job, and a red run for a correct refusal is an alarm nobody can act on.
+   */
+  permanent?: boolean;
+};
 
 /**
  * The items a fatal verdict names, not just how many there were.
