@@ -104,21 +104,60 @@ const READ_BACK = [
 /**
  * Run the read-back against the database as it stands now.
  *
- * The same five checks answer two different questions: before a write, which of them are still wrong
+ * The same checks answer two different questions: before a write, which of them are still wrong
  * (so the dry run can show the failing values beside the check that will catch them); after a write,
  * whether they are now right. One function, so the two answers cannot be about different things.
  */
-async function readBackNow(client: PgClient): Promise<Array<{ what: string; detail: string; ok: boolean; value: string }>> {
-  const results = [];
+type ReadBackRow = { what: string; detail: string; ok: boolean; value: string };
+
+async function readBackNow(
+  client: PgClient,
+  corpus: Map<string, CorpusEntry[]>,
+  selected: KindSpec[],
+): Promise<ReadBackRow[]> {
+  const results: ReadBackRow[] = [];
   for (const check of READ_BACK) {
     const { rows } = await client.query<Record<string, string>>(check.sql, [check.slug, check.orderNum]);
     const value = rows[0] ? String(Object.values(rows[0])[0] ?? "") : "";
     results.push({ what: check.what, detail: check.detail, ok: rows.length > 0 && check.check(value), value });
   }
+
+  // The two checks the apply printed and the read-back did not. Both were asked for after the
+  // 2026-12-31 read-back passed 3 of 3: the three rows above each name one hand-picked station, so a
+  // run could pass them while every other slug was short, and nothing compared the count of rows typed
+  // lessons to the corpus at all - the one number the lessons retyping moved without changing a total.
+  if (corpus.has("prophets")) {
+    const expected = (corpus.get("prophets") ?? []).reduce((sum, entry) => sum + entry.lessons, 0);
+    const actual = await lessonsCount(client);
+    results.push({
+      what: "prophet_sections rows typed lessons match the corpus",
+      detail: `corpus ${expected}, database ${actual}`,
+      ok: actual === expected,
+      value: `${actual}`,
+    });
+  }
+
+  for (const spec of selected) {
+    const entries = corpus.get(spec.kind) ?? [];
+    const db = await stationCounts(client, spec);
+    const drifting = entries.filter((entry) => (db.get(entry.slug) ?? 0) !== entry.stations);
+    // Every drifting slug is named. A list that stops at twelve without saying so is the defect this
+    // repository keeps finding: a count that disagrees with the list it is printed beside.
+    results.push({
+      what: `${spec.kind}: every corpus slug has the corpus station count in the database`,
+      detail:
+        `${entries.length} corpus slug(s), ${drifting.length} differ` +
+        (drifting.length > 0
+          ? " - " + drifting.map((entry) => `${entry.slug} db=${db.get(entry.slug) ?? 0} corpus=${entry.stations}`).join(", ")
+          : ""),
+      ok: drifting.length === 0,
+      value: `${[...db.values()].reduce((sum, n) => sum + n, 0)} stations across ${db.size} parent(s)`,
+    });
+  }
   return results;
 }
 
-type CorpusEntry = { slug: string; stations: number };
+type CorpusEntry = { slug: string; stations: number; lessons: number };
 
 function readCorpus(kind: string): CorpusEntry[] {
   const dir = path.join("content", "narrative-corpus", kind);
@@ -127,11 +166,16 @@ function readCorpus(kind: string): CorpusEntry[] {
     if (!entry.isFile() || !entry.name.endsWith(".json")) continue;
     const parsed = JSON.parse(readFileSync(path.join(dir, entry.name), "utf8")) as {
       slug?: string;
-      stations?: unknown[];
+      stations?: Array<{ section_type?: string }>;
     };
     const slug = typeof parsed.slug === "string" && parsed.slug ? parsed.slug : entry.name.replace(/\.json$/, "");
     const stations = Array.isArray(parsed.stations) ? parsed.stations.length : 0;
-    entries.push({ slug, stations });
+    // The lessons count is read from the same files the loader writes, so the read-back compares the
+    // database to the corpus rather than to a number someone remembered.
+    const lessons = Array.isArray(parsed.stations)
+      ? parsed.stations.filter((station) => station?.section_type === "lessons").length
+      : 0;
+    entries.push({ slug, stations, lessons });
   }
   entries.sort((a, b) => a.slug.localeCompare(b.slug));
   return entries;
@@ -209,9 +253,9 @@ export async function run(client: PgClient, options: RunOptions): Promise<number
     console.log(`confirmation for a write: ${expectedConfirmation}`);
 
     if (readback) {
-      // Reads only, and the connection is already read-only. Prints the same five checks the apply is
+      // Reads only, and the connection is already read-only. Prints the same checks the apply is
       // judged on, with the value each one is reading, and fails when any of them is wrong.
-      const rows = await readBackNow(client);
+      const rows = await readBackNow(client, corpus, selected);
       for (const row of rows) {
         console.log(
           `${row.ok ? "PASS" : "FAIL"} ${row.what} (${row.detail})` + (row.value ? `; now: ${row.value.slice(0, 200)}` : "; now: absent"),
@@ -251,7 +295,7 @@ export async function run(client: PgClient, options: RunOptions): Promise<number
         `  ${spec.kind}: ${drifting.length} of ${entries.length} corpus slugs differ from the database in station count` +
           (drifting.length > 0
             ? " - " + drifting.slice(0, 12).map((row) => `${row.slug} ${row.db}->${row.corpus}`).join(", ") +
-              (drifting.length > 12 ? ` (+${drifting.length - 12} more)` : "")
+              (drifting.length > 12 ? ` (${drifting.length - 12} more not shown)` : "")
             : ""),
       );
     }
@@ -261,7 +305,7 @@ export async function run(client: PgClient, options: RunOptions): Promise<number
       // The read-back, run read-only, BEFORE any write: the values the apply will be judged on, as they
       // are now. A dry run that only counted rows would call this database healthy - the counts agree,
       // the text does not.
-      const before = await readBackNow(client);
+      const before = await readBackNow(client, corpus, selected);
       for (const row of before) {
         console.log(
           `before: ${row.what} - ${row.ok ? "already true" : "still wrong"} (${row.detail})` +
@@ -293,7 +337,7 @@ export async function run(client: PgClient, options: RunOptions): Promise<number
     // AFTER: prove a change, not a count.
     let failures = 0;
     const lessonsAfter = await lessonsCount(client);
-    for (const row of await readBackNow(client)) {
+    for (const row of await readBackNow(client, corpus, selected)) {
       console.log(`${row.ok ? "PASS" : "FAIL"} ${row.what} (${row.detail})`);
       if (!row.ok) {
         failures += 1;
@@ -311,7 +355,8 @@ export async function run(client: PgClient, options: RunOptions): Promise<number
       console.log(
         `${mismatched.length === 0 ? "PASS" : "FAIL"} ${spec.kind}: every corpus slug has the corpus station count in the database` +
           (mismatched.length > 0
-            ? " - " + mismatched.slice(0, 12).map((entry) => `${entry.slug} db=${db.get(entry.slug) ?? 0} corpus=${entry.stations}`).join(", ")
+            ? " - " + mismatched.slice(0, 12).map((entry) => `${entry.slug} db=${db.get(entry.slug) ?? 0} corpus=${entry.stations}`).join(", ") +
+              (mismatched.length > 12 ? ` (${mismatched.length - 12} more not shown)` : "")
             : "") +
           ` (database now ${dbTotal} stations across ${db.size} parents)`,
       );
