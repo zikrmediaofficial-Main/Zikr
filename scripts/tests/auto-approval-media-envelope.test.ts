@@ -108,3 +108,28 @@ test("the class comes from the row's own declaration, not from its duration", ()
   });
   assert.equal(declaredShort.media.lengthClass, "short");
 });
+
+// The studio's own episode template. manual-episode-v1 is what the studio renders episodes with, and it
+// was not in the long-form prefix list, so the class came back unknown and the shorts envelope applied to
+// every episode the studio made - Lot 7 at 256s, Salih 5 at 285s, the handmade Badr film at 177s. The list
+// named the templates its author had in mind, not the ones the studio uses.
+test("a studio episode is long-form by its template, so the shorts window does not apply to it", () => {
+  const episode = factsFromRenderContent({
+    title: "t",
+    description: "d",
+    content: {},
+    renderDurationMs: 256_000,
+    templateVersion: "manual-episode-v1",
+  });
+  assert.equal(episode.media.lengthClass, "long", "manual-episode-v1 is the studio's episode template");
+
+  const decision = evaluateAutoApproval({
+    verses: { state: "match", detail: "no verse claimed" },
+    audio: { sourceId: "aqib-azeez-cc0", urls: ["bundled-quran://surah/108"] },
+    copy: { title: "t", description: "d", credit: "c", platforms: [{ platform: "instagram", limit: 2200 }] },
+    media: episode.media,
+  });
+  const gate = mediaGate(decision);
+  assert.equal(gate.ok, true, "a 256s studio episode is not refused for length");
+  assert.match(gate.threshold, /shorts envelope does not apply/);
+});
