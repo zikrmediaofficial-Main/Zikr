@@ -1,3 +1,0 @@
-[
-  "src/features/kids/services/kids-content.ts  timeoutMs 3000ms must sit above anon's 3000ms and no higher than 4000ms"
-]

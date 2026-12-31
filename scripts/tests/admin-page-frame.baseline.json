@@ -1,9 +1,0 @@
-{
-  "pagesWithoutHeader": [],
-  "pagesWithoutContainer": [],
-  "headingWriters": [],
-  "handWrittenTabBars": [
-    "src/features/admin/video-studio/components/quran-verse-picker.tsx",
-    "src/features/admin/video-studio/components/studio-panel-tabs.tsx"
-  ]
-}
