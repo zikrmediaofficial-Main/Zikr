@@ -398,7 +398,10 @@ function approvalRecordIsComplete(content: unknown, expectedSnapshotHash: string
   // first does - see hasPlacementApproval.
   const placementApproved = hasPlacementApproval(content);
   if (data?.approvalStatus !== "approved" && !placementApproved) return false;
-  if (placementApproved && data?.approvalStatus !== "approved") {
+  // hasPlacementApproval only answers true for a record, so data is not null on that route; saying it here
+  // is what lets the compiler see it too.
+  if (!data) return false;
+  if (placementApproved && data.approvalStatus !== "approved") {
     // A placement binds to the file by hash, so the fingerprint question is already answered by
     // hasPlacementApproval requiring filmSha256. The technical QA gate below still applies when present.
     if (data?.videoTechnicalQaStatus != null) {
