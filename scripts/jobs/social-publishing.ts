@@ -2,7 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { syncYoutubePublishedPostInsights } from "../../src/features/social/services/youtube-post-insights";
 import { refreshYoutubePublicProfile } from "../../src/features/social/services/youtube-public-metrics";
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
-import { YOUTUBE_UPLOADS_PER_QUOTA_DAY, YOUTUBE_PROVIDER_UPLOADS_PER_DAY, deferYoutubeLegToNextQuotaDay, uploadQuotaPlan, youtubeQuotaDayStart, youtubeUploadsUsedSince } from "../../src/features/social/services/youtube-quota-budget";
+import { YOUTUBE_UPLOADS_PER_QUOTA_DAY, YOUTUBE_PROVIDER_UPLOADS_PER_DAY, countsTowardSlotsAhead, deferYoutubeLegToNextQuotaDay, uploadQuotaPlan, youtubeQuotaDayStart, youtubeUploadsUsedSince } from "../../src/features/social/services/youtube-quota-budget";
 import { syncFacebookReelsInsights } from "../../src/features/social/services/facebook-reels-insights";
 import { getFacebookPageProfile } from "../../src/features/social/integrations/facebook";
 import { getEnabledSocialPlatforms } from "../../src/features/social/services/platform-availability";
@@ -397,8 +397,11 @@ export async function listOverdueVideoQueueRows(graceMinutes = 90): Promise<Arra
 async function countYoutubeLegsDueInsideWindow(now: Date, windowEndsAt: Date): Promise<number> {
   const rows = await supabaseServerAdminRequest<Array<{ id: string; scheduled_at: string | null; metadata: unknown }>>(
     "/rest/v1/social_publish_queue?status=in.(queued,partial)&target_platforms=cs.{youtube}" +
+      // The window is read inclusively and the strictness lives in countsTowardSlotsAhead, because a
+      // deferred leg sits exactly ON windowEndsAt and an exclusive upper bound hid the very uploads
+      // the reservation exists to protect.
       "&scheduled_at=gt." + encodeURIComponent(now.toISOString()) +
-      "&scheduled_at=lt." + encodeURIComponent(windowEndsAt.toISOString()) +
+      "&scheduled_at=lte." + encodeURIComponent(windowEndsAt.toISOString()) +
       "&select=id,scheduled_at,metadata&limit=200",
   );
   return (rows ?? []).filter((row) => {
@@ -407,7 +410,8 @@ async function countYoutubeLegsDueInsideWindow(now: Date, windowEndsAt: Date): P
       ? (metadata.platformResults as Record<string, unknown>)
       : {};
     const youtube = results.youtube && typeof results.youtube === "object" ? (results.youtube as Record<string, unknown>) : {};
-    return youtube.ok !== true;
+    if (youtube.ok === true) return false;
+    return countsTowardSlotsAhead({ scheduled_at: row.scheduled_at, metadata: row.metadata }, now, windowEndsAt);
   }).length;
 }
 
