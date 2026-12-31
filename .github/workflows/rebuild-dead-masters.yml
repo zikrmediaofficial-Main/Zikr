@@ -29,6 +29,11 @@ on:
         required: false
         default: ""
         type: string
+      stamp_marker:
+        description: "Record the probe for rows a previous run already flipped, without touching status or master. Takes the URL that was probed. Empty means the normal rebuild."
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -104,9 +109,13 @@ jobs:
           IDS: ${{ inputs.ids }}
           APPLY: ${{ inputs.apply }}
           CONFIRMATION: ${{ inputs.confirmation }}
+          STAMP_MARKER: ${{ inputs.stamp_marker }}
         run: |
           set -euo pipefail
           args=(--ids "$IDS")
+          if [ -n "${STAMP_MARKER:-}" ]; then
+            args+=(--stamp-marker "$STAMP_MARKER")
+          fi
           if [ "${APPLY}" = "true" ]; then
             echo "mode=apply ids=$IDS"
             args+=(--apply --confirmation "$CONFIRMATION")
