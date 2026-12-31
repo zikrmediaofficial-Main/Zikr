@@ -71,7 +71,11 @@ jobs:
           secret="$(printf '%s' "$CACHE_PURGE_SECRET" | tr -d '\n\r')"
           if [ -z "$secret" ]; then echo "::error::CACHE_PURGE_SECRET is empty"; exit 1; fi
           body="$(printf '%s' "$PATHS" | tr ',' '\n' | jq -R . | jq -s '{paths: .}')"
-          expected="$(printf '%s' "$PATHS" | tr ',' '\n' | wc -l | tr -d ' ')"
+          # Count the array that is actually sent, not the newlines in the input: `wc -l` on a list
+          # with no trailing newline is one short, so the acknowledgement check below failed every
+          # dispatch before the edge purge could run (run 52984376899: nine paths acknowledged, the
+          # check expected eight, and the page stayed stale at the edge with the Worker reporting 0).
+          expected="$(printf '%s' "$body" | jq '.paths | length')"
           echo "purging $body"
           code="$(curl -sS -o /tmp/purge.json -w '%{http_code}' -X POST "${SITE_URL%/}/api/internal/cache/purge" \
             -H 'content-type: application/json' -H "x-zikr-cache-purge: $secret" -d "$body")"
