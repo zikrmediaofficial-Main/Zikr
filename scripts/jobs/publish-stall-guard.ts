@@ -37,6 +37,31 @@ import { evaluateDeployLag, planDeployLagPersistence, readDeployLagStateResult, 
 type QueueRow = { id: string; title?: string | null; scheduled_at: string | null; video_url?: string | null; metadata?: Record<string, unknown> | null };
 type PublishedRow = { published_at: string | null };
 type FailedRow = { id: string; title?: string | null; status?: string | null; updated_at?: string | null; metadata?: unknown };
+/**
+ * A content publish that failed.
+ *
+ * The publisher sets a row to failed with the thrown reason and never looks at it again - the claim
+ * query only takes status='queued' - and this guard counted only queued rows, so a failed row sat in
+ * the queue reading as healthy. On 2026-12-31 there were ten, four of them films whose slot had come
+ * and gone, and nothing retried them and nothing said so. A failed row is a person's work now: it is
+ * named here with its own reason.
+ */
+type FailedContentRow = { id: string; content_table?: string | null; content_id?: string | null; error_message?: string | null; updated_at?: string | null };
+
+/**
+ * The sentence a run carries about failed content publishes, or null when there are none.
+ *
+ * Pure, so the verdict's wording is asserted without a database: an unreadable list and an empty one
+ * are the same shape and opposite meanings, and the difference has to survive in the words.
+ */
+export function describeFailedContentRows(
+  rows: readonly FailedContentRow[],
+  readError: string | null,
+): string | null {
+  if (readError) return "the failed content rows could not be read (" + readError + ")";
+  if (rows.length === 0) return null;
+  return rows.length + " content publish row(s) failed and nothing retries them";
+}
 
 export type StallInput = {
   // scheduled_at is nullable in the table: a queued row may carry no scheduled time at all, and
@@ -1327,12 +1352,30 @@ async function main() {
     ),
     selfHealToken: Boolean(configured(process.env.GH_TOKEN) ?? configured(process.env.GITHUB_DISPATCH_TOKEN)),
   };
+  // The failed content publishes, read before the verdict so a failed row can never be reported as a
+  // healthy queue. A read that fails is named rather than treated as zero: an empty list and an
+  // unreadable one are the same shape and opposite meanings.
+  let failedContent: FailedContentRow[] = [];
+  let failedContentReadError: string | null = null;
+  try {
+    failedContent = (await supabaseServerAdminRequest<FailedContentRow[]>(
+      "/rest/v1/content_publish_queue?status=eq.failed" +
+        "&select=id,content_table,content_id,error_message,updated_at&order=updated_at.desc&limit=50",
+    )) ?? [];
+  } catch (error) {
+    failedContentReadError = error instanceof Error ? error.message : String(error);
+    console.error("[publish-stall-guard] could not read the failed content rows: " + failedContentReadError);
+  }
+
   const report = {
     checkedAt: new Date(now).toISOString(),
     graceMinutes,
     silenceHours,
     authLookbackHours,
     queuedRows: queued.length,
+    failedContentRows: failedContent.length,
+    failedContentReadError,
+    failedContentRowIds: failedContent.slice(0, 10).map((row) => row.id),
     retiredRows: retiredRows.length,
     lateRows: lateRows.map((row) => ({ id: row.id, title: row.title, scheduledAt: row.scheduled_at, reason: queuedRowReason(row) })),
     earliestQueuedScheduledAt: earliestQueuedScheduledAt(queued),
@@ -1358,6 +1401,10 @@ async function main() {
       : null;
   const authReason = describeAuthFailures(authFailures);
   let reason = [stalledReason, authReason].filter((part): part is string => Boolean(part)).join("; ");
+  // A failed publish is not a stall - the publisher is draining, it refused these - so it raises the
+  // attention path rather than the stall one, and it is named with its own reason on the row.
+  const failedContentReason = describeFailedContentRows(failedContent, failedContentReadError);
+  reason = [reason, failedContentReason].filter((part): part is string => Boolean(part)).join("; ");
   const kindLine = kind === "publisher_stuck"
     ? "publisher stuck - " + lateRows.length + " row(s) past due and still queued, so the publisher is not draining the queue. Look at the publisher."
     : kind === "publisher_declining"
@@ -1548,6 +1595,8 @@ async function main() {
     "- Last publish: " + (report.lastPublishedAt ?? "never recorded"),
     "- Kind: " + kindLine,
     "- Queued rows: " + queued.length,
+    "- Failed content rows: " + failedContent.length + (failedContentReadError ? " (read failed: " + failedContentReadError + ")" : ""),
+    ...failedContent.slice(0, 10).map((row) => "- Failed row `" + row.id + "` (" + String(row.content_table ?? "?") + " " + String(row.content_id ?? "?") + "): " + (row.error_message ?? "no reason recorded on the row")),
     "- Earliest queued row: " + (report.earliestQueuedScheduledAt ?? "none carries a scheduled time"),
     "- Deferred by the publisher: " + report.deferredQueuedRows + " of " + queued.length + " queued row(s) carry a deferral history",
     "- Read an empty overdue list with care: a deferred row is pushed six hours forward each time it comes due, so it never becomes overdue. Check whether the earliest queued row moved before calling the queue healthy.",
@@ -1591,6 +1640,7 @@ async function main() {
     + "- Verdict: " + kindLine + "\n"
     + "- Checked: " + report.checkedAt + "\n"
     + "- Queued: " + queued.length + " (" + lateRows.length + " overdue, " + report.deferredQueuedRows + " deferred, " + retired.length + " with no media)\n"
+    + "- Failed content rows: " + failedContent.length + (failedContentReadError ? " (read failed: " + failedContentReadError + ")" : "") + "\n"
     + "- Last publish: " + (report.lastPublishedAt ?? "never recorded") + "\n"
     + "- Channels: webhook " + (channels.webhook ? "configured" : "not configured") + ", email " + (channels.email ? "configured" : "not configured") + ", self-heal token " + (channels.selfHealToken ? "present" : "absent") + "\n"
     + "- Issue: " + issueResult + "\n"
