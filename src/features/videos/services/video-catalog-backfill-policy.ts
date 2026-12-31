@@ -13,6 +13,7 @@
  */
 import { allowedRenderEnvelopeSeconds, renderEnvelopeSeconds, resolveVideoDurationClass } from "./duration-ceilings";
 import { renderLengthClass } from "./legacy-render-envelope";
+import { declaredLengthClass } from "./video-auto-approval";
 
 export type CatalogBackfillCandidate = {
   id: string;
@@ -145,16 +146,29 @@ export function catalogBackfillDuration(candidate: CatalogBackfillCandidate): Ca
       reason: "the request carries no measured duration in its duration column or in content.durationSeconds, so the catalog row would have no length to record",
     };
   }
-  // The repository's own rule, not a flag check: `longForm` when the row declares it, a long-form
-  // template version when it does not. Two of the four films of 30 December carry no longForm in their
-  // content at all and declare themselves through the template version - Lot 7 and the handmade Badr film -
-  // and a flag-only test measured a 256-second episode against a 60-second clip envelope.
-  const longForm = renderLengthClass({ template_version: candidate.templateVersion ?? null, content }) === "long"
-    || content["episodeNumber"] !== undefined
-    || content["workflow"] === "studio-episode"
-    || content["workflow"] === "layl-program";
+  // The class, and what to do when the row does not state one.
+  //
+  // renderLengthClass answers "long" when the row declares it, "short" when it declares that, and
+  // "unknown" when it declares nothing. On 30 December four films were "unknown" for reasons nobody could
+  // see from the row - a backfill had set the flag on two of them and not the other two - so the catalog
+  // reads the row's own measured length instead of the missing flag: declaredLengthClass's rule, which is
+  // the same 30-second envelope the placement path and the studio route apply, on a number rather than an
+  // estimate. A 256-second film is long; a 12-second film is short and is measured against its clip
+  // envelope as before. A row that states its class is not affected at all.
+  const declared = renderLengthClass({ template_version: candidate.templateVersion ?? null, content });
+  const derived = declared === "unknown"
+    ? declaredLengthClass(seconds, candidate.category ?? undefined)
+    : null;
+  const longForm = declared === "long" || derived === "long";
   if (longForm) {
-    return { ok: true, seconds, envelopeSeconds: null, note: `long-form film: recorded at its measured ${seconds}s, with no clip envelope` };
+    return {
+      ok: true,
+      seconds,
+      envelopeSeconds: null,
+      note: derived === "long"
+        ? `no stated length class: measured ${seconds}s is long-form by declaredLengthClass's own 30-second envelope, so it is recorded with no clip envelope`
+        : `long-form film: recorded at its measured ${seconds}s, with no clip envelope`,
+    };
   }
   const envelope = renderEnvelopeSeconds(
     resolveVideoDurationClass({

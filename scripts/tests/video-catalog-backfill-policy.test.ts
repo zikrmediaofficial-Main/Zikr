@@ -105,10 +105,36 @@ const unmeasured = catalogBackfillDuration(film({
 assert.equal(unmeasured.ok, false, "no measurement is a refusal, not a zero");
 assert.match(String((unmeasured as { reason: string }).reason), /no measured duration/);
 
-// The envelope still applies to the family it belongs to: an auto clip is a clip.
-const overlongClip = catalogBackfillDuration(film({ category: "other", durationSeconds: 90, content: { workflow: "auto" } }));
-assert.equal(overlongClip.ok, false, "an auto clip longer than its envelope is still refused");
+// The envelope still applies to the family it belongs to: a film that declares itself short is a clip.
+const overlongClip = catalogBackfillDuration(film({ category: "other", durationSeconds: 90, content: { longForm: false } }));
+assert.equal(overlongClip.ok, false, "a film that declares itself short and runs over its envelope is still refused");
 assert.match(String((overlongClip as { reason: string }).reason), /clip envelope/);
+
+// ---- a row that states no class at all --------------------------------------------------------------
+// The four films of 30 December carried no longForm: a backfill had set it on two and not the other two.
+// The catalog reads the row's own measured length with declaredLengthClass's rule instead of the missing flag.
+const unstatedLong = catalogBackfillDuration(film({ category: "other", durationSeconds: 256, content: {} }));
+assert.equal(unstatedLong.ok, true, "no stated class and 256 seconds is long-form by the rule the repo already has");
+assert.equal((unstatedLong as { seconds: number }).seconds, 256);
+assert.equal((unstatedLong as { envelopeSeconds: number | null }).envelopeSeconds, null, "so no clip envelope applies");
+assert.match(String((unstatedLong as { note: string | null }).note), /no stated length class/);
+
+// A 12-second film with no stated class stays SHORT: it is measured against the clip envelope rather than
+// given the long-form pass. The catalog policy has never had a floor, so "short" here means the envelope
+// applies, not that the row is refused - a 12-second film is a film, it is just not an episode.
+const unstatedShort = catalogBackfillDuration(film({ category: "other", durationSeconds: 12, content: {} }));
+assert.equal(unstatedShort.ok, true, "a 12-second film is still registered");
+assert.equal(
+  (unstatedShort as { envelopeSeconds: number | null }).envelopeSeconds,
+  60,
+  "and it is measured against the auto clip envelope (60s), not given the long-form pass",
+);
+
+// And a row that does state its class is not affected by the derivation.
+const statedShort = catalogBackfillDuration(film({ category: "other", durationSeconds: 256, content: { longForm: false } }));
+assert.equal(statedShort.ok, false, "a stated short class is not overridden by the measurement");
+const statedLong = catalogBackfillDuration(film({ category: "other", durationSeconds: 20, content: { longForm: true } }));
+assert.equal(statedLong.ok, true, "a stated long class is not overridden by the measurement either");
 
 // And a request row's own duration wins over the content copy.
 const fromRow = catalogBackfillDuration(film({ category: "other", durationSeconds: 45, content: { workflow: "auto", durationSeconds: 999 } }));
