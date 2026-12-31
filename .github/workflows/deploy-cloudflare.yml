@@ -1651,10 +1651,17 @@ jobs:
             exit 1
           fi
           sleep 10
-          code=$(curl -s -o /dev/null -H "x-zikr-ci-smoke: $ZIKR_CI_SMOKE_TOKEN" -w '%{http_code}' https://zikrmediaofficial.dpdns.org/admin)
-          echo "admin status after route attach: $code" | tee -a "$GITHUB_STEP_SUMMARY"
-          if [ "$code" = "404" ] || [ "$code" -ge 500 ]; then
-            echo "::error::the admin worker did not serve /admin; removing its routes so the public worker keeps serving it"
+          # The check has to ask the way a browser asks. The public host answers 403 to curl's default
+          # User-Agent, so this step used to read 403, find it was neither 404 nor 5xx, and report
+          # success without having checked anything. An unauthenticated /admin redirects to the login
+          # page, so 307 to /auth/login is what serving actually looks like. The CI smoke header is
+          # deliberately not sent: it is an authenticated bypass, and this check is about the route a
+          # person reaches, not the one a token reaches.
+          admin_ua='zikr-deploy-smoke/1.0 (+https://zikrmediaofficial.dpdns.org)'
+          read -r code location <<<"$(curl -s -A "$admin_ua" -o /dev/null -w '%{http_code} %{redirect_url}' https://zikrmediaofficial.dpdns.org/admin)"
+          echo "admin status after route attach: $code $location" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$code" != "307" ] || ! printf '%s' "$location" | grep -q '/auth/login'; then
+            echo "::error::the admin worker did not serve /admin: expected 307 to /auth/login, got $code ${location:-no redirect}; removing its routes so the public worker keeps serving it"
             node scripts/remove-admin-routes.mjs
             exit 1
           fi
