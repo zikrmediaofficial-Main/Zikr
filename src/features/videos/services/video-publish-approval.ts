@@ -506,6 +506,16 @@ export type VideoPublishApprovalDiagnostics = {
   reason: string | null;
   missingChecks: VideoApprovalCheck[];
   approvalStatus: string | null;
+  /**
+   * Which route satisfied the approval predicate, named so a reader never has to infer it.
+   *
+   * The owner's decision of 2026-12-31 («الاتنين نفس الموافقه») made a placement's named approval a
+   * second route to the same predicate. Two routes to one predicate are only honest if the gate says
+   * which one it accepted: `placement` means a named person approved this film at a time for the
+   * channels it was placed on, and claims nothing about a quality review nobody performed; `review`
+   * means the gate's own six-part record. Absent or null on a refusal.
+   */
+  approvalRoute?: "review" | "placement" | "owner_override" | "rejudged_under_current_ceiling" | null;
 };
 
 /**
@@ -838,7 +848,7 @@ export function inspectVideoQueueItemApproval(input: {
     typeof ownerOverride.approvedAt === "string" && ownerOverride.approvedAt.trim().length > 0 &&
     typeof ownerOverride.reason === "string" && ownerOverride.reason.trim().length > 0
   ) {
-    return { approved: true, reason: null, missingChecks: [], approvalStatus: "owner_override" };
+    return { approved: true, reason: null, missingChecks: [], approvalStatus: "owner_override", approvalRoute: "owner_override" };
   }
   if (audience === "kids" && (
     !hasCompleteKidsVideoSeriesMetadata(content) ||
@@ -866,7 +876,12 @@ export function inspectVideoQueueItemApproval(input: {
     return { approved: false, reason: "بصمة المصدر أو المحتوى أو ملف الفيديو غير مكتملة.", missingChecks: [...REQUIRED_VIDEO_APPROVAL_CHECKS], approvalStatus };
   }
   const approved = hasCompleteVideoApprovalRecord(content);
-  if (approved) return { approved: true, reason: null, missingChecks: [], approvalStatus };
+  if (approved) {
+    // Which of the two routes the predicate was satisfied by. A placement approval is the only way a
+    // record with no approvalStatus can pass, so the route is decidable here rather than guessed later.
+    const approvalRoute = approvalStatus !== "approved" && hasPlacementApproval(content) ? "placement" as const : "review" as const;
+    return { approved: true, reason: null, missingChecks: [], approvalStatus, approvalRoute };
+  }
 
   // A verdict that refused a film for its length, under a ceiling that has since moved, is decided
   // again rather than inherited (qa-duration-rejudgement.ts). Only the duration condition is decided
@@ -893,6 +908,7 @@ export function inspectVideoQueueItemApproval(input: {
         reason: null,
         missingChecks: [],
         approvalStatus: "rejudged_under_current_ceiling",
+        approvalRoute: "rejudged_under_current_ceiling",
       };
     }
   }

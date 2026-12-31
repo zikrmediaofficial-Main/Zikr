@@ -6,4 +6,4 @@
  * rule stranded. Regenerate with `pnpm video:catalog-gate:fingerprint` whenever the gate changes;
  * the test beside it fails if you forget.
  */
-export const VIDEO_CATALOG_GATE_FINGERPRINT = "252c0981d8ce3c6e";
+export const VIDEO_CATALOG_GATE_FINGERPRINT = "4fb61dc54f21f2f5";
