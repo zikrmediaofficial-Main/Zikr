@@ -60,7 +60,9 @@ export function recordFilmIdentity(input: {
 }): RecordedFilmIdentity | null {
   const filmSha256 = input.fileSha256.trim().toLowerCase();
   if (!HEX64.test(filmSha256)) return null;
-  const content = { ...input.content, filmSha256 };
+  // Annotated: a spread of a Record plus one literal narrows to the literal alone in this position,
+  // and the reader below needs the row's own keys as well as the digest.
+  const content: Record<string, unknown> = { ...input.content, filmSha256 };
   const identity = resolveFilmIdentity({ category: input.category, content, description: null });
   const templateVersion = typeof content.templateVersion === "string" && content.templateVersion.trim()
     ? content.templateVersion.trim()
