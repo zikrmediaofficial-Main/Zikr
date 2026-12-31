@@ -1,0 +1,77 @@
+name: pr-diff-guard
+
+# A pull request that deletes most of the repository is not a change, it is an accident - and on
+# 2026-12-31 one was opened with a tree hash of git's EMPTY tree (4b825dc6): every file in the
+# repository would have been deleted by the merge. It sat open for 22 minutes. No check started, and
+# that was read as a busy runner queue; what was actually happening was GitHub looking at a 9,735-file
+# diff and a merge state of "dirty".
+#
+# The commit was built by hand - read-tree, update-index, write-tree, commit-tree - and the write-tree
+# ran in a different shell from the one that held the index, so it wrote the default (empty) index. The
+# author had printed the correct one-file diff a minute earlier, from the index that existed then. The
+# claim was about the tool; nothing compared it to the result.
+#
+# So this compares the result, for every pull request, before a person looks at it. It is deliberately
+# cheap: the API's own file list, no checkout, no build.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Refuse a diff that deletes the repository, or one nobody acknowledged
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          # Removed files is the number that matters: a large refactor adds and edits many files, but
+          # deleting more than this many in one pull request is either a deliberate cleanup or an
+          # accident, and the two are worth telling apart before the merge rather than after.
+          MAX_REMOVED: "25"
+          MAX_CHANGED: "400"
+        run: |
+          set -euo pipefail
+          page=1
+          removed=0
+          listed=0
+          while :; do
+            body="$(gh api "repos/$REPO/pulls/$PR/files?per_page=100&page=$page")"
+            n="$(printf '%s' "$body" | jq 'length')"
+            [ "$n" -eq 0 ] && break
+            listed=$((listed + n))
+            removed=$((removed + $(printf '%s' "$body" | jq '[.[] | select(.status == "removed")] | length')))
+            page=$((page + 1))
+            if [ "$page" -gt 30 ]; then
+              echo "::error::the file list is longer than 3,000 entries; this guard cannot read it, so it does not pass it."
+              exit 1
+            fi
+          done
+          changed="$(gh api "repos/$REPO/pulls/$PR" --jq '.changed_files')"
+          echo "changed_files=${changed} listed=${listed} removed=${removed}"
+
+          body_text="$(gh api "repos/$REPO/pulls/$PR" --jq '.body // ""')"
+          acknowledged="$(printf '%s' "$body_text" | grep -c '^bulk-diff: .\{20,\}$' || true)"
+
+          fail=0
+          if [ "$removed" -gt "$MAX_REMOVED" ]; then
+            echo "::error::this pull request deletes $removed files (limit $MAX_REMOVED). If that is intended, put a line in the body: bulk-diff: <why, at least 20 characters>."
+            fail=1
+          fi
+          if [ "$changed" -gt "$MAX_CHANGED" ]; then
+            echo "::error::this pull request touches $changed files (limit $MAX_CHANGED), which is the shape of an accident rather than a change. Same escape hatch: bulk-diff: <why>."
+            fail=1
+          fi
+          if [ "$fail" -ne 0 ] && [ "$acknowledged" -eq 0 ]; then
+            exit 1
+          fi
+          if [ "$fail" -ne 0 ]; then
+            echo "::warning::a large deletion was acknowledged in the body; the guard passes on that acknowledgement, and the reviewer still sees the numbers above."
+          fi
+          echo "diff guard: ${changed} file(s) changed, ${removed} removed - within limits or acknowledged"
