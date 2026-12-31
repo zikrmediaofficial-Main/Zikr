@@ -58,7 +58,7 @@ const KINDS: KindSpec[] = [
     child: "companion_stories",
     key: "companion_id",
     label: "companion",
-    migration: "supabase/migrations/20261231180000_narrative_corpus_reseed_companions.sql",
+    migration: "supabase/migrations/20261231180001_narrative_corpus_reseed_companions.sql",
   },
   {
     kind: "prophets",
@@ -66,7 +66,7 @@ const KINDS: KindSpec[] = [
     child: "prophet_sections",
     key: "prophet_id",
     label: "prophet",
-    migration: "supabase/migrations/20261231180000_narrative_corpus_reseed_prophets.sql",
+    migration: "supabase/migrations/20261231180002_narrative_corpus_reseed_prophets.sql",
   },
 ];
 

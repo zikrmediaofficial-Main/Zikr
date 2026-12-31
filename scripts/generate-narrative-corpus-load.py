@@ -455,10 +455,13 @@ def main() -> int:
     if args.stamp:
         if not args.stamp.isdigit() or len(args.stamp) != 14:
             parser.error("--stamp must be 14 digits, yyyymmddhhmmss")
-        targets = {
-            kind: ROOT / "supabase" / "migrations" / f"{args.stamp}_narrative_corpus_reseed_{kind}.sql"
-            for kind in OUTS
-        }
+        # A migration version has to be unique across the repository, and three files written from one
+        # stamp share it. The gate says so: "Supabase migration version prefixes must be unique across
+        # the entire repository". So the stamp names the moment and each kind takes the next second.
+        targets = {}
+        for index, kind in enumerate(OUTS):
+            version = str(int(args.stamp) + index)
+            targets[kind] = ROOT / "supabase" / "migrations" / f"{version}_narrative_corpus_reseed_{kind}.sql"
     else:
         targets = dict(OUTS)
 

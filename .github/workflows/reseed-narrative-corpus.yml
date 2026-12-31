@@ -76,8 +76,10 @@ jobs:
           # The loader in the repository must match the corpus, or this workflow would carry a stale
           # copy of the text to the database and report success doing it.
           python3 scripts/generate-narrative-corpus-load.py --check
-          for kind in battles companions prophets; do
-            file="supabase/migrations/20261231180000_narrative_corpus_reseed_${kind}.sql"
+          for file in \
+            supabase/migrations/20261231180000_narrative_corpus_reseed_battles.sql \
+            supabase/migrations/20261231180001_narrative_corpus_reseed_companions.sql \
+            supabase/migrations/20261231180002_narrative_corpus_reseed_prophets.sql; do
             test -f "$file" || { echo "::error::missing generated load file $file" >&2; exit 1; }
             grep -q '^begin;' "$file" || { echo "::error::$file does not open a transaction" >&2; exit 1; }
             grep -q '^commit;' "$file" || { echo "::error::$file does not close its transaction" >&2; exit 1; }
