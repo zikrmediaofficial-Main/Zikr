@@ -276,15 +276,44 @@ So this is the sandbox's HTTP layer, not this repository's dev configuration. An
 run against a local dev server here proves nothing about the client: run it against a deployed
 build instead.
 
-## A merged migration is not an applied migration, decided on 2026-12-14
+## A merged migration IS an applied migration, corrected on 2026-12-31
 
-`deploy-cloudflare.yml` has no migration step. A migration file that reaches `main` sits in the
-repository and does nothing until someone dispatches `apply-corpus-narrative-migrations.yml`
-with `only:` naming the file. On 2026-12-14 the videos source-review gate had been merged and
-had never been applied: `public.video_source_review_block_reason(jsonb)` did not exist, the
-trigger was not on `public.videos`, and nine rows on the site had slipped past the rule the
-merge was supposed to enforce. The control everyone believed in was not running. Check
-production, not the branch.
+This section said the opposite until 2026-12-31, and the opposite was wrong. This project applies
+migrations from the repository: a push to `main` that carries `supabase/migrations` files writes to
+production, and no dispatch of ours is involved.
+
+The evidence, on 2026-12-31: pull request #2220 merged at 16:22:23 with three migration files
+(`20261231180000` battles, `20261231180001` companions, `20261231180002` prophets). At 16:23:40 -
+seventy-seven seconds later - 297 of 304 `prophet_sections` rows, all 229 `battle_events` and 101 of
+109 `companion_stories` carried the same `updated_at` to the microsecond, which is one transaction, and
+all three versions were in `supabase_migrations.schema_migrations`. No workflow applied them:
+`apply-corpus-narrative-migrations.yml` had not run since 2026-12-29, `apply-supabase-migration.yml` is
+dispatch-only and did not run, and `deploy-cloudflare.yml` has no migration step. The same is true of
+`20270107120000` through `20270107150000`, recorded as applied although nobody dispatched them.
+
+What follows from it:
+
+- **A PR carrying a migration file states the scope in its body**: the tables and rows it writes, what
+  it replaces, and the fact that merging is the write. Where any statement is destructive it carries
+  dry-run evidence in the body. The pull request and its review are the last control before production
+  changes; the gate reviews code, and a green gate says nothing about a write.
+- **The `apply-*` workflows are not the switch.** They are a manual path, and the management query
+  endpoint they use has refused this project before. That refusal never meant the migration was
+  dormant, and treating it that way is how 627 rows were rewritten by a merge that everyone believed
+  was inert.
+- **The risk this arrangement carries, named rather than assumed:** what the integration does with a
+  migration that fails halfway - whether it records the version, and whether it retries - is not
+  documented in this repository and has not been observed here. Write every migration so that a partial
+  failure cannot commit: one transaction, guards before any write, and a read-back before the commit.
+  That is the shape `scripts/generate-narrative-corpus-load.py` emits, and the reason it does.
+- **A migration that cannot be undone says so in its own body and in the PR.** A drop, a delete, a
+  rewrite of a column that is not derived from anything - anything where a failed merge is not a no-op
+  - carries that sentence at the top of the file, so the reviewer knows what the merge costs if the
+  integration applies half of it. The rule is not "do not merge destructive migrations"; it is "say
+  which ones they are, in the file, where the person reading the diff will see it".
+
+The 2026-12-14 observations below still hold, with one correction: the effect is still what answers
+"did this change anything", but the merge now answers "was it applied".
 
 Two traps when checking production:
 
@@ -297,9 +326,9 @@ Two traps when checking production:
   as the file, and rows reconstructed afterwards are marked `[backfilled YYYY-MM-DD]` in `name`.
   Rows without that mark were written when the file ran.
 
-So the question "is this migration applied" is answered by the effect - the function, the
-trigger, the column - never by the table alone, and never by the fact that the pull request
-merged.
+So "is this migration applied" is answered by the merge and by the table, and "did it do
+anything" is answered only by the effect - the function, the trigger, the column, the rows. Applied is
+not the same as effective.
 
 **The count and the gap, as of 2026-12-14.** The repository holds **576** migration files. The
 table holds **552** rows, **6** of them marked `[backfilled 2026-12-14]`. So **26 files have no
