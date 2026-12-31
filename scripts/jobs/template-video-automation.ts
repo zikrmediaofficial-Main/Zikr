@@ -9785,7 +9785,7 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
           throw refusalError;
         }
         failed += 1;
-        failedItems.push({ id: request.id, reason: retry.message.slice(0, 200) });
+        failedItems.push({ id: request.id, reason: retry.message.slice(0, 200), permanent: retry.permanent });
         console.error(`[template-video] ${request.id} ${retry.message}`);
         continue;
       }

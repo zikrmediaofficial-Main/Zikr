@@ -31,6 +31,15 @@ export type AutoApprovalGateId = "verses" | "audioRights" | "copy" | "media";
 export type AutoApprovalGate = {
   id: AutoApprovalGateId;
   ok: boolean;
+  /**
+   * True when no re-render can change this gate's answer.
+   *
+   * A length refusal is the case that made this necessary: a film measured at 18.2 seconds against a
+   * 25-30s envelope will be 18.2 seconds on the third attempt too, so a bounded retry still spends
+   * three renders to learn what the first one measured. A permanent refusal fails the row once, names
+   * the measurement and the threshold, and stops. Absent means the gate is worth another attempt.
+   */
+  permanent?: boolean;
   /** What was measured, in words a person can check: "3 of 3 verses matched". */
   measured: string;
   /** What it was measured against: "every verse matches the mushaf". */
@@ -47,7 +56,7 @@ export type AutoApprovalRecord = {
 
 export type AutoApprovalDecision =
   | { approved: true; record: AutoApprovalRecord }
-  | { approved: false; gate: AutoApprovalGateId; record: AutoApprovalRecord; reason: string };
+  | { approved: false; gate: AutoApprovalGateId; record: AutoApprovalRecord; reason: string; permanent?: boolean };
 
 /**
  * The version is bumped whenever a gate measures something different, because a record is only worth keeping
@@ -325,7 +334,10 @@ function mediaGate(media: AutoApprovalInput["media"]): AutoApprovalGate {
     media.category === "quran" ? { span: media.quranSpan === true } : undefined,
   );
   const problems: string[] = [];
-  if (!(media.seconds >= envelope.min && media.seconds <= envelope.max)) {
+  // Whether the length itself is outside the envelope. That answer cannot move on a re-render of the
+  // same row, which is what makes the refusal permanent; luminance and motion can.
+  const lengthOutOfEnvelope = !(media.seconds >= envelope.min && media.seconds <= envelope.max);
+  if (lengthOutOfEnvelope) {
     problems.push(
       lengthClass === "long"
         ? `${media.seconds.toFixed(1)}s long, over the ${MEDIA_MAX_LONG_FORM_SECONDS}s long-form ceiling`
@@ -341,6 +353,7 @@ function mediaGate(media: AutoApprovalInput["media"]): AutoApprovalGate {
   return {
     id: "media",
     ok: problems.length === 0,
+    permanent: problems.length > 0 && lengthOutOfEnvelope,
     measured:
       problems.length === 0
         ? `${media.seconds.toFixed(1)}s${lengthClass === "long" ? " (long-form)" : ""}, first frame ${media.firstFrameLuma.toFixed(1)}, ${(media.motionShare * 100).toFixed(0)}% of frames move`
@@ -356,5 +369,5 @@ export function evaluateAutoApproval(input: AutoApprovalInput): AutoApprovalDeci
   const record: AutoApprovalRecord = { engine: "zikr_video_factory", version: AUTO_APPROVAL_VERSION, gates };
   const failed = gates.find((gate) => !gate.ok);
   if (!failed) return { approved: true, record };
-  return { approved: false, gate: failed.id, record, reason: `${failed.id}: ${failed.measured}` };
+  return { approved: false, gate: failed.id, record, reason: `${failed.id}: ${failed.measured}`, permanent: failed.permanent === true };
 }
