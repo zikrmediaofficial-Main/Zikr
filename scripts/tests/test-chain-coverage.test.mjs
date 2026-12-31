@@ -37,6 +37,26 @@ const planned = new Set(
     .map((arg) => arg.slice("scripts/tests/".length)),
 );
 
+// The corpus gates are not test files, so the rule above cannot see them. They are the checks that
+// guard the narrative corpus, and until 2026-12-31 every one of them was run by hand: five checkers
+// on disk, none in the suite, and a quote checker blind to every English body passed every gate for
+// weeks. A verify script that is not in CHECKS is a guard that passes by not running, so the list is
+// asserted here rather than remembered.
+const CORPUS_GATES = [
+  "node scripts/verify-corpus-quotes.mjs",
+  "node scripts/verify-corpus-citations.mjs",
+  "node scripts/verify-lessons-quotations.mjs",
+  "node scripts/validate-narrative-corpus.mjs",
+  "node scripts/verify-english-quotes.mjs",
+];
+const plannedCommands = new Set(plan().map((entry) => entry.label));
+const unwired = CORPUS_GATES.filter((gate) => !plannedCommands.has(gate));
+assert.deepEqual(
+  unwired,
+  [],
+  `corpus gates on disk that the suite would not run: ${unwired.join(", ")}`,
+);
+
 const unaccounted = onDisk.filter((name) => !planned.has(name) && !(name in SKIP));
 assert.deepEqual(
   unaccounted,
