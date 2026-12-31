@@ -54,10 +54,12 @@ export function rebuildRefusal(row: RebuildableRow, probe: MasterProbe): string 
  * fetch. Everything else stays: the source, the words, the verses and the hashes are what the rebuild
  * renders from, and clearing them would turn a rebuild into a re-authoring.
  */
-export function rebuildPatch(row: RebuildableRow, now: Date): Record<string, unknown> {
+export function rebuildPatch(row: RebuildableRow, now: Date, marker: RebuildMarker): Record<string, unknown> {
   const content = { ...(row.content ?? {}) };
   delete content.render;
   delete content.mediaStorage;
+  // The evidence the claim guard reads. Written here and nowhere else, and only after a probe proved death.
+  content.rebuildPending = marker;
   return {
     status: "pending",
     video_url: null,
@@ -66,6 +68,75 @@ export function rebuildPatch(row: RebuildableRow, now: Date): Record<string, unk
     content,
     updated_at: now.toISOString(),
   };
+}
+
+/**
+ * The evidence a rebuild leaves behind, so the claim guard can tell a film that is published and
+ * WATCHABLE from one that is published with a master that is gone.
+ *
+ * The guard that stops a published film being re-rendered is right: a row whose film a reader is already
+ * watching must not be rendered again. But 45 completed rows are published on the site with a master that
+ * returns 404, and for those the guard is the only thing standing between a dead page and a rebuild. So the
+ * rebuild writes this marker after it has PROVED the master dead, and the guard honours it for exactly
+ * that shape and nothing else.
+ *
+ * It carries the probe, not a boolean: which URL was probed, how it answered, and when. A marker without
+ * evidence is not evidence, and a boolean would let any writer assert death without looking.
+ */
+export type RebuildMarker = {
+  probedUrl: string;
+  /** "http" for a status code, "dns" for a hostname that no longer resolves. */
+  probeOutcome: "http" | "dns";
+  /** The HTTP status, or null for the dns outcome. */
+  probeStatus: number | null;
+  probedAt: string;
+};
+
+export function buildRebuildMarker(input: {
+  url: string;
+  outcome: "http" | "dns";
+  status: number | null;
+  now: Date;
+}): RebuildMarker {
+  return { probedUrl: input.url, probeOutcome: input.outcome, probeStatus: input.status, probedAt: input.now.toISOString() };
+}
+
+function markerRecord(content: unknown): Record<string, unknown> | null {
+  if (!content || typeof content !== "object" || Array.isArray(content)) return null;
+  const marker = (content as Record<string, unknown>).rebuildPending;
+  return marker && typeof marker === "object" && !Array.isArray(marker) ? (marker as Record<string, unknown>) : null;
+}
+
+/**
+ * Whether this row is a published film waiting on a rebuild, or something else entirely.
+ *
+ * Two conditions beyond the marker itself, and both are structural rather than a promise:
+ * - the row must be waiting on a claim (pending or retry_wait), so a completed row is never affected;
+ * - the row must have no master, because a row that points at a file is not waiting on a rebuild. That
+ *   bound is what makes "cleared when the rebuild completes" true without a write in the completion path:
+ *   the moment the worker writes a new video_url, this returns false, marker or no marker.
+ */
+export function hasDeadProbeRebuildMarker(row: {
+  status?: string | null;
+  video_url?: string | null;
+  content?: unknown;
+}): boolean {
+  if (row.status !== "pending" && row.status !== "retry_wait") return false;
+  if (typeof row.video_url === "string" && row.video_url.trim()) return false;
+  const marker = markerRecord(row.content);
+  if (!marker) return false;
+  if (typeof marker.probedUrl !== "string" || !marker.probedUrl.trim()) return false;
+  if (typeof marker.probedAt !== "string" || !Number.isFinite(Date.parse(marker.probedAt))) return false;
+  if (marker.probeOutcome === "http") return marker.probeStatus === 404 || marker.probeStatus === 410;
+  if (marker.probeOutcome === "dns") return marker.probeStatus === null;
+  return false;
+}
+
+/** The marker is rewritten on every flip and removed when the tool sees the master come back. */
+export function clearRebuildMarker(content: Record<string, unknown> | null | undefined): Record<string, unknown> {
+  const next = { ...(content ?? {}) };
+  delete next.rebuildPending;
+  return next;
 }
 
 export type RebuildArgs = { ids: string[]; apply: boolean; confirmation: string };
