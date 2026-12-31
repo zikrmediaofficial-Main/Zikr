@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import {
   buildRebuildMarker,
   hasDeadProbeRebuildMarker,
@@ -140,18 +141,28 @@ assert.equal(parseRebuildArgs(["--ids", `${ID},${ID}`, "--apply", "--confirmatio
 assert.equal(parseRebuildArgs(["--ids", ID], P).apply, false, "a dry run needs no confirmation");
 assert.throws(() => parseRebuildArgs(["--ids", "nope"], P), /Not a request id/);
 
-// THE PROBE, pinned at the source: it must treat a hostname that does not resolve as dead (that is the
+// THE PROBE, pinned at its source: it must treat a hostname that does not resolve as dead (that is the
 // row on the Supabase project that is gone) and everything it cannot classify as unknown.
+//
+// It moved out of this job on 2026-12-31, when the requeue job needed the same question answered and a
+// second copy of the rule was the alternative. So this reads the module the job actually imports rather
+// than a fixed path: if the probe moves again, this fails naming where it went, instead of passing
+// against a file that no longer holds the rule.
 const job = readFileSync("scripts/jobs/rebuild-dead-masters.ts", "utf8");
-assert.match(job, /response\.status === 404 \|\| response\.status === 410/, "404 and 410 are dead");
-assert.match(job, /ENOTFOUND/, "a hostname that does not resolve is dead");
-assert.match(job, /verdict: "unknown"/, "and everything else is unknown, not dead");
+const probeImport = /from "([^"]*master-probe[^"]*)"/.exec(job)?.[1];
+assert.ok(probeImport, "the rebuild job imports the master probe rather than carrying its own copy");
+const probeFile = [resolve("scripts/jobs", probeImport), resolve("scripts/jobs", probeImport) + ".ts"].find((candidate) => existsSync(candidate));
+assert.ok(probeFile, `the probe module the job imports is not on disk: ${probeImport}`);
+const probe = readFileSync(String(probeFile), "utf8");
+assert.match(probe, /response\.status === 404 \|\| response\.status === 410/, "404 and 410 are dead");
+assert.match(probe, /ENOTFOUND/, "a hostname that does not resolve is dead");
+assert.match(probe, /verdict: "unknown"/, "and everything else is unknown, not dead");
 // A temporary resolver failure is NOT death. It was mapped to "dead" in the first cut, and the assertion
 // above passed anyway because it only looked for ENOTFOUND: a batch of ten rows would have had their
 // masters cleared on one bad minute of DNS.
 // Comments in that file name EAI_AGAIN to explain why it is not there, so the assertion reads the code:
 // a line that is not a comment must never branch on it.
-const jobCode = job
+const jobCode = probe
   .split("\n")
   .filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line))
   .join("\n");

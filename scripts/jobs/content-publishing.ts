@@ -116,7 +116,37 @@ async function validateSimpleScheduledContentForPublication(table: string, conte
   return content.updated_at;
 }
 
-async function validateInternalVideoForPublication(videoId: string): Promise<string> {
+/**
+ * What today's gate says about a film, and the masters a caller may want to probe.
+ *
+ * Extracted from the publisher's own validation so that a repair job can ask the same question the
+ * publisher will ask, and print the answer before anything is written. A second copy of this rule in
+ * the repair job is the defect this repository keeps finding: two places that decide the same thing,
+ * one of them stale.
+ */
+export type InternalVideoPublicationVerdict = {
+  /** The catalog row's version the verdict was made against; null when the row is missing. */
+  contentUpdatedAt: string | null;
+  /** Empty means the gate passes today. */
+  failures: string[];
+  /** The master the catalog row points at. */
+  mediaUrl: string;
+  /** The request's own master, for a caller whose catalog row carries no media URL. */
+  requestVideoUrl: string | null;
+  requestId: string;
+};
+
+/**
+ * The diagnostics string a refusal carries, or null when the gate passes.
+ *
+ * Pure and exported so the wiring is assertable without a database: the publisher must refuse when the
+ * verdict names a failure, and must not refuse when it names none.
+ */
+export function videoVerdictFailureDiagnostics(verdict: { failures: string[] }): string | null {
+  return verdict.failures.length > 0 ? verdict.failures.join("; ") : null;
+}
+
+export async function judgeInternalVideoForPublication(videoId: string): Promise<InternalVideoPublicationVerdict> {
   const rows = await supabaseServerAdminRequest<Array<{
     id: string;
     updated_at: string;
@@ -130,13 +160,20 @@ async function validateInternalVideoForPublication(videoId: string): Promise<str
   const row = rows?.[0];
   const metadata = row?.metadata && typeof row.metadata === "object" ? row.metadata : {};
   const mediaUrl = typeof metadata.generatedVideoUrl === "string" ? metadata.generatedVideoUrl : "";
+  const failures: string[] = [];
   // The master may live on Cloudinary or on our own media release; both are ours. A row that has
   // moved its master to the release must not go out with a poster still on the metered account.
   const approvedOwnedMedia = isApprovedZikrOwnedMedia(metadata);
-  assertPublishedMediaIsReleaseBacked({
-    videoUrl: mediaUrl,
-    thumbnailUrl: row?.thumbnail_url ?? (typeof metadata.thumbnailUrl === "string" ? metadata.thumbnailUrl : ""),
-  });
+  try {
+    assertPublishedMediaIsReleaseBacked({
+      videoUrl: mediaUrl,
+      thumbnailUrl: row?.thumbnail_url ?? (typeof metadata.thumbnailUrl === "string" ? metadata.thumbnailUrl : ""),
+    });
+  } catch (error) {
+    // A throwing check is one more reason the gate refuses, not a reason to stop judging: a caller that
+    // prints the verdict wants every reason on one screen.
+    failures.push(error instanceof Error ? error.message : String(error));
+  }
   const requestId = typeof metadata.videoGenerationRequestId === "string" ? metadata.videoGenerationRequestId : "";
   const audience = metadata.audience;
   const automatedQa = metadata.automatedVideoQa && typeof metadata.automatedVideoQa === "object" && !Array.isArray(metadata.automatedVideoQa)
@@ -176,7 +213,7 @@ async function validateInternalVideoForPublication(videoId: string): Promise<str
   } catch {
     mediaHost = "";
   }
-  const failures = videoEligibilityFailures({
+  failures.push(...videoEligibilityFailures({
     row: row ? { published: row.published ?? null, updated_at: row.updated_at ?? null } : null,
     approvedOwnedMedia,
     mediaHost,
@@ -191,15 +228,27 @@ async function validateInternalVideoForPublication(videoId: string): Promise<str
     kidsQaPassed,
     kidsVideoQaStatus: metadata.kidsVideoQaStatus,
     automatedQaStatus: automatedQa.status,
-  });
-  if (failures.length > 0) {
+  }));
+  return {
+    contentUpdatedAt: typeof row?.updated_at === "string" ? row.updated_at : null,
+    failures,
+    mediaUrl,
+    requestVideoUrl: typeof requests?.[0]?.video_url === "string" ? requests[0].video_url : null,
+    requestId,
+  };
+}
+
+async function validateInternalVideoForPublication(videoId: string): Promise<string> {
+  const verdict = await judgeInternalVideoForPublication(videoId);
+  const diagnostics = videoVerdictFailureDiagnostics(verdict);
+  if (diagnostics) {
     throw new ContentPublishRefusal(
       "media_asset",
       "Generated video is not an unpublished, verified, QA-approved, available ZIKR-owned media asset.",
-      { retryable: false, diagnostics: failures.join("; ") },
+      { retryable: false, diagnostics },
     );
   }
-  return String(row?.updated_at);
+  return String(verdict.contentUpdatedAt);
 }
 
 async function validateScheduledContentForPublication(item: QueueItem): Promise<string> {
