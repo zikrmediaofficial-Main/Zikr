@@ -12,6 +12,15 @@ on:
   # useful if a gap that closed is observed closed.
   schedule:
     - cron: '0 3 * * *'
+  # And on any pull request that touches the migrations, because a file that lands on main and is
+  # never recorded is the failure this exists to catch, and the cheapest moment to see it is before
+  # the merge. On a pull request the files compared are the ones on the base branch: the pull
+  # request's own new migration is expected to be unapplied until it lands.
+  pull_request:
+    paths:
+      - 'supabase/migrations/**'
+      - 'scripts/verify-production-migration-coverage.py'
+      - '.github/workflows/migration-coverage-full-sweep.yml'
   workflow_dispatch: {}
 
 permissions:
@@ -25,6 +34,9 @@ concurrency:
 jobs:
   sweep:
     name: Every repository migration against production history
+    # A pull request from a fork has no access to the token this job reads with, and a job that
+    # cannot read production must not report a green ledger.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -34,12 +46,19 @@ jobs:
     steps:
       - name: Checkout the exact main commit
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Fetch the branch this pull request merges into
+        if: github.event_name == 'pull_request'
+        run: git fetch --no-tags --depth=1 origin "${{ github.base_ref }}:refs/remotes/origin/${{ github.base_ref }}"
 
       - name: Check every migration against production history
         id: coverage
         continue-on-error: true
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          MIGRATION_FILES_FROM: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
         run: |
           set -euo pipefail
           python3 scripts/verify-production-migration-coverage.py 2>&1 | tee "${RUNNER_TEMP}/coverage.txt"
@@ -90,7 +109,9 @@ jobs:
           echo "hadith_books agrees with the published rows in all ${books} books; catalogue ${catalogue_total}, published ${published_total}."
 
       - name: Open or update the standing issue when the sweep finds a gap
-        if: steps.coverage.outcome != 'success'
+        # Not on a pull request: the red check is the message there, and an issue per pull request
+        # would bury the one standing issue this is supposed to be.
+        if: steps.coverage.outcome != 'success' && github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
