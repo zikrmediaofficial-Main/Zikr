@@ -89,6 +89,62 @@ export function requeuePatch(now: Date): { status: "queued"; scheduled_at: strin
  * The confirmation is the count of ids actually given, so a list that was edited on the way into the
  * dispatch box cannot be applied under a confirmation that described a different list.
  */
+/**
+ * Closing a stale row, and what makes a row stale.
+ *
+ * A failed row for a film that is already published is a queue that lies about work to do: the film is
+ * live, the row says a publish failed, and every reader of the queue counts it as outstanding. It is
+ * closed with a note rather than deleted - the record of the refusal is evidence, and deleting it would
+ * leave the next person unable to see that it ever happened.
+ */
+export function closeRefusal(row: FailedContentRow | null, tables: readonly string[] = REQUEUE_TABLES): string | null {
+  if (!row) return "no such content_publish_queue row";
+  if (row.status !== "failed") return `status is ${row.status ?? "null"}; only a refused row is closed`;
+  if (!row.content_table || !tables.includes(row.content_table)) {
+    return `table ${row.content_table ?? "(none)"} is not one this tool closes (${tables.join(", ")})`;
+  }
+  return null;
+}
+
+/** The write: cancelled, with the reason a reader needs. Never a delete. */
+export function closePatch(note: string, now: Date): { status: "cancelled"; error_message: string } {
+  const trimmed = note.trim();
+  if (!trimmed) throw new Error("Closing a row needs a note saying why.");
+  return { status: "cancelled", error_message: trimmed };
+}
+
+export type CloseArgs = { ids: string[]; apply: boolean; confirmation: string; note: string };
+
+export function parseCloseArgs(argv: string[], projectRef: string): CloseArgs {
+  const ids: string[] = [];
+  let apply = false;
+  let confirmation = "";
+  let note = "";
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === "--apply") apply = true;
+    else if (arg === "--ids") ids.push(...String(argv[++i] ?? "").split(",").map((value) => value.trim()).filter(Boolean));
+    else if (arg === "--confirmation") confirmation = String(argv[++i] ?? "").trim();
+    else if (arg === "--note") note = String(argv[++i] ?? "").trim();
+    else if (!arg.startsWith("--")) ids.push(arg);
+  }
+  const unique = [...new Set(ids)];
+  if (unique.length === 0) throw new Error("Pass --ids with one or more content_publish_queue row ids.");
+  for (const id of unique) {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
+      throw new Error(`Not a content_publish_queue row id: ${id}`);
+    }
+  }
+  if (!note.trim()) throw new Error("Pass --note saying why these rows are being closed.");
+  if (apply) {
+    const expected = `CLOSE_STALE_CONTENT ${unique.length} ${projectRef}`;
+    if (confirmation !== expected) {
+      throw new Error(`Refusing to write without the exact confirmation. Type: ${expected}`);
+    }
+  }
+  return { ids: unique, apply, confirmation, note: note.trim() };
+}
+
 export type RequeueArgs = { ids: string[]; apply: boolean; confirmation: string };
 
 export function parseRequeueArgs(argv: string[], projectRef: string): RequeueArgs {

@@ -30,6 +30,9 @@ import { probeMaster } from "../../src/features/videos/services/master-probe";
 import { judgeInternalVideoForPublication } from "./content-publishing";
 import {
   REQUEUE_TABLES,
+  closePatch,
+  closeRefusal,
+  parseCloseArgs,
   parseRequeueArgs,
   requeueBlockedByVerdict,
   requeuePatch,
@@ -47,7 +50,69 @@ async function loadRow(id: string): Promise<FailedContentRow | null> {
   return Array.isArray(rows) && rows.length > 0 ? rows[0] : null;
 }
 
+/**
+ * Close rows that describe work that does not exist: a failed publish for a film already on the site.
+ *
+ * The check that makes this safe is the film's own state, not the row's sentence: a row is only closed
+ * when the catalog row it names is published. Anything else is a real failure and stays where it is.
+ */
+async function closeStaleRows(argv: string[]) {
+  const { ids, apply, confirmation, note } = parseCloseArgs(argv, PROJECT_REF);
+  await installQueueBackend("[requeue-failed-content]");
+  if (apply) console.log(`mode=close ids=${ids.length} confirmation=${confirmation}`);
+  const now = new Date();
+  let closed = 0;
+  const refused: Array<{ id: string; reason: string }> = [];
+  for (const id of ids) {
+    const row = await loadRow(id);
+    const refusal = closeRefusal(row);
+    if (!row || refusal) {
+      refused.push({ id, reason: refusal ?? "no such row" });
+      console.log(`${id}: refused: ${refusal ?? "no such row"}`);
+      continue;
+    }
+    const catalog = await supabaseServerAdminRequest<Array<{ id: string; published: boolean | null }>>(
+      "/rest/v1/videos?id=eq." + encodeURIComponent(String(row.content_id)) + "&select=id,published&limit=1",
+    );
+    const published = catalog?.[0]?.published === true;
+    console.log(`${id}: table=${row.content_table} content=${row.content_id} status=${row.status} catalog published=${published}`);
+    if (!published) {
+      const reason = "the film is not published; this row describes work that is still outstanding";
+      refused.push({ id, reason });
+      console.log(`  refused: ${reason}`);
+      continue;
+    }
+    if (!apply) {
+      console.log("  would close: status cancelled, the note recorded, nothing deleted");
+      continue;
+    }
+    const updated = await supabaseServerAdminRequest<Array<{ id: string }>>(
+      `/rest/v1/content_publish_queue?id=eq.${encodeURIComponent(id)}` +
+        `&status=eq.failed&updated_at=eq.${encodeURIComponent(String(row.updated_at ?? ""))}`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+        body: JSON.stringify({ ...closePatch(note, now), updated_at: buildNextRowVersionUpdatedAt(row.updated_at ?? null, now) }),
+      },
+    );
+    if (!updated?.[0]?.id) {
+      refused.push({ id, reason: "the row changed before the write; nothing closed" });
+      console.log("  refused: the row changed before the write; nothing closed");
+      continue;
+    }
+    closed += 1;
+    console.log("  closed with the note; the row is kept, not deleted");
+  }
+  for (const item of refused) console.log(`refused ${item.id}: ${item.reason}`);
+  console.log(`${apply ? "closed" : "would close"} ${apply ? closed : ids.length - refused.length}; refused ${refused.length}`);
+  if (apply && closed === 0) process.exitCode = 1;
+}
+
 async function main() {
+  if (process.argv.includes("--note")) {
+    await closeStaleRows(process.argv.slice(2));
+    return;
+  }
   const { ids, apply, confirmation } = parseRequeueArgs(process.argv.slice(2), PROJECT_REF);
   await installQueueBackend("[requeue-failed-content]");
   if (apply) console.log(`mode=apply ids=${ids.length} confirmation=${confirmation}`);
