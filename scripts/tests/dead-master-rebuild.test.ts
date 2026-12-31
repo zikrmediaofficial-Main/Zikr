@@ -6,6 +6,7 @@ import {
   parseRebuildArgs,
   rebuildPatch,
   rebuildRefusal,
+  stampRefusal,
   type RebuildableRow,
 } from "../../src/features/videos/services/dead-master-rebuild-policy";
 import { catalogSlugForRequestId, splitAlreadyPublishedRequests } from "../../src/features/videos/services/published-film-guards";
@@ -159,5 +160,39 @@ assert.equal(
   false,
   "EAI_AGAIN is a temporary resolver failure, not evidence that the master is gone",
 );
+
+// ---- stamping the marker onto a row a previous run already flipped ----------------------------------
+// The rebuild and the marker did not land together, so b6cbb6dd sits pending with no master and no
+// evidence and the claim guard correctly refuses it. Stamping records the probe and nothing else: it
+// writes no status and no master, and it only touches a row that is already waiting on a claim.
+const alreadyFlipped = (over: Partial<RebuildableRow> = {}): RebuildableRow => ({
+  id: "b6cbb6dd-c71c-483e-8eb4-3e6d381ae6d4",
+  status: "pending",
+  video_url: null,
+  category: "other",
+  content: { textAr: "نص" },
+  ...over,
+});
+assert.equal(stampRefusal(alreadyFlipped(), "dead"), null, "a pending row with no master may be stamped");
+assert.match(
+  String(stampRefusal(alreadyFlipped({ status: "completed" }), "dead")),
+  /only a row already waiting on a claim can be stamped/,
+);
+assert.match(
+  String(stampRefusal(alreadyFlipped({ video_url: "https://example.com/live.mp4" }), "dead")),
+  /still names a master/,
+);
+assert.match(String(stampRefusal(alreadyFlipped(), "live")), /still resolves/);
+assert.match(String(stampRefusal(alreadyFlipped(), "unknown")), /could not prove/);
+assert.equal(
+  parseRebuildArgs(["--ids", ID, "--stamp-marker", "https://example.com/gone.mp4"], P).stampUrl,
+  "https://example.com/gone.mp4",
+  "the stamp mode carries the URL that was probed",
+);
+assert.throws(
+  () => parseRebuildArgs(["--ids", ID, "--stamp-marker", "not-a-url"], P),
+  /takes the URL that was probed/,
+);
+assert.equal(parseRebuildArgs(["--ids", ID], P).stampUrl, null, "a normal run stamps nothing");
 
 console.log("dead master rebuild: flips only proven-dead completed rows, keeps the source, refuses the rest");

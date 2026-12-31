@@ -33,6 +33,7 @@ import {
   parseRebuildArgs,
   rebuildPatch,
   rebuildRefusal,
+  stampRefusal,
   type MasterProbe,
   type RebuildableRow,
 } from "../../src/features/videos/services/dead-master-rebuild-policy";
@@ -75,6 +76,59 @@ export async function probeMaster(url: string): Promise<ProbeResult> {
   }
 }
 
+/**
+ * Record the probe on a row a previous run already flipped, without touching its status or its master.
+ *
+ * See stampRefusal for what it refuses. The write is filtered on the row still being in the state the
+ * decision was made in - waiting on a claim, with no master - so a row that moved while this ran matches
+ * nothing and is reported rather than overwritten.
+ */
+async function stampMarkers(ids: string[], url: string, apply: boolean) {
+  const probed = await probeMaster(url);
+  console.log(`mode=stamp-marker url=${url} probe=${probed.verdict}${probed.status === null ? "" : ` (http ${probed.status})`}`);
+  let stamped = 0;
+  const refused: Array<{ id: string; reason: string }> = [];
+  for (const id of ids) {
+    const row = await loadRow(id);
+    if (!row) {
+      refused.push({ id, reason: "no such request" });
+      continue;
+    }
+    console.log(`${id}: status=${row.status ?? "null"} category=${row.category ?? "null"} video_url=${row.video_url ? "present" : "(none)"}`);
+    const refusal = stampRefusal(row, probed.verdict);
+    if (refusal) {
+      refused.push({ id, reason: refusal });
+      console.log(`  refused: ${refusal}`);
+      continue;
+    }
+    if (!apply) {
+      console.log("  would stamp content.rebuildPending with this probe; status and master untouched");
+      continue;
+    }
+    const marker = buildRebuildMarker({ url, outcome: probed.outcome, status: probed.status, now: new Date() });
+    const content = { ...(row.content ?? {}), rebuildPending: marker };
+    const updated = await supabaseServerAdminRequest<Array<{ id: string }>>(
+      `/rest/v1/video_generation_requests?id=eq.${encodeURIComponent(id)}` +
+        `&status=eq.${encodeURIComponent(row.status ?? "")}&video_url=is.null`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+        body: JSON.stringify({ content, updated_at: new Date().toISOString() }),
+      },
+    );
+    if (!updated?.[0]?.id) {
+      refused.push({ id, reason: "the row changed before the write; nothing stamped" });
+      console.log("  refused: the row changed before the write; nothing stamped");
+      continue;
+    }
+    stamped += 1;
+    console.log("  stamped content.rebuildPending; status and master untouched");
+  }
+  for (const item of refused) console.log(`refused ${item.id}: ${item.reason}`);
+  console.log(`${apply ? "stamped" : "would stamp"} ${apply ? stamped : ids.length - refused.length}; refused ${refused.length}`);
+  if (apply && stamped === 0) process.exitCode = 1;
+}
+
 async function loadRow(id: string): Promise<RebuildableRow | null> {
   const rows = await supabaseServerAdminRequest<RebuildableRow[]>(
     `/rest/v1/video_generation_requests?id=eq.${encodeURIComponent(id)}` +
@@ -84,9 +138,13 @@ async function loadRow(id: string): Promise<RebuildableRow | null> {
 }
 
 async function main() {
-  const { ids, apply, confirmation } = parseRebuildArgs(process.argv.slice(2), PROJECT_REF);
+  const { ids, apply, confirmation, stampUrl } = parseRebuildArgs(process.argv.slice(2), PROJECT_REF);
   await installQueueBackend("[rebuild-dead-masters]");
   if (apply) console.log(`mode=apply ids=${ids.length} confirmation=${confirmation}`);
+  if (stampUrl) {
+    await stampMarkers(ids, stampUrl, apply);
+    return;
+  }
 
   let rebuilt = 0;
   const refused: Array<{ id: string; reason: string }> = [];

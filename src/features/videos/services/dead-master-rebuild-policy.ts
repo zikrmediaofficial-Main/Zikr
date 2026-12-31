@@ -139,15 +139,17 @@ export function clearRebuildMarker(content: Record<string, unknown> | null | und
   return next;
 }
 
-export type RebuildArgs = { ids: string[]; apply: boolean; confirmation: string };
+export type RebuildArgs = { ids: string[]; apply: boolean; confirmation: string; stampUrl: string | null };
 
 export function parseRebuildArgs(argv: string[], projectRef: string): RebuildArgs {
   const ids: string[] = [];
   let apply = false;
   let confirmation = "";
+  let stampUrl: string | null = null;
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === "--apply") apply = true;
+    else if (arg === "--stamp-marker") stampUrl = String(argv[++i] ?? "").trim() || null;
     else if (arg === "--ids") ids.push(...String(argv[++i] ?? "").split(",").map((value) => value.trim()).filter(Boolean));
     else if (arg === "--confirmation") confirmation = String(argv[++i] ?? "").trim();
     else if (!arg.startsWith("--")) ids.push(arg);
@@ -165,5 +167,29 @@ export function parseRebuildArgs(argv: string[], projectRef: string): RebuildArg
       throw new Error(`Refusing to write without the exact confirmation. Type: ${expected}`);
     }
   }
-  return { ids: unique, apply, confirmation };
+  if (stampUrl !== null && !/^https?:\/\//i.test(stampUrl)) {
+    throw new Error("--stamp-marker takes the URL that was probed, not a path: " + JSON.stringify(stampUrl));
+  }
+  return { ids: unique, apply, confirmation, stampUrl };
+}
+
+/**
+ * Whether the marker may be stamped onto a row a previous run already flipped.
+ *
+ * This exists because the rebuild and the marker did not land in the same commit: b6cbb6dd was flipped to
+ * pending on 2026-12-31 before the marker existed, so it sits pending with no master and no evidence, and
+ * the claim guard correctly refuses it. Stamping is not a second way to rebuild - it writes no status and
+ * no master. It only records the probe that a row already flipped is entitled to carry, and only for a row
+ * that is already waiting on a claim with no master of its own.
+ */
+export function stampRefusal(row: RebuildableRow, probe: MasterProbe): string | null {
+  if (row.status !== "pending" && row.status !== "retry_wait") {
+    return `status is ${row.status ?? "null"}; only a row already waiting on a claim can be stamped`;
+  }
+  if (typeof row.video_url === "string" && row.video_url.trim()) {
+    return "the row still names a master; stamping is for a row a previous run already cleared";
+  }
+  if (probe === "live") return "the probed master still resolves; there is nothing dead to record";
+  if (probe === "unknown") return "could not prove the master is dead (timeout or server error); nothing stamped";
+  return null;
 }
