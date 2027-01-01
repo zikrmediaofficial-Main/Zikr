@@ -138,9 +138,28 @@ assert.deepEqual(
   `these routes carry a label that names nothing: ${empty.map(([route]) => route).join(", ")}`,
 );
 
-// The page the owner found, kept as a case: it is off the sidebar, and it is named.
-assert.ok(!listed.includes("/admin/omnis"), "/admin/omnis is deliberately off the sidebar; if it is listed again, the trail's job for it changed");
-assert.ok(labels.has("/admin/omnis"), "/admin/omnis must stay named: it is off the sidebar and has no section to borrow a word from");
+// The page the owner found, kept as a case - and the case has flipped, deliberately.
+//
+// 0095 kept the four OMNIS screens off the sidebar and named them in the trail instead, on the
+// reasoning that the sidebar is the owner's list of what he works in and the build tools are not it.
+// That reasoning assumed the screens were reachable another way. They were not: /admin/omnis was in
+// no navigation registry at all, so nothing in the panel linked to it, the coverage test never saw
+// it, and this label was the only thing in the repository that knew the page existed. A name is not
+// a door.
+//
+// On 2027-01-01 the navigation phase registered all four OMNIS routes and placed them in النظام
+// under «مركز القيادة»: they are system.read screens and he is the one who runs the panel, so they
+// belong in his list rather than behind a typed URL. The label stays, because the breadcrumb of a
+// sub-page borrows the section word from it, and a route that is both listed and named is not a
+// contradiction - it is a page with a door and a name.
+assert.ok(
+  listed.includes("/admin/omnis"),
+  "/admin/omnis must be listed in the sidebar: it was named in the trail for a month while no registry, sidebar or test could see it, which is a name with no door",
+);
+assert.ok(
+  labels.has("/admin/omnis"),
+  "/admin/omnis must stay named: its sub-pages borrow the section word from this label even now that the route is listed",
+);
 
 console.log(
   `admin route names: ${pages.length} pages (${staticRoutes.length} static, ${recordRoutes.length} record), ` +
