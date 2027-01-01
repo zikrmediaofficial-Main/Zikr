@@ -155,10 +155,6 @@ export const ADMIN_SIDEBAR_LAYOUT: readonly AdminSidebarSection[] = [
     label: "النظام",
     icon: "shield",
     hrefs: [
-      "/admin/omnis",
-      "/admin/omnis/agents",
-      "/admin/omnis/code",
-      "/admin/omnis/database",
       "/admin/audit",
       "/admin/release",
       "/admin/android",
@@ -171,7 +167,6 @@ export const ADMIN_SIDEBAR_LAYOUT: readonly AdminSidebarSection[] = [
       "/admin/omnis/experience",
     ],
     captions: [
-      { before: "/admin/omnis", label: "مركز القيادة" },
       { before: "/admin/audit", label: "السجل والوصول" },
       { before: "/admin/release", label: "الإصدارات" },
       { before: "/admin/settings", label: "الإعدادات" },

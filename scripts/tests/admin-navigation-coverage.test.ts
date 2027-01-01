@@ -36,9 +36,19 @@ assert.deepEqual(
 // proof is the hub's own source: a link to it. The map fails closed both ways - an entry that is
 // also placed in the sidebar is a contradiction, and a hub that no longer links to it is a page
 // nobody can reach.
+// A hub may itself be reached from another hub - the OMNIS children open from the control plane,
+// and the control plane opens from the dashboard - so reachability is a chain, resolved here with a
+// cycle guard rather than assumed to be one hop.
+const reachable = (href: string, chain: string[] = []): boolean => {
+  if (seen.has(href)) return true;
+  const entry = ADMIN_SIDEBAR_VIA_HUB[href];
+  if (!entry || chain.includes(href)) return false;
+  return reachable(entry.hub, [...chain, href]);
+};
+
 for (const [href, entry] of Object.entries(ADMIN_SIDEBAR_VIA_HUB)) {
   assert.ok(!seen.has(href), `${href} is listed as opened from ${entry.hub} but is also placed in the sidebar`);
-  assert.ok(seen.has(entry.hub), `${href} is opened from ${entry.hub}, which is not placed in the sidebar either`);
+  assert.ok(reachable(entry.hub), `${href} is opened from ${entry.hub}, which is neither in the sidebar nor reachable from a page that is`);
   assert.ok(entry.reason.trim().length > 0, `${href} is opened from a hub without a written reason`);
   const hubPage = `src/app/(ar)${entry.hub}/page.tsx`;
   assert.ok(existsSync(hubPage), `${href} names ${entry.hub} as its hub, but that page does not exist`);
@@ -53,9 +63,16 @@ for (const [href, entry] of Object.entries(ADMIN_SIDEBAR_VIA_HUB)) {
 // what the sidebar and the coverage above are built from, so a page missing from it is invisible to
 // every check here - which is exactly how /admin/omnis went a month with no door.
 {
-  const NOT_NAV: Record<string, string> = {
-    "/admin/security/step-up": "the step-up gate itself, reached only when an action requires MFA",
-    "/admin/video/requests/[id]": "a detail route of the request queue",
+  // A route that is not a navigation page says why, and where its door is. A build surface has no
+  // place in the list of things he works in, but it still has to be reachable: /admin/omnis was in
+  // no registry at all until 2027-01-01, so nothing linked to it and only a typed URL reached it.
+  const NOT_NAV: Record<string, { reason: string; hub?: string }> = {
+    "/admin/security/step-up": { reason: "the step-up gate itself, reached only when an action requires MFA" },
+    "/admin/video/requests/[id]": { reason: "a detail route of the request queue" },
+    "/admin/omnis": { reason: "a build surface, not a daily work screen", hub: "/admin" },
+    "/admin/omnis/agents": { reason: "a page inside the control plane", hub: "/admin/omnis" },
+    "/admin/omnis/code": { reason: "a page inside the control plane", hub: "/admin/omnis" },
+    "/admin/omnis/database": { reason: "a page inside the control plane", hub: "/admin/omnis" },
   };
   const routes: string[] = [];
   const walk = (dir: string) => {
@@ -70,6 +87,18 @@ for (const [href, entry] of Object.entries(ADMIN_SIDEBAR_VIA_HUB)) {
   };
   walk("src/app/(ar)/admin");
   const missing = routes.filter((route) => !registryHrefs.includes(route) && !NOT_NAV[route]);
+  // Every off-navigation page with a hub must be linked from that hub's own source, or it is a name
+  // with no door again - the exact defect this check was added for.
+  for (const [route, entry] of Object.entries(NOT_NAV)) {
+    if (!entry.hub) continue;
+    const hubPage = `src/app/(ar)${entry.hub}/page.tsx`;
+    assert.ok(existsSync(hubPage), `${route} names ${entry.hub} as its door, but that page does not exist`);
+    const hubSource = readFile(hubPage, "utf8");
+    assert.ok(
+      hubSource.includes(`"${route}"`) || hubSource.includes(`'${route}'`),
+      `${route} is off the sidebar and ${entry.hub} does not link to it, so only a typed URL reaches it`,
+    );
+  }
   const stale = Object.keys(NOT_NAV).filter((route) => !routes.includes(route));
   assert.deepEqual(missing, [], `these admin routes exist but are in no sidebar registry, so nothing can reach them: ${missing.join(", ")}`);
   assert.deepEqual(stale, [], `these routes are documented as not-navigation but no longer exist: ${stale.join(", ")}`);

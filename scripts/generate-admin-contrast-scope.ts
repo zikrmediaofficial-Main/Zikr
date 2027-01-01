@@ -28,12 +28,6 @@ const UNCAPTURED_REASONS: Record<string, string> = {
   "/admin/video/control-centre": "listed for the sweep, no signed-in capture in the baseline yet.",
   "/admin/video/types": "created 2026-12-22 by the video types slice; it renders server-side, but no signed-in capture exists yet.",
   "/admin/seerah": "created 2026-12-21 by the admin restructure; it was never added to scripts/contrast-admin-pages.json until now, so no capture could have measured it.",
-  // Four screens that existed without a registry entry until the navigation phase on 2027-01-01.
-  // They render server-side; no signed-in capture of any of them exists in the baseline yet.
-  "/admin/omnis": "registered on 2027-01-01 by the navigation phase; no signed-in capture exists yet.",
-  "/admin/omnis/agents": "registered on 2027-01-01 by the navigation phase; no signed-in capture exists yet.",
-  "/admin/omnis/code": "registered on 2027-01-01 by the navigation phase; no signed-in capture exists yet.",
-  "/admin/omnis/database": "registered on 2027-01-01 by the navigation phase; no signed-in capture exists yet.",
 };
 
 // The contrast sweep measures anonymous pages only, so no admin screen has ever been in

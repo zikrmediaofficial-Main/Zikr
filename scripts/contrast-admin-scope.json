@@ -1,7 +1,7 @@
 {
   "theme": "light",
   "note": "The admin has one theme, not two: globals.css declares color-scheme: light, .admin-surface paints on --paper-sunk, there is no prefers-color-scheme rule and no data-theme attribute under src, and the admin chrome has no theme control. Every admin route answers the login page to an anonymous visitor, so contrast-sweep.mjs cannot reach them; scripts/contrast-admin-capture.mjs measures a screenshot plus the boxes the page reported, taken either from a signed-in capture of the deployed panel or from the branch's own rendering with the service layer fixtured. A route with no capture is listed here as uncaptured with the reason, never omitted.",
-  "measured": 49,
+  "measured": 45,
   "routes": [
     {
       "href": "/admin/content",
@@ -686,70 +686,6 @@
       "href": "/admin/analytics",
       "section": "التشغيل",
       "label": "تحليلات المنصة",
-      "theme": "light",
-      "captured": true,
-      "state": "measured",
-      "plannedWidths": [
-        1280,
-        390
-      ],
-      "measuredWidths": [
-        390,
-        1280
-      ]
-    },
-    {
-      "href": "/admin/omnis",
-      "section": "النظام",
-      "label": "مركز القيادة OMNIS",
-      "theme": "light",
-      "captured": true,
-      "state": "measured",
-      "plannedWidths": [
-        1280,
-        390
-      ],
-      "measuredWidths": [
-        390,
-        1280
-      ]
-    },
-    {
-      "href": "/admin/omnis/agents",
-      "section": "النظام",
-      "label": "وكلاء OMNIS",
-      "theme": "light",
-      "captured": true,
-      "state": "measured",
-      "plannedWidths": [
-        1280,
-        390
-      ],
-      "measuredWidths": [
-        390,
-        1280
-      ]
-    },
-    {
-      "href": "/admin/omnis/code",
-      "section": "النظام",
-      "label": "مركز تطوير الكود",
-      "theme": "light",
-      "captured": true,
-      "state": "measured",
-      "plannedWidths": [
-        1280,
-        390
-      ],
-      "measuredWidths": [
-        390,
-        1280
-      ]
-    },
-    {
-      "href": "/admin/omnis/database",
-      "section": "النظام",
-      "label": "قاعدة البيانات والـ API",
       "theme": "light",
       "captured": true,
       "state": "measured",
