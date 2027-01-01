@@ -1,6 +1,6 @@
 import "server-only";
 
-import { supabaseServerAnonRequest } from "@/lib/supabase/server";
+import { supabaseServerAnonRequest, supabaseServerContentRequest } from "@/lib/supabase/server";
 import { getPublicEnv } from "@/lib/env";
 import { ServiceError } from "@/lib/types/common";
 import type { Scholar } from "@/features/scholars/types/scholars";
@@ -62,38 +62,25 @@ function isExpectedNetworkFallback(error: unknown): boolean {
   );
 }
 
-const CACHE_TTL = 10 * 60 * 1000;
-let cachedScholars: { data: Scholar[]; timestamp: number } | null = null;
-
 export async function getAllScholars(): Promise<Scholar[]> {
-  if (cachedScholars && Date.now() - cachedScholars.timestamp < CACHE_TTL) {
-    return cachedScholars.data;
-  }
-
-  if (!hasSupabaseConfig()) {
-    cachedScholars = { data: FALLBACK_SCHOLARS, timestamp: Date.now() };
-    return FALLBACK_SCHOLARS;
-  }
+  if (!hasSupabaseConfig()) return FALLBACK_SCHOLARS;
 
   try {
-    const response = await supabaseServerAnonRequest<ScholarRow[]>(
+    const response = await supabaseServerContentRequest<ScholarRow[]>(
       "/rest/v1/scholars?select=id,slug,name_ar,name_en,bio_ar,bio_en,thumbnail_url,website_url,youtube_url,published,created_at,updated_at,metadata&published=eq.true&limit=1000&order=created_at.desc",
       { cache: "force-cache", next: { revalidate: 3600 } },
     );
 
     if (!Array.isArray(response) || response.length === 0) {
-      cachedScholars = { data: FALLBACK_SCHOLARS, timestamp: Date.now() };
       return FALLBACK_SCHOLARS;
     }
 
     const validated = response.filter(isScholarRow);
     if (validated.length === 0) {
-      cachedScholars = { data: FALLBACK_SCHOLARS, timestamp: Date.now() };
       return FALLBACK_SCHOLARS;
     }
 
     const mapped = validated.map(mapScholarRow);
-    cachedScholars = { data: mapped, timestamp: Date.now() };
     return mapped;
   } catch (error) {
     if (!isExpectedNetworkFallback(error) && error instanceof ServiceError) {
