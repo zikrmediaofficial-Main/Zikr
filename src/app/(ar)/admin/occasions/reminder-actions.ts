@@ -6,7 +6,7 @@ import { requireAdminStepUp } from "@/features/admin/services/security";
 import { enforceAdminRateLimit } from "@/features/admin/services/rate-limit";
 import { recordAdminAuditEvent } from "@/features/admin/services/audit";
 import { runPostCommitAudit } from "@/features/admin/services/post-commit-audit";
-import { supabaseServerAdminRequest } from "@/lib/supabase/server";
+import { bumpPublicContentCacheVersion, supabaseServerAdminRequest } from "@/lib/supabase/server";
 
 const OCCASIONS_PATH = "/admin/occasions";
 
@@ -97,6 +97,7 @@ export async function toggleOccasionReminderAction(formData: FormData) {
   if (!Array.isArray(updated) || updated.length === 0) {
     fail("تم تعديل التذكير من مستخدم آخر. حدّث الصفحة ثم أعد المحاولة.");
   }
+  await bumpPublicContentCacheVersion("admin occasion reminder toggle");
 
   await runPostCommitAudit(
     () =>
@@ -142,6 +143,9 @@ export async function enableAllOccasionRemindersAction() {
     },
   );
   const enabledIds = (Array.isArray(updated) ? updated : []).map((row) => row.id);
+  if (enabledIds.length > 0) {
+    await bumpPublicContentCacheVersion("admin enable all occasion reminders");
+  }
 
   await runPostCommitAudit(
     () =>
