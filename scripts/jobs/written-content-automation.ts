@@ -1,7 +1,10 @@
 import { createHash } from "node:crypto";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { asWrittenRecord, findPublishedWrittenOverlap, type PublishedWrittenArticle } from "../../src/features/social/services/written-content";
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
 import { getFacebookPageConnectionHealth } from "../../src/features/social/services/facebook-credentials";
+import { buildSocialImage, socialImagePublicId } from "./social-image";
 import { writtenPostTargetPlatforms, buildWrittenArticleBackfillCreatedAtFilter, buildWrittenBackfillQueuePayload, countUniqueWrittenContentReservations, buildWrittenPost, buildWrittenSocialQueuePayload, chooseWrittenSourceKind, shouldBackfillKidsWrittenPost, scheduleKidsBackfillWithinUtcDay, containsKidsPersonalDataSolicitation, createWrittenAutomationKey, createWrittenSocialAutomationKey, isEligibleKidsWrittenPostForPublishing, isKidsWrittenPostCandidate, isKidsWrittenSourceReservation, isSafeWrittenBackfillSource, normalizeWrittenCategory, validateWrittenArticleBody, validateWrittenPostDraft, type CurrentKidsStory, type WrittenContentSource, type WrittenPostDraft } from "../../src/features/social/services/written-content";
 
 type Row = Record<string, unknown>;
@@ -253,6 +256,73 @@ export function buildWrittenArticlePayload(
  };
 }
 
+/**
+ * Draw the card this post will carry and put it on the CDN, then hand the payload back with the
+ * image on it.
+ *
+ * Why the image is allowed to fail: the post is the delivery, the picture is how it is delivered. If
+ * the card cannot be drawn - no ffmpeg on the runner, Cloudinary over its allowance, a plate missing
+ * - the post still publishes as text, exactly as it does today, and the row records why there is no
+ * image. The alternative is a night where nothing reaches the Page because a picture could not be
+ * made, which is the failure mode the owner named himself when the deploy died on an apt mirror.
+ *
+ * What is recorded, and why it is recorded rather than logged: the row keeps the plate id, the path,
+ * the reason it was chosen and the word in the caption that chose it. "The image relates to the text"
+ * is then a fact a person can check against a row, not a claim in a commit message.
+ */
+async function attachSocialImage<T extends { title: string; body: string; automation_key?: string | null; metadata?: unknown }>(
+ source: WrittenContentSource,
+ payload: T,
+ now: string,
+): Promise<T> {
+ const existing = asWrittenRecord(payload.metadata);
+ if (process.env.SOCIAL_IMAGE_ENABLED?.trim().toLowerCase() === "false") {
+  return { ...payload, metadata: { ...existing, image: { skipped: "SOCIAL_IMAGE_ENABLED=false", at: now } } };
+ }
+ try {
+  const automationKey = str(payload.automation_key) || createWrittenSocialAutomationKey(source.kind, source.id);
+  const image = await buildSocialImage({
+   title: payload.title,
+   body: payload.body,
+   kind: source.kind,
+   kicker: source.categoryLabel,
+   // The seed is the source, not the clock: the same source drawn twice gets the same plate, so a
+   // retry never changes the picture under a caption that was already written for it.
+   seed: source.kind + ":" + source.id,
+   format: "post",
+   siteUrl: process.env.NEXT_PUBLIC_SITE_URL,
+   outDir: path.join(tmpdir(), "zikr-social-image"),
+   publicId: socialImagePublicId(automationKey, "post"),
+  });
+  console.info(
+   "[written-content] image drawn for " + source.kind + ":" + source.id +
+   " plate=" + image.plate.id + " (" + image.plate.reason + (image.plate.matchedWord ? ":" + image.plate.matchedWord : "") + ")" +
+   " bytes=" + image.bytes,
+  );
+  return {
+   ...payload,
+   image_url: image.secureUrl,
+   metadata: {
+    ...existing,
+    image: {
+     url: image.secureUrl,
+     publicId: image.publicId,
+     format: image.format,
+     width: image.width,
+     height: image.height,
+     bytes: image.bytes,
+     plate: image.plate,
+     drawnAt: now,
+    },
+   },
+  } as T;
+ } catch (error) {
+  const message = error instanceof Error ? error.message : String(error);
+  console.warn("[written-content] no image for " + source.kind + ":" + source.id + "; the post publishes as text:", message);
+  return { ...payload, metadata: { ...existing, image: { error: message.slice(0, 400), at: now } } };
+ }
+}
+
 async function enqueue(source: WrittenContentSource, draft: WrittenPostDraft) {
  const automationKey=createWrittenAutomationKey(source.kind,source.id);
  const isKidsStory=source.kind==="kids_story";
@@ -326,10 +396,11 @@ async function enqueue(source: WrittenContentSource, draft: WrittenPostDraft) {
   const socialPayload=buildWrittenSocialQueuePayload(
    source,draft,articleId,socialAutomationKey,nowIso,targetPlatforms,socialScheduledAt,
   );
+  const postWithImage=await attachSocialImage(source,socialPayload,nowIso);
   await supabaseServerAdminRequest("/rest/v1/social_publish_queue",{
    method:"POST",
    headers:{"Content-Type":"application/json",Prefer:"return=minimal"},
-   body:JSON.stringify(socialPayload),
+   body:JSON.stringify(postWithImage),
   });
   return {status:"queued",id:articleId};
  }
