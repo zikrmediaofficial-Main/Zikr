@@ -9,7 +9,7 @@ import {
   mergeKnowledgeSourceMetadata,
   validateKnowledgePublication,
 } from '@/features/admin/services/knowledge-publication-policy';
-import { supabaseServerAdminRequest } from '@/lib/supabase/server';
+import { bumpPublicContentCacheVersion, supabaseServerAdminRequest } from '@/lib/supabase/server';
 
 function text(formData: FormData, key: string, required = false) {
   const value = String(formData.get(key) ?? '').trim();
@@ -173,6 +173,7 @@ export async function saveScholarAction(formData: FormData) {
     resourceId: existing?.id ?? recordId ?? normalizedSlug,
     metadata: { slug: normalizedSlug, published },
   });
+  await bumpPublicContentCacheVersion('admin scholar create/update');
   revalidatePath('/scholars'); revalidatePath('/admin/knowledge');
 }
 
@@ -251,5 +252,6 @@ export async function saveHadithAction(formData: FormData) {
     resourceId: hadithId,
     metadata: { bookId, hadithNumber, published },
   });
+  await bumpPublicContentCacheVersion('admin hadith create/update');
   revalidatePath('/hadith'); revalidatePath('/admin/knowledge');
 }
