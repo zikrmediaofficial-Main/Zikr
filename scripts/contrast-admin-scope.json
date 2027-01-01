@@ -1,7 +1,7 @@
 {
   "theme": "light",
   "note": "The admin has one theme, not two: globals.css declares color-scheme: light, .admin-surface paints on --paper-sunk, there is no prefers-color-scheme rule and no data-theme attribute under src, and the admin chrome has no theme control. Every admin route answers the login page to an anonymous visitor, so contrast-sweep.mjs cannot reach them; scripts/contrast-admin-capture.mjs measures a screenshot plus the boxes the page reported, taken either from a signed-in capture of the deployed panel or from the branch's own rendering with the service layer fixtured. A route with no capture is listed here as uncaptured with the reason, never omitted.",
-  "measured": 45,
+  "measured": 49,
   "routes": [
     {
       "href": "/admin/content",
@@ -71,6 +71,38 @@
       "href": "/admin/sections",
       "section": "المحتوى",
       "label": "الأقسام وترتيبها",
+      "theme": "light",
+      "captured": true,
+      "state": "measured",
+      "plannedWidths": [
+        1280,
+        390
+      ],
+      "measuredWidths": [
+        390,
+        1280
+      ]
+    },
+    {
+      "href": "/admin/omnis/studio",
+      "section": "المحتوى",
+      "label": "استوديو الموقع والتطبيق",
+      "theme": "light",
+      "captured": true,
+      "state": "measured",
+      "plannedWidths": [
+        1280,
+        390
+      ],
+      "measuredWidths": [
+        390,
+        1280
+      ]
+    },
+    {
+      "href": "/admin/omnis/pages",
+      "section": "المحتوى",
+      "label": "منشئ الصفحات",
       "theme": "light",
       "captured": true,
       "state": "measured",
@@ -443,22 +475,6 @@
       ]
     },
     {
-      "href": "/admin/analytics",
-      "section": "النشر",
-      "label": "تحليلات المنصة",
-      "theme": "light",
-      "captured": true,
-      "state": "measured",
-      "plannedWidths": [
-        1280,
-        390
-      ],
-      "measuredWidths": [
-        390,
-        1280
-      ]
-    },
-    {
       "href": "/admin/seo",
       "section": "النشر",
       "label": "تحسين الظهور",
@@ -635,6 +651,22 @@
       ]
     },
     {
+      "href": "/admin/omnis/workflows",
+      "section": "التشغيل",
+      "label": "مصمم سير العمل",
+      "theme": "light",
+      "captured": true,
+      "state": "measured",
+      "plannedWidths": [
+        1280,
+        390
+      ],
+      "measuredWidths": [
+        390,
+        1280
+      ]
+    },
+    {
       "href": "/admin/omnis/cloud",
       "section": "التشغيل",
       "label": "مركز الخدمات السحابية",
@@ -651,9 +683,73 @@
       ]
     },
     {
-      "href": "/admin/free-tier",
+      "href": "/admin/analytics",
       "section": "التشغيل",
-      "label": "حدود الخطط المجانية",
+      "label": "تحليلات المنصة",
+      "theme": "light",
+      "captured": true,
+      "state": "measured",
+      "plannedWidths": [
+        1280,
+        390
+      ],
+      "measuredWidths": [
+        390,
+        1280
+      ]
+    },
+    {
+      "href": "/admin/omnis",
+      "section": "النظام",
+      "label": "مركز القيادة OMNIS",
+      "theme": "light",
+      "captured": true,
+      "state": "measured",
+      "plannedWidths": [
+        1280,
+        390
+      ],
+      "measuredWidths": [
+        390,
+        1280
+      ]
+    },
+    {
+      "href": "/admin/omnis/agents",
+      "section": "النظام",
+      "label": "وكلاء OMNIS",
+      "theme": "light",
+      "captured": true,
+      "state": "measured",
+      "plannedWidths": [
+        1280,
+        390
+      ],
+      "measuredWidths": [
+        390,
+        1280
+      ]
+    },
+    {
+      "href": "/admin/omnis/code",
+      "section": "النظام",
+      "label": "مركز تطوير الكود",
+      "theme": "light",
+      "captured": true,
+      "state": "measured",
+      "plannedWidths": [
+        1280,
+        390
+      ],
+      "measuredWidths": [
+        390,
+        1280
+      ]
+    },
+    {
+      "href": "/admin/omnis/database",
+      "section": "النظام",
+      "label": "قاعدة البيانات والـ API",
       "theme": "light",
       "captured": true,
       "state": "measured",
@@ -715,6 +811,23 @@
       ]
     },
     {
+      "href": "/admin/omnis/project",
+      "section": "النظام",
+      "label": "مستكشف المشروع",
+      "theme": "light",
+      "captured": false,
+      "state": "uncaptured",
+      "reason": "client-only explorer: it paints after its own data loads, so a static capture reads an empty shell.",
+      "plannedWidths": [
+        1280,
+        390
+      ],
+      "measuredWidths": [
+        390,
+        1280
+      ]
+    },
+    {
       "href": "/admin/users",
       "section": "النظام",
       "label": "المستخدمون والأدوار",
@@ -763,6 +876,22 @@
       ]
     },
     {
+      "href": "/admin/free-tier",
+      "section": "النظام",
+      "label": "حدود الخطط المجانية",
+      "theme": "light",
+      "captured": true,
+      "state": "measured",
+      "plannedWidths": [
+        1280,
+        390
+      ],
+      "measuredWidths": [
+        390,
+        1280
+      ]
+    },
+    {
       "href": "/admin/secrets",
       "section": "النظام",
       "label": "متغيرات التشغيل والأسرار",
@@ -779,73 +908,8 @@
       ]
     },
     {
-      "href": "/admin/omnis/project",
-      "section": "أدوات البناء",
-      "label": "مستكشف المشروع",
-      "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
-      "reason": "client-only explorer: it paints after its own data loads, so a static capture reads an empty shell.",
-      "plannedWidths": [
-        1280,
-        390
-      ],
-      "measuredWidths": [
-        390,
-        1280
-      ]
-    },
-    {
-      "href": "/admin/omnis/studio",
-      "section": "أدوات البناء",
-      "label": "استوديو الموقع والتطبيق",
-      "theme": "light",
-      "captured": true,
-      "state": "measured",
-      "plannedWidths": [
-        1280,
-        390
-      ],
-      "measuredWidths": [
-        390,
-        1280
-      ]
-    },
-    {
-      "href": "/admin/omnis/pages",
-      "section": "أدوات البناء",
-      "label": "منشئ الصفحات",
-      "theme": "light",
-      "captured": true,
-      "state": "measured",
-      "plannedWidths": [
-        1280,
-        390
-      ],
-      "measuredWidths": [
-        390,
-        1280
-      ]
-    },
-    {
-      "href": "/admin/omnis/workflows",
-      "section": "أدوات البناء",
-      "label": "مصمم سير العمل",
-      "theme": "light",
-      "captured": true,
-      "state": "measured",
-      "plannedWidths": [
-        1280,
-        390
-      ],
-      "measuredWidths": [
-        390,
-        1280
-      ]
-    },
-    {
       "href": "/admin/omnis/experience",
-      "section": "أدوات البناء",
+      "section": "النظام",
       "label": "تجربة الموقع",
       "theme": "light",
       "captured": true,
