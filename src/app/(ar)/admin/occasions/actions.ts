@@ -6,7 +6,7 @@ import { requireAdminStepUp } from "@/features/admin/services/security";
 import { enforceAdminRateLimit } from "@/features/admin/services/rate-limit";
 import { recordAdminAuditEvent } from "@/features/admin/services/audit";
 import { runPostCommitAudit } from "@/features/admin/services/post-commit-audit";
-import { supabaseServerAdminRequest } from "@/lib/supabase/server";
+import { bumpPublicContentCacheVersion, supabaseServerAdminRequest } from "@/lib/supabase/server";
 
 const OCCASIONS_PATH = "/admin/occasions";
 
@@ -115,6 +115,7 @@ export async function toggleOccasionPublishedAction(formData: FormData) {
   if (!Array.isArray(updated) || updated.length === 0) {
     fail("تم تعديل المناسبة من مستخدم آخر. حدّث الصفحة ثم أعد المحاولة.");
   }
+  await bumpPublicContentCacheVersion("admin occasion publish toggle");
 
   await runPostCommitAudit(
     () =>
@@ -180,6 +181,7 @@ export async function announceOccasionDateAction(formData: FormData) {
     },
   );
   if (!Array.isArray(updated) || updated.length === 0) fail("المناسبة غير موجودة.");
+  await bumpPublicContentCacheVersion("admin occasion date announcement");
 
   await runPostCommitAudit(
     () =>
