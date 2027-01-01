@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 
 import {
   REQUEUE_TABLES,
+  closePatch,
+  closeRefusal,
+  parseCloseArgs,
   parseRequeueArgs,
   requeueBlockedByVerdict,
   requeuePatch,
@@ -93,5 +96,21 @@ const parsed = parseRequeueArgs(
 assert.deepEqual(parsed.ids, [failedFilm.id], "the same row twice is one row, and the confirmation counts what will be written");
 assert.equal(parsed.apply, true);
 assert.equal(parseRequeueArgs(["--ids", failedFilm.id], "ntflviervzcsrxndbpuk").apply, false, "a run without --apply writes nothing");
+
+// Closing a stale row: only a refused row, only a film, and only with a note saying why. The record is
+// kept - the refusal is evidence, and deleting it would leave the next person unable to see it happened.
+assert.equal(closeRefusal(failedFilm), null);
+assert.match(String(closeRefusal({ ...failedFilm, status: "queued" })), /only a refused row is closed/);
+assert.match(String(closeRefusal({ ...failedFilm, content_table: "articles" })), /not one this tool closes/);
+assert.equal(closePatch("stale: the film is already published", new Date("2027-01-01T00:00:00.000Z")).status, "cancelled");
+assert.throws(() => closePatch("   ", new Date()), /needs a note/);
+assert.throws(() => parseCloseArgs(["--ids", failedFilm.id], "ntflviervzcsrxndbpuk"), /saying why/);
+assert.throws(
+  () => parseCloseArgs(["--ids", failedFilm.id, "--note", "stale", "--apply", "--confirmation", "CLOSE_STALE_CONTENT 2 ntflviervzcsrxndbpuk"], "ntflviervzcsrxndbpuk"),
+  /exact confirmation/,
+);
+const closeArgs = parseCloseArgs(["--ids", failedFilm.id, "--note", "stale: already published", "--apply", "--confirmation", "CLOSE_STALE_CONTENT 1 ntflviervzcsrxndbpuk"], "ntflviervzcsrxndbpuk");
+assert.equal(closeArgs.apply, true);
+assert.equal(closeArgs.note, "stale: already published");
 
 console.log("failed-content-requeue: ok (a refused row is judged by today's gate and today's master before it goes back)");

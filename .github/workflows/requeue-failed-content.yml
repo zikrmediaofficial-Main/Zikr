@@ -26,8 +26,19 @@ on:
         required: false
         default: false
         type: boolean
+      mode:
+        description: "requeue puts a refused row back in the queue; close marks a stale refused row cancelled with a note, without deleting it"
+        required: false
+        default: requeue
+        type: choice
+        options: [requeue, close]
+      note:
+        description: "For mode=close: why the row is being closed. Required for close."
+        required: false
+        default: ""
+        type: string
       confirmation:
-        description: "When apply=true, enter exactly REQUEUE_CONTENT <count> ntflviervzcsrxndbpuk, e.g. REQUEUE_CONTENT 4 ntflviervzcsrxndbpuk."
+        description: "When apply=true: REQUEUE_CONTENT <count> ntflviervzcsrxndbpuk, or CLOSE_STALE_CONTENT <count> ntflviervzcsrxndbpuk for mode=close."
         required: false
         default: ""
         type: string
@@ -70,6 +81,7 @@ jobs:
         env:
           IDS: ${{ inputs.ids }}
           CONFIRMATION: ${{ inputs.confirmation }}
+          MODE: ${{ inputs.mode }}
           PROJECT_REF: ntflviervzcsrxndbpuk
         run: |
           set -euo pipefail
@@ -80,7 +92,8 @@ jobs:
             throw new Error("Every queue row id must be a UUID.");
           }
           if (new Set(ids).size !== ids.length) throw new Error("Duplicate ids are not allowed.");
-          const expected = "REQUEUE_CONTENT " + new Set(ids).size + " " + process.env.PROJECT_REF;
+          const prefix = process.env.MODE === "close" ? "CLOSE_STALE_CONTENT" : "REQUEUE_CONTENT";
+          const expected = prefix + " " + new Set(ids).size + " " + process.env.PROJECT_REF;
           if (process.env.CONFIRMATION !== expected) {
             throw new Error("Production write refused. Type exactly: " + expected);
           }
@@ -106,9 +119,14 @@ jobs:
           IDS: ${{ inputs.ids }}
           APPLY: ${{ inputs.apply }}
           CONFIRMATION: ${{ inputs.confirmation }}
+          MODE: ${{ inputs.mode }}
+          NOTE: ${{ inputs.note }}
         run: |
           set -euo pipefail
           args=(--ids "$IDS")
+          if [ "${MODE}" = "close" ]; then
+            args+=(--note "$NOTE")
+          fi
           if [ "${APPLY}" = "true" ]; then
             echo "mode=apply ids=$IDS"
             args+=(--apply --confirmation "$CONFIRMATION")
