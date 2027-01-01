@@ -8,10 +8,30 @@ import { pipeline } from 'node:stream/promises';
 import https from 'node:https';
 
 const gunzipAsync = promisify(gunzip);
-const outputPath = resolve(process.cwd(), 'vendor/ffmpeg');
-const archivePath = resolve(process.cwd(), 'vendor/ffmpeg-linux-x64.gz');
-const url = 'https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/ffmpeg-linux-x64.gz';
-const expectedSha256 = 'bfe8a8fc511530457b528c48d77b5737527b504a3797a9bc4866aeca69c2dffa';
+// Both binaries come from the same pinned release and the same mechanism, because the deploy
+// needs both and apt is not a mechanism: on 2027-01-01 the deploy job spent its five minutes in
+// `apt-get update` and never installed anything, so six merged pull requests sat on main while
+// production served a commit from hours earlier. A pinned file with a checksum is a dependency;
+// an apt mirror at deploy time is a coin flip.
+const BINARIES = [
+  {
+    name: 'ffmpeg',
+    outputPath: resolve(process.cwd(), 'vendor/ffmpeg'),
+    archivePath: resolve(process.cwd(), 'vendor/ffmpeg-linux-x64.gz'),
+    url: 'https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/ffmpeg-linux-x64.gz',
+    expectedSha256: 'bfe8a8fc511530457b528c48d77b5737527b504a3797a9bc4866aeca69c2dffa',
+  },
+  {
+    // The recitation gate measures a file's duration with ffprobe, and the pinned ffmpeg bundle
+    // never carried it: the deploy job installed the distro package instead, which is the step
+    // that failed. Same release, same checksum, no network beyond the one this script already does.
+    name: 'ffprobe',
+    outputPath: resolve(process.cwd(), 'vendor/ffprobe'),
+    archivePath: resolve(process.cwd(), 'vendor/ffprobe-linux-x64.gz'),
+    url: 'https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/ffprobe-linux-x64.gz',
+    expectedSha256: '25d9b6ccb05e3d9de9e04e31e2506d8dd7f9f0418981965ac6df12e8d3afd067',
+  },
+];
 
 async function download(urlString, target) {
   await new Promise((resolvePromise, reject) => {
@@ -47,32 +67,34 @@ async function main() {
     return;
   }
 
-  await mkdir(dirname(outputPath), { recursive: true });
+  for (const binary of BINARIES) {
+    await mkdir(dirname(binary.outputPath), { recursive: true });
 
-  try {
-    const existing = await readFile(outputPath);
-    if (existing.length > 1024) {
-      console.log('[ensure-ffmpeg] Existing bundled ffmpeg found.');
-      return;
+    try {
+      const existing = await readFile(binary.outputPath);
+      if (existing.length > 1024) {
+        console.log(`[ensure-ffmpeg] Existing bundled ${binary.name} found.`);
+        continue;
+      }
+    } catch {
+      // Missing file; download below.
     }
-  } catch {
-    // Missing file; download below.
-  }
 
-  console.log('[ensure-ffmpeg] Downloading pinned static ffmpeg build...');
-  await download(url, archivePath);
-  const archive = await readFile(archivePath);
-  const actualSha256 = createHash('sha256').update(archive).digest('hex');
-  if (actualSha256 !== expectedSha256) {
-    throw new Error(`ffmpeg archive checksum mismatch: expected ${expectedSha256}, got ${actualSha256}`);
-  }
+    console.log(`[ensure-ffmpeg] Downloading pinned static ${binary.name} build...`);
+    await download(binary.url, binary.archivePath);
+    const archive = await readFile(binary.archivePath);
+    const actualSha256 = createHash('sha256').update(archive).digest('hex');
+    if (actualSha256 !== binary.expectedSha256) {
+      throw new Error(`${binary.name} archive checksum mismatch: expected ${binary.expectedSha256}, got ${actualSha256}`);
+    }
 
-  const binary = await gunzipAsync(archive);
-  if (binary.length < 1024 * 1024) {
-    throw new Error(`ffmpeg binary is unexpectedly small: ${binary.length} bytes`);
+    const binaryBytes = await gunzipAsync(archive);
+    if (binaryBytes.length < 1024 * 1024) {
+      throw new Error(`${binary.name} binary is unexpectedly small: ${binaryBytes.length} bytes`);
+    }
+    await writeFile(binary.outputPath, binaryBytes, { mode: 0o755 });
+    console.log(`[ensure-ffmpeg] Bundled ${binary.name} at ${binary.outputPath} (${binaryBytes.length} bytes).`);
   }
-  await writeFile(outputPath, binary, { mode: 0o755 });
-  console.log(`[ensure-ffmpeg] Bundled ffmpeg at ${outputPath} (${binary.length} bytes).`);
 }
 
 main().catch(error => {
