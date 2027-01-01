@@ -503,6 +503,16 @@ for (const refused of [
 ]) {
   assert.equal(isCacheableContentPath(refused), false, `${refused} is not cacheable`);
 }
+assert.equal(
+  isCacheableContentPath("/rest/v1/companions?select=id,name_ar&searchable_normalized=plfts(simple).عمر"),
+  false,
+  "full-text search queries stay uncached even on allowlisted public tables",
+);
+assert.equal(
+  isCacheableContentPath("/rest/v1/companions?select=id,name_ar&slug=eq.umar&limit=1"),
+  true,
+  "a bounded public detail lookup may use D1",
+);
 
 // The isolate backstop stops writing rather than spending the day's budget in a burst.
 {
