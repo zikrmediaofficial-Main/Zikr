@@ -28,6 +28,12 @@ console.log("Video site-hidden contract passed: the marker hides a card, not the
 // A film served from our master keeps its platform link on the page.
 const detail = stripComments(readFileSync(new URL("../../src/app/(ar)/videos/[slug]/page.tsx", import.meta.url), "utf8"));
 assert.ok(detail.includes('video.metadata?.playbackSource === "master"'), "the detail page must read the playback marker");
-assert.ok(detail.includes("video.youtubeId && !prefersMasterPlayback"), "the marker must outrank the embed");
+// The playback decision moved into three named values when the platform became the default source: a film
+// on a platform plays from the platform, our master is the fallback for a film that has none, and the
+// marker is a person's explicit override of that default. What has to hold is unchanged - a marked row
+// whose master answers plays the master rather than the embed - so the guard reads the decision, not the
+// old one-line spelling of it.
+assert.ok(detail.includes("const overridesToMaster = video.metadata?.playbackSource === \"master\";"), "the marker is named as an override");
+assert.ok(detail.includes("const showsMaster = masterPlayable && (overridesToMaster || !platform);"), "the marker outranks the embed, and an unmarked film falls back to the master only when no platform link exists");
 assert.ok(detail.includes("شاهد على يوتيوب"), "the platform link must stay on the page when the master plays");
 console.log("Master-playback contract passed: the marker changes what the page plays, not what the row records.");
