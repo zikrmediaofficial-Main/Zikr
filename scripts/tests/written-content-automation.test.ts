@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { stripComments } from "../lib/source-code.mjs";
-import {asWrittenRecord,buildPublicKidsWrittenPost,countUniqueWrittenContentReservations,parseWrittenGenerationRequest,buildWrittenArticleBackfillCreatedAtFilter,buildWrittenBackfillQueuePayload,buildWrittenPost,buildWrittenSocialQueuePayload,writtenPostTargetPlatforms,chooseWrittenSourceKind,shouldBackfillKidsWrittenPost,scheduleKidsBackfillWithinUtcDay,containsKidsPersonalDataSolicitation,createWrittenAutomationKey,createWrittenSocialAutomationKey,isEligibleKidsWrittenPostForPublishing,isKidsAudience,isKidsWrittenPostCandidate,isKidsWrittenSourceReservation,isWrittenPostVisibleToSocialManager,isUnclassifiedKidsSocialQueueItem,isSafeWrittenBackfillSource,normalizeWrittenCategory,validateWrittenArticleBody,WRITTEN_ARTICLE_LIMITS,validateWrittenPostDraft,type CurrentKidsStory,type KidsWrittenQueueRow,type WrittenContentSource,type WrittenPostDraft} from "../../src/features/social/services/written-content";
+import {asWrittenRecord,buildPublicKidsWrittenPost,countUniqueWrittenContentReservations,parseWrittenGenerationRequest,buildWrittenArticleBackfillCreatedAtFilter,buildWrittenBackfillQueuePayload,buildWrittenPost,buildWrittenSocialQueuePayload,writtenPostTargetPlatforms,chooseWrittenSourceKind,shouldBackfillKidsWrittenPost,scheduleKidsBackfillWithinUtcDay,containsKidsPersonalDataSolicitation,createWrittenAutomationKey,createWrittenSocialAutomationKey,isEligibleKidsWrittenPostForPublishing,isKidsAudience,isKidsWrittenPostCandidate,isKidsWrittenSourceReservation,isWrittenPostVisibleToSocialManager,isUnclassifiedKidsSocialQueueItem,isSafeWrittenBackfillSource,normalizeWrittenCategory,resolveWrittenArticleCategoryId,validateWrittenArticleBody,WRITTEN_ARTICLE_LIMITS,validateWrittenPostDraft,type CurrentKidsStory,type KidsWrittenQueueRow,type WrittenContentSource,type WrittenPostDraft} from "../../src/features/social/services/written-content";
 assert.deepEqual(asWrittenRecord({ automationPublicationHold: true }), { automationPublicationHold: true }, "object metadata must be preserved for publication-hold checks");
 assert.deepEqual(asWrittenRecord(null), {}, "missing metadata must normalize to an empty record");
 assert.deepEqual(asWrittenRecord(["invalid"]), {}, "array metadata must not be treated as a metadata record");
@@ -20,6 +20,15 @@ assert.throws(
 const source:WrittenContentSource={kind:"quran",id:"ayah-1",title:"آية",sourceText:"إِنَّ مَعَ الْعُسْرِ يُسْرًا",reference:"سورة الشرح، الآية 6",publicPath:"/quran/ash-sharh",categoryLabel:"القرآن الكريم",sourceVerified:true,quoteRequired:true};
 const draft:WrittenPostDraft={eligible:true,title:"مع كل عسر يسر",hook:"قد تمر بلحظة تظن فيها أن الطريق انتهى، لكن الأمل يظل حاضرًا.",reflection:"تدعونا الآية إلى ألا نستسلم لليأس، وأن نتذكر أن الشدة لا تدوم وأن الأمل باب للعمل والصبر.",question:"ما المعنى الذي تستحضره عندما تمر بوقت صعب؟"};
 assert.equal(normalizeWrittenCategory("hadith"),"hadith");assert.equal(normalizeWrittenCategory("other"),"auto");assert.equal(normalizeWrittenCategory("companions"),"companions");assert.equal(normalizeWrittenCategory("kids"),"kids");
+assert.equal(resolveWrittenArticleCategoryId("quran"),"1a551c16-fa1a-44e5-81c7-bee2d10e56e1","Quran sources must be assigned to the published Quran shelf");
+assert.equal(resolveWrittenArticleCategoryId("hadith"),"dabec9c6-87d2-402d-a921-1df40f9e4e31","Hadith sources must be assigned to the published Hadith shelf");
+assert.equal(resolveWrittenArticleCategoryId("dua"),"5a972563-1b2f-49e1-9d43-b52cc51a7bad","Dua sources must be assigned to the published dua shelf");
+assert.equal(resolveWrittenArticleCategoryId("prophets"),"85a70cc2-d366-4eba-9fa4-a6abebdde838","Prophet sources must be assigned to the published history shelf");
+assert.equal(resolveWrittenArticleCategoryId("companions"),"85a70cc2-d366-4eba-9fa4-a6abebdde838","Companion sources must be assigned to the published history shelf");
+assert.equal(resolveWrittenArticleCategoryId("story","psychological"),"a28d9b3b-f9bd-4801-aa14-01a564cc1b54","Psychological source stories must use the tazkiyah shelf");
+assert.equal(resolveWrittenArticleCategoryId("story","history"),"85a70cc2-d366-4eba-9fa4-a6abebdde838","Historical source stories must use the history shelf");
+assert.equal(resolveWrittenArticleCategoryId("knowledge","fiqh"),"b1811a2a-8ecd-4631-ac59-e7c4653a8d67","Knowledge content with the fiqh source category must use the fiqh shelf");
+assert.equal(resolveWrittenArticleCategoryId("story","unclassified"),null,"unknown story categories must fail closed rather than create an unshelved article");
 assert.equal(isKidsAudience("kids"), true);
 assert.equal(isKidsAudience(" KIDS "), true);
 assert.equal(isKidsAudience("children"), true);
