@@ -76,3 +76,13 @@ assert.deepEqual(reconcileDispatch({ hasDispatchRow: true, existingRows: 0 }), {
 assert.equal(reconcileDispatch({ hasDispatchRow: false, existingRows: 2 }).dispatch, false, "rows exist, so a run already happened");
 assert.match(reconcileDispatch({ hasDispatchRow: false, existingRows: 2 }).reason, /reconciled/);
 assert.equal(reconcileDispatch({ hasDispatchRow: false, existingRows: 0 }).dispatch, true, "nothing there, so the dispatch is safe");
+assert.equal(
+  reconcileDispatch({ hasDispatchRow: false, existingRows: 1, existingStatuses: ["cancelled"] }).dispatch,
+  true,
+  "a cancelled request did not produce the slot, so it must not be mistaken for coverage",
+);
+assert.equal(
+  reconcileDispatch({ hasDispatchRow: false, existingRows: 1, existingStatuses: ["completed"] }).dispatch,
+  false,
+  "a completed request covers the slot and must not trigger a second run",
+);

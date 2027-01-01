@@ -228,10 +228,14 @@ async function main() {
   for (const item of due) {
     // Reconcile before anything: a previous dispatch may have succeeded with its bookkeeping lost, and a
     // second generator for one slot eats material as well as quota.
-    const rowsForSlot = await rest<Array<{ id: string }>>(
-      `video_generation_requests?select=id&publish_slot_id=eq.${item.slotId}&created_at=gte.${item.slotDate}T00:00:00Z&limit=5`,
+    const rowsForSlot = await rest<Array<{ id: string; status: string | null }>>(
+      `video_generation_requests?select=id,status&publish_slot_id=eq.${item.slotId}&created_at=gte.${item.slotDate}T00:00:00Z&limit=5`,
     );
-    const decision = reconcileDispatch({ hasDispatchRow: false, existingRows: rowsForSlot.length });
+    const decision = reconcileDispatch({
+      hasDispatchRow: false,
+      existingRows: rowsForSlot.length,
+      existingStatuses: rowsForSlot.map((row) => row.status),
+    });
     if (!decision.dispatch) {
       console.log(`[publish-slot-scheduler] slot ${item.slotId} ${item.slotDate}: ${decision.reason}`);
       if (!SHADOW && !DRY_RUN) {
