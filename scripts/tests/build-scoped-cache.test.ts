@@ -120,6 +120,15 @@ assert.ok(
   "only opted-in public GET reads must pass through the build-scoped memo",
 );
 
+// A per-item read may use the build memo, but at runtime it must pass through the same `read`
+// closure that consults D1. A direct restRequestUncached call bypasses the cross-isolate cache.
+const runtimePerItemBlock = supabaseServerSource.match(
+  /if \(method === "GET" && isPerItemRead\(path\)\) \{([\s\S]*?)\n  \}/,
+);
+assert.ok(runtimePerItemBlock, "the per-item read boundary is present");
+assert.match(runtimePerItemBlock[1], /buildScopedFetch\([^,]+,\s*read\)/, "per-item reads must flow through the cache-aware reader");
+assert.doesNotMatch(runtimePerItemBlock[1], /restRequestUncached/, "per-item reads must not bypass D1");
+
 // ── A Supabase quota refusal is not retried for every prerendered route ────────
 // A 402 is a stable plan/quota denial for this build. Repeating the same request
 // cannot recover it and only adds more traffic and log volume. Ordinary transient
