@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { buildSocialImage } from "../jobs/social-image";
 import {
   assertVerseLabelMatchesSource,
+  labelInLatinDigits,
   toLatinDigits,
   verseLabelIn,
 } from "../../src/features/social/services/social-image-card";
@@ -194,9 +195,20 @@ assert.throws(
   /surah does not match/,
 );
 const verified = socialImageCardText({ title: "سورة الذاريات — الآية ٥٦", body: dhariyat56, footer: "ZIKR", format: "post", reference: rowReference });
-assert.match(verified.title, /٥٦/, "the verified label is the one drawn");
+assert.match(verified.title, /56/, "the verified label is the one drawn, in Latin digits");
 assert.doesNotThrow(() => assertVerseLabelMatchesSource({ title: "دعاء حسن الخلق", reference: "من مكتبة الأدعية" }));
 assert.doesNotThrow(() => socialImageCardText({ title: "دعاء حسن الخلق", body: "«اللهم اهدني لأحسن الأخلاق»", footer: "ZIKR", format: "post", reference: "من مكتبة الأدعية" }));
+
+// The owner's decision, 2027-01-01: a reference on a card is written in Latin digits, the passage
+// keeps its own. ٥ is an oval at card size and reads as ٠ - which is how Adh-Dhariyat 56 was read as
+// 60 by a native reader, on a card that was correct.
+assert.equal(labelInLatinDigits("سورة الذاريات — الآية ٥٦"), "سورة الذاريات — الآية 56");
+assert.equal(labelInLatinDigits("سورة الجمعة — الآيات ١-١١"), "سورة الجمعة — الآيات 1-11");
+const latinCard = socialImageCardText({ title: "سورة الذاريات — الآية ٥٦", body: dhariyat56, footer: "ZIKR", format: "post", reference: rowReference });
+assert.equal(latinCard.title, "سورة الذاريات — الآية 56", "the label is Latin");
+assert.match(latinCard.body, /وَمَا خَلَقْتُ الْجِنَّ وَالْإِنسَ/, "the passage is drawn as it came");
+assert.equal(/[0-9]/.test(latinCard.body), false, "no Latin digit is introduced into the passage");
+assert.equal(/[٠-٩]/.test(latinCard.title), false, "no Arabic-Indic digit is left in the label");
 
 // And the refusal holds at the renderer, before anything is drawn or uploaded: the same mismatched
 // label makes buildSocialImage reject rather than produce a picture.
