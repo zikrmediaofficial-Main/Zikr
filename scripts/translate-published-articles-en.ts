@@ -130,6 +130,9 @@ type ArticleRow = {
   summary_en: string | null;
   content_en: string | null;
   updated_at: string | null;
+  published: boolean;
+  category_id: string | null;
+  metadata: Record<string, unknown> | null;
 };
 
 async function supabase<T>(
@@ -328,7 +331,7 @@ async function recoverStaleTranslationQueueRows(): Promise<void> {
     let article: (ArticleRow & { published: boolean }) | null = null;
     try {
       const [found] = await supabase<Array<ArticleRow & { published: boolean }>>(
-        `/rest/v1/articles?select=id,title_ar,summary_ar,content_ar,title_en,summary_en,content_en,updated_at,published&id=eq.${encodeURIComponent(queueRow.content_id)}&limit=1`,
+        `/rest/v1/articles?select=id,title_ar,summary_ar,content_ar,title_en,summary_en,content_en,updated_at,published,category_id,metadata&id=eq.${encodeURIComponent(queueRow.content_id)}&limit=1`,
       );
       article = found ?? null;
     } catch (error) {
