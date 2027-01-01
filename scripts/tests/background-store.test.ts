@@ -22,7 +22,7 @@ import {
   usableSequencesForTopic,
   type BackgroundPlate,
   type BackgroundStore,
-} from "../../src/features/videos/services/background-store.ts";
+} from "../../src/features/videos/services/background-store";
 
 const store = JSON.parse(readFileSync("src/features/videos/data/background-store.json", "utf8")) as BackgroundStore;
 
