@@ -1,7 +1,7 @@
 import "server-only";
 
 import { readPublicJson, readPublicText } from "@/lib/server/public-asset";
-import { supabaseServerAnonRequest } from "@/lib/supabase/server";
+import { supabaseServerAnonRequest, supabaseServerContentRequest } from "@/lib/supabase/server";
 import { getDatabasePublicationState, getDatabasePublicationStates } from "@/lib/data/publication-visibility";
 import { shouldSuppressOfflineFallback } from "@/lib/data/publication-visibility-contract";
 import { getPublicEnv } from "@/lib/env";
@@ -296,7 +296,7 @@ export async function getArticleCategories(): Promise<ArticleCategory[]> {
   if (!hasSupabaseConfig()) return FALLBACK_CATEGORIES;
 
   try {
-    const rows = await supabaseServerAnonRequest<Array<Record<string, unknown>>>(
+    const rows = await supabaseServerContentRequest<Array<Record<string, unknown>>>(
       "/rest/v1/article_categories?select=id,name_ar,name_en,slug,icon,description_ar,description_en&published=eq.true&order=name_ar.asc",
       { cache: "force-cache", next: { revalidate: 1800 } },
     );
@@ -352,7 +352,7 @@ async function getArticlesFromSource(categoryId?: string, limit = 100, locale?: 
       }
       query += `&limit=${safeLimit}`;
 
-      const rows = await supabaseServerAnonRequest<Array<Record<string, unknown>>>(
+      const rows = await supabaseServerContentRequest<Array<Record<string, unknown>>>(
         query,
         { cache: "force-cache", next: { tags: ["public-articles"] } },
       );
@@ -495,7 +495,7 @@ export async function getArticleBySlug(slug: string, locale?: Locale): Promise<A
     let databaseLookupFailed = false;
     let rows: Array<Record<string, unknown>> = [];
     try {
-      rows = await supabaseServerAnonRequest<Array<Record<string, unknown>>>(
+      rows = await supabaseServerContentRequest<Array<Record<string, unknown>>>(
         `/rest/v1/articles?select=id,title,title_ar,title_en,slug,summary,summary_ar,summary_en,content,content_ar,content_en,author,featured_image_url,views,published,category_id,tags,metadata,created_at&slug=eq.${encodeURIComponent(safeSlug)}&published=eq.true&limit=1`,
         { timeoutMs: 3_500, retries: 0, cache: "force-cache", next: { tags: ["public-articles"] } },
       );
