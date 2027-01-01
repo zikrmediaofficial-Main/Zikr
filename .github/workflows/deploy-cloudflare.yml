@@ -1088,7 +1088,9 @@ jobs:
           # main can move while those jobs work. Recheck under the production mutation lock so an
           # older build never overwrites a newer main tip after it has already passed the early gate.
           if [[ "$GITHUB_REF" == "refs/heads/main" ]]; then
-            main_tip=$(timeout 20 git ls-remote "https://github.com/${GITHUB_REPOSITORY}.git" refs/heads/main | cut -f1)
+            if ! main_tip=$(timeout 20 git ls-remote "https://github.com/${GITHUB_REPOSITORY}.git" refs/heads/main | cut -f1); then
+              block "Could not read main's tip under the production mutation lock."
+            fi
             [[ "$main_tip" =~ ^[0-9a-f]{40}$ ]] || block "Could not verify main's tip under the production mutation lock."
             echo "main_tip=$main_tip" >> "$GITHUB_OUTPUT"
             if [[ "$main_tip" != "$candidate" ]]; then
