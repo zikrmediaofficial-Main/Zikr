@@ -47,7 +47,7 @@ for (const [path, label] of [
 }
 
 const categories = read("src/app/(ar)/admin/categories/actions.ts");
-assert.ok((categories.match(/await bumpPublicContentCacheVersion\\(/g) ?? []).length >= 2, "article/dua category creation and visibility changes retire their cached catalogues");
+assert.ok((categories.match(/await bumpPublicContentCacheVersion\(/g) ?? []).length >= 2, "article/dua category creation and visibility changes retire their cached catalogues");
 
 const videoPurge = read("src/app/api/admin/video-purge/route.ts");
 assert.ok(videoPurge.indexOf("await bumpPublicContentCacheVersion(") > videoPurge.indexOf('"/rest/v1/videos?id=eq."'), "video purge retires cached public slugs only after catalog rows change");
