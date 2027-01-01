@@ -17,11 +17,20 @@ const WORKFLOWS = ".github/workflows";
 const INVENTORY = "docs/db/MIGRATION_DISPATCHERS.md";
 const QUARANTINED = "20261216120000";
 
-/** Workflows that can send a migration to the database: they name a file and post to the query endpoint. */
+/**
+ * Workflows that can send a migration to the database: they name a migration FILE and post to the query
+ * endpoint.
+ *
+ * The file pattern is the test, not the directory. migration-coverage-full-sweep.yml names the directory
+ * in a paths filter and reads through the same endpoint, and it dispatches nothing: reading the directory
+ * name as the signal made a read-only reporter into a migration dispatcher and failed this guard on it
+ * (2026-12-31). A dispatcher names a versioned file, because that is what it has to send.
+ */
+const MIGRATION_FILE = /supabase\/migrations\/\d{14}_[a-z0-9_]+\.sql/;
 const dispatchers = readdirSync(WORKFLOWS)
   .filter((name) => name.endsWith(".yml"))
   .map((name) => ({ name, path: join(WORKFLOWS, name), source: readFileSync(join(WORKFLOWS, name), "utf8") }))
-  .filter(({ source }) => /supabase\/migrations\//.test(source) && /database\/query/.test(source));
+  .filter(({ source }) => MIGRATION_FILE.test(source) && /database\/query/.test(source));
 
 assert.ok(dispatchers.length >= 5, `expected the known dispatchers, found ${dispatchers.length}`);
 

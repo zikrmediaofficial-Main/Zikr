@@ -20,6 +20,10 @@ import sys
 MIGRATIONS = "supabase/migrations/*.sql"
 BASELINE = os.environ.get("RELEASE_BASELINE_SHA", "").strip()
 FULL_SWEEP = os.environ.get("MIGRATION_COVERAGE_FULL_SWEEP", "").strip() == "1"
+# On a pull request the files that matter are the ones already on the branch it merges into: the
+# pull request's own new migration is expected to be unapplied until it lands, and a check that
+# failed for it would be red on every migration anyone ever writes.
+FILES_FROM = os.environ.get("MIGRATION_FILES_FROM", "").strip()
 
 
 def shipped_versions() -> "list[str] | None":
@@ -51,8 +55,21 @@ def shipped_versions() -> "list[str] | None":
 
 
 def local_versions() -> "dict[str, list[str]]":
+    paths = glob.glob(MIGRATIONS)
+    if FILES_FROM:
+        listed = subprocess.run(
+            ["git", "ls-tree", "--name-only", FILES_FROM, "supabase/migrations/"],
+            capture_output=True,
+            text=True,
+        )
+        if listed.returncode != 0:
+            raise RuntimeError(
+                f"could not list supabase/migrations at {FILES_FROM}, so nothing was compared: "
+                + (listed.stderr or listed.stdout or "no output").strip()[:300]
+            )
+        paths = [line.strip() for line in listed.stdout.splitlines() if line.strip().endswith(".sql")]
     versions = {}
-    for path in glob.glob(MIGRATIONS):
+    for path in paths:
         match = re.match(r"^(\d{14})_", os.path.basename(path))
         if match:
             versions.setdefault(match.group(1), []).append(os.path.basename(path))
@@ -89,17 +106,48 @@ def applied_versions() -> "set[str]":
     return versions
 
 
+def ledger_report(
+    everything: "dict[str, list[str]]",
+    checked: "dict[str, list[str]]",
+    applied: "set[str]",
+    scope: str,
+) -> "tuple[list[str], int]":
+    """The ledger: four numbers, two lists, and the exit code those lists earn.
+
+    Both lists are printed every run. A report that shows only the missing migrations cannot be told
+    from a report that found none, and the list in the other direction - a version the database
+    records with no file behind it - is history, not a failure: it is printed and it does not fail the
+    run. Only a file the repository ships that production never recorded fails, because that is the
+    shape of the failure this repository spent 2026-12-31 discovering.
+    """
+    missing = [version for version in checked if version not in applied]
+    unrecorded = sorted(version for version in applied if version not in everything)
+    lines = [
+        f"migration ledger ({scope}): {len(everything)} version(s) in the repository, "
+        f"{len(checked)} checked, {len(applied)} recorded in supabase_migrations.schema_migrations",
+        f"  repository files with NO recorded version: {len(missing)}",
+    ]
+    for version in missing:
+        lines.append("    " + ", ".join(sorted(checked[version])))
+    lines.append(f"  recorded versions with NO repository file: {len(unrecorded)}")
+    for version in unrecorded:
+        lines.append("    " + version)
+    return lines, (1 if missing else 0)
+
+
 def main() -> int:
-    local = local_versions()
+    everything = local_versions()
     shipped = shipped_versions()
     scope = "whole repository"
+    checked = everything
     if shipped is not None:
-        local = [version for version in local if version in set(shipped)]
+        wanted = set(shipped)
+        checked = {version: files for version, files in everything.items() if version in wanted}
         scope = f"migrations changed since {BASELINE[:12]}"
-    if not local and scope != "whole repository":
-        print(f"PASS: this release ships no migration changes since {BASELINE[:12]}; nothing to prove.")
-        return 0
-    if not local:
+        if not checked:
+            print(f"PASS: this release ships no migration changes since {BASELINE[:12]}; nothing to prove.")
+            return 0
+    if not everything:
         print(f"::error title=No local migrations::No {MIGRATIONS} files were found to verify.", file=sys.stderr)
         return 1
     try:
@@ -107,19 +155,18 @@ def main() -> int:
     except RuntimeError as error:
         print(f"::error title=Migration coverage could not be measured::{error}", file=sys.stderr)
         return 1
-    missing = [version for version in local if version not in applied]
-    if missing:
+    lines, code = ledger_report(everything, checked, applied, scope)
+    print("\n".join(lines))
+    if code != 0:
+        missing = [version for version in checked if version not in applied]
         print(
             "::error title=Production is missing migrations this release ships::"
-            + ", ".join(name for version in missing for name in sorted(local[version]))
-            + " — the Supabase GitHub integration has not applied them yet. Re-run the release once it has, or apply them deliberately.",
+            + ", ".join(name for version in missing for name in sorted(checked[version]))
+            + " - the Supabase GitHub integration has not applied them yet. Re-run the release once it has, or apply them deliberately.",
             file=sys.stderr,
         )
         return 1
-    print(
-        f"PASS: production records all {len(local)} migrations this release ships ({scope}); "
-        f"{len(applied)} versions are recorded in production, checked {__import__('datetime').datetime.now(__import__('datetime').timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')}."
-    )
+    print(f"PASS: production records all {len(checked)} checked migrations ({scope}); {len(applied)} versions are recorded in production.")
     return 0
 
 
