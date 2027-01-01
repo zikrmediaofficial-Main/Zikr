@@ -333,8 +333,15 @@ function mediaGate(media: AutoApprovalInput["media"]): AutoApprovalGate {
   const problems: string[] = [];
   // The one length refusal left: a quran film under the minute the owner named. A film that is short
   // because its text is short is a film, not a defect - the measurement is recorded below either way.
+  // A film whose length was not measured is not one this gate can judge. The wiring passes -1 for a missing
+  // duration, and a missing measurement is a correctness gap rather than a length the owner has excused: the
+  // record cannot say what the film is, so it is refused for the gap and not for a number.
+  const lengthUnmeasured = !(media.seconds > 0);
+  if (lengthUnmeasured) {
+    problems.push("duration not measured");
+  }
   const underQuranFloor =
-    media.category === "quran" && media.quranSpan === true && !(media.seconds >= envelope.min);
+    media.category === "quran" && media.quranSpan === true && !lengthUnmeasured && !(media.seconds >= envelope.min);
   if (underQuranFloor) {
     problems.push(`quran film ${media.seconds.toFixed(1)}s long, under the ${QURAN_FILM_MIN_SECONDS}s recitation floor`);
   }
@@ -348,6 +355,7 @@ function mediaGate(media: AutoApprovalInput["media"]): AutoApprovalGate {
     id: "media",
     ok: problems.length === 0,
     permanent: problems.length > 0 && underQuranFloor,
+    // A missing duration is not permanent: the next render reports one.
     measured:
       problems.length === 0
         ? `${media.seconds.toFixed(1)}s${lengthClass === "long" ? " (long-form)" : ""}, first frame ${media.firstFrameLuma.toFixed(1)}, ${(media.motionShare * 100).toFixed(0)}% of frames move`

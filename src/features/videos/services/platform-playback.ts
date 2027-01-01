@@ -1,0 +1,64 @@
+/**
+ * Where a film is played from: the platform that carries it, and our own master only when none does.
+ *
+ * The owner's instruction, 2027-01-01: the site displays films from the platforms, not from our own
+ * storage. So the embed is the default and it is the truth - a film whose platform copy is a different cut
+ * from our master still shows the platform, because that is where people watch it and where the channel
+ * counts. Our master is the fallback for a film that is not on a platform yet.
+ *
+ * This file is the pure half: given the ids a row carries, which player does the page render. The page
+ * still asks masterAnswers() before it falls back, because a fallback that 404s is worse than an embed.
+ */
+
+export type PlatformPlayback = {
+  platform: "youtube" | "facebook";
+  embedUrl: string;
+  /** The film's own page on the platform, for the link beside the player and for the record. */
+  watchUrl: string;
+};
+
+const YOUTUBE_ID = /^[A-Za-z0-9_-]{6,20}$/;
+
+/** A YouTube film plays in YouTube's own player. */
+export function youtubePlayback(youtubeId: string | null | undefined): PlatformPlayback | null {
+  const id = typeof youtubeId === "string" ? youtubeId.trim() : "";
+  if (!id || !YOUTUBE_ID.test(id)) return null;
+  return {
+    platform: "youtube",
+    embedUrl: "https://www.youtube.com/embed/" + id,
+    watchUrl: "https://www.youtube.com/watch?v=" + id,
+  };
+}
+
+/**
+ * A Facebook film plays in Facebook's video plugin.
+ *
+ * The id a row carries is either a Page post id ("<pageId>_<postId>") or a bare video id, and the two need
+ * different URLs. A post id is the only form that builds a video URL without guessing, so that is the one
+ * that embeds; a bare id gets no embed rather than a coin flip that renders an empty frame, and the page
+ * shows the link instead. Which form our rows carry is a question for the writer, not for this function to
+ * paper over.
+ */
+export function facebookPlayback(facebookId: string | null | undefined): PlatformPlayback | null {
+  const id = typeof facebookId === "string" ? facebookId.trim() : "";
+  const parts = id.split("_");
+  if (parts.length !== 2 || !/^\d+$/.test(parts[0]) || !/^\d+$/.test(parts[1])) return null;
+  const watchUrl = "https://www.facebook.com/" + parts[0] + "/videos/" + parts[1];
+  return {
+    platform: "facebook",
+    embedUrl: "https://www.facebook.com/plugins/video.php?href=" + encodeURIComponent(watchUrl),
+    watchUrl,
+  };
+}
+
+/**
+ * The platform player for a film, YouTube first because that is the platform that carries almost all of
+ * them, then Facebook where that is what carries it. Null means the film is on no platform yet, and the
+ * page falls back to our own master.
+ */
+export function platformPlayback(
+  youtubeId: string | null | undefined,
+  facebookId: string | null | undefined,
+): PlatformPlayback | null {
+  return youtubePlayback(youtubeId) ?? facebookPlayback(facebookId);
+}
