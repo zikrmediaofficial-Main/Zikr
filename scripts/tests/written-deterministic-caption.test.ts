@@ -5,6 +5,7 @@ import {
   buildCaptionFromPublishedArticle,
   buildDeterministicPost,
   buildDeterministicWrittenQueuePayload,
+  describePlanRows,
   isModelQuotaError,
   verseLabelFromReference,
 } from "../../src/features/social/services/written-content";
@@ -110,5 +111,17 @@ assert.ok(fill.length > 500, "the deterministic fill is in the worker");
 assert.equal(/makeDraft|apiKey|gemini/i.test(fill), false, "no model call inside the deterministic fill");
 assert.match(worker, /select=id,title,summary/, "the article row carries its published hook");
 assert.match(worker, /deterministic:true/, "and the run says which path built the batch");
+
+// The per-post report comes from the run: one line per row, in slot order, naming where the words came from.
+const rows = describePlanRows([
+  { id: "row-b", status: "queued", scheduled_at: "2027-01-01T07:00:10.000Z", metadata: { planIndex: 1, source: { type: "quran", id: "s2" }, generation: { provider: "deterministic" }, image: { plate: { id: "plate-9" } } } },
+  { id: "row-a", status: "published", scheduled_at: "2027-01-01T07:00:00.000Z", metadata: { planIndex: 0, source: { type: "article", id: "a1" }, generation: { provider: "deterministic" }, image: { plate: { id: "plate-3" } } } },
+]);
+assert.equal(rows.length, 2);
+assert.match(rows[0], /slot 0 row-a published <- article:a1 provider=deterministic plate=plate-3/);
+assert.match(rows[1], /slot 1 row-b queued <- quran:s2 provider=deterministic plate=plate-9/);
+assert.deepEqual(describePlanRows([]), ["- no row of this batch exists yet."]);
+assert.match(worker, /Prefer:"return=representation"|Prefer: "return=representation"/, "the fill keeps the row id it created");
+assert.match(worker, /describePlanRows\(rows\)/, "and the plan report lists the rows");
 
 console.log("written-deterministic-caption: all assertions passed");

@@ -6,7 +6,7 @@ import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
 import { getFacebookPageConnectionHealth } from "../../src/features/social/services/facebook-credentials";
 import { buildSocialImage, socialImagePublicId } from "./social-image";
 import { buildCaptionFromPublishedArticle, buildDeterministicPost, buildDeterministicWrittenQueuePayload, isModelQuotaError } from "../../src/features/social/services/written-content";
-import { describePlanStatus, nextFreePlanSlots, parseWrittenPlanSlots, planImmediateTimes, planTakenIndices, planWrittenSlots, type WrittenPlanSlot } from "../../src/features/social/services/written-content";
+import { describePlanRows, describePlanStatus, nextFreePlanSlots, parseWrittenPlanSlots, planImmediateTimes, planTakenIndices, planWrittenSlots, type WrittenPlanSlot } from "../../src/features/social/services/written-content";
 import { cairoWallClockToUtc } from "../../src/features/social/services/video-publishing-schedule";
 import { cairoDayKey } from "../../src/features/social/services/quran-day-uniqueness";
 import { appendFileSync } from "node:fs";
@@ -714,6 +714,7 @@ async function readPlanRows(batch: string): Promise<Row[]> {
 async function reportPlan(plan: WrittenPlan, rows: Row[]): Promise<void> {
  const lines = describePlanStatus({ batch: plan.batch, total: plan.total, rows: rows as Array<{ status?: string | null; scheduled_at?: string | null; published_at?: string | null; metadata?: unknown }> });
  lines.push("- daily target bypassed for this batch: its ceiling is the batch total, not " + (process.env.WRITTEN_CONTENT_DAILY_TARGET ?? "3") + " a day.");
+ for (const line of describePlanRows(rows)) lines.push(line);
  if (plan.windowMinutes > 0) lines.push("- immediate mode: the remaining slots are scheduled inside the next " + plan.windowMinutes + " minutes, a few seconds apart.");
  const block = "\n" + lines.join("\n") + "\n";
  console.log("[written-content] " + lines.join(" | "));
@@ -859,17 +860,19 @@ async function fillPlanDeterministically(
     payload,
     now.toISOString(),
    );
-   await supabaseServerAdminRequest("/rest/v1/social_publish_queue", {
+   // The row id comes back so the per-post report can name the post it built rather than describe it.
+   const created = await supabaseServerAdminRequest<Row[] | Row>("/rest/v1/social_publish_queue?select=id", {
     method: "POST",
-    headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
+    headers: { "Content-Type": "application/json", Prefer: "return=representation" },
     body: JSON.stringify(withImage),
    });
+   const rowId = str((Array.isArray(created) ? created[0] : created)?.id);
    ids.push(candidate.automationKey);
    if (candidate.from === "article") fromArticles += 1;
    else fromCorpus += 1;
    console.info(
-    "[written-content] batch slot " + slot.index + " <- " + candidate.from + " " + candidate.kind + ":" + candidate.id +
-     " at " + slot.at + (str((withImage as Row).image_url) ? " with a card" : " WITHOUT a card"),
+    "[written-content] batch slot " + slot.index + " row " + (rowId || "(id not returned)") + " <- " + candidate.from + " " + candidate.kind + ":" + candidate.id +
+     " provider=deterministic at " + slot.at + (str((withImage as Row).image_url) ? " with a card" : " WITHOUT a card"),
    );
   } catch (error) {
    skipped += 1;

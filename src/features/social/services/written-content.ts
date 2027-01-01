@@ -702,6 +702,58 @@ export function buildDeterministicWrittenQueuePayload(input: {
  };
 }
 
+/**
+ * The batch, row by row, so the per-post report comes from the run itself.
+ *
+ * The owner asked to be told, post by post, where the words came from and whether a model wrote them.
+ * That has to be readable from the run's own log and summary, because the queue table is not a public
+ * surface and a report assembled from guesses is worse than no report.
+ */
+export function describePlanRows(rows: ReadonlyArray<{
+ id?: string | null;
+ status?: string | null;
+ scheduled_at?: string | null;
+ metadata?: unknown;
+}>): string[] {
+ const described = rows
+  .map((row) => {
+   const metadata = row?.metadata && typeof row.metadata === "object" && !Array.isArray(row.metadata)
+    ? row.metadata as Record<string, unknown>
+    : {};
+   const plan = metadata.plan && typeof metadata.plan === "object" && !Array.isArray(metadata.plan)
+    ? metadata.plan as Record<string, unknown>
+    : {};
+   const index = Number(metadata.planIndex ?? plan.index);
+   const source = metadata.source && typeof metadata.source === "object" && !Array.isArray(metadata.source)
+    ? metadata.source as Record<string, unknown>
+    : {};
+   const generation = metadata.generation && typeof metadata.generation === "object" && !Array.isArray(metadata.generation)
+    ? metadata.generation as Record<string, unknown>
+    : {};
+   const image = metadata.image && typeof metadata.image === "object" && !Array.isArray(metadata.image)
+    ? metadata.image as Record<string, unknown>
+    : {};
+   const plate = image.plate && typeof image.plate === "object" && !Array.isArray(image.plate)
+    ? image.plate as Record<string, unknown>
+    : {};
+   return {
+    index: Number.isInteger(index) ? index : Number.POSITIVE_INFINITY,
+    line: [
+     "- slot " + (Number.isInteger(index) ? index : "?"),
+     String(row.id ?? ""),
+     String(row.status ?? ""),
+     "<- " + String(source.type ?? "?") + ":" + String(source.id ?? "?"),
+     "provider=" + String(generation.provider ?? "none"),
+     "plate=" + String(plate.id ?? "none"),
+     "at " + String(row.scheduled_at ?? plan.slot ?? "?"),
+    ].join(" "),
+   };
+  })
+  .sort((left, right) => left.index - right.index)
+  .map((entry) => entry.line);
+ return described.length ? described : ["- no row of this batch exists yet."];
+}
+
 export function buildStoryFromPublishedPostPayload(input: {
  sourceRowId: string;
  /** The article or kids story the post itself was made from; the story carries the same source. */
