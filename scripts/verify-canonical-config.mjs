@@ -204,6 +204,21 @@ if (!authEnhanced.includes('host.endsWith(".vercel.app")') || !authEnhanced.incl
   fail("Auth origin guard must reject Vercel aliases");
 }
 
+const envExample = read(".env.example");
+const exampleSiteUrl = envExample.match(/^NEXT_PUBLIC_SITE_URL=(.*)$/m)?.[1]?.trim() ?? "";
+const exampleAuthCallback = envExample.match(/^AUTH_CALLBACK_URL=(.*)$/m)?.[1]?.trim() ?? "";
+const examplePushContact = envExample.match(/^PUSH_CONTACT=(.*)$/m)?.[1]?.trim() ?? "";
+const prayerWorker = readSource("supabase/functions/prayer-notification-worker/index.ts");
+const prayerWorkerPushContact = prayerWorker.match(/Deno\.env\.get\("PUSH_CONTACT"\)\s*\?\?\s*"([^"]+)"/)?.[1] ?? "";
+if (exampleSiteUrl !== production) fail(`.env.example NEXT_PUBLIC_SITE_URL drifted: ${exampleSiteUrl || "<missing>"}`);
+if (exampleAuthCallback !== browserCallback) fail(`.env.example AUTH_CALLBACK_URL drifted: ${exampleAuthCallback || "<missing>"}`);
+if (!prayerWorkerPushContact || examplePushContact !== prayerWorkerPushContact) {
+  fail(`.env.example PUSH_CONTACT must match the prayer worker fallback: ${prayerWorkerPushContact || "<missing>"}`);
+}
+if (/zikrmediaofficial\.vercel\.app/i.test(envExample)) {
+  fail(".env.example still references the retired Vercel production host");
+}
+
 if (failures.length) {
   console.error("❌ CANONICAL_CONFIG_CHECK_FAILED");
   for (const failure of failures) console.error("  - " + failure);
