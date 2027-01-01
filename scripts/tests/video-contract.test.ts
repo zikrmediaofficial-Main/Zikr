@@ -124,6 +124,17 @@ assert.equal(cloudinaryUploadSource.includes("uploadToCloudinary"), false,
 assert.equal(cloudinaryUploadSource.includes("api.cloudinary.com"), false,
   "no code path in the worker posts a film to Cloudinary");
 const videoCatalog = stripComments(readFileSync("src/features/videos/services/videos.ts", "utf8"));
+const publishedSlugReader = videoCatalog.split("export async function getPublishedVideoSlugs")[1]?.split("async function mirrorVideoRows")[0] ?? "";
+assert.ok(publishedSlugReader.includes("select=slug,published,youtube_id,thumbnail_url,metadata"),
+  "published video slug reads must select only columns present on public.videos");
+assert.ok(!publishedSlugReader.includes("video_url"),
+  "video_url belongs to video_generation_requests, not public.videos");
+const kidsVideoListReader = videoCatalog.split("export async function getKidsGeneratedVideos")[1]?.split("export async function getKidsGeneratedVideoBySlug")[0] ?? "";
+assert.ok(kidsVideoListReader.includes("timeoutMs: 8000, retries: 0"),
+  "Kids listing reads must have a bounded timeout and no retries during prerender");
+const kidsVideosPage = stripComments(readFileSync("src/app/(ar)/kids/videos/page.tsx", "utf8"));
+assert.ok(kidsVideosPage.includes("getKidsGeneratedVideos(60, { cacheable: true })"),
+  "the Kids video hub must use the cacheable ISR read path during build");
 const videoDetailPage = stripComments(readFileSync("src/app/(ar)/videos/[slug]/page.tsx", "utf8"));
 assert.ok(videoCatalog.includes('metadata.generator === "zikr_internal_video_factory"'), "internal generated video catalog must use a distinct generator marker");
 const videoMediaContract = stripComments(readFileSync("src/features/videos/services/video-media-contract.ts", "utf8"));

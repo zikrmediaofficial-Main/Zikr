@@ -343,7 +343,7 @@ const kidsContentApi = stripComments(readFileSync("src/app/api/kids/content/rout
 const kidsVideosApi = stripComments(readFileSync("src/app/api/kids/videos/route.ts", "utf8"));
 const kidsVideoListPage = stripComments(readFileSync("src/app/(ar)/kids/videos/page.tsx", "utf8"));
 const kidsVideoDetailPage = stripComments(readFileSync("src/app/(ar)/kids/videos/[slug]/page.tsx", "utf8"));
-assert.ok(kidsVideoListPage.includes("getKidsGeneratedVideos(60)") && kidsVideoListPage.includes(".catch((error) => {"), "the public Kids video list must recover from Supabase read failures instead of returning HTTP 500");
+assert.ok(kidsVideoListPage.includes("getKidsGeneratedVideos(60") && kidsVideoListPage.includes(".catch((error) => {"), "the public Kids video list must recover from Supabase read failures instead of returning HTTP 500");
 assert.ok(kidsVideoListPage.includes("videosUnavailable") && kidsVideoListPage.includes("مكتبة الفيديوهات غير متاحة مؤقتًا"), "the Kids video list must distinguish an unavailable backend from a genuinely empty library");
 assert.ok(kidsVideoDetailPage.includes("type KidsVideoLookup =") && kidsVideoDetailPage.includes("status: \"loaded\"") && kidsVideoDetailPage.includes("status: \"error\""), "the Kids detail loader must distinguish a database miss from a backend failure");
 assert.ok(kidsVideoDetailPage.includes("return { status: \"loaded\", video: await getKidsGeneratedVideoBySlug(slug) }") && kidsVideoDetailPage.includes("return { status: \"error\" }"), "the detail loader must preserve successful null results and report thrown service failures separately");

@@ -121,11 +121,12 @@ jobs:
           shell: /bin/bash
           command: |
             set -euo pipefail
-            if ! command -v psql >/dev/null 2>&1; then
+            if ! command -v psql >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
               sudo apt-get update -qq
-              sudo apt-get install -y -qq postgresql-client
+              sudo apt-get install -y -qq postgresql-client ffmpeg
             fi
             psql --version
+            ffprobe -version | head -1
       - run:
           name: Generate the content bundles
           shell: /bin/bash
@@ -133,10 +134,21 @@ jobs:
             set -euo pipefail
             node scripts/build-content-bundles.mjs
       - run:
+          name: Install ripgrep for source contract tests
+          shell: /bin/bash
+          command: |
+            set -euo pipefail
+            if ! command -v rg >/dev/null 2>&1; then
+              sudo apt-get update -qq
+              sudo apt-get install -y -qq ripgrep
+            fi
+            rg --version
+      - run:
           name: Run the canonical verification suite
           shell: /bin/bash
           command: |
             set -euo pipefail
+            export PATH="$PWD/vendor:$PATH"
             pnpm verify:pr
           no_output_timeout: 20m
 
@@ -876,6 +888,7 @@ workflows:
                 - /^fix\/production-web-release-optional-aasa-20261120$/
                 - /^fix\/android-release-signed-tag-gate-20261121$/
                 - /^fix\/android-release-draft-single-owner-20261110$/
+                - /^fix\/circleci-build-kids-video-schema$/
                 - /^android-release-v[0-9]+\.[0-9]+\.[0-9]+$/
             tags:
               only: /^v[0-9]+\.[0-9]+\.[0-9]+$/
@@ -889,6 +902,7 @@ workflows:
                 - /^fix\/production-web-release-optional-aasa-20261120$/
                 - /^fix\/android-release-signed-tag-gate-20261121$/
                 - /^fix\/android-release-draft-single-owner-20261110$/
+                - /^fix\/circleci-build-kids-video-schema$/
             tags:
               ignore: /.*/
       - android-release-draft:
