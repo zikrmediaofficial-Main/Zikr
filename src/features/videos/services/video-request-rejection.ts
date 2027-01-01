@@ -46,11 +46,31 @@ const SOURCE_GAP_PATTERNS = [
   /narration does not exactly match the current published source text/i,
 ];
 
+/**
+ * A film the media release would not take.
+ *
+ * Nothing is stored on another host in its place, so this is the whole reason a row has no film. A missing
+ * token or a refusal by GitHub does not fix itself between attempts, so it is terminal with the sentence on
+ * the row; a 5xx or a network error may, and it retries.
+ */
+const MEDIA_RELEASE_FAILURE = /the media release did not take the film|media release upload failed|no GH_TOKEN or GITHUB_TOKEN for the media release/i;
+const MEDIA_RELEASE_TERMINAL = /no GH_TOKEN|GITHUB_TOKEN|HTTP 40[13]\b|HTTP 422/i;
+
 export function classifyRequestRejection(
   message: string,
   input?: { title?: string | null },
 ): RejectionVerdict {
   const text = String(message ?? "");
+  if (MEDIA_RELEASE_FAILURE.test(text)) {
+    const terminal = MEDIA_RELEASE_TERMINAL.test(text);
+    return {
+      terminal,
+      status: terminal ? "failed" : null,
+      summary: terminal
+        ? `تعذّر رفع الفيلم إلى مستودع الوسائط، ولم يُرفع إلى مستودع آخر بدلًا منه: ${text.slice(0, 200)}`
+        : `تعذّر رفع الفيلم إلى مستودع الوسائط هذه المرة، ولم يُرفع إلى كلاوديناري بدلًا منه: ${text.slice(0, 200)}`,
+    };
+  }
   if (!SOURCE_GAP_PATTERNS.some((pattern) => pattern.test(text))) {
     return { terminal: false, status: null, summary: null };
   }

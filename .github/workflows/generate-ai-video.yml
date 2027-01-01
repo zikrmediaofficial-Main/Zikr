@@ -229,16 +229,13 @@ jobs:
         shell: bash
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
-          CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
-          CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
-          CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
         run: |
           set -euo pipefail
+          # The Cloudinary secrets are no longer required here. The render stores its master on the media
+          # release and nowhere else; the metered account is not a destination the worker can reach, so a
+          # deployment with a repository token and no Cloudinary account is the supported shape.
           test -n "${SUPABASE_URL:-}" || { echo "Missing canonical SUPABASE_URL configuration." >&2; exit 1; }
           test -n "${SUPABASE_SERVICE_ROLE_KEY:-}" || { echo "Missing production environment secret: SUPABASE_SERVICE_ROLE_KEY" >&2; exit 1; }
-          test -n "${CLOUDINARY_CLOUD_NAME:-}" || { echo "Missing production environment secret: CLOUDINARY_CLOUD_NAME" >&2; exit 1; }
-          test -n "${CLOUDINARY_API_KEY:-}" || { echo "Missing production environment secret: CLOUDINARY_API_KEY" >&2; exit 1; }
-          test -n "${CLOUDINARY_API_SECRET:-}" || { echo "Missing production environment secret: CLOUDINARY_API_SECRET" >&2; exit 1; }
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
