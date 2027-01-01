@@ -18,9 +18,10 @@
  * command goes in RUNNERS, and a file that must not run here goes in SKIP with the reason it
  * cannot, and scripts/tests/test-chain-coverage.test.mjs fails if either list is incomplete.
  */
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
+import { availableParallelism } from "node:os";
 
 const TESTS_DIR = "scripts/tests";
 
@@ -191,9 +192,17 @@ function annotationLines(output) {
  * hang returns with its own output instead of holding the job open until CI kills it.
  */
 const TEST_TIMEOUT_MS = Number(process.env.ZIKR_TEST_TIMEOUT_MS ?? 15 * 60 * 1000);
+export const TEST_CONCURRENT_LIMIT = 8;
+
+export function resolveTestConcurrency(raw, cpuCount = 1) {
+  const requested = typeof raw === "string" && raw.trim() ? Number(raw) : 4;
+  if (!Number.isFinite(requested)) return 4;
+  const cpuBound = Math.max(1, Math.min(TEST_CONCURRENT_LIMIT, Math.trunc(cpuCount)));
+  return Math.max(1, Math.min(cpuBound, Math.trunc(requested)));
+}
 
 /** The entry being run right now, so a signal can say which test's output was cut off. */
-let inFlight = null;
+let inFlight = new Set();
 
 /**
  * Everything already written, kept so an abnormal exit can put it on stderr before the process
@@ -213,70 +222,156 @@ function flushPending(reason) {
 
 for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
   process.on(signal, () => {
-    process.stderr.write(`\n[run-tests] ${signal}${inFlight ? " while running " + inFlight : ""}\n`);
+    const labels = [...inFlight];
+    process.stderr.write(`\n[run-tests] ${signal}${labels.length ? " while running " + labels.join(", ") : ""}\n`);
     flushPending(signal);
     process.exit(130);
   });
 }
 
 process.on("uncaughtException", (error) => {
-  process.stderr.write(`\n[run-tests] crashed${inFlight ? " while running " + inFlight : ""}: ${error?.message ?? error}\n`);
+  const labels = [...inFlight];
+  process.stderr.write(`\n[run-tests] crashed${labels.length ? " while running " + labels.join(", ") : ""}: ${error?.message ?? error}\n`);
   flushPending("crash");
   process.exit(1);
 });
+
+function evaluateResult(result) {
+  if (result.timedOut) {
+    return {
+      exitCode: 137,
+      message: `\n✗ killed after ${TEST_TIMEOUT_MS} ms: ${result.entry.label}`,
+    };
+  }
+  if (result.signal) {
+    return {
+      exitCode: 137,
+      message: `\n✗ killed by ${result.signal}: ${result.entry.label}`,
+    };
+  }
+  if (result.spawnError) {
+    return {
+      exitCode: 1,
+      message: `\n✗ could not start: ${result.entry.label}\n  ${result.spawnError.message}`,
+    };
+  }
+  const leaked = [...annotationLines(result.stdout), ...annotationLines(result.stderr)];
+  if (leaked.length > 0) {
+    let message = `\n✗ printed a CI annotation: ${result.entry.label}\n`;
+    message += "  A test must not write ::error::, ::warning::, ::notice:: or ::group:: — CI turns the line into a red annotation on a passing check.\n";
+    message += "  Capture the stream and assert on what was written instead. Lines:\n";
+    for (const line of leaked.slice(0, 5)) message += `    ${line.trim().slice(0, 200)}\n`;
+    message += `  ${result.index - 1} entries before this one`;
+    return { exitCode: 1, message };
+  }
+  if (result.status !== 0) {
+    return {
+      exitCode: result.status ?? 1,
+      message:
+        `\n✗ failed: ${result.entry.label}\n` +
+        `  ${result.entry.command} ${result.entry.args.join(" ")}\n` +
+        `  ${result.index - 1} entries before this one`,
+    };
+  }
+  return null;
+}
 
 function main() {
   const only = process.argv.find((arg) => arg.startsWith("--filter="))?.slice("--filter=".length);
   const entries = plan().filter((entry) => !only || entry.label.includes(only));
   const started = Date.now();
   let ran = 0;
-
-  for (const entry of entries) {
-    ran += 1;
-    process.stdout.write(`\n▶ [${ran}/${entries.length}] ${entry.label}\n`);
-    inFlight = entry.label;
-    const result = spawnSync(entry.command, entry.args, {
-      encoding: "utf8",
-      maxBuffer: 64 * 1024 * 1024,
-      // A test that hangs must return its output, not take the runner down with it: with no
-      // timeout the process blocks for ever and the only evidence - the lines it had already
-      // printed - is still in the pipe when CI kills the job.
-      timeout: TEST_TIMEOUT_MS,
-      killSignal: "SIGKILL",
+  const runOne = (entry, index) => new Promise((resolve) => {
+    const label = entry.label;
+    ran = Math.max(ran, index);
+    process.stdout.write(`\n▶ [${index}/${entries.length}] ${label}\n`);
+    inFlight.add(label);
+    let stdout = "";
+    let stderr = "";
+    let timedOut = false;
+    let spawnError = null;
+    let child;
+    try {
+      child = spawn(entry.command, entry.args, { stdio: ["ignore", "pipe", "pipe"] });
+    } catch (error) {
+      spawnError = error;
+    }
+    if (!child) {
+      inFlight.delete(label);
+      resolve({ entry, index, stdout, stderr, status: 1, spawnError });
+      return;
+    }
+    child.stdout.on("data", (chunk) => { stdout += String(chunk); });
+    child.stderr.on("data", (chunk) => { stderr += String(chunk); });
+    child.on("error", (error) => { spawnError = error; });
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill("SIGKILL");
+    }, TEST_TIMEOUT_MS);
+    child.on("close", (status, signal) => {
+      clearTimeout(timer);
+      inFlight.delete(label);
+      resolve({ entry, index, stdout, stderr, status, signal, timedOut, spawnError });
     });
-    inFlight = null;
-    pendingOutput += (result.stdout ?? "") + (result.stderr ?? "");
-    process.stdout.write(result.stdout ?? "");
-    process.stderr.write(result.stderr ?? "");
-    if (result.signal) {
-      console.error(`\n✗ killed by ${result.signal} after ${TEST_TIMEOUT_MS} ms: ${entry.label}`);
-      flushPending(result.signal);
-      process.exit(137);
-    }
-    pendingOutput = "";
-    if (result.error) {
-      console.error(`\n✗ could not start: ${entry.label}\n  ${result.error.message}`);
-      process.exit(1);
-    }
-    const leaked = [...annotationLines(result.stdout), ...annotationLines(result.stderr)];
-    if (leaked.length > 0) {
-      console.error(`\n✗ printed a CI annotation: ${entry.label}`);
-      console.error("  A test must not write ::error::, ::warning::, ::notice:: or ::group:: — CI turns the line into a red annotation on a passing check.");
-      console.error("  Capture the stream and assert on what was written instead. Lines:");
-      for (const line of leaked.slice(0, 5)) console.error(`    ${line.trim().slice(0, 200)}`);
-      console.error(`  ${ran - 1} of ${entries.length} passed before it`);
-      process.exit(1);
-    }
-    if (result.status !== 0) {
-      console.error(`\n✗ failed: ${entry.label}`);
-      console.error(`  ${entry.command} ${entry.args.join(" ")}`);
-      console.error(`  ${ran - 1} of ${entries.length} passed before it`);
-      process.exit(result.status ?? 1);
-    }
-  }
+  });
 
-  const seconds = ((Date.now() - started) / 1000).toFixed(1);
-  console.log(`\n✓ ${ran} entries passed in ${seconds}s`);
+  const runChecksSequentially = async (items) => {
+    for (let position = 0; position < items.length; position += 1) {
+      const item = items[position];
+      const result = await runOne(item.entry, item.index);
+      process.stdout.write(result.stdout);
+      process.stderr.write(result.stderr);
+      const failure = evaluateResult(result);
+      if (failure) {
+        console.error(failure);
+        process.exit(failure.exitCode);
+      }
+    }
+  };
+
+  const runParallel = async (items) => {
+    const concurrency = resolveTestConcurrency(
+      process.env.ZIKR_TEST_CONCURRENCY,
+      Number(process.env.ZIKR_TEST_CPU_COUNT ?? availableParallelism()),
+    );
+    let next = 0;
+    let failure = null;
+    const worker = async () => {
+      while (!failure && next < items.length) {
+        const position = next++;
+        const item = items[position];
+        const result = await runOne(item.entry, item.index);
+        process.stdout.write(result.stdout);
+        process.stderr.write(result.stderr);
+        const found = evaluateResult(result);
+        if (found) failure = found;
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, worker));
+    if (failure) {
+      console.error(failure.message);
+      process.exit(failure.exitCode);
+    }
+  };
+
+  const checks = [];
+  const tests = [];
+  entries.forEach((entry, offset) => {
+    const item = { entry, index: offset + 1 };
+    if (entry.label.startsWith("scripts/tests/")) tests.push(item);
+    else checks.push(item);
+  });
+
+  runChecksSequentially(checks)
+    .then(() => runParallel(tests))
+    .then(() => {
+      const seconds = ((Date.now() - started) / 1000).toFixed(1);
+      console.log(`\n✓ ${ran} entries passed in ${seconds}s`);
+    })
+    .catch((error) => {
+      console.error(`\n✗ test runner crashed: ${error?.message ?? error}`);
+      process.exit(1);
+    });
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) main();
