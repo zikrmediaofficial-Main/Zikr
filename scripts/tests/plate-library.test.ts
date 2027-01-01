@@ -86,4 +86,15 @@ assert.equal(
 assert.match(platesPage, /size=full/, "and that link exists");
 assert.match(platesPage, /thumbAverage: \d+/, "the page declares the measured thumbnail bytes");
 
+// ---- the override control says what it does, and the action writes only that field --------------------
+const actions = readFileSync("src/app/(ar)/admin/video/plates/actions.ts", "utf8");
+assert.match(actions, /content\.backgroundOverride = \{/, "the action writes the override field");
+assert.match(actions, /delete content\.backgroundOverride/, "an empty choice clears it rather than pinning what it drew");
+assert.match(actions, /requireAdminPermission\("video\.manage"\)/, "writing a choice is the write permission");
+assert.match(
+  platesPage,
+  /الرندر القادم يرسم هذا المشهد/,
+  "the control promises what will happen, on the page beside it",
+);
+
 console.log("plate-library: ok (the store and the films join, unknown is not unused, and the page wears the frame)");

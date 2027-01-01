@@ -11,7 +11,7 @@ import { formatAdminDate } from "@/features/admin/lib/format-date";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { hasAdminPermission } from "@/features/admin/services/permissions";
 import { loadPlateStudio } from "@/features/admin/video-plates/load-plate-library";
-import { generatePlatesAction } from "./actions";
+import { generatePlatesAction, setBackgroundOverrideAction } from "./actions";
 import { lastUsed } from "@/features/videos/services/plate-library";
 
 export const metadata: Metadata = { title: "الصور والخلفيات والقوالب | الأدمن" };
@@ -47,7 +47,8 @@ export default async function AdminVideoPlatesPage({
   const shelfFilter = params.filter === "unused" || params.filter === "incomplete" ? params.filter : null;
   const generated = typeof params.generate === "string" ? params.generate : null;
   const generatedTopic = typeof params.topic === "string" ? params.topic : "";
-  const { library, filmsReadable, filmsRead, typeBindings, bindingsReadable } = await loadPlateStudio();
+  const overrideOutcome = typeof params.override === "string" ? params.override : null;
+  const { library, filmsReadable, filmsRead, typeBindings, bindingsReadable, recentFilms } = await loadPlateStudio();
   const newestUse = lastUsed(library);
 
   return (
@@ -154,6 +155,83 @@ export default async function AdminVideoPlatesPage({
           </form>
         </AdminCard>
       ) : null}
+
+      {overrideOutcome ? (
+        <p
+          role="status"
+          className={`rounded-xl border p-4 text-sm ${
+            overrideOutcome === "set" ? "border-brand-gold/25 bg-brand-gold/10 text-brand-gold" : "border-red-400/30 bg-red-500/10 text-brand-cream/70"
+          }`}
+        >
+          {overrideOutcome === "set"
+            ? "حُفظ الاختيار على صف الفيلم. الرندر القادم لهذا الفيلم يرسم هذا المشهد (أو أول مشهد كامل في العائلة)، وسجل الفيلم سيقول إن شخصاً اختاره."
+            : overrideOutcome === "missing-film"
+              ? "لم يُعثر على الفيلم، فلم يُحفظ شيء."
+              : overrideOutcome === "bad-sequence"
+                ? "اسم المشهد غير صالح، فلم يُحفظ شيء."
+                : "تعذّر حفظ الاختيار. السبب في سجل الخادم."}
+        </p>
+      ) : null}
+
+      <AdminCard
+        title="خلفية كل فيلم، ولمن كانت"
+        description="آخر الأفلام، والمشهد الذي رسمه كل واحد، وهل اختاره شخص. التغيير يُحفظ على صف الفيلم ويطبّقه الرندر القادم."
+      >
+        {!filmsReadable ? (
+          <p role="alert" className="text-sm text-brand-cream/60">تعذّرت قراءة الأفلام؛ لا تُعرض هنا كأنها فارغة.</p>
+        ) : recentFilms.length === 0 ? (
+          <p className="text-sm text-brand-cream/50">لا أفلام في آخر دفعة.</p>
+        ) : (
+          <ul className="space-y-2">
+            {recentFilms.map((film) => (
+              <li key={film.id} className="rounded-xl border border-brand-gold/10 bg-black/20 p-3">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <p className="min-w-0 text-sm text-brand-cream/80">
+                    <span className="truncate">{film.title ?? "بلا عنوان"}</span>
+                    <span className="mr-2 font-mono text-[11px] text-brand-cream/40">{film.id.slice(0, 12)}</span>
+                  </p>
+                  <p className="text-[11px] text-brand-cream/50">
+                    {film.sequenceId ? `رسم ${film.sequenceId}` : "لا سجل خلفية"}
+                    {film.overrideRequested ? ` · اختاره شخص: ${film.overrideRequested}` : ""}
+                    {film.overrideRejected ? ` · اختيار لم يُطبَّق: ${film.overrideRejected}` : ""}
+                  </p>
+                </div>
+                {canGenerate ? (
+                  <form action={setBackgroundOverrideAction} className="mt-2 flex flex-wrap items-end gap-2">
+                    <input type="hidden" name="requestId" value={film.id} />
+                    <label className="flex flex-col gap-1 text-[11px] text-brand-cream/50">
+                      المشهد القادم
+                      <select
+                        name="sequenceId"
+                        defaultValue={film.overrideRequested ?? ""}
+                        className="rounded-lg border border-brand-gold/20 bg-black/30 px-3 py-2 text-xs text-brand-cream"
+                      >
+                        <option value="">اترك المصنع يختار</option>
+                        {library.sequences
+                          .filter((sequence) => sequence.complete)
+                          .map((sequence) => (
+                            <option key={sequence.id} value={sequence.id}>
+                              {sequence.id} · {sequence.family ?? "—"}
+                            </option>
+                          ))}
+                      </select>
+                    </label>
+                    <button
+                      type="submit"
+                      className="rounded-lg border border-brand-gold/25 bg-brand-gold/10 px-3 py-2 text-xs font-semibold text-brand-gold hover:bg-brand-gold/15"
+                    >
+                      احفظ
+                    </button>
+                    <p className="w-full text-[11px] text-brand-cream/40">
+                      يُحفظ على صف الفيلم فقط. الرندر القادم يرسم هذا المشهد، وسيقول سجل الفيلم إن شخصاً اختاره. اختيار «اترك المصنع يختار» يمسح الاختيار.
+                    </p>
+                  </form>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        )}
+      </AdminCard>
 
       <AdminCard
         title="ما يحتاج إصلاحاً"

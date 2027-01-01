@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 
 import { requireAdminPermission } from "@/features/admin/services/admin";
+import { supabaseServerAdminRequest } from "@/lib/supabase/admin-rest";
 import { recordAdminAuditEvent } from "@/features/admin/services/audit";
 import { dispatchGitHubWorkflow } from "@/lib/github/dispatch-workflow";
 
@@ -39,5 +40,60 @@ export async function generatePlatesAction(formData: FormData) {
     if (error && typeof error === "object" && "digest" in error) throw error;
     console.error("[plates] the scenes workflow could not be dispatched:", error);
     redirect(`/admin/video/plates?generate=failed&topic=${encodeURIComponent(topic)}`);
+  }
+}
+
+/**
+ * A person's background choice for one film.
+ *
+ * It writes content.backgroundOverride on the film's own row and nothing else: the next render of that
+ * film draws the sequence named here (or the family's first complete one), and the film's record says a
+ * person chose it. The page says the same thing beside the button, because a control whose effect is only
+ * visible two renders later has to promise exactly what it does.
+ *
+ * An empty sequence clears the choice, which returns the film to the chooser rather than pinning whatever
+ * it drew last: a cleared override is "let the factory decide", not "keep the one I saw".
+ */
+export async function setBackgroundOverrideAction(formData: FormData) {
+  const admin = await requireAdminPermission("video.manage");
+  const requestId = String(formData.get("requestId") ?? "").trim();
+  const sequenceId = String(formData.get("sequenceId") ?? "").trim();
+  if (!requestId) redirect("/admin/video/plates?override=missing-film");
+  if (sequenceId && !/^[a-z0-9][a-z0-9-]{1,60}$/.test(sequenceId)) {
+    redirect(`/admin/video/plates?override=bad-sequence&film=${encodeURIComponent(requestId)}`);
+  }
+  try {
+    const rows = await supabaseServerAdminRequest<Array<{ id: string; content: Record<string, unknown> | null }>>(
+      `/rest/v1/video_generation_requests?id=eq.${encodeURIComponent(requestId)}&select=id,content&limit=1`,
+    );
+    const row = rows?.[0];
+    if (!row) redirect(`/admin/video/plates?override=missing-film&film=${encodeURIComponent(requestId)}`);
+    const content = { ...(row.content ?? {}) };
+    if (sequenceId) {
+      content.backgroundOverride = {
+        sequenceId,
+        recordedAt: new Date().toISOString(),
+        recordedBy: String(admin.id ?? ""),
+      };
+    } else {
+      delete content.backgroundOverride;
+    }
+    await supabaseServerAdminRequest(`/rest/v1/video_generation_requests?id=eq.${encodeURIComponent(requestId)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
+      body: JSON.stringify({ content }),
+    });
+    await recordAdminAuditEvent({
+      action: "background_override_set",
+      permission: "video.manage",
+      resourceType: "video_generation_request",
+      resourceId: requestId,
+      metadata: { sequenceId: sequenceId || null, cleared: !sequenceId },
+    });
+    redirect(`/admin/video/plates?override=set&film=${encodeURIComponent(requestId)}`);
+  } catch (error) {
+    if (error && typeof error === "object" && "digest" in error) throw error;
+    console.error("[plates] the background override could not be written:", error);
+    redirect(`/admin/video/plates?override=failed&film=${encodeURIComponent(requestId)}`);
   }
 }
