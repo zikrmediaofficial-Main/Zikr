@@ -124,7 +124,7 @@ assert.equal(cloudinaryUploadSource.includes("uploadToCloudinary"), false,
 assert.equal(cloudinaryUploadSource.includes("api.cloudinary.com"), false,
   "no code path in the worker posts a film to Cloudinary");
 const videoCatalog = stripComments(readFileSync("src/features/videos/services/videos.ts", "utf8"));
-const publishedSlugReader = videoCatalog.split("export async function getPublishedVideoSlugs")[1]?.split("/**")[0] ?? "";
+const publishedSlugReader = videoCatalog.split("export async function getPublishedVideoSlugs")[1]?.split("async function mirrorVideoRows")[0] ?? "";
 assert.ok(publishedSlugReader.includes("select=slug,published,youtube_id,thumbnail_url,metadata"),
   "published video slug reads must select only columns present on public.videos");
 assert.ok(!publishedSlugReader.includes("video_url"),
