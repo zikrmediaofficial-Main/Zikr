@@ -16,9 +16,9 @@
  * cache that was just retired.
  *
  * Usage:
- *   SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... node scripts/ci/bump-cache-version.mjs
+ *   SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... node scripts/ci/bump-cache-version.mjs
  */
-import { bumpCacheVersion } from "./refresh-published-pages.mjs";
+import { bumpCacheVersion, bumpD1CacheVersion } from "./refresh-published-pages.mjs";
 import { decide, isRestriction } from "./restriction-hold.mjs";
 
 // --hold-until is the same date every other restricted step carries. A bump that cannot happen
@@ -40,7 +40,14 @@ if (!supabaseUrl || !serviceKey) {
 
 try {
   const version = await bumpCacheVersion({ supabaseUrl, serviceKey });
-  console.log(`[cache-version] public-pages -> ${version}`);
+  console.log(`[cache-version] Supabase public-pages -> ${version}`);
+  const d1Version = await bumpD1CacheVersion(version);
+  if (!d1Version || String(d1Version) !== String(version)) {
+    throw new Error(
+      `D1 cache-version mirror did not advance to ${version}; the Worker would keep reading stale page-cache keys.`,
+    );
+  }
+  console.log(`[cache-version] D1 public-pages -> ${d1Version}`);
 } catch (error) {
   // A bump that did not happen is the failure this script exists to make loud: a deploy that
   // reports success while the page cache still serves the previous build is the defect. The one
