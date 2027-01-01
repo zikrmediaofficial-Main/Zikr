@@ -1,4 +1,4 @@
-import { createAdminClient } from "@/lib/supabase/server";
+import { createAdminClient, supabaseServerContentRequest } from "@/lib/supabase/server";
 import { occasionDateFromRow, resolveOccasionDate, type DateConfidence } from "@/lib/occasions/dates";
 
 export type RelatedLink = {
@@ -85,18 +85,9 @@ async function loadUpcomingOccasions(
   now: Date = new Date(),
 ): Promise<UpcomingOccasion[]> {
   {
-    const supabase = createAdminClient();
-    const { data, error } = await supabase
-      .from("occasions")
-      .select(
-        "id,slug,title_ar,title_en,description_ar,hijri_month,hijri_day,gregorian_date,recurrence,gregorian_month,gregorian_day,weekday,hijri_day_start,hijri_day_end,coptic_offset,date_confidence,announced_date,announced_hijri_year,sort_order,occasion_reminders(days_before,title_ar,is_enabled)",
-      )
-      .eq("is_published", true)
-      .order("sort_order", { ascending: true });
-
-    if (error) throw error;
-
-    const rows = (data ?? []) as unknown as OccasionRow[];
+    const rows = await supabaseServerContentRequest<OccasionRow[]>(
+      "/rest/v1/occasions?select=id,slug,title_ar,title_en,description_ar,hijri_month,hijri_day,gregorian_date,recurrence,gregorian_month,gregorian_day,weekday,hijri_day_start,hijri_day_end,coptic_offset,date_confidence,announced_date,announced_hijri_year,sort_order,occasion_reminders(days_before,title_ar,is_enabled)&is_published=eq.true&order=sort_order.asc",
+    );
     if (rows.length === 0) return [];
 
     const resolved = rows
@@ -119,6 +110,8 @@ async function loadUpcomingOccasions(
     const slugs = resolved.map((entry) => entry.row.slug);
     let relations: RelationRow[] = [];
     try {
+      // Relations are high-cardinality and intentionally remain outside the D1 content cache.
+      const supabase = createAdminClient();
       const { data: relationRows, error: relationError } = await supabase
         .from("content_relations")
         .select("source_slug,target_type,target_slug,relation_kind,weight")
