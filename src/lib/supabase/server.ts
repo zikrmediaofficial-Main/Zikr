@@ -343,10 +343,6 @@ async function restRequest<T>(
   const { serviceKey } = getSupabaseConfig();
   const roleScope = serviceKey && apiKey === serviceKey ? "service" : "anon";
 
-  if (method === "GET" && isPerItemRead(path)) {
-    return buildScopedFetch(`${roleScope} ${path}`, () => restRequestUncached<T>(path, init, apiKey));
-  }
-
   const read = () => {
     if (method === "GET") {
       const scope = cacheableReadScope(path, init, apiKey);
@@ -354,6 +350,12 @@ async function restRequest<T>(
     }
     return restRequestUncached<T>(path, init, apiKey);
   };
+
+  // Per-item reads retain the build-only memo but must pass through `read` at runtime too.
+  // Calling restRequestUncached directly bypassed D1 for every public slug=eq.*&limit=1 query.
+  if (method === "GET" && isPerItemRead(path)) {
+    return buildScopedFetch(`${roleScope} ${path}`, read);
+  }
 
   // This marker is set only by supabaseServerContentRequest, whose contract is
   // public corpus content. Memoize every exact public GET during build (including
