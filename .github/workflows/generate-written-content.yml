@@ -30,7 +30,15 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: production
-    timeout-minutes: 10
+    # Twenty, not ten. Measured: every run from 2026-12-29 14:10 to 2027-01-01 03:00 was reported as
+    # cancelled at exactly the old ten-minute limit, with "Generate and enqueue" killed at 9m38s and
+    # nothing written - so the Page went twelve days without a post and the run said only "cancelled".
+    # The step now bounds itself (WRITTEN_CONTENT_TIME_BUDGET_SECONDS, 15 minutes by default) and
+    # prints a timing line per stage, so a slow stage is visible in the log instead of being inferred
+    # from the clock. This ceiling is the runner's axe, not the plan: it exists so a hung run cannot
+    # hold the concurrency group forever, and it sits above the budget so the job can always finish
+    # the write it is in the middle of and say what it skipped.
+    timeout-minutes: 20
     env:
       SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
       NEXT_PUBLIC_SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
@@ -40,6 +48,8 @@ jobs:
       WRITTEN_CONTENT_BATCH_SIZE: ${{ inputs.batch_size || '1' }}
       WRITTEN_CONTENT_CATEGORY: ${{ inputs.category || 'auto' }}
       WRITTEN_CONTENT_ALLOW_KIDS: ${{ github.event_name == 'schedule' && 'true' || inputs.allow_kids || 'false' }}
+      # The work stops itself before the runner's ceiling. See the comment on timeout-minutes.
+      WRITTEN_CONTENT_TIME_BUDGET_SECONDS: "900"
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
