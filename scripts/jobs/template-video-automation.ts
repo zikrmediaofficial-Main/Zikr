@@ -217,6 +217,7 @@ import { getServerEnv } from "../../src/lib/env";
 import { isVideoTemplateAssetAllowedForAudience, parseVideoTemplateConfig, videoTemplateAssetPath, videoTemplateScene, type VideoTemplateAudience, type VideoTemplateAsset } from "../../src/features/videos/services/template-config";
 import { parseVideoCompositionOverrides } from "../../src/features/videos/services/video-composition";
 import { resolveFilmBookends, type FilmBookends } from "../../src/features/videos/services/film-bookends";
+import { backgroundAttribution } from "../../src/features/videos/services/background-attribution";
 import {
   SPEC_BRAND_MARK,
   brandMarkSpecProblems,
@@ -7279,6 +7280,14 @@ const assPath = temp + "/captions.ass";
         resolution: width + "x" + height,
         durationSeconds: renderedDurationSeconds,
         scene,
+        // Which plate sequence this film actually drew, and every family the chooser passed over with
+        // its reason. It used to exist only as a log line, so the plates library could list what it
+        // held and not say which films used it - the one question that makes it a library.
+        background: backgroundAttribution({
+          sequence: backgroundSequence,
+          family: backgroundChoice.family,
+          considered: backgroundChoice.considered,
+        }),
         motion,
         sourceLocked: ["quran", "hadith", "dua", "adhkar", "story"].includes(request.category),
         aiVisualPolicyVersion: AI_VISUAL_POLICY_VERSION,
