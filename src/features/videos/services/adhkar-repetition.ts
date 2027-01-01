@@ -56,7 +56,10 @@ export type AdhkarWindowRefusal =
   | "overshoots-ceiling";
 
 export type AdhkarRepetitionFit =
-  | { fits: true; repetitions: number; seconds: number; statedCount: number }
+  // `seconds` is optional because a caller can answer "said once" without measuring anything, and under
+  // the owner's ruling there is no window left to measure against. A number invented to fill the field
+  // would be the same defect as a label that describes the category instead of the text.
+  | { fits: true; repetitions: number; seconds?: number; statedCount: number }
   | {
       fits: false;
       reason: AdhkarWindowRefusal;

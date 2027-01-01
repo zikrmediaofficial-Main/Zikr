@@ -77,6 +77,23 @@ export function facebookPlayback(
 }
 
 /**
+ * The Facebook target a row carries, narrowed.
+ *
+ * A row's metadata is untyped JSON: the id and the kind arrive as `unknown`, and a cast at the call site
+ * is how a kind that is not one of the two gets into a URL. So the narrowing happens here, once, and a
+ * value that is not a non-empty string - or not one of the two kinds - becomes null rather than a guess.
+ */
+export function readFacebookTarget(
+  metadata: Record<string, unknown> | null | undefined,
+): { id: string | null; kind: "video" | "post" | null } {
+  const text = (value: unknown): string | null =>
+    typeof value === "string" && value.trim().length > 0 ? value.trim() : null;
+  const id = text(metadata?.facebookPublishedId) ?? text(metadata?.facebookId);
+  const rawKind = text(metadata?.facebookPublishedIdKind);
+  return { id, kind: rawKind === "video" || rawKind === "post" ? rawKind : null };
+}
+
+/**
  * The platform player for a film, YouTube first because that is the platform that carries almost all of
  * them, then Facebook where that is what carries it. Null means the film is on no platform yet, and the
  * page falls back to our own master.

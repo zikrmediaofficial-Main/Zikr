@@ -12,7 +12,7 @@ import { t } from "@/lib/i18n/messages";
 import { selectRenderableVideoSlugs } from '@/features/videos/services/prerenderable-video-slugs';
 import { isTrustedGeneratedMediaUrl } from '@/features/videos/services/video-media-contract';
 import { masterAnswers, resolveMasterUrl } from '@/features/videos/services/master-playback';
-import { platformPlayback } from '@/features/videos/services/platform-playback';
+import { platformPlayback, readFacebookTarget } from '@/features/videos/services/platform-playback';
 import { readFailureMark, skipPrerenderWhenReadFailed } from '@/lib/data/prerender-safety';
 import { VideoLikeButton } from '@/features/videos/components/video-like-button';
 import { pageMetadata } from '@/lib/site';
@@ -247,12 +247,11 @@ export default async function VideoDetailPage({ params }: VideoDetailPageProps) 
   // for a film that is not on a platform yet, and playbackSource = "master" survives only as a person's
   // explicit override of that default.
   const masterUrl = directVideoUrl ? resolveMasterUrl(directVideoUrl) : null;
-  const masterPlayable = Boolean(masterUrl) && (await masterAnswers(masterUrl as string));
-  const platform = platformPlayback(
-    video.youtubeId,
-    video.metadata?.facebookPublishedId ?? video.metadata?.facebookId,
-    video.metadata?.facebookPublishedIdKind,
-  );
+  const masterPlayable = masterUrl !== null && (await masterAnswers(masterUrl));
+  // The ids are read through the narrowing helper rather than cast: metadata is untyped, and a kind that is
+  // not "video" or "post" must never reach the URL builder - that is the failure the kind field prevents.
+  const facebookTarget = readFacebookTarget(video.metadata);
+  const platform = platformPlayback(video.youtubeId, facebookTarget.id, facebookTarget.kind);
   const overridesToMaster = video.metadata?.playbackSource === "master";
   const showsMaster = masterPlayable && (overridesToMaster || !platform);
   const publicCaption = typeof video.metadata?.caption === 'string' ? video.metadata.caption : null;
