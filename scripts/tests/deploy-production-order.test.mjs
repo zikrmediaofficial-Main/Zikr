@@ -14,6 +14,18 @@ assert.equal(ordering.id, 'ordering', 'the check must be first inside the locked
 assert.ok(deploy.if.includes("needs.freshness.result == 'success'"));
 assert.equal(deploy.outputs.ordering, '${{ steps.ordering.outputs.state }}');
 assert.equal(deploy.outputs.served_at_lock, '${{ steps.ordering.outputs.served }}');
+assert.equal(deploy.outputs.main_moved, '${{ steps.ordering.outputs.main_moved }}');
+assert.equal(deploy.outputs.main_tip, '${{ steps.ordering.outputs.main_tip }}');
+
+const handoff = jobs.deploy_tip_handoff;
+assert.ok(handoff, 'a build superseded while waiting for the production lock must hand off to the current main tip');
+assert.ok(handoff.needs.includes('deploy'));
+assert.ok(String(handoff.if).includes("needs.deploy.outputs.main_moved == 'true'"));
+assert.equal(handoff.permissions.actions, 'write');
+assert.match(handoff.steps[0].run, /gh workflow run deploy-cloudflare\.yml --repo "\$GITHUB_REPOSITORY" --ref main/);
+assert.ok(jobs.conclusion.needs.includes('deploy_tip_handoff'));
+assert.equal(jobs.conclusion.steps[0].env.MAIN_MOVED, '${{ needs.deploy.outputs.main_moved }}');
+assert.equal(jobs.conclusion.steps[0].env.HANDOFF, '${{ needs.deploy_tip_handoff.result }}');
 
 const sha = (c) => c.repeat(40);
 const pinned = sha('a');
@@ -30,6 +42,7 @@ const env = {
   GITHUB_RUN_ID: '100', GITHUB_RUN_ATTEMPT: '1',
   GITHUB_OUTPUT: file('outputs'), GITHUB_STEP_SUMMARY: file('summary'),
   ZIKR_CI_SMOKE_TOKEN: 'fixture-only', GH_CALLS: file('compare-calls'),
+  GIT_CALLS: file('git-calls'), CURL_CALLS: file('curl-calls'),
 };
 function stub(name, body) {
   writeFileSync(file(name), `#!/usr/bin/env bash\nset -eu\n${body}\n`);
@@ -49,11 +62,11 @@ printf '%s\\n' "$COMPARE_STATUS"
 `);
 
 function run(served, relation, overrides = {}) {
-  for (const name of ['outputs', 'summary', 'compare-calls']) writeFileSync(file(name), '');
+  for (const name of ['outputs', 'summary', 'compare-calls', 'git-calls', 'curl-calls']) writeFileSync(file(name), '');
   const result = spawnSync('bash', ['-c', ordering.run], {
     encoding: 'utf8',
     env: { ...env, HEALTH_OK: 'yes', HEALTH_BODY: JSON.stringify({ commit: served }), SERVED: served,
-      COMPARE_STATUS: relation, COMPARE_OK: 'yes', ...overrides },
+      MAIN_TIP: pinned, GIT_OK: 'yes', COMPARE_STATUS: relation, COMPARE_OK: 'yes', ...overrides },
   });
   return {
     ...result,
@@ -103,6 +116,41 @@ try {
   const repair = run(pinned, 'unused');
   assert.equal(repair.outputs.state, 'admitted', 'equality must allow a half-deploy repair');
   assert.equal(repair.compareCalls.length, 0);
+
+  // Main moved after the early freshness check while this build waited for the production lock.
+  // The recheck must stop before it even reads production health, and a separate job dispatches
+  // a new deploy on main rather than letting this old build write over it.
+  const mainMoved = run(newer, 'unused', {
+    GITHUB_REF: 'refs/heads/main',
+    MAIN_TIP: newer,
+  });
+  assert.equal(mainMoved.status, 0, mainMoved.stderr);
+  assert.deepEqual(mainMoved.outputs, { main_tip: newer, main_moved: 'true', state: 'superseded' });
+  assert.equal(mainMoved.gitCalls.length, 1);
+  assert.equal(mainMoved.compareCalls.length, 0);
+  assert.equal(mainMoved.curlCalls.length, 0, 'a superseded main build must stop before production health or writes');
+  assert.match(mainMoved.stdout, /main moved to/);
+
+  // A current main tip proceeds to the normal under-lock production ordering check.
+  const currentMain = run(pinned, 'unused', {
+    GITHUB_REF: 'refs/heads/main',
+    MAIN_TIP: pinned,
+  });
+  assert.equal(currentMain.status, 0, currentMain.stderr);
+  assert.equal(currentMain.outputs.main_moved, 'false');
+  assert.equal(currentMain.outputs.main_tip, pinned);
+  assert.equal(currentMain.outputs.state, 'admitted');
+  assert.equal(currentMain.gitCalls.length, 1);
+  assert.equal(currentMain.curlCalls.length, 1);
+
+  const unverifiableMain = run(pinned, 'unused', {
+    GITHUB_REF: 'refs/heads/main',
+    MAIN_TIP: '',
+    GIT_OK: 'no',
+  });
+  assert.equal(unverifiableMain.status, 1);
+  assert.equal(unverifiableMain.outputs.state, 'blocked');
+  assert.equal(unverifiableMain.curlCalls.length, 0, 'unknown main freshness must fail closed before reading/writing production');
 
   for (const blocked of [run('unknown', 'unused'), run(earlier, 'unused', { HEALTH_OK: 'no' }),
     run(earlier, 'behind', { COMPARE_OK: 'no' }), run(earlier, 'diverged'), run(earlier, 'identical')]) {
