@@ -453,8 +453,9 @@ export function contentCacheScope(
  *
  * The 1 January 2027 edge-log review found a small, repeated public-corpus set that the first
  * allowlist missed: duas (87 query shapes, ~254 reads each), prophets (60, ~210), battles (47, ~193),
- * companions (23, ~195), companion_stories (19, ~200), prophet_sections (28, ~210), battle_events
- * (23, ~216), and hadith_books (23, ~78). Hadith reads were 3,160 query shapes and ~8.9 reads each.
+ * prophet_sections (28, ~210), battle_events (23, ~216), and hadith_books (23, ~78). Hadith reads
+ * were 3,160 query shapes and ~8.9 reads each. Companions and companion_stories are intentionally
+ * excluded despite repeats: publication and deletion must be visible immediately on those routes.
  * These are published shared-corpus reads; their callers must carry the public-content marker.
  *
  * Keep private, operational and high-cardinality search reads excluded:
@@ -480,8 +481,6 @@ export const CACHEABLE_CONTENT_PATHS = [
   "/rest/v1/prophet_sections",
   "/rest/v1/battles",
   "/rest/v1/battle_events",
-  "/rest/v1/companions",
-  "/rest/v1/companion_stories",
   "/rest/v1/stories",
   // The reciter list. It is public, it does not depend on the reader, and it is read by three
   // callers on a request path: /settings, /profile and /api/quran/reciters. Measured on
