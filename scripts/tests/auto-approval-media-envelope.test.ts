@@ -1,27 +1,37 @@
 /**
- * The rule under test: the duration envelope belongs to the kind of film, not to the gate.
+ * The one duration rule that survives, and the checks that are not about length at all.
  *
- * On 2026-12-20 three long-form films of 113.8s, 118.0s and 156.5s were refused by a 25-30s window written
- * for shorts. That reads as a quality judgement and is not one - a long-form episode failing a shorts
- * envelope tells you nothing about the episode. A long-form film is measured against the long-form ceiling
- * the technical QA already applies; a row that declares no class is measured against the stricter shorts
- * envelope, because guessing a class is how a limit nobody applied gets enforced.
+ * On 2027-01-01 the owner overruled the length gate: a film is not refused for its text, its duration or
+ * its length - what renders publishes. The only duration rule he kept is the one he named himself: a quran
+ * film is never under one minute. So this file pins both halves of that: no film is refused for being
+ * short or long, a quran film under the minute is, and the picture checks that are about correctness (a
+ * black first frame, a film that does not move) still refuse.
  */
 import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
   evaluateAutoApproval,
+  QURAN_FILM_MIN_SECONDS,
   type AutoApprovalDecision,
 } from "../../src/features/videos/services/video-auto-approval";
-import { factsFromRenderContent } from "../../src/features/videos/services/video-auto-approval-wiring";
 
-function decide(seconds: number, lengthClass?: "short" | "long" | "unknown"): AutoApprovalDecision {
+function decide(
+  seconds: number,
+  options: { lengthClass?: "short" | "long" | "unknown"; category?: string; quranSpan?: boolean; firstFrameLuma?: number; motionShare?: number } = {},
+): AutoApprovalDecision {
   return evaluateAutoApproval({
     verses: { state: "match", detail: "no verse claimed" },
     audio: { sourceId: "aqib-azeez-cc0", urls: ["bundled-quran://surah/108"] },
     copy: { title: "t", description: "d", credit: "c", platforms: [{ platform: "instagram", limit: 2200 }] },
-    media: { seconds, firstFrameLuma: 40, motionShare: 0.8, lengthClass },
+    media: {
+      seconds,
+      firstFrameLuma: options.firstFrameLuma ?? 40,
+      motionShare: options.motionShare ?? 0.8,
+      ...(options.lengthClass ? { lengthClass: options.lengthClass } : {}),
+      ...(options.category ? { category: options.category } : {}),
+      ...(options.quranSpan === undefined ? {} : { quranSpan: options.quranSpan }),
+    },
   });
 }
 
@@ -31,80 +41,50 @@ function mediaGate(decision: AutoApprovalDecision) {
   return gate;
 }
 
-test("a long-form film is not failed for being long", () => {
-  const decision = decide(156.5, "long");
-  assert.equal(decision.approved, true);
-  const gate = mediaGate(decision);
-  assert.equal(gate.ok, true);
-  assert.match(gate.measured, /156\.5s \(long-form\)/);
-  assert.match(gate.threshold, /at most 300s/);
-  assert.match(gate.threshold, /shorts envelope does not apply/);
+test("no film is refused for being short, whatever family it belongs to", () => {
+  for (const [seconds, category] of [[12, "adhkar"], [8.8, "dua"], [4, "hadith"], [19, "story"], [22, "kids"]] as const) {
+    const decision = decide(seconds, { category, lengthClass: "short" });
+    assert.equal(decision.approved, true, `${category} at ${seconds}s is a film, not a refusal`);
+    assert.match(mediaGate(decision).measured, new RegExp(`^${seconds.toFixed(1)}s`), "and the record says how long it is");
+  }
 });
 
-test("a long-form film over the long-form ceiling still fails", () => {
-  const decision = decide(320, "long");
-  assert.equal(decision.approved, false);
-  const gate = mediaGate(decision);
-  assert.equal(gate.ok, false);
-  assert.match(gate.measured, /320\.0s long, over the 300s long-form ceiling/);
+test("no film is refused for being long", () => {
+  for (const [seconds, lengthClass] of [[35.3, "unknown"], [47.6, "short"], [156.5, "long"], [320, "long"]] as const) {
+    const decision = decide(seconds, { lengthClass });
+    assert.equal(decision.approved, true, `a ${seconds}s film publishes at its own length`);
+  }
 });
 
-test("a row that declares no class is measured as a short", () => {
-  const decision = decide(156.5, "unknown");
-  assert.equal(decision.approved, false);
-  assert.match(mediaGate(decision).measured, /156\.5s long/);
-  assert.match(mediaGate(decision).threshold, /declares no length class/);
+test("a quran film under the minute the owner named is refused, and it is permanent", () => {
+  const decision = decide(45, { category: "quran", quranSpan: true });
+  assert.equal(decision.approved, false, "a quran film is never under one minute");
+  assert.equal(!decision.approved && decision.gate, "media");
+  assert.equal(!decision.approved && decision.permanent, true, "no re-render makes a 45-second recitation longer");
+  assert.match(!decision.approved ? decision.reason : "", new RegExp(`${QURAN_FILM_MIN_SECONDS}s recitation floor`));
+  assert.equal(decide(QURAN_FILM_MIN_SECONDS, { category: "quran", quranSpan: true }).approved, true, "exactly a minute is a film");
+  assert.equal(decide(300, { category: "quran", quranSpan: true }).approved, true, "and there is no ceiling above it");
 });
 
-test("the shorts envelope still holds a short film", () => {
-  assert.equal(decide(27, "short").approved, true);
-  const tooShort = decide(12, "short");
-  assert.equal(tooShort.approved, false);
-  assert.match(mediaGate(tooShort).measured, /12\.0s long/);
+test("a quran chapter is not held to the span floor", () => {
+  assert.equal(decide(25.4, { category: "quran", quranSpan: false }).approved, true, "Al-Ikhlas is 25.4s and is a whole chapter");
 });
 
-test("the picture numbers apply to long-form films too", () => {
-  const dark = evaluateAutoApproval({
-    verses: { state: "match", detail: "no verse claimed" },
-    audio: { sourceId: "aqib-azeez-cc0", urls: ["bundled-quran://surah/108"] },
-    copy: { title: "t", description: "d", credit: "c", platforms: [{ platform: "instagram", limit: 2200 }] },
-    media: { seconds: 156.5, firstFrameLuma: 3.8, motionShare: 0.8, lengthClass: "long" },
-  });
-  assert.equal(dark.approved, false);
-  assert.match(mediaGate(dark).measured, /first frame luminance 3\.8/);
+test("the picture checks still refuse, because they are correctness and not taste", () => {
+  const dark = decide(30, { firstFrameLuma: 3.8 });
+  assert.equal(dark.approved, false, "a poster frame a viewer swipes past is still a defect");
+  assert.match(!dark.approved ? dark.reason : "", /first frame luminance/);
+  assert.equal(!dark.approved && dark.permanent, false, "a darker render is not a permanent property of the row");
+
+  const still = decide(30, { motionShare: 0.1 });
+  assert.equal(still.approved, false, "a film that does not move is still a defect");
+  assert.match(!still.approved ? still.reason : "", /of frames move/);
 });
 
-test("the class comes from the row's own declaration, not from its duration", () => {
-  const long = factsFromRenderContent({
-    title: "t",
-    description: "d",
-    content: { longForm: true },
-    renderDurationMs: 156_500,
-  });
-  assert.equal(long.media.lengthClass, "long");
-
-  const undeclared = factsFromRenderContent({
-    title: "t",
-    description: "d",
-    content: {},
-    renderDurationMs: 156_500,
-  });
-  assert.equal(undeclared.media.lengthClass, "unknown", "a 156-second film that declares nothing is still unknown");
-
-  const byTemplate = factsFromRenderContent({
-    title: "t",
-    description: "d",
-    content: {},
-    renderDurationMs: 240_000,
-    templateVersion: "prophet-story-longform-v3",
-  });
-  assert.equal(byTemplate.media.lengthClass, "long");
-
-  const declaredShort = factsFromRenderContent({
-    title: "t",
-    description: "d",
-    content: { longForm: false },
-    renderDurationMs: 28_000,
-  });
-  assert.equal(declaredShort.media.lengthClass, "short");
+test("the threshold text says plainly that length is not a rule any more", () => {
+  const gate = mediaGate(decide(12, { category: "adhkar", lengthClass: "short" }));
+  assert.match(gate.threshold, /no length rule/);
+  assert.doesNotMatch(gate.threshold, /25-30s/);
 });
+
+console.log("auto-approval-media-envelope: ok (no length refusal but the quran floor, and the picture checks stand)");

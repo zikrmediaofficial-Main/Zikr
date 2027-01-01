@@ -273,7 +273,7 @@ import { isReadyAdminNarrationAsset, resolveVideoAudioSource } from "../../src/f
 import { GENERAL_VIDEO_SCENES, KIDS_VIDEO_SCENES, isVideoSceneAllowedForAudience, resolveVideoHookLine, resolveDeterministicVideoHook, resolveDeterministicVideoMotion, resolveDeterministicVideoScene, resolveDeterministicVideoVisualTheme, type VideoScene, type VideoHookStyle } from "../../src/features/videos/services/video-creative-variation";
 import { clampCaptionBand, paginateCaptionText, resolveCaptionBandRatio, resolveVideoComposition, type VideoCompositionProfile } from "../../src/features/videos/services/video-composition";
 import { MAX_AUTO_VIDEO_SECONDS, QURAN_MAX_VIDEO_SECONDS, RENDER_AUDIO_TAIL_SECONDS, assertFilmCarriesItsNarration, autoFilmMaxSeconds, estimatedNarrationSeconds, resolveRenderDuration, resolveRenderVideoBitrateCap } from "../../src/features/videos/services/render-duration";
-import { AdhkarWindowRefusalError, adhkarNarrationText, adhkarRepetitionsForSeconds, adhkarRepetitionsInWindow, type AdhkarWindowRefusal } from "../../src/features/videos/services/adhkar-repetition";
+import { adhkarNarrationText } from "../../src/features/videos/services/adhkar-repetition";
 import { HADY_MAX_VIDEO_SECONDS, renderEnvelopeSeconds, resolveVideoDurationClass, reviewedCeilingSeconds as reviewedCeilingFromTable } from "../../src/features/videos/services/duration-ceilings";
 import { durationCeilingVersion } from "../../src/features/videos/services/qa-duration-rejudgement";
 import { measuredRequestDurationSeconds, resolveVideoCatalogDuration, resolveVideoResolution } from "../../src/features/videos/services/video-render-contract";
@@ -3425,31 +3425,6 @@ function declaredSlotContentMode(): number | null {
 }
 
 /**
- * What an empty adhkar slot says about why it is empty.
- *
- * "N dhikr are too short" was the whole sentence until 2027-01-01, and it named one side of the window
- * only. A dhikr that is past the ceiling at every count its own text states is not short, and the person
- * reading a skipped slot needs to know which side the pool ran out of - the two call for different
- * answers, one about the corpus and one about the envelope.
- */
-export function adhkarWindowShortageSentence(
-  total: number,
-  refusals: Partial<Record<AdhkarWindowRefusal, number>>,
-): string {
-  const parts: string[] = [];
-  const below = refusals["cannot-reach-floor"] ?? 0;
-  const above = refusals["overshoots-ceiling"] ?? 0;
-  const noCount = refusals["no-stated-count"] ?? 0;
-  const noText = refusals["no-text"] ?? 0;
-  if (below > 0) parts.push(`${below} لا يبلغ حد الفيلم ولو بتكراره العدد الذي يذكره نصه`);
-  if (above > 0) parts.push(`${above} يتجاوز سقف الفيلم بأول تكرار يبلغ حده`);
-  if (noCount > 0) parts.push(`${noCount} قصير ولا يذكر عددًا يُكرَّر به`);
-  if (noText > 0) parts.push(`${noText} بلا نص`);
-  const opening = `${total} ذكر لا يصير فيلمًا داخل نافذة ${AUTO_FILM_MIN_SECONDS}-${AUTO_FILM_MAX_SECONDS} ثانية`;
-  return parts.length > 0 ? `${opening}: ${parts.join("، و")}` : opening;
-}
-
-/**
  * The first dhikr in the rotation that can become a film: unfilmed, and long enough after the repetitions
  * its own text states.
  *
@@ -3470,13 +3445,10 @@ export function pickAdhkarCandidate<T>(
   return pickAdhkarWithReuse(pool, candidates, {
     filmHash: (row) => adhkarCandidateFilmHash(row as { id?: unknown; text?: unknown }),
     filmedAt,
-    repetitionsFor: (row) =>
-      adhkarRepetitionsInWindow({
-        text: String((row as { text?: unknown }).text ?? ""),
-        statedCount: Number((row as { count?: number }).count ?? 1),
-        floorSeconds: AUTO_FILM_MIN_SECONDS,
-        ceilingSeconds: AUTO_FILM_MAX_SECONDS,
-      }),
+    // Nothing is too short to film. The count was only ever derived to climb over a floor the gate no
+    // longer has, and a dhikr said once is a film at the length the dhikr is - the owner's ruling on
+    // 1 January: what renders publishes.
+    repetitionsFor: () => 1,
     ...(options.reuseAfterDays === undefined ? {} : { reuseAfterDays: options.reuseAfterDays }),
     ...(options.now === undefined ? {} : { now: options.now }),
   });
@@ -3546,7 +3518,7 @@ async function slotTypeSupply(input: {
     return {
       available: false,
       reasonAr: pick.tooShortForFloor > 0
-        ? adhkarWindowShortageSentence(pick.tooShortForFloor, pick.refusals)
+        ? `${pick.tooShortForFloor} ذكر لا يصير فيلمًا`
         : `كل أذكار هذه الفتحة (${candidates.length}) لها فيلم بالفعل`,
     };
   }
@@ -4396,7 +4368,7 @@ export async function seedAutomatedVideoRequests(
           automationKey: key,
           cause: tooShortForFloor > 0 ? "no-content" : "duplicate",
           reasonAr: tooShortForFloor > 0
-            ? `${adhkarWindowShortageSentence(tooShortForFloor, adhkarPick.refusals)}، فلا يُولَّد فيلم يرفضه البوّاب بعد التوليد.`
+            ? `${tooShortForFloor} ذكر لا يصير فيلمًا، والفتحة تُترك بلا فيلم بدل توليد صف لا يُنشر.`
             : `كل أذكار هذه الفتحة (${adhkarCandidates.length}) لها فيلم بالفعل، وكلها صُوّرت خلال ${ADHKAR_SOURCE_REUSE_DAYS} يومًا؛ الفتحة تُترك بلا فيلم بدل نشر الذكر نفسه مرة ثانية بمعرّف محتوى جديد.`,
           refusedIds: [],
           publishSlotId: slotStamp.publish_slot_id ?? null,
@@ -6201,47 +6173,11 @@ const assPath = temp + "/captions.ass";
     const isVertical = height >= width;
 
     const narrationProfile = narrationProfileForRequest(request);
-    // An adhkar film's length is the dhikr's length, so the count is decided here, from the row's own
-    // text, before a voice is spent on it. The card draws the count; the narration says the words.
-    const adhkarBaseText = request.category === "adhkar" ? contentText(request) : "";
-    const adhkarStatedCount = Math.max(
-      1,
-      Math.trunc(Number(request.content?.countAr ?? (request.content as { count?: unknown } | null | undefined)?.count ?? 1) || 1),
-    );
-    // The count the row records, when it records one. It is kept unless the window answers a different
-    // count, and the change is written onto the row rather than made quietly: a re-render that said the
-    // dhikr a different number of times while its record still claimed the old one would be a film whose
-    // own record is wrong.
-    const adhkarRecordedRepetitions = Math.trunc(Number(request.content?.adhkarRepetitions ?? 0)) || 0;
-    let narrationText: string;
-    if (request.category === "adhkar") {
-      const fit = adhkarRepetitionsInWindow({
-        text: adhkarBaseText,
-        statedCount: adhkarStatedCount,
-        floorSeconds: AUTO_FILM_MIN_SECONDS,
-        ceilingSeconds: AUTO_FILM_MAX_SECONDS,
-      });
-      // The starting count only. The authoritative answer is the measured one, further down, once the
-      // voice has actually spoken: this estimate is a rate applied to characters and the voice does not
-      // keep it. When the estimate finds no count, the row is still narrated once so the measurement
-      // has a real number to answer from.
-      const startingRepetitions = fit.fits ? fit.repetitions : Math.max(1, adhkarRecordedRepetitions || 1);
-      narrationText = adhkarNarrationText(adhkarBaseText, startingRepetitions);
-      if (startingRepetitions !== adhkarRecordedRepetitions) {
-        request.content = {
-          ...request.content,
-          adhkarRepetitions: startingRepetitions,
-          ...(adhkarRecordedRepetitions > 0 ? { adhkarRepetitionsFrom: adhkarRecordedRepetitions } : {}),
-        };
-        if (adhkarRecordedRepetitions > 0) {
-          console.log(
-            `[template-video] ${request.id}: the row recorded ${adhkarRecordedRepetitions} repetitions of the dhikr; the ${AUTO_FILM_MIN_SECONDS}-${AUTO_FILM_MAX_SECONDS}s window answers ${startingRepetitions}, and the row is updated to say so.`,
-          );
-        }
-      }
-    } else {
-      narrationText = contentText(request);
-    }
+    // The dhikr's own count, when its row records one, and once otherwise. The window this used to climb
+    // into is gone: a dhikr said once at twelve seconds is a twelve-second film and it publishes.
+    const narrationText = request.category === "adhkar"
+      ? adhkarNarrationText(contentText(request), Number(request.content?.adhkarRepetitions ?? 1))
+      : contentText(request);
     // The card and the narration are the same string, and two of the doors that write an adhkar request
     // run this guard. The render did not, so a row written by any other door - a seeder, a migration, the
     // studio route before it called it - drew an empty card and narrated its description. This is the
@@ -6721,75 +6657,7 @@ const assPath = temp + "/captions.ass";
     await assertNarrationQuality(audioPath, narrationText, request.category, request.content?.audience, signal);
     throwIfVideoLeaseAborted(signal);
     const audioProbe = await probeMedia(audioPath, signal);
-    let audioDuration = Number(audioProbe.format?.duration ?? 0);
-    // The window, on the audio the voice actually produced rather than on the estimate above.
-    //
-    // This is the check that makes "the factory produces films that clear the gate" true rather than
-    // hoped for. The estimate is a rate applied to characters, and this voice reads slower than it: the
-    // two adhkar films of 23 December read 98 characters in 11.496 seconds and 30 in 3.072, which is 8.5
-    // and 9.8 characters a second against the estimator's 11. So a count chosen to sit at 26 estimated
-    // seconds can arrive at 35, and the gate refuses the finished film for passing a ceiling nothing
-    // warned about. Here the film's length is known before a frame is drawn: if the count the voice was
-    // given does not land inside the window, the count the measurement answers is synthesised once, and
-    // a dhikr with no such count is refused with its numbers instead of encoded, uploaded and refused.
-    if (request.category === "adhkar") {
-      const insideWindow = (seconds: number) => seconds >= AUTO_FILM_MIN_SECONDS && seconds <= AUTO_FILM_MAX_SECONDS;
-      if (!insideWindow(audioDuration + RENDER_AUDIO_TAIL_SECONDS)) {
-        const spoken = Math.max(1, Number(request.content?.adhkarRepetitions ?? 1) || 1);
-        const onePassSeconds = audioDuration / spoken;
-        const measured = adhkarRepetitionsForSeconds({
-          onePassSeconds,
-          statedCount: adhkarStatedCount,
-          floorSeconds: AUTO_FILM_MIN_SECONDS,
-          ceilingSeconds: AUTO_FILM_MAX_SECONDS,
-        });
-        if (!measured.fits || audioKind !== "arabic_tts_narration") {
-          // A recording this film does not own cannot be re-said, so its length is a fact rather than a
-          // choice: it is refused here with the numbers, and the row says why in one sentence.
-          throw new AdhkarWindowRefusalError({
-            reason: measured.fits ? "overshoots-ceiling" : measured.reason,
-            statedCount: measured.statedCount,
-            shortestSeconds: onePassSeconds,
-            longestSeconds: Math.max(onePassSeconds, audioDuration),
-            floorSeconds: AUTO_FILM_MIN_SECONDS,
-            ceilingSeconds: AUTO_FILM_MAX_SECONDS,
-          });
-        }
-        narrationText = adhkarNarrationText(adhkarBaseText, measured.repetitions);
-        request.content = { ...request.content, adhkarRepetitions: measured.repetitions, adhkarRepetitionsFrom: spoken };
-        console.log(
-          `[template-video] ${request.id}: the voice read the dhikr in ${onePassSeconds.toFixed(2)}s, so ${spoken} repetition(s) measured ${audioDuration.toFixed(2)}s against a ${AUTO_FILM_MIN_SECONDS}-${AUTO_FILM_MAX_SECONDS}s window; saying it ${measured.repetitions} time(s) is ${measured.seconds.toFixed(2)}s, and the voice is asked again.`,
-        );
-        await execFileAsync(
-          getArabicTtsPython(),
-          [
-            "scripts/generate-arabic-voice.py",
-            "--text", narrationText,
-            "--output", audioPath,
-            "--voice", ttsVoice,
-            `--rate=${ttsRate}`,
-            `--pitch=${ttsPitch}`,
-          ],
-          { maxBuffer: 4 * 1024 * 1024, signal },
-        );
-        await assertNarrationQuality(audioPath, narrationText, request.category, request.content?.audience, signal);
-        const reprobe = await probeMedia(audioPath, signal);
-        audioDuration = Number(reprobe.format?.duration ?? 0);
-        if (!insideWindow(audioDuration + RENDER_AUDIO_TAIL_SECONDS)) {
-          // The measurement was taken from the first reading and the voice is not perfectly steady, so
-          // the second reading can land outside the window by a fraction. That is still a film the gate
-          // would refuse, and it is refused here instead of after the encode.
-          throw new AdhkarWindowRefusalError({
-            reason: audioDuration + RENDER_AUDIO_TAIL_SECONDS > AUTO_FILM_MAX_SECONDS ? "overshoots-ceiling" : "cannot-reach-floor",
-            statedCount: adhkarStatedCount,
-            shortestSeconds: audioDuration / Math.max(1, measured.repetitions),
-            longestSeconds: audioDuration,
-            floorSeconds: AUTO_FILM_MIN_SECONDS,
-            ceilingSeconds: AUTO_FILM_MAX_SECONDS,
-          });
-        }
-      }
-    }
+    const audioDuration = Number(audioProbe.format?.duration ?? 0);
     // A quran span is rendered up to the minute; a chapter is not padded at all and ships at the length its
     // recitation is. The gate reads the same distinction - durationEnvelope holds a span to
     // QURAN_FILM_MIN_SECONDS and gives a chapter no floor - so the renderer now reads it from the same
@@ -10426,12 +10294,7 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
       // source costs three renders and then says «فاشل» about something a person can fix
       // in a minute, so it is recorded terminally, in its own state, with the reason in
       // the panel's own words instead of under a retry count.
-      // A dhikr that cannot fit the gate's window is a fact about its own text, not a transient fault:
-      // retrying measures the same dhikr. It carries its own terminal state the way a source gap does,
-      // so it goes through the same verdict path as every other rejection rather than beside it.
-      const verdict = error instanceof AdhkarWindowRefusalError
-        ? { terminal: true, status: "failed" as const, summary: error.message }
-        : classifyRequestRejection(message, { title: request.title });
+      const verdict = classifyRequestRejection(message, { title: request.title });
       const terminalStatus = verdict.status ?? (attempts >= engineConfig().maxRetries ? "failed" : "retry_wait");
       try {
         await patchProcessingRequestWithLease({
