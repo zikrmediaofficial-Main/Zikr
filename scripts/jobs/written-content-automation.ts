@@ -6,6 +6,7 @@ import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
 import { getFacebookPageConnectionHealth, getFacebookPageCredentials } from "../../src/features/social/services/facebook-credentials";
 import { getServerEnv } from "../../src/lib/env";
 import { buildSocialImage, isReleasePermissionError, socialImagePublicId } from "./social-image";
+import { isMediaReleaseAssetUrl } from "../../src/features/videos/services/media-release-publish";
 import { buildCaptionFromPublishedArticle, buildDeterministicPost, buildDeterministicWrittenQueuePayload, isModelQuotaError } from "../../src/features/social/services/written-content";
 import { describePlanRows, describePlanStatus, nextFreePlanSlots, repostDecision, parseWrittenPlanSlots, planImmediateTimes, planTakenIndices, planWrittenSlots, type WrittenPlanSlot } from "../../src/features/social/services/written-content";
 import { cairoWallClockToUtc } from "../../src/features/social/services/video-publishing-schedule";
@@ -1032,11 +1033,17 @@ export type RepostStage = "no-work" | "first-replaced" | "waiting-for-publish" |
  * other way round, so a refused delete cannot leave the Page with two copies of the same words.
  *
  * It is also its own proof of the host. The first row is deleted, recarded from the media release and
- * requeued; nothing else is touched. Once that post is live, the next run asks Facebook whether it
- * carries a picture. A picture means the host works on the exact path the rest will take, and the
- * remaining rows are replaced in that same run. No picture means it stops: not one further delete,
- * and the failure is reported in Facebook's own terms. A row that was already text-only costs
- * nothing to have tried.
+ * requeued; nothing else is touched. Once a post from this batch is live with a release-hosted card,
+ * the next run asks Facebook whether it carries a picture. A picture means the host works on the exact
+ * path the rest will take, and the remaining rows are replaced in that same run. No picture means it
+ * stops: not one further delete, and the failure is reported in Facebook's own terms.
+ *
+ * The evidence is batch-level on purpose. It was the first replaced row alone at first, and that row
+ * queued behind the repaired rows and was many publisher ticks away while another row of the same
+ * batch had already published its release-hosted card and been confirmed a photo by Graph. Any post of
+ * this batch carrying a release-hosted card counts, which is the same proof without the wait. What has
+ * not changed is the negative case: if no post of the batch can be shown to carry a picture, nothing
+ * is deleted.
  */
 export async function repostPublishedWithoutPicture(batch: string): Promise<{
  stage: RepostStage;
@@ -1060,33 +1067,53 @@ export async function repostPublishedWithoutPicture(batch: string): Promise<{
   return { metadata, remoteId: str(facebook.remoteId), reposted: asWrittenRecord(metadata.reposted) };
  };
 
- // Where the proof stands. The first row this mode replaced carries metadata.reposted; once it is
- // published again, its NEW post id is the thing to ask Facebook about.
- const proofs = rows.filter((row) => Object.keys(describe(row).reposted).length > 0);
- const settled = proofs.find((row) => str(row.status) === "published" && str(row.image_url));
+ // Where the proof stands: any post of this batch that carries a release-hosted card, published, with
+ // a post id to ask Facebook about. Not only the row this mode replaced - a repaired row of the same
+ // batch proves the same host on the same path, and waiting for one particular row to reach the front
+ // of the publisher's queue proved nothing except patience.
+ const evidence = rows.filter((row) => {
+  if (str(row.status) !== "published" || !str(row.image_url)) return false;
+  const { metadata, remoteId } = describe(row);
+  if (!remoteId) return false;
+  const image = asWrittenRecord(metadata.image);
+  return str(image.host) === "release" || isMediaReleaseAssetUrl(str(row.image_url));
+ }).slice(0, 5);
  let proofPostId: string | undefined;
  let proofDetail: string | undefined;
  let proven = false;
- if (settled) {
-  const { remoteId } = describe(settled);
-  if (!remoteId) throw new Error("The replaced row " + str(settled.id) + " published again without a Facebook post id, so the proof cannot be read.");
-  const check = await facebookPostPicture(remoteId);
-  proofPostId = remoteId;
-  proofDetail = check.detail;
-  console.info("[written-content] repost proof: " + check.detail);
-  if (!check.hasPicture) {
-   // Stop here. Nothing else is deleted, and the row that failed was already text-only.
-   console.error("[written-content] repost STOPPED after the first row: " + check.detail);
-   return { stage: "proof-failed", replaced: 0, skipped, refused, failed, proofPostId, proofDetail };
+ for (const candidate of evidence) {
+  const { remoteId } = describe(candidate);
+  try {
+   const check = await facebookPostPicture(remoteId);
+   proofDetail = check.detail;
+   if (check.hasPicture) {
+    proofPostId = remoteId;
+    proven = true;
+    console.info("[written-content] repost proof from row " + str(candidate.id) + ": " + check.detail);
+    break;
+   }
+   console.warn("[written-content] repost proof candidate row " + str(candidate.id) + " did not pass: " + check.detail);
+  } catch (error) {
+   console.warn("[written-content] repost proof candidate row " + str(candidate.id) + " could not be read: " + (error instanceof Error ? error.message : String(error)));
   }
-  proven = true;
- } else if (proofs.length) {
-  const waiting = str(proofs[0].id);
-  console.info(
-   "[written-content] repost waiting: row " + waiting + " was replaced and is " + (str(proofs[0].status) || "queued") +
-    ". Nothing else is touched until it publishes and the proof is read; run --repost " + batch + " again then.",
-  );
-  return { stage: "waiting-for-publish", replaced: 0, skipped, refused, failed };
+ }
+ if (!proven && evidence.length) {
+  // Every post of this batch that carries a release-hosted card came back without one. Nothing else
+  // is deleted: the host does not work, and the failure is reported in Facebook's own terms.
+  console.error("[written-content] repost STOPPED: no post of batch " + batch + " could be shown to carry a picture. " + (proofDetail ?? ""));
+  return { stage: "proof-failed", replaced: 0, skipped, refused, failed, proofPostId, proofDetail };
+ }
+ if (!proven) {
+  // No post of the batch is live with a release-hosted card yet. If this mode has already replaced
+  // one, it is simply waiting for the publisher; if it has not, the first pass below will make one.
+  const proofs = rows.filter((row) => Object.keys(describe(row).reposted).length > 0);
+  if (proofs.length) {
+   console.info(
+    "[written-content] repost waiting: row " + str(proofs[0].id) + " was replaced and is " + (str(proofs[0].status) || "queued") +
+     ", and no other post of this batch is live with a release-hosted card yet. Nothing else is touched; run --repost " + batch + " again once one is.",
+   );
+   return { stage: "waiting-for-publish", replaced: 0, skipped, refused, failed };
+  }
  }
 
  // Eligible rows, in slot order: published, no picture, and a post id we actually hold.
