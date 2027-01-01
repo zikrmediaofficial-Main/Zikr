@@ -22,7 +22,11 @@ assert.equal(declaredLengthClass(50, "story"), "long", "a 50-second story is lon
 assert.equal(declaredLengthClass(0, "adhkar"), null, "an unknown length is not a class");
 
 // ---- the envelopes this change does NOT move -----------------------------------------------------
-assert.equal(AUTO_FILM_MIN_SECONDS, 20, "the non-quran shorts floor is 20 since 2027-01-01");
+// 25, not 20: this patch was cut when the shorts envelope patch moved the floor to 20, and that
+// patch was dropped before it merged. no-length-gate, two pull requests further up this stack,
+// removes the floor and this assertion with it - so this pins the number that exists on main
+// today and is deliberately short-lived rather than a number this file defends.
+assert.equal(AUTO_FILM_MIN_SECONDS, 25, "the non-quran shorts floor is 25 on main");
 assert.equal(AUTO_FILM_MAX_SECONDS, 30, "and its ceiling is still 30");
 assert.equal(QURAN_FILM_MIN_SECONDS, 60, "the quran recitation floor is untouched");
 assert.equal(MEDIA_MAX_LONG_FORM_SECONDS, 300, "and the long-form ceiling the gate applies is still 300");
