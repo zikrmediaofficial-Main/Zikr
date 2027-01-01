@@ -4,8 +4,9 @@ import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parse } from 'yaml';
+import { stripComments } from '../lib/source-code.mjs';
 
-const jobs = parse(readFileSync('.github/workflows/deploy-cloudflare.yml', 'utf8')).jobs;
+const jobs = parse(stripComments(readFileSync('.github/workflows/deploy-cloudflare.yml', 'utf8'))).jobs;
 const deploy = jobs.deploy;
 const [ordering, ...later] = deploy.steps;
 assert.equal(deploy.concurrency.group, 'zikr-production-mutation');
@@ -23,7 +24,7 @@ assert.equal(cacheRetirement.env.CLOUDFLARE_API_TOKEN, '${{ secrets.CLOUDFLARE_A
 assert.equal(cacheRetirement.env.CLOUDFLARE_ACCOUNT_ID, '${{ secrets.CLOUDFLARE_ACCOUNT_ID }}', 'D1 cache retirement needs the canonical Cloudflare account');
 assert.match(cacheRetirement.run, /bump-cache-version\.mjs/, 'deploy cache retirement must use the shared Supabase and D1 bump');
 
-const strictCacheBump = readFileSync('scripts/ci/bump-cache-version.mjs', 'utf8');
+const strictCacheBump = stripComments(readFileSync('scripts/ci/bump-cache-version.mjs', 'utf8'));
 assert.match(strictCacheBump, /bumpD1CacheVersion\(version\)/, 'a deploy cannot stop after bumping only the Supabase row');
 assert.match(strictCacheBump, /D1 cache-version mirror did not advance/, 'a missing D1 write must fail the deploy retirement step');
 
