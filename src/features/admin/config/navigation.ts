@@ -134,6 +134,13 @@ export const ADMIN_NAVIGATION: readonly AdminNavigationGroup[] = [
     label: "النظام",
     icon: "shield",
     items: [
+      // مركز القيادة كان يفتح من رابط مباشر فقط: صفحة كاملة بلا مدخل في السجل، فلا
+      // يرسمها الشريط ولا يراها اختبار التغطية لأنه لا يقرأ إلا السجل. صار مسجلًا.
+      { href: "/admin/omnis", label: "مركز القيادة OMNIS", permission: "system.read", icon: "command" },
+      // ثلاث صفحات كانت موجودة ولا يصل إليها شيء: لا في السجل ولا رابط من أي شاشة.
+      { href: "/admin/omnis/agents", label: "وكلاء OMNIS", permission: "system.read", icon: "bot" },
+      { href: "/admin/omnis/code", label: "مركز تطوير الكود", permission: "system.read", icon: "git-pull-request" },
+      { href: "/admin/omnis/database", label: "قاعدة البيانات والـ API", permission: "system.read", icon: "database" },
       { href: "/admin/audit", label: "سجل التدقيق", permission: "audit.read", icon: "scroll-text" },
       { href: "/admin/release", label: "مركز الإصدار", permission: "release.read", icon: "rocket" },
       { href: "/admin/android", label: "إصدار أندرويد", permission: "android.read", icon: "smartphone" },
