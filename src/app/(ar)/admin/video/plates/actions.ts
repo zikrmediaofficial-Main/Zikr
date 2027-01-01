@@ -8,7 +8,7 @@ import { recordAdminAuditEvent } from "@/features/admin/services/audit";
 import { dispatchGitHubWorkflow } from "@/lib/github/dispatch-workflow";
 
 /** The workflow the button dispatches. It renders one shelf and uploads what it made. */
-export const SCENES_WORKFLOW_FILE = "background-store-scenes.yml";
+const SCENES_WORKFLOW_FILE = "background-store-scenes.yml";
 
 /**
  * Make new plates.
