@@ -1,5 +1,12 @@
 name: rebuild-dead-masters
 
+# A green run must not be able to mean two things. On 1 January six runs of this workflow reported
+# success and exactly one row had changed: five of them were dry runs, and nothing on the run page said
+# so - a dry run and an apply that rebuilt nothing are the same green check. The mode is now in the run's
+# own title and in its summary, and a dry run carries a warning annotation, so the page answers the
+# question without anyone opening a log.
+run-name: rebuild-dead-masters - ${{ inputs.apply == true && 'APPLY' || 'DRY-RUN' }} - ${{ inputs.ids }}
+
 # Manual only. Flips completed requests whose master no longer resolves back to pending, so the worker
 # rebuilds them from their own source.
 #
@@ -122,4 +129,28 @@ jobs:
           else
             echo "mode=dry-run ids=$IDS"
           fi
-          pnpm exec tsx scripts/jobs/rebuild-dead-masters.ts "${args[@]}"
+          # tee so the summary step can read the script's own last line; pipefail keeps the exit code.
+          pnpm exec tsx scripts/jobs/rebuild-dead-masters.ts "${args[@]}" 2>&1 | tee "$RUNNER_TEMP/rebuild.log"
+
+      - name: Say the mode and what it wrote on the run page
+        if: always()
+        shell: bash
+        env:
+          APPLY: ${{ inputs.apply }}
+        run: |
+          set -euo pipefail
+          mode="dry-run"
+          if [ "${APPLY}" = "true" ]; then mode="apply"; fi
+          # The script's own last line: "rebuilt N; refused M", "would rebuild N; refused M",
+          # "stamped N; refused M" or "would stamp N; refused M".
+          line=$(grep -E '^(rebuilt|would rebuild|stamped|would stamp) [0-9]+; refused [0-9]+$' "${RUNNER_TEMP}/rebuild.log" | tail -1 || true)
+          {
+            echo "### rebuild-dead-masters"
+            echo ""
+            echo "- MODE: **${mode}**"
+            echo "- ${line:-the script printed no summary line, so it did not get as far as deciding any row}"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "MODE: ${mode} - ${line:-no summary line}"
+          if [ "${mode}" = "dry-run" ]; then
+            echo "::warning::This was a DRY RUN. Nothing was written to video_generation_requests."
+          fi
