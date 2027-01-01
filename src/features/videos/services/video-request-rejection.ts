@@ -20,8 +20,15 @@
 export type RejectionVerdict = {
   /** True when retrying cannot change the answer. */
   terminal: boolean;
-  /** The state to record when the verdict has one of its own. */
-  status: "needs_source" | null;
+  /**
+   * The state to record when the verdict has one of its own.
+   *
+   * `needs_source` is a content gap a person can close. `failed` is a verdict that says the row itself
+   * cannot pass - a dhikr that does not fit the media gate's window at any count its own text states is
+   * the case that added it: nothing about the pipeline is wrong and no retry measures a different
+   * length, so the row stops on the attempt that produced it instead of spending three.
+   */
+  status: "needs_source" | "failed" | null;
   /** What the panel should say, in the admin's words. Null when the verdict adds nothing. */
   summary: string | null;
 };
