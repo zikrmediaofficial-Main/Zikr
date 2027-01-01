@@ -20,6 +20,21 @@ on:
         required: false
         default: false
         type: boolean
+      plan_total:
+        description: "Planned batch: total posts in the batch (0 = an ordinary run). The batch spreads itself over WRITTEN_CONTENT_PLAN_SLOTS, eight a day by default, and the daily target does not apply to it."
+        required: false
+        default: "0"
+        type: string
+      plan_batch:
+        description: "Planned batch id. Required with plan_total; every row carries it, so the batch can be counted and resumed."
+        required: false
+        default: ""
+        type: string
+      plan_window_minutes:
+        description: "Immediate mode: schedule the remaining slots inside the next N minutes instead of across the timetable (0 = timetable). Same batch, same indices, same count."
+        required: false
+        default: "0"
+        type: string
 permissions:
   contents: read
 concurrency:
@@ -50,6 +65,11 @@ jobs:
       WRITTEN_CONTENT_ALLOW_KIDS: ${{ github.event_name == 'schedule' && 'true' || inputs.allow_kids || 'false' }}
       # The work stops itself before the runner's ceiling. See the comment on timeout-minutes.
       WRITTEN_CONTENT_TIME_BUDGET_SECONDS: "780"
+      # A planned batch: N posts on a fixed timetable, resumed across runs by the rows it has already
+      # created. The daily target does not apply to it, and the run's summary says so.
+      WRITTEN_CONTENT_PLAN_TOTAL: ${{ inputs.plan_total || '0' }}
+      WRITTEN_CONTENT_PLAN_BATCH: ${{ inputs.plan_batch || '' }}
+      WRITTEN_CONTENT_PLAN_WINDOW_MINUTES: ${{ inputs.plan_window_minutes || '0' }}
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
