@@ -234,7 +234,7 @@ export async function searchPublishedCompanions(query: string): Promise<Companio
     try {
       const rows = await supabaseServerContentRequest<Record<string, unknown>[]>(
         `/rest/v1/companions?select=id,name_ar,name_en,title_ar,bio_ar,slug,category&published=is.true&searchable_normalized=plfts(simple).${encodeURIComponent(normalizedQuery)}&limit=6`,
-        { timeoutMs: 5000, retries: 0, cache: "no-store" },
+        { timeoutMs: 5000, retries: 0 },
       );
       if (rows.length) return uniqueCompanionSummaries(rows.map(mapCompanionRow).filter((row) => row.slug && row.name_ar));
     } catch (error) {
