@@ -3,8 +3,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { asWrittenRecord, findPublishedWrittenOverlap, type PublishedWrittenArticle } from "../../src/features/social/services/written-content";
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
-import { getFacebookPageConnectionHealth } from "../../src/features/social/services/facebook-credentials";
-import { buildSocialImage, socialImagePublicId } from "./social-image";
+import { getFacebookPageConnectionHealth, getFacebookPageCredentials } from "../../src/features/social/services/facebook-credentials";
+import { getServerEnv } from "../../src/lib/env";
+import { buildSocialImage, isReleasePermissionError, socialImagePublicId, uploadSocialImageToRelease, mediaReleaseToken } from "./social-image";
 import { buildCaptionFromPublishedArticle, buildDeterministicPost, buildDeterministicWrittenQueuePayload, isModelQuotaError } from "../../src/features/social/services/written-content";
 import { describePlanRows, describePlanStatus, nextFreePlanSlots, parseWrittenPlanSlots, planImmediateTimes, planTakenIndices, planWrittenSlots, type WrittenPlanSlot } from "../../src/features/social/services/written-content";
 import { cairoWallClockToUtc } from "../../src/features/social/services/video-publishing-schedule";
@@ -317,6 +318,10 @@ async function attachSocialImage<T extends { title: string; body: string; automa
     ...existing,
     image: {
      url: image.secureUrl,
+     // Which host holds the bytes: this repository's media release, or the metered account it fell
+     // back to. Recorded so "why is this card on Cloudinary" is answerable from the row.
+     host: image.host ?? "cloudinary",
+     ...(image.fallback ? { fallback: image.fallback } : {}),
      publicId: image.publicId,
      format: image.format,
      width: image.width,
@@ -329,6 +334,11 @@ async function attachSocialImage<T extends { title: string; body: string; automa
   } as T;
  } catch (error) {
   const message = error instanceof Error ? error.message : String(error);
+  if (isReleasePermissionError(error)) {
+   // A card that cannot be hosted is not a text post. Let the caller decide (the batch creates the
+   // row as failed so it can be repaired); never queue the words without the picture.
+   throw error;
+  }
   console.warn("[written-content] no image for " + source.kind + ":" + source.id + "; the post publishes as text:", message);
   return { ...payload, metadata: { ...existing, image: { error: message.slice(0, 400), at: now } } };
  }
@@ -841,20 +851,20 @@ async function fillPlanDeterministically(
  for (const slot of freeSlots) {
   const candidate = candidates[ids.length + skipped];
   if (!candidate) break;
+  const payload = buildDeterministicWrittenQueuePayload({
+   kind: candidate.kind,
+   contentId: candidate.id,
+   title: candidate.title,
+   body: candidate.body,
+   publicPath: candidate.publicPath,
+   source: candidate.source,
+   automationKey: candidate.automationKey,
+   now: now.toISOString(),
+   scheduledAt: slot.at,
+   targetPlatforms,
+   plan: { batch: plan.batch, index: slot.index },
+  });
   try {
-   const payload = buildDeterministicWrittenQueuePayload({
-    kind: candidate.kind,
-    contentId: candidate.id,
-    title: candidate.title,
-    body: candidate.body,
-    publicPath: candidate.publicPath,
-    source: candidate.source,
-    automationKey: candidate.automationKey,
-    now: now.toISOString(),
-    scheduledAt: slot.at,
-    targetPlatforms,
-    plan: { batch: plan.batch, index: slot.index },
-   });
    const withImage = await attachSocialImage(
     { kind: candidate.kind, id: candidate.id, reference: candidate.reference, categoryLabel: candidate.categoryLabel },
     payload,
@@ -875,11 +885,190 @@ async function fillPlanDeterministically(
      " provider=deterministic at " + slot.at + (str((withImage as Row).image_url) ? " with a card" : " WITHOUT a card"),
    );
   } catch (error) {
+   const message = error instanceof Error ? error.message : String(error);
+   if (isReleasePermissionError(error)) {
+    // The card could not be hosted. The row still exists, as failed and carrying the refusal, so the
+    // batch counts to 24 and nothing publishes text-only; --recard repairs it in place once the
+    // release will take the upload.
+    try {
+     await supabaseServerAdminRequest("/rest/v1/social_publish_queue", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
+      body: JSON.stringify({
+       ...payload,
+       status: "failed",
+       error_message: message.slice(0, 400),
+       metadata: { ...asWrittenRecord(payload.metadata), image: { host: "release", refused: true, error: message.slice(0, 400), at: now.toISOString() } },
+      }),
+     });
+    } catch (inner) {
+     console.warn("[written-content] batch slot " + slot.index + " could not even record the refusal:", inner instanceof Error ? inner.message : String(inner));
+    }
+    skipped += 1;
+    console.warn(
+     "[written-content] batch slot " + slot.index + " was NOT queued: the media release refused the card (" + message.slice(0, 200) +
+      "). The row was created as failed with that reason and nothing was queued text-only; --recard fixes it in place.",
+    );
+    continue;
+   }
    skipped += 1;
-   console.warn("[written-content] batch slot " + slot.index + " was not filled:", error instanceof Error ? error.message : String(error));
+   console.warn("[written-content] batch slot " + slot.index + " was not filled:", message);
   }
  }
  return { ids, fromArticles, fromCorpus, skipped };
+}
+
+/**
+ * Put a card on rows that were queued without one, in place.
+ *
+ * The batch of 2027-01-01 was created with no image on any row: the draw ran and the upload refused,
+ * so 24 posts queued text-only. Deleting and re-inserting would break the batch's identity, its
+ * timetable and its idempotency, so this repairs: the row keeps its id, its automation key and its
+ * slot, and only image_url, metadata.image and (for a row that was failed for this reason) the status
+ * change. The publisher picks the photo path from image_url when it claims the row, so a repaired row
+ * publishes as a photo post.
+ *
+ * A published row is left alone and said so: Facebook cannot add a photo to a post that is live.
+ */
+export async function recardBatch(batch: string): Promise<{ repaired: number; failed: number; alreadyHadCard: number; published: number }> {
+ const rows = await readRequired<Row>(
+  "/rest/v1/social_publish_queue?metadata->>planBatch=eq." + encodeURIComponent(batch) +
+   "&select=id,status,title,body,image_url,automation_key,error_message,metadata,scheduled_at&order=metadata->>planIndex.asc&limit=500",
+ );
+ let repaired = 0, failed = 0, alreadyHadCard = 0, published = 0;
+ for (const row of rows) {
+  const id = str(row.id);
+  const status = str(row.status);
+  if (!id) { failed += 1; continue; }
+  if (status === "published") {
+   published += 1;
+   console.info("[written-content] recard left row " + id + " alone: it is published, and Facebook cannot add a photo to a live post.");
+   continue;
+  }
+  if (str(row.image_url)) { alreadyHadCard += 1; continue; }
+  const metadata = asWrittenRecord(row.metadata);
+  const source = asWrittenRecord(metadata.source);
+  const kind = str(source.type) || "story";
+  const sourceId = str(source.id) || id;
+  try {
+   const drawn = await attachSocialImage(
+    { kind, id: sourceId, reference: str(source.reference), categoryLabel: str(metadata.categoryLabel) || null },
+    { title: str(row.title), body: str(row.body), automation_key: str(row.automation_key) || null, metadata },
+    new Date().toISOString(),
+   );
+   const imageUrl = str((drawn as Row).image_url);
+   if (!imageUrl) throw new Error("the card was not drawn, so the row keeps its text and stays as it was");
+   const imageRecord = asWrittenRecord(asWrittenRecord((drawn as Row).metadata).image);
+   const now = new Date().toISOString();
+   const scheduled = str(row.scheduled_at);
+   const dueNow = !scheduled || Number.isNaN(Date.parse(scheduled)) || Date.parse(scheduled) <= Date.now();
+   await supabaseServerAdminRequest("/rest/v1/social_publish_queue?id=eq." + encodeURIComponent(id), {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
+    body: JSON.stringify({
+      image_url: imageUrl,
+      metadata: (drawn as Row).metadata,
+      // A row that failed only because the card could not be hosted becomes publishable again, and a
+      // slot that is already in the past is brought to now so the publisher picks it up rather than
+      // waiting for a time that has gone.
+      status: "queued",
+      error_message: null,
+      updated_at: now,
+      ...(dueNow ? { scheduled_at: now } : {}),
+    }),
+   });
+   repaired += 1;
+   console.info("[written-content] recard row " + id + " plate=" + str(imageRecord.plate && typeof imageRecord.plate === "object" ? (imageRecord.plate as Row).id : "") + " host=" + str(imageRecord.host) + " url=" + imageUrl);
+  } catch (error) {
+   failed += 1;
+   console.warn("[written-content] recard row " + id + " failed: " + (error instanceof Error ? error.message : String(error)));
+  }
+ }
+ console.info("[written-content] recard " + batch + ": repaired " + repaired + ", failed " + failed + ", already had a card " + alreadyHadCard + ", published and left alone " + published + ".");
+ return { repaired, failed, alreadyHadCard, published };
+}
+
+/**
+ * One row, drawn onto the media release, queued now - the proof that Meta fetches a card from there.
+ *
+ * A GitHub release asset URL answers with a redirect, and whether Meta's fetcher follows that hop is
+ * the one thing about this host that cannot be settled by reading code. So it is settled by one post:
+ * this queues exactly one row with a release-hosted card and publishes nothing itself; the publisher
+ * takes it, and --release-probe-check asks Facebook whether the post came out with a picture.
+ */
+export async function probeReleaseCard(rowId: string): Promise<{ rowId: string; imageUrl: string; asset: string }> {
+ const rows = await readRequired<Row>(
+  "/rest/v1/social_publish_queue?id=eq." + encodeURIComponent(rowId) + "&select=id,status,title,body,image_url,automation_key,metadata&limit=1",
+ );
+ const row = rows[0];
+ if (!row) throw new Error("No queue row " + rowId + " to probe.");
+ if (str(row.image_url)) throw new Error("Row " + rowId + " already carries an image; the probe needs a row without one.");
+ const metadata = asWrittenRecord(row.metadata);
+ const source = asWrittenRecord(metadata.source);
+ const token = mediaReleaseToken();
+ if (!token) throw new Error("The release probe needs GH_TOKEN or GITHUB_TOKEN. Without a token nothing can be uploaded to the release.");
+ const now = new Date().toISOString();
+ // Cloudinary is emptied for this call on purpose: the probe proves the release, and a silent
+ // fallback would prove nothing.
+ const image = await buildSocialImage({
+  title: str(row.title),
+  body: str(row.body),
+  kind: str(source.type) || "story",
+  kicker: null,
+  reference: str(source.reference) || null,
+  seed: (str(source.type) || "story") + ":" + (str(source.id) || rowId),
+  format: "post",
+  siteUrl: process.env.NEXT_PUBLIC_SITE_URL,
+  outDir: path.join(tmpdir(), "zikr-social-probe"),
+  publicId: socialImagePublicId(str(row.automation_key) || "release-probe:" + rowId, "post"),
+  env: { ...process.env, CLOUDINARY_CLOUD_NAME: "", CLOUDINARY_API_KEY: "", CLOUDINARY_API_SECRET: "" },
+ });
+ await supabaseServerAdminRequest("/rest/v1/social_publish_queue?id=eq." + encodeURIComponent(rowId), {
+  method: "PATCH",
+  headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
+  body: JSON.stringify({
+    image_url: image.secureUrl,
+    metadata: { ...metadata, image: { url: image.secureUrl, host: image.host ?? "release", publicId: image.publicId, format: image.format, width: image.width, height: image.height, bytes: image.bytes, plate: image.plate, drawnAt: now, probe: true } },
+    status: "queued",
+    error_message: null,
+    scheduled_at: now,
+    updated_at: now,
+  }),
+ });
+ console.info("[written-content] release probe queued row " + rowId + " with " + image.secureUrl + " (host=" + (image.host ?? "release") + ", plate=" + image.plate.id + "). The publisher takes it from here; run --release-probe-check " + rowId + " afterwards.");
+ return { rowId, imageUrl: image.secureUrl, asset: image.publicId };
+}
+
+/** Did the probe's post come out with a picture? Asked of Facebook, not inferred from our own row. */
+export async function checkReleaseProbe(rowId: string): Promise<{ status: string; postId: string | null; hasPicture: boolean | null; detail: string }> {
+ const rows = await readRequired<Row>(
+  "/rest/v1/social_publish_queue?id=eq." + encodeURIComponent(rowId) + "&select=id,status,image_url,metadata&limit=1",
+ );
+ const row = rows[0];
+ if (!row) throw new Error("No queue row " + rowId + " to check.");
+ const status = str(row.status);
+ const facebook = asWrittenRecord(asWrittenRecord(asWrittenRecord(row.metadata).platformResults).facebook);
+ const postId = str(facebook.remoteId);
+ if (!postId) {
+  const detail = "row " + rowId + " is " + (status || "unknown") + " and carries no Facebook post id yet; the publisher has not published it.";
+  console.info("[written-content] release probe check: " + detail);
+  return { status, postId: null, hasPicture: null, detail };
+ }
+ const credentials = await getFacebookPageCredentials();
+ if (!credentials.isEnabled || !credentials.accessToken) throw new Error("Facebook publishing is not connected, so the probe cannot be checked.");
+ const version = getServerEnv().FACEBOOK_GRAPH_API_VERSION || "v26.0";
+ const url = "https://graph.facebook.com/" + version + "/" + encodeURIComponent(postId) +
+  "?fields=id,full_picture,attachments{media_type,media}&access_token=" + encodeURIComponent(credentials.accessToken);
+ const response = await fetch(url, { signal: AbortSignal.timeout(30_000) });
+ const payload = (await response.json().catch(() => ({}))) as { full_picture?: string; attachments?: { data?: Array<{ media_type?: string; media?: { image?: { src?: string } } }> }; error?: { message?: string } };
+ if (!response.ok) throw new Error("Facebook refused the probe check (HTTP " + response.status + "): " + String(payload.error?.message ?? "").slice(0, 200));
+ const attachments = Array.isArray(payload.attachments?.data) ? payload.attachments!.data! : [];
+ const picture = Boolean(payload.full_picture) || attachments.some((entry) => entry.media_type === "photo" || Boolean(entry.media?.image?.src));
+ const detail = picture
+  ? "post " + postId + " carries a picture, so Meta fetched the card from the media release."
+  : "post " + postId + " has NO picture: Meta did not fetch the card from the media release, so that host is not usable for photo posts.";
+ console.info("[written-content] release probe check: " + detail);
+ return { status, postId, hasPicture: picture, detail };
 }
 
 export async function runWrittenContentAutomation(options:{category?:string;batchSize?:number;allowKids?:boolean}={}){
@@ -1034,7 +1223,20 @@ export async function runWrittenContentAutomation(options:{category?:string;batc
 const args=process.argv.slice(2),c=args.indexOf("--category"),b=args.indexOf("--batch-size");
 // "How many of the batch exist, and which are missing" without opening the database: the same table
 // the run writes into its own summary, printed on demand.
-if(args.includes("--plan-status")){
+const recardAt=args.indexOf("--recard"),probeAt=args.indexOf("--release-probe"),probeCheckAt=args.indexOf("--release-probe-check");
+if(recardAt>=0){
+ const batch=args[recardAt+1]||process.env.WRITTEN_CONTENT_PLAN_BATCH||"";
+ if(!batch){console.error("[written-content] --recard needs a batch id.");process.exitCode=1;}
+ else recardBatch(batch).then(result=>{console.log("[written-content]",JSON.stringify(result));if(result.failed>0)process.exitCode=1;}).catch(error=>{console.error("[written-content] recard failed:",error instanceof Error?error.message:String(error));process.exitCode=1;});
+} else if(probeAt>=0){
+ const rowId=args[probeAt+1]||"";
+ if(!rowId){console.error("[written-content] --release-probe needs a queue row id.");process.exitCode=1;}
+ else probeReleaseCard(rowId).then(result=>{console.log("[written-content]",JSON.stringify(result));}).catch(error=>{console.error("[written-content] release probe failed:",error instanceof Error?error.message:String(error));process.exitCode=1;});
+} else if(probeCheckAt>=0){
+ const rowId=args[probeCheckAt+1]||"";
+ if(!rowId){console.error("[written-content] --release-probe-check needs a queue row id.");process.exitCode=1;}
+ else checkReleaseProbe(rowId).then(result=>{console.log("[written-content]",JSON.stringify(result));if(result.hasPicture===false)process.exitCode=1;}).catch(error=>{console.error("[written-content] release probe check failed:",error instanceof Error?error.message:String(error));process.exitCode=1;});
+} else if(args.includes("--plan-status")){
  const plan=writtenPlanConfig(new Date());
  if(!plan){console.error("[written-content] --plan-status needs WRITTEN_CONTENT_PLAN_TOTAL and WRITTEN_CONTENT_PLAN_BATCH.");process.exitCode=1;}
  else readPlanRows(plan.batch).then(async(rows)=>{await reportPlan(plan,rows);}).catch((error)=>{console.error("[written-content] the batch could not be read:",error instanceof Error?error.message:String(error));process.exitCode=1;});

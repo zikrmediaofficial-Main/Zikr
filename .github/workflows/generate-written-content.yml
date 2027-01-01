@@ -35,8 +35,33 @@ on:
         required: false
         default: "0"
         type: string
+      recard_batch:
+        description: "Repair mode: put a card on every row of this batch that has none, in place. Creates nothing, publishes nothing."
+        required: false
+        default: ""
+        type: string
+      release_probe_row:
+        description: "One-row proof that Meta fetches a card from the media release: draws it, uploads it there, and queues that row now. Publishes nothing itself."
+        required: false
+        default: ""
+        type: string
+      release_probe_check_row:
+        description: "After the publisher has run: ask Facebook whether that row's post carries a picture."
+        required: false
+        default: ""
+        type: string
 permissions:
-  contents: read
+  # Write, not read: the post's card is uploaded to this repository's media release, and GitHub
+  # refuses a release asset upload to a read-only token - the same wall generate-ai-video.yml hit on
+  # 2026-12-20, when every film fell back to the metered account because the token could not write.
+  # Cloudinary's free plan then reached its ceiling, which is why the batch of 2027-01-01 queued 24
+  # posts with no picture at all.
+  #
+  # Widened on the owner's explicit approval, 2027-01-01, in answer to exactly this question: may
+  # this scheduled job's token write to the repository so the cards can be hosted on the release.
+  # It is not an accidental widening and it was not inherited from a template; if it is ever put back
+  # to read, the cards must move somewhere else first or the batch will refuse to queue by design.
+  contents: write
 concurrency:
   group: zikr-written-content-factory
   cancel-in-progress: false
@@ -133,4 +158,21 @@ jobs:
           CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
           CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
           NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
-        run: pnpm written-content:generate -- --category "${WRITTEN_CONTENT_CATEGORY}" --batch-size "${WRITTEN_CONTENT_BATCH_SIZE}"
+          # The card's bytes go to this repository's own media release. If this token is ever put back
+          # to read-only, the upload is refused by name and the row says so: it does not fall back to
+          # the metered account, and it does not queue a post without its picture.
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -n "${{ inputs.recard_batch }}" ]; then
+            echo "repair mode: cards for batch ${{ inputs.recard_batch }}"
+            pnpm written-content:generate -- --recard "${{ inputs.recard_batch }}"
+          elif [ -n "${{ inputs.release_probe_row }}" ]; then
+            echo "release probe: row ${{ inputs.release_probe_row }}"
+            pnpm written-content:generate -- --release-probe "${{ inputs.release_probe_row }}"
+          elif [ -n "${{ inputs.release_probe_check_row }}" ]; then
+            echo "release probe check: row ${{ inputs.release_probe_check_row }}"
+            pnpm written-content:generate -- --release-probe-check "${{ inputs.release_probe_check_row }}"
+          else
+            pnpm written-content:generate -- --category "${WRITTEN_CONTENT_CATEGORY}" --batch-size "${WRITTEN_CONTENT_BATCH_SIZE}"
+          fi
