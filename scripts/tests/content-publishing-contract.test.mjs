@@ -193,6 +193,15 @@ assert.match(
   /validateScheduledArticleForPublication[\s\S]*?automationPublicationHold === true/,
   "scheduled article publication must honor an explicit unpublish hold",
 );
+assert.match(job, /hasPublishableAutomatedArticleTranslation\(/,
+  "automated written articles must pass the shared English translation gate before publication",
+);
+assert.match(job, /title_en,summary_en,content_en,metadata/,
+  "scheduled article validation must load all English fields before deciding to publish",
+);
+assert.match(job, /new ContentPublishRefusal\([\s\S]*?"translation_pending"[\s\S]*?retryable: true/,
+  "missing generated English must be deferred to the translation queue, not terminally failed",
+);
 assert.match(
   job,
   /validateScheduledContentForPublication\(item\)/,
