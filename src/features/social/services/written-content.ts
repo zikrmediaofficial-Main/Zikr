@@ -40,7 +40,50 @@ export function parseWrittenGenerationRequest(value: unknown):
 
 export type WrittenCategory = "auto" | "quran" | "hadith" | "dua" | "adhkar" | "story" | "prophets" | "companions" | "knowledge" | "kids";
 export type WrittenSourceKind = Exclude<WrittenCategory, "auto" | "kids"> | "kids_story";
-export type WrittenContentSource = { kind: WrittenSourceKind; id:string; title:string; sourceText:string; reference:string; publicPath:string; categoryLabel:string; sourceVerified:boolean; quoteRequired:boolean; ageGroup?: string };
+export type WrittenContentSource = { kind: WrittenSourceKind; id:string; title:string; sourceText:string; reference:string; publicPath:string; categoryLabel:string; sourceVerified:boolean; quoteRequired:boolean; ageGroup?: string; articleCategory?: string | null };
+
+const WRITTEN_ARTICLE_CATEGORY_IDS = {
+ quran: "1a551c16-fa1a-44e5-81c7-bee2d10e56e1",
+ hadith: "dabec9c6-87d2-402d-a921-1df40f9e4e31",
+ duas: "5a972563-1b2f-49e1-9d43-b52cc51a7bad",
+ history: "85a70cc2-d366-4eba-9fa4-a6abebdde838",
+ tazkiyah: "a28d9b3b-f9bd-4801-aa14-01a564cc1b54",
+ fiqh: "b1811a2a-8ecd-4631-ac59-e7c4653a8d67",
+ aqeedah: "6fefb72c-f176-4c7d-a536-ac01522b2872",
+} as const;
+
+/**
+ * Map only sources whose editorial shelf is established by the source table or the existing
+ * published written-content corpus. Unknown story/library categories fail closed instead of
+ * creating an article that the site publisher must refuse later.
+ */
+export function resolveWrittenArticleCategoryId(kind: WrittenSourceKind, sourceCategory?: string | null): string | null {
+ const category = (sourceCategory ?? "").trim().toLowerCase();
+ switch (kind) {
+  case "quran":
+   return WRITTEN_ARTICLE_CATEGORY_IDS.quran;
+  case "hadith":
+   return WRITTEN_ARTICLE_CATEGORY_IDS.hadith;
+  case "dua":
+  case "adhkar":
+   return WRITTEN_ARTICLE_CATEGORY_IDS.duas;
+  case "prophets":
+  case "companions":
+   return WRITTEN_ARTICLE_CATEGORY_IDS.history;
+  case "story":
+   if (category === "psychological") return WRITTEN_ARTICLE_CATEGORY_IDS.tazkiyah;
+   if (category === "history" || category === "prophets") return WRITTEN_ARTICLE_CATEGORY_IDS.history;
+   return null;
+  case "knowledge":
+   if (category === "tazkiyah") return WRITTEN_ARTICLE_CATEGORY_IDS.tazkiyah;
+   if (category === "fiqh") return WRITTEN_ARTICLE_CATEGORY_IDS.fiqh;
+   if (category === "aqeedah") return WRITTEN_ARTICLE_CATEGORY_IDS.aqeedah;
+   if (category === "history") return WRITTEN_ARTICLE_CATEGORY_IDS.history;
+   return null;
+  default:
+   return null;
+ }
+}
 export type WrittenPostDraft = { eligible:boolean; title:string; hook:string; reflection:string; question?:string | null; article?:string | null };
 
 // A site article must be deep enough to stand on its own. 4,850 characters is 700 words at the
