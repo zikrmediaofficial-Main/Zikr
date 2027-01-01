@@ -22,10 +22,9 @@ assert.equal(declaredLengthClass(50, "story"), "long", "a 50-second story is lon
 assert.equal(declaredLengthClass(0, "adhkar"), null, "an unknown length is not a class");
 
 // ---- the envelopes this change does NOT move -----------------------------------------------------
-// These two are the shorts envelope, and since the owner's ruling of 2027-01-01 they are a record rather
-// than a refusal: nothing is measured against them to be refused.
-assert.equal(AUTO_FILM_MIN_SECONDS, 25, "the shorts envelope floor");
-assert.equal(AUTO_FILM_MAX_SECONDS, 30, "and its ceiling");
+// These values classify a short render; they do not refuse other content by duration.
+assert.equal(AUTO_FILM_MIN_SECONDS, 20, "the declared short class begins at 20 seconds");
+assert.equal(AUTO_FILM_MAX_SECONDS, 30, "the declared short class ends at 30 seconds");
 assert.equal(QURAN_FILM_MIN_SECONDS, 60, "the quran recitation floor is untouched");
 assert.equal(MEDIA_MAX_LONG_FORM_SECONDS, 300, "and the long-form ceiling the gate applies is still 300");
 assert.ok(

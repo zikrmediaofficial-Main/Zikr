@@ -16,6 +16,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import {
+  AUTO_FILM_MAX_SECONDS,
+  AUTO_FILM_MIN_SECONDS,
   QURAN_FILM_MAX_SECONDS,
   QURAN_FILM_MIN_SECONDS,
 } from "../../src/features/videos/services/video-auto-approval";
@@ -179,7 +181,11 @@ const shortsFilm = decideFromRender(
 );
 assert.equal(shortsFilm.approved, false, "the same 33.4 seconds is still refused for an adhkar film");
 const shortsThreshold = shortsFilm.record.gates.find((gate) => gate.id === "media")?.threshold ?? "";
-assert.match(shortsThreshold, /^25-30s/, "and the record still names the shorts envelope");
+assert.match(
+  shortsThreshold,
+  new RegExp(`^${AUTO_FILM_MIN_SECONDS}-${AUTO_FILM_MAX_SECONDS}s`),
+  "and the record names the shorts envelope from the constants the gate decides with, not from a literal that goes stale the moment the envelope moves",
+);
 
 // --- the seeder refuses the span at the door ---
 
