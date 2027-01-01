@@ -79,8 +79,8 @@ function run(served, relation, overrides = {}) {
     ...result,
     outputs: Object.fromEntries(readFileSync(file('outputs'), 'utf8').trim().split('\n').filter(Boolean).map((line) => line.split('='))),
     compareCalls: readFileSync(file('compare-calls'), 'utf8').trim().split('\n').filter(Boolean),
-    gitCalls: readFileSync(file('git-calls'), 'utf8').trim().split('\\n').filter(Boolean),
-    curlCalls: readFileSync(file('curl-calls'), 'utf8').trim().split('\\n').filter(Boolean),
+    gitCalls: readFileSync(file('git-calls'), 'utf8'),
+    curlCalls: readFileSync(file('curl-calls'), 'utf8'),
   };
 }
 
