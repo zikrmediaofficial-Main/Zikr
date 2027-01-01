@@ -30,8 +30,11 @@ import { execFileSync } from "node:child_process";
 const ROOT = process.cwd();
 const PLATES = path.join(ROOT, "media/background-store/plates");
 const THUMBS = path.join(ROOT, "public/media/background-store/thumbs");
+/** The preview a person opens to look at a plate before choosing it: big enough to judge, small enough to serve. */
+const PREVIEWS = path.join(ROOT, "public/media/background-store/previews");
 const MANIFEST = path.join(THUMBS, "manifest.json");
 export const THUMB_LONG_EDGE = 320;
+export const PREVIEW_LONG_EDGE = 720;
 const QUALITY = 72;
 
 const args = new Set(process.argv.slice(2));
@@ -77,17 +80,35 @@ function measure() {
     const name = path.basename(file);
     const full = statSync(file).size;
     const thumbPath = path.join(THUMBS, thumbName(name));
-    const thumb = existsSync(thumbPath) ? statSync(thumbPath).size : null;
-    return { name, full, thumb };
+    const previewPath = path.join(PREVIEWS, thumbName(name));
+    return {
+      name,
+      full,
+      thumb: existsSync(thumbPath) ? statSync(thumbPath).size : null,
+      preview: existsSync(previewPath) ? statSync(previewPath).size : null,
+    };
   });
-  const thumbs = rows.filter((row) => row.thumb !== null).map((row) => row.thumb);
-  const sum = thumbs.reduce((total, bytes) => total + bytes, 0);
+  const sizes = (values) => {
+    const known = values.filter((value) => value !== null);
+    const total = known.reduce((sum, bytes) => sum + bytes, 0);
+    return {
+      total,
+      average: known.length ? Math.round(total / known.length) : 0,
+      max: known.length ? Math.max(...known) : 0,
+    };
+  };
+  const thumbs = sizes(rows.map((row) => row.thumb));
+  const previews = sizes(rows.map((row) => row.preview));
   return {
     plates: rows.length,
     missing: rows.filter((row) => row.thumb === null).length,
-    thumbBytesTotal: sum,
-    thumbBytesAverage: thumbs.length ? Math.round(sum / thumbs.length) : 0,
-    thumbBytesMax: thumbs.length ? Math.max(...thumbs) : 0,
+    missingPreviews: rows.filter((row) => row.preview === null).length,
+    thumbBytesTotal: thumbs.total,
+    thumbBytesAverage: thumbs.average,
+    thumbBytesMax: thumbs.max,
+    previewBytesTotal: previews.total,
+    previewBytesAverage: previews.average,
+    previewBytesMax: previews.max,
     fullBytesAverage: Math.round(rows.reduce((total, row) => total + row.full, 0) / Math.max(1, rows.length)),
     fullBytesMax: rows.length ? Math.max(...rows.map((row) => row.full)) : 0,
   };
@@ -95,6 +116,7 @@ function measure() {
 
 async function main() {
   mkdirSync(THUMBS, { recursive: true });
+  mkdirSync(PREVIEWS, { recursive: true });
   const manifest = readManifest();
   const stale = [];
   for (const file of plateFiles()) {
@@ -102,22 +124,33 @@ async function main() {
     const hash = plateHash(file);
     const target = path.join(THUMBS, thumbName(name));
     const recorded = manifest.plates[name];
-    const current = existsSync(target) && recorded?.sourceHash === hash && recorded?.longEdge === THUMB_LONG_EDGE;
+    const previewTarget = path.join(PREVIEWS, thumbName(name));
+    const current =
+      existsSync(target) &&
+      existsSync(previewTarget) &&
+      recorded?.sourceHash === hash &&
+      recorded?.longEdge === THUMB_LONG_EDGE &&
+      recorded?.previewLongEdge === PREVIEW_LONG_EDGE;
     if (current) continue;
     stale.push(name);
     if (args.has("--check") || args.has("--report")) continue;
     // ffmpeg, not an image library: the factory already requires it, the scenes workflow already installs
     // it, and a build step that needs a native module is a build step that fails on one machine and not
     // another. `force_original_aspect_ratio=decrease` fits the plate inside 320x320 and keeps its shape.
-    execFileSync("ffmpeg", [
-      "-v", "error", "-y",
-      "-i", file,
-      "-vf", `scale=${THUMB_LONG_EDGE}:${THUMB_LONG_EDGE}:force_original_aspect_ratio=decrease`,
-      "-q:v", "6",
-      "-frames:v", "1",
-      target,
-    ], { stdio: "pipe" });
-    manifest.plates[name] = { sourceHash: hash, longEdge: THUMB_LONG_EDGE, quality: QUALITY };
+    for (const [longEdge, outPath, quality] of [
+      [THUMB_LONG_EDGE, target, QUALITY],
+      [PREVIEW_LONG_EDGE, previewTarget, 5],
+    ]) {
+      execFileSync("ffmpeg", [
+        "-v", "error", "-y",
+        "-i", file,
+        "-vf", `scale=${longEdge}:${longEdge}:force_original_aspect_ratio=decrease`,
+        "-q:v", String(quality),
+        "-frames:v", "1",
+        outPath,
+      ], { stdio: "pipe" });
+    }
+    manifest.plates[name] = { sourceHash: hash, longEdge: THUMB_LONG_EDGE, quality: QUALITY, previewLongEdge: PREVIEW_LONG_EDGE };
   }
   if (!args.has("--check") && !args.has("--report")) {
     // A thumbnail whose plate is gone is a file nobody will ever look at.
@@ -131,8 +164,10 @@ async function main() {
   }
   const numbers = measure();
   console.log(JSON.stringify({ stale: stale.length, ...numbers }, null, 2));
-  if (args.has("--check") && numbers.missing > 0) {
-    console.error(`make-thumbs: ${numbers.missing} plates have no thumbnail. Run node scripts/background-store/make-thumbs.mjs`);
+  if (args.has("--check") && (numbers.missing > 0 || numbers.missingPreviews > 0)) {
+    console.error(
+      `make-thumbs: ${numbers.missing} plates have no thumbnail and ${numbers.missingPreviews} have no preview. Run node scripts/background-store/make-thumbs.mjs`,
+    );
     process.exit(1);
   }
 }

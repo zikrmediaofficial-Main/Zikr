@@ -66,6 +66,10 @@ const missingThumbs = (store.plates ?? [])
   .map((plate) => String(plate.path).split("/").pop()!.replace(/\.(jpe?g|png)$/i, ".jpg"))
   .filter((name) => !existsSync(`public/media/background-store/thumbs/${name}`));
 assert.deepEqual(missingThumbs, [], `every plate needs a committed thumbnail (run node scripts/background-store/make-thumbs.mjs): ${missingThumbs.slice(0, 3).join(", ")}`);
+const missingPreviews = (store.plates ?? [])
+  .map((plate) => String(plate.path).split("/").pop()!.replace(/\.(jpe?g|png)$/i, ".jpg"))
+  .filter((name) => !existsSync(`public/media/background-store/previews/${name}`));
+assert.deepEqual(missingPreviews, [], `and a preview to open (720 px): ${missingPreviews.slice(0, 3).join(", ")}`);
 
 // No route serves the plates: a request-time read of a file on disk needs node:fs, which the Worker does
 // not have (scripts/verify-server-fs-imports.mjs refuses the import). The thumbnails are committed under
@@ -77,8 +81,9 @@ assert.equal(
 );
 
 const platesPage = readFileSync("src/app/(ar)/admin/video/plates/page.tsx", "utf8");
-assert.match(platesPage, /function thumbSrc\(/, "the page builds the thumbnail's own path");
-assert.match(platesPage, /\/media\/background-store\/thumbs\//, "and that path is the committed public one");
+assert.match(platesPage, /function plateAsset\(/, "the page builds the asset path itself");
+assert.match(platesPage, /href=\{previewSrc\(plate\)\}/, "the thumbnail opens the 720 px preview");
+assert.match(platesPage, /\/media\/background-store\/\$\{size\}/, "and that path is the committed public one");
 assert.equal(
   /src=\{`\/api\/admin\/backgrounds\/plate/.test(platesPage),
   false,

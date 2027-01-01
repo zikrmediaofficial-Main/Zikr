@@ -19,23 +19,33 @@ export const metadata: Metadata = { title: "الصور والخلفيات وال
 /**
  * How many plates one family shows.
  *
- * The budget is bytes, not taste. A 320 px thumbnail measures 8,587 bytes on average across the 219 plates
- * in the store, largest 17,427 (node scripts/background-store/make-thumbs.mjs --report, 2027-01-01), and a
- * page view is held to 262 KB: a family shows four, and a filtered shelf shows twenty-four - 206 KB at the
- * average. Opening one plate is a deliberate single image of up to 2.3 MB, which is a different act and is
- * labelled as one in the page.
+ * The budget is bytes, not taste. A 320 px thumbnail measures 2,843 bytes on average across the 219 plates
+ * in the store, largest 5,003, and a page view is held to 262 KB: a family shows four, and a filtered shelf
+ * shows twenty-four - 68 KB at the average, which leaves room for the page itself. Opening one plate is a
+ * deliberate single image: a 720 px preview at 35,571 bytes on average, largest 71,354. The master stays a
+ * render input and is not served - publishing 61 MB of them for a preview is not a trade this page makes.
  */
 const PLATES_PER_FAMILY = 4;
 const PLATES_PER_FILTERED_SHELF = 24;
 
 /** The thumbnail a plate is drawn with: one committed file per plate, served as a static asset. */
-function thumbSrc(plate: { path: string }): string {
+function plateAsset(plate: { path: string }, size: "thumbs" | "previews"): string {
   const name = plate.path.split("/").pop() ?? "";
-  return `/media/background-store/thumbs/${encodeURIComponent(name.replace(/\.(jpe?g|png)$/i, ".jpg"))}`;
+  return `/media/background-store/${size}/${encodeURIComponent(name.replace(/\.(jpe?g|png)$/i, ".jpg"))}`;
 }
 
+const thumbSrc = (plate: { path: string }) => plateAsset(plate, "thumbs");
+const previewSrc = (plate: { path: string }) => plateAsset(plate, "previews");
+
 /** The measured bytes, from `node scripts/background-store/make-thumbs.mjs --report` on 2027-01-01. */
-const PLATE_BYTES = { thumbAverage: 8587, thumbMax: 17427, fullAverage: 375622, fullMax: 2328576 };
+const PLATE_BYTES = {
+  thumbAverage: 2843,
+  thumbMax: 5003,
+  previewAverage: 35571,
+  previewMax: 71354,
+  fullAverage: 375622,
+  fullMax: 2328576,
+};
 
 export default async function AdminVideoPlatesPage({
   searchParams,
@@ -365,7 +375,7 @@ export default async function AdminVideoPlatesPage({
             <AdminCard
               key={family.family}
               title={`أطباق ${family.family}`}
-              description={`${plates.length} طبقاً · يُعرض ${Math.min(plates.length, shown)} · الصورة المصغّرة ${Math.round(PLATE_BYTES.thumbAverage / 1024)} كيلوبايت، والطبق الكامل حتى ${Math.round(PLATE_BYTES.fullMax / 1024)} كيلوبايت يُفتح بالطلب`}
+              description={`${plates.length} طبقاً · يُعرض ${Math.min(plates.length, shown)} · المصغّرة ${Math.round(PLATE_BYTES.thumbAverage / 1024)} كيلوبايت، والمعاينة عند الفتح ${Math.round(PLATE_BYTES.previewAverage / 1024)} كيلوبايت`}
               action={
                 <Link
                   href={familyFilter === family.family ? "/admin/video/plates" : `/admin/video/plates?family=${encodeURIComponent(family.family)}`}
@@ -381,14 +391,21 @@ export default async function AdminVideoPlatesPage({
                     {/* A committed 320 px thumbnail under public/, served as a static asset: no route, no
                         filesystem at request time. The full plate is a render input and the site does not
                         serve it - publishing 61 MB of masters for a preview is not a trade this page makes. */}
-                    <Image
-                      src={thumbSrc(plate)}
-                      alt={plate.id}
-                      width={320}
-                      height={180}
-                      unoptimized
-                      className="h-28 w-full object-cover"
-                    />
+                    <a
+                      href={previewSrc(plate)}
+                      target="_blank"
+                      rel="noreferrer"
+                      title={`افتح المعاينة (720 بكسل، ${Math.round(PLATE_BYTES.previewAverage / 1024)} كيلوبايت)`}
+                    >
+                      <Image
+                        src={thumbSrc(plate)}
+                        alt={plate.id}
+                        width={320}
+                        height={180}
+                        unoptimized
+                        className="h-28 w-full object-cover"
+                      />
+                    </a>
                     <figcaption className="space-y-1 p-3">
                       <p className="truncate font-mono text-[11px] text-brand-cream/80">{plate.id}</p>
                       <p className="text-[11px] text-brand-cream/50">
