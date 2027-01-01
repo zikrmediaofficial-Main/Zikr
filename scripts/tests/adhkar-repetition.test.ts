@@ -28,7 +28,14 @@ assert.equal(long.fits && long.repetitions, 1, "and repeating a dhikr that alrea
 const short = adhkarRepetitionsInWindow({ text: text(150), statedCount: 100, ...WINDOW });
 assert.ok(short.fits, "a 13.6-second dhikr that states 100 can be repeated into the window");
 assert.equal(short.fits && short.repetitions, 2, "twice is 27.5 seconds, the smallest count that lands inside 25-30");
-assert.ok(short.fits && short.seconds >= AUTO_FILM_MIN_SECONDS && short.seconds <= AUTO_FILM_MAX_SECONDS, "and the count it answers really is inside the window");
+// seconds is optional now that the owner removed the window the fit measured, so it is narrowed here
+// rather than read through a maybe-undefined: the assertion is about the length, and a fit without a
+// length has nothing to assert.
+const shortSeconds = short.fits ? short.seconds : undefined;
+assert.ok(
+  shortSeconds !== undefined && shortSeconds >= AUTO_FILM_MIN_SECONDS && shortSeconds <= AUTO_FILM_MAX_SECONDS,
+  "and the count it answers really is inside the window",
+);
 
 // ---- a dhikr with no count, or whose every count overshoots, is not invented into one -------------
 const noCount = adhkarRepetitionsInWindow({ text: text(100), statedCount: null, ...WINDOW });
@@ -54,7 +61,10 @@ assert.equal(adhkarRepetitionsInWindow({ text: "   ", statedCount: 3, ...WINDOW 
 const measured = adhkarRepetitionsForSeconds({ onePassSeconds: 9, statedCount: 3, ...WINDOW });
 assert.ok(measured.fits);
 assert.equal(measured.fits && measured.repetitions, 3);
-assert.ok(measured.fits && measured.seconds >= AUTO_FILM_MIN_SECONDS && measured.seconds <= AUTO_FILM_MAX_SECONDS);
+const measuredSeconds = measured.fits ? measured.seconds : undefined;
+assert.ok(
+  measuredSeconds !== undefined && measuredSeconds >= AUTO_FILM_MIN_SECONDS && measuredSeconds <= AUTO_FILM_MAX_SECONDS,
+);
 
 // A recording that measures 28 seconds fits as it is, and one that measures 15.9 has no count that does.
 assert.equal(adhkarRepetitionsForSeconds({ onePassSeconds: 28, statedCount: 5, ...WINDOW }).fits, true);
