@@ -326,7 +326,7 @@ export async function getVideoBySlug(slug: string): Promise<Video | null> {
   let readFailed = false;
   const rows = await supabaseServerContentRequest<Array<Record<string, unknown>>>(
     `/rest/v1/videos?select=*&slug=eq.${safeSlug}&published=eq.true&or=(metadata->>audience.is.null,metadata->>audience.eq.general)&limit=1`,
-    { timeoutMs: 5000, retries: 1 },
+    { timeoutMs: 5000, retries: 1, cache: "no-store" },
   ).catch(error => {
     console.error("[content] Failed to fetch video by slug:", error);
     readFailed = true;
