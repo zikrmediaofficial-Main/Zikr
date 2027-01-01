@@ -55,6 +55,7 @@ echo "$*" >> "$GIT_CALLS"
 printf '%s\\trefs/heads/main\\n' "$MAIN_TIP"
 `);
 stub('curl', `
+echo "$*" >> "$CURL_CALLS"
 [[ " $* " == *' -fsS '* && " $* " == *'cache-control: no-cache'* && " $* " == *'x-zikr-ci-smoke: fixture-only'* ]]
 [[ "\${!#}" == https://zikrmediaofficial.dpdns.org/api/health?cb=deploy-order-* ]]
 [[ "$HEALTH_OK" == yes ]] || exit 22
