@@ -138,9 +138,46 @@ assert.deepEqual(
   `these routes carry a label that names nothing: ${empty.map(([route]) => route).join(", ")}`,
 );
 
-// The page the owner found, kept as a case: it is off the sidebar, and it is named.
-assert.ok(!listed.includes("/admin/omnis"), "/admin/omnis is deliberately off the sidebar; if it is listed again, the trail's job for it changed");
-assert.ok(labels.has("/admin/omnis"), "/admin/omnis must stay named: it is off the sidebar and has no section to borrow a word from");
+// The page the owner found, kept as a case - and the case has now settled where it started, for a
+// reason that survives both attempts.
+//
+// 0095 kept the four OMNIS screens off the sidebar and named them in the trail, on the reasoning
+// that the sidebar is the owner's list of what he works in and the build tools are not it. That
+// reasoning was right. What it missed is that a name is not a door: /admin/omnis was in no
+// navigation registry at all, so nothing in the panel linked to it and the trail label was the only
+// thing in the repository that knew the page existed.
+//
+// The first correction put all four in the sidebar, which answered the door and broke the reason:
+// a build surface in the list of things he works in. So the case now asserts both halves, and each
+// half has its own assertion:
+//
+//   omnis is not a sidebar entry, because it is a build surface;
+//   omnis is reachable from the dashboard, because a page with no door is the defect 0095 named.
+//
+// The door is asserted from the dashboard's own source rather than from the sidebar, so deleting
+// the link fails here instead of leaving a name with nothing behind it.
+assert.ok(
+  !listed.includes("/admin/omnis"),
+  "/admin/omnis must stay out of the sidebar: it is a build surface, not something he works in daily",
+);
+assert.ok(
+  labels.has("/admin/omnis"),
+  "/admin/omnis must stay named: it is off the sidebar and its sub-pages borrow the section word from this label",
+);
+{
+  const dashboard = readFileSync(join(ROOT, "src/app/(ar)/admin/page.tsx"), "utf8");
+  assert.ok(
+    dashboard.includes('"/admin/omnis"'),
+    "the admin home must link to /admin/omnis: off the sidebar and unlinked is a page only a typed URL reaches, which is what this case exists to prevent",
+  );
+  const hub = readFileSync(join(ROOT, "src/app/(ar)/admin/omnis/page.tsx"), "utf8");
+  for (const child of ["/admin/omnis/agents", "/admin/omnis/code", "/admin/omnis/database"]) {
+    assert.ok(
+      hub.includes(`"${child}"`),
+      `${child} must be linked from /admin/omnis: it is off the sidebar, so the control plane is its only door`,
+    );
+  }
+}
 
 console.log(
   `admin route names: ${pages.length} pages (${staticRoutes.length} static, ${recordRoutes.length} record), ` +

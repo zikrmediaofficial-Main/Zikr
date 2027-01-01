@@ -15,7 +15,7 @@ const pool = [
   { id: "c", text: "ذكر ج" },
 ];
 const hash = (row: { id: string }) => "hash-" + row.id;
-const repetitionsFor = () => 3;
+const repetitionsFor = () => ({ fits: true as const, repetitions: 3, seconds: 27, statedCount: 3 });
 const candidates = [0, 1, 2];
 
 // ---- a dhikr with no film always wins -----------------------------------------------------------
@@ -71,17 +71,24 @@ const shortPool = [
 const withShort = pickAdhkarWithReuse(shortPool, [0, 1], {
   filmHash: hash,
   filmedAt: new Map(),
-  repetitionsFor: (row: { id: string }) => (row.id === "a" ? null : 2),
+  repetitionsFor: (row: { id: string }) =>
+    row.id === "a"
+      ? ({ fits: false as const, reason: "no-stated-count" as const, statedCount: 1, shortestSeconds: 4.5, longestSeconds: 4.5 })
+      : ({ fits: true as const, repetitions: 2, seconds: 27, statedCount: 2 }),
   now,
 });
 assert.equal(withShort.row?.id, "b", "a dhikr that cannot clear the floor is skipped, not filmed into a refusal");
 assert.equal(withShort.tooShortForFloor, 1);
+assert.equal(withShort.refusals["no-stated-count"], 1, "the slot records which side of the window the dhikr fell off");
 
 // ---- a pool where everything is either filmed or too short leaves the slot empty ------------------
 const dead = pickAdhkarWithReuse(shortPool, [0, 1], {
   filmHash: hash,
   filmedAt: new Map([["hash-b", day(-90)]]),
-  repetitionsFor: (row: { id: string }) => (row.id === "a" ? null : 2),
+  repetitionsFor: (row: { id: string }) =>
+    row.id === "a"
+      ? ({ fits: false as const, reason: "no-stated-count" as const, statedCount: 1, shortestSeconds: 4.5, longestSeconds: 4.5 })
+      : ({ fits: true as const, repetitions: 2, seconds: 27, statedCount: 2 }),
   now,
 });
 assert.equal(dead.row?.id, "b", "a ninety-day-old film is better than an empty slot");

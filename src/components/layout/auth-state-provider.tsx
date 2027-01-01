@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 import { NAV_AUTH_RESOLUTION_BOUND_MS, type NavAuthResolution } from "./nav-auth-view";
 import { hasSupabaseAuthCookie } from "@/lib/supabase/has-auth-cookie";
+import { SERVER_AUTH_MARKER_ID, parseServerAuthIdentity } from "@/lib/auth/server-auth-marker";
 
 
 export type NavUser = { id: string; email: string | null };
@@ -59,6 +60,20 @@ export function AuthStateProvider({
   const [resolution, setResolution] = useState<NavAuthResolution>(initialUser ? "signed-in" : "pending");
 
   useEffect(() => {
+    // A server render that already resolved the identity hands it over in the document, and there is
+    // nothing left to read. This is what keeps the panel from paying 256 KB of Supabase client and a
+    // session round trip for a profile its own layout rendered: see server-auth-marker.ts. On every
+    // other page the marker is absent and everything below runs exactly as before.
+    const marker = parseServerAuthIdentity(
+      typeof document === "undefined" ? null : document.getElementById(SERVER_AUTH_MARKER_ID)?.textContent,
+    );
+    if (marker) {
+      setUser({ id: marker.id, email: marker.email });
+      setIsAdmin(marker.isAdmin);
+      setResolution("signed-in");
+      return;
+    }
+
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 

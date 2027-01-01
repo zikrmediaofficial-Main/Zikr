@@ -73,6 +73,8 @@ export default async function AdminSecretsPage({
   // statuses was five and a half thousand comparisons on every render.
   const statusByKey = new Map(statuses.map((status) => [status.key, status] as const));
   const missing = statuses.filter((status) => status.source === "missing");
+  const requiredMissing = missing.filter((status) => status.required);
+  const requiredCount = statuses.filter((status) => status.required).length;
   const stored = statuses.filter((status) => status.source === "stored");
   const keyPresent = key.source !== "none";
   const lastRun = runs[0] ?? null;
@@ -112,13 +114,20 @@ export default async function AdminSecretsPage({
 
       <section className="grid gap-3 sm:grid-cols-3">
         {[
-          { label: "إجمالي المتغيرات", value: statuses.length },
-          { label: "محفوظة مشفرة", value: stored.length },
-          { label: "غير موجودة", value: missing.length },
+          { label: "إجمالي المتغيرات", value: statuses.length, note: `${requiredCount} منها مطلوبة` },
+          { label: "محفوظة مشفرة", value: stored.length, note: "نسخة داخل الخزنة" },
+          {
+            label: "غير موجودة",
+            value: missing.length,
+            // العدد وحده كان يُقرأ كإنذار: خمسون من خمسة وسبعين «غير موجودة»، ومعظمها
+            // تكاملات اختيارية. المطلوب منها يُقال صراحةً، فإن غاب واحد مطلوب ظهر هنا.
+            note: `${requiredMissing.length} منها مطلوبة`,
+          },
         ].map((card) => (
           <div key={card.label} className="rounded-2xl border border-brand-gold/20 bg-brand-gold/5 p-4">
             <p className="text-xs text-brand-cream/50">{card.label}</p>
             <p className="mt-1 text-2xl font-bold text-brand-gold">{toArabicDigits(card.value)}</p>
+            <p className="mt-1 text-[11px] text-brand-cream/45">{card.note}</p>
           </div>
         ))}
       </section>

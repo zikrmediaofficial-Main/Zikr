@@ -13,9 +13,17 @@
  * conventions meet: a measurement that was never taken refuses exactly like a measurement that failed, because
  * "we did not look" is not evidence that a film is safe to publish.
  *
- * The switch `VIDEO_AUTO_APPROVAL` is off by default. Off, this module changes nothing and the old behaviour
- * stands. On, the predicate is the writer of `approvalStatus`, and the human queue is no longer a waiting room:
- * a row that lands there is decided by the same function, approved or failed with the gate that refused it.
+ * The switch `VIDEO_AUTO_APPROVAL` is ON by default, and it was off by default until 2027-01-01. Off, this
+ * module changed nothing: the render wrote whatever the five-check QA checklist said, a blocked checklist left a
+ * finished film at `qa_failed` with nobody to decide it again, and an undecided row sat in
+ * `awaiting_human_review` for ever because the publisher refuses what nothing approved. That is the owner's
+ * complaint in its own words - generation stopping for his review, no retry when something fails - and the
+ * switch being off was why: the only bounded, per-gate retry in the video stack lives behind it.
+ *
+ * On, the predicate is the writer of `approvalStatus`, and the human queue is no longer a waiting room: a row
+ * that lands there is decided by the same function, approved or refused with the gate that refused it and the
+ * number that failed it. Only an explicit off (`0`, `false`, `off`, `no`, `disabled`) turns it off, so an unset
+ * or unreadable value cannot quietly put every film back in the queue.
  */
 import {
   evaluateAutoApproval,
@@ -59,7 +67,11 @@ export function resolveDeclaredAudioSourceId(content: Record<string, unknown>): 
 
 export function videoAutoApprovalEnabled(env: Record<string, string | undefined> = process.env): boolean {
   const raw = env.VIDEO_AUTO_APPROVAL;
-  if (raw === undefined) return false;
+  // Absent means on. The value is a switch for turning the gates OFF, not a permission slip for turning them
+  // on: an unset variable in a deployment is the normal case, and it used to mean "a person decides", which is
+  // the one outcome the owner has ruled out. An explicit off is still honoured, because a deployment that says
+  // off is saying a person is deciding and the job that decides undecided rows refuses to run against it.
+  if (raw === undefined) return true;
   return !OFF_VALUES.has(raw.trim().toLowerCase());
 }
 

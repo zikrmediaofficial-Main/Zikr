@@ -11,8 +11,14 @@
  * The rule lives here rather than inline in the worker because it is a decision with three outcomes
  * and a boundary, and a boundary that only exists inside a 5,000-line job is a boundary nothing can
  * test. The worker passes in the two things only it knows: which film a candidate would become, and
- * whether that dhikr is long enough to clear the media gate's floor.
+ * whether that dhikr fits the media gate's window.
+ *
+ * That second answer is a fit rather than a count since 2027-01-01. A dhikr can fail the window from
+ * either side - too short to reach the floor, or past the ceiling at every count its own text states -
+ * and the slot's own skip record has to be able to say which, or an empty slot reads as a shortage
+ * when the truth is that the dhikr is the wrong length.
  */
+import { type AdhkarRepetitionFit, type AdhkarWindowRefusal } from "./adhkar-repetition";
 
 export const ADHKAR_SOURCE_REUSE_DAYS = 14;
 
@@ -23,8 +29,10 @@ export type AdhkarReusePick<T> = {
   repetitions: number;
   /** How many candidates at the head of the rotation already have a film. */
   filmedAtHead: number;
-  /** How many candidates are too short to become a film that clears the floor. */
+  /** How many candidates cannot become a film inside the window, counted by the reason they cannot. */
   tooShortForFloor: number;
+  /** The same count, split by side: which dhikr fell off the floor and which off the ceiling. */
+  refusals: Partial<Record<AdhkarWindowRefusal, number>>;
   /** Days since the chosen dhikr was last filmed, or null when it had no film. */
   reusedDays: number | null;
 };
@@ -37,8 +45,8 @@ export function pickAdhkarWithReuse<T>(
     filmHash: (row: T) => string;
     /** When that film was last made, keyed by film hash. */
     filmedAt: ReadonlyMap<string, string>;
-    /** Repetitions needed to clear the floor, or null when the dhikr cannot. */
-    repetitionsFor: (row: T) => number | null;
+    /** The count that lands inside the window, or the reason this dhikr has none. */
+    repetitionsFor: (row: T) => AdhkarRepetitionFit;
     reuseAfterDays?: number;
     now?: Date;
   },
@@ -46,6 +54,11 @@ export function pickAdhkarWithReuse<T>(
   const filmed = input.filmedAt;
   let filmedAtHead = 0;
   let tooShortForFloor = 0;
+  const refusals: Partial<Record<AdhkarWindowRefusal, number>> = {};
+  const refuse = (fit: Extract<AdhkarRepetitionFit, { fits: false }>) => {
+    tooShortForFloor += 1;
+    refusals[fit.reason] = (refusals[fit.reason] ?? 0) + 1;
+  };
 
   for (const index of candidates) {
     const candidate = pool[index];
@@ -54,12 +67,12 @@ export function pickAdhkarWithReuse<T>(
       filmedAtHead += 1;
       continue;
     }
-    const repetitions = input.repetitionsFor(candidate);
-    if (repetitions === null) {
-      tooShortForFloor += 1;
+    const fit = input.repetitionsFor(candidate);
+    if (!fit.fits) {
+      refuse(fit);
       continue;
     }
-    return { row: candidate, repetitions, filmedAtHead, tooShortForFloor, reusedDays: null };
+    return { row: candidate, repetitions: fit.repetitions, filmedAtHead, tooShortForFloor, refusals, reusedDays: null };
   }
 
   const reuseAfterDays = input.reuseAfterDays ?? ADHKAR_SOURCE_REUSE_DAYS;
@@ -73,17 +86,17 @@ export function pickAdhkarWithReuse<T>(
     const filmedTime = new Date(at).getTime();
     if (!Number.isFinite(filmedTime)) continue;
     if (best && filmedTime >= best.at) continue;
-    const repetitions = input.repetitionsFor(candidate);
-    if (repetitions === null) {
-      tooShortForFloor += 1;
+    const fit = input.repetitionsFor(candidate);
+    if (!fit.fits) {
+      refuse(fit);
       continue;
     }
-    best = { row: candidate, repetitions, at: filmedTime };
+    best = { row: candidate, repetitions: fit.repetitions, at: filmedTime };
   }
-  if (!best) return { row: undefined, repetitions: 1, filmedAtHead, tooShortForFloor, reusedDays: null };
+  if (!best) return { row: undefined, repetitions: 1, filmedAtHead, tooShortForFloor, refusals, reusedDays: null };
   const restedDays = Math.floor((now - best.at) / (24 * 60 * 60 * 1000));
   if (restedDays < reuseAfterDays) {
-    return { row: undefined, repetitions: 1, filmedAtHead, tooShortForFloor, reusedDays: null };
+    return { row: undefined, repetitions: 1, filmedAtHead, tooShortForFloor, refusals, reusedDays: null };
   }
-  return { row: best.row, repetitions: best.repetitions, filmedAtHead, tooShortForFloor, reusedDays: restedDays };
+  return { row: best.row, repetitions: best.repetitions, filmedAtHead, tooShortForFloor, refusals, reusedDays: restedDays };
 }

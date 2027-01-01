@@ -173,6 +173,32 @@ export function resolveKidsVideoQaStatusForApproval(input: {
   ) return null;
   return "passed";
 }
+/**
+ * A placement's approval: a named person approved this film at a time, for the channel it was placed on.
+ *
+ * The owner's decision, 2026-12-31: «الاتنين نفس الموافقه» - a channel approval and a site approval are the
+ * same approval. So this is the second route to the one approval predicate the site gate asks for, and it is
+ * deliberately NOT a qualityReview: a placement asserts one thing, and a record claiming five named reviews
+ * nobody performed would be a fabrication, which is what this must never become.
+ *
+ * What it does assert, and what the gate can therefore rely on: a human named themselves as the approver, at
+ * a stated time, and the film they approved is identified by its file hash. No system or automated reviewer
+ * qualifies - the placement's own field says "a person's name, never auto or system".
+ */
+export function hasPlacementApproval(content: unknown): boolean {
+  const data = record(content);
+  if (!data) return false;
+  const approver = typeof data.approvedBy === "string" ? data.approvedBy.trim() : "";
+  if (!approver) return false;
+  const lowered = approver.toLowerCase();
+  if (lowered === "auto" || lowered === "automated" || lowered === "system" || lowered.startsWith("system:")) return false;
+  const approvedAt = typeof data.approvedAt === "string" ? Date.parse(data.approvedAt) : Number.NaN;
+  if (!Number.isFinite(approvedAt)) return false;
+  // The approval describes a file. Without the hash there is nothing it can be said to approve.
+  const filmSha256 = typeof data.filmSha256 === "string" ? data.filmSha256.trim() : "";
+  return filmSha256.length > 0;
+}
+
 export function hasCompleteVideoApprovalChecklist(value: unknown): value is VideoApprovalChecklist {
   const checklist = record(value);
   return REQUIRED_VIDEO_APPROVAL_CHECKS.every((key) => checklist?.[key] === true);
@@ -367,7 +393,28 @@ export function isVideoApprovalRecorded(content: unknown, expectedSnapshotHash: 
 
 function approvalRecordIsComplete(content: unknown, expectedSnapshotHash: string | null, requireFingerprint: boolean): boolean {
   const data = record(content);
-  if (data?.approvalStatus !== "approved") return false;
+  // Two routes to the same predicate, each stating what it is: the gate's own six-part review, or a
+  // placement's named approval. The second is the owner's decision of 2026-12-31 and it claims nothing the
+  // first does - see hasPlacementApproval.
+  const placementApproved = hasPlacementApproval(content);
+  if (data?.approvalStatus !== "approved" && !placementApproved) return false;
+  // hasPlacementApproval only answers true for a record, so data is not null on that route; saying it here
+  // is what lets the compiler see it too.
+  if (!data) return false;
+  if (placementApproved && data.approvalStatus !== "approved") {
+    // A placement binds to the file by hash, so the fingerprint question is already answered by
+    // hasPlacementApproval requiring filmSha256. The technical QA gate below still applies when present.
+    if (data?.videoTechnicalQaStatus != null) {
+      const technicalQa = record(data.videoTechnicalQa);
+      if (
+        data.videoTechnicalQaStatus !== "passed" ||
+        !technicalQa ||
+        !verifyQaSnapshot(technicalQa as unknown as QaSnapshot) ||
+        !isVideoMediaFactsValid(technicalQa.media, mediaDurationLimitFor((technicalQa as { envelope?: unknown }).envelope))
+      ) return false;
+    }
+    return true;
+  }
   if (typeof data.approvalReviewerId !== "string" || !data.approvalReviewerId.trim()) return false;
   if (requireFingerprint && (!expectedSnapshotHash || data.approvalSnapshotHash !== expectedSnapshotHash)) return false;
   const reviewedAt = typeof data.approvalReviewedAt === "string" ? Date.parse(data.approvalReviewedAt) : Number.NaN;
@@ -459,6 +506,16 @@ export type VideoPublishApprovalDiagnostics = {
   reason: string | null;
   missingChecks: VideoApprovalCheck[];
   approvalStatus: string | null;
+  /**
+   * Which route satisfied the approval predicate, named so a reader never has to infer it.
+   *
+   * The owner's decision of 2026-12-31 («الاتنين نفس الموافقه») made a placement's named approval a
+   * second route to the same predicate. Two routes to one predicate are only honest if the gate says
+   * which one it accepted: `placement` means a named person approved this film at a time for the
+   * channels it was placed on, and claims nothing about a quality review nobody performed; `review`
+   * means the gate's own six-part record. Absent or null on a refusal.
+   */
+  approvalRoute?: "review" | "placement" | "owner_override" | "rejudged_under_current_ceiling" | null;
 };
 
 /**
@@ -526,7 +583,8 @@ export function invalidateApprovalForReplacedMaster(input: {
   // replacement exists, and the row must come out unreviewed rather than keep a verdict about a file that is
   // about to be replaced.
   if (!previous || previous === next) return content;
-  if (!content.qualityReview && !content.approvalStatus) return content;
+  const placementApproved = typeof content.approvedBy === "string" && content.approvedBy.trim().length > 0;
+  if (!content.qualityReview && !content.approvalStatus && !placementApproved) return content;
 
   const previousReview = record(content.qualityReview);
   return {
@@ -534,6 +592,10 @@ export function invalidateApprovalForReplacedMaster(input: {
     // Null rather than edited: a review is a verdict about one file, and there is no partial version of it
     // that means anything for a different one.
     qualityReview: null,
+    // A placement's approval described the file too, so it goes with it. Without this a replaced master
+    // would keep a named approval of a film nobody can watch, and the gate would read it as approval of
+    // the replacement.
+    ...(placementApproved ? { approvedBy: null, approvedAt: null } : {}),
     approvalStatus: "invalidated",
     approvalInvalidatedAt: input.invalidatedAt,
     approvalInvalidatedReason: "استُبدل ملف الفيديو بعد المراجعة، فالمراجعة السابقة تصف ملفًا آخر ولا تصلح للنشر.",
@@ -786,7 +848,7 @@ export function inspectVideoQueueItemApproval(input: {
     typeof ownerOverride.approvedAt === "string" && ownerOverride.approvedAt.trim().length > 0 &&
     typeof ownerOverride.reason === "string" && ownerOverride.reason.trim().length > 0
   ) {
-    return { approved: true, reason: null, missingChecks: [], approvalStatus: "owner_override" };
+    return { approved: true, reason: null, missingChecks: [], approvalStatus: "owner_override", approvalRoute: "owner_override" };
   }
   if (audience === "kids" && (
     !hasCompleteKidsVideoSeriesMetadata(content) ||
@@ -814,7 +876,12 @@ export function inspectVideoQueueItemApproval(input: {
     return { approved: false, reason: "بصمة المصدر أو المحتوى أو ملف الفيديو غير مكتملة.", missingChecks: [...REQUIRED_VIDEO_APPROVAL_CHECKS], approvalStatus };
   }
   const approved = hasCompleteVideoApprovalRecord(content);
-  if (approved) return { approved: true, reason: null, missingChecks: [], approvalStatus };
+  if (approved) {
+    // Which of the two routes the predicate was satisfied by. A placement approval is the only way a
+    // record with no approvalStatus can pass, so the route is decidable here rather than guessed later.
+    const approvalRoute = approvalStatus !== "approved" && hasPlacementApproval(content) ? "placement" as const : "review" as const;
+    return { approved: true, reason: null, missingChecks: [], approvalStatus, approvalRoute };
+  }
 
   // A verdict that refused a film for its length, under a ceiling that has since moved, is decided
   // again rather than inherited (qa-duration-rejudgement.ts). Only the duration condition is decided
@@ -841,6 +908,7 @@ export function inspectVideoQueueItemApproval(input: {
         reason: null,
         missingChecks: [],
         approvalStatus: "rejudged_under_current_ceiling",
+        approvalRoute: "rejudged_under_current_ceiling",
       };
     }
   }
