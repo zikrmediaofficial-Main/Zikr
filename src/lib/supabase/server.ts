@@ -1,6 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
-import { unstable_cache } from "next/cache";
 import { getServerEnv } from "@/lib/env";
 import { notePublishedReadFailure } from "@/lib/data/prerender-safety";
 import { buildScopedFetch, isPerItemRead } from "@/lib/build-scoped-cache";
@@ -304,37 +303,7 @@ function cacheableReadScope(
 
 const CONTENT_READ_CACHE_DEFAULT_TTL_SECONDS = CONTENT_READ_CACHE_FRESH_SECONDS;
 
-/**
- * Persistent fallback for Node runtimes that do not expose the Worker's D1 binding.
- * Authorization disables Next's fetch cache on dynamic routes, so without this wrapper
- * each page render sends the same public corpus read to PostgREST again.
- *
- * Only the explicitly marked public-content wrapper reaches this cache. The URL and role
- * are arguments; the secret key is resolved only on a cache miss and is never part of the key.
- */
-const readPublicContentWithNextCache = unstable_cache(
-  async (path: string, scope: "public-service" | "public-anon") => {
-    const { anonKey, serviceKey } = getSupabaseConfig();
-    const key = scope === "public-service" ? serviceKey : anonKey;
-    if (!key) {
-      throw new Error(
-        scope === "public-service"
-          ? "Missing SUPABASE_SERVICE_ROLE_KEY for public content cache miss."
-          : "Missing NEXT_PUBLIC_SUPABASE_ANON_KEY for public content cache miss."
-      );
-    }
-    return restRequestUncached<unknown>(
-      path,
-      { method: "GET", cache: "no-store", timeoutMs: 5000, retries: 0 },
-      key
-    );
-  },
-  ["supabase-public-content-read-v1"],
-  {
-    revalidate: CONTENT_READ_CACHE_FRESH_SECONDS,
-    tags: ["supabase-public-content"],
-  }
-);
+const nodePublicContentReadCache = new Map<string, { expiresAt: number; value: unknown }>();
 
 /**
  * Read through the D1 cache, and serve the last good body when the origin refuses.
@@ -351,9 +320,22 @@ async function cachedContentRead<T>(
 ): Promise<T> {
   const env = await workerBindings();
   if (!env || !env.DB) {
-    // Node runtimes have no D1 binding. Use Next's shared Data Cache instead of
-    // bypassing caching and sending the same public content to Supabase per request.
-    return (await readPublicContentWithNextCache(path, scope)) as T;
+    // Node runtimes have no D1 binding. Keep a short in-process read-through cache
+    // instead of bypassing caching or introducing framework cache dependencies.
+    const ttlSeconds =
+      init.contentCacheTtlSeconds ??
+      init.next?.revalidate ??
+      CONTENT_READ_CACHE_DEFAULT_TTL_SECONDS;
+    const key = `content-read|${scope}|${path}`;
+    const now = Date.now();
+    const cached = nodePublicContentReadCache.get(key);
+    if (cached && cached.expiresAt > now) return cached.value as T;
+    const value = await restRequestUncached<T>(path, init, apiKey);
+    nodePublicContentReadCache.set(key, {
+      expiresAt: now + ttlSeconds * 1000,
+      value,
+    });
+    return value;
   }
 
   const ttlSeconds =
