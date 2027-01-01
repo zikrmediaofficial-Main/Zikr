@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { stripComments } from "./lib/source-code.mjs";
+import { assertHubReachability } from "./tests/admin-page-shape.mjs";
 
 // Every file this check reads is code, and every assertion it makes is that a call is present in
 // that code. A comment naming the call is not the call, so the reads strip comments: without that,
@@ -96,19 +97,47 @@ for (const page of pages) {
 }
 redirectOnly.add("/admin/security/step-up");
 
-// A build surface the owner does not navigate to. The panel's navigation is the eight jobs of a content
-// operation; the OMNIS build tools are a developer's surfaces, kept reachable by URL so a bookmark or a
-// runbook link still works, and deliberately absent from the sidebar so the panel does not teach the
-// owner that his job is bigger than it is. The list is checked in both directions, so it cannot drift
-// into a hiding place for a page that lost its entry by accident.
-const offNavigation = new Set([
-  "/admin/omnis",
-  "/admin/omnis/database",
-  "/admin/omnis/agents",
-  "/admin/omnis/code",
-]);
-for (const href of offNavigation) {
-  if (hrefs.includes(href)) failures.push(`${href}: an off-navigation build surface must not have a sidebar entry`);
+// Not being in the sidebar is not a defect. A page that is part of another page's work is opened from
+// that page, and the map of who opens whom lives in one place - ADMIN_SIDEBAR_VIA_HUB in the navigation
+// layout - so the coverage test and this audit read the same list instead of two lists that drift.
+// assertHubReachability holds the rule itself: every entry resolves to a hub that is in the sidebar or
+// reachable from one, every hub really links to the page it claims, and no page is in both places.
+const layoutSource = readSource("src/features/admin/config/navigation-layout.ts");
+const viaHub = {};
+for (const match of layoutSource.matchAll(/"([^"]+)":\s*\{\s*hub:\s*"([^"]+)",\s*reason:\s*"([^"]*)"\s*\}/g)) {
+  viaHub[match[1]] = { hub: match[2], reason: match[3] };
+}
+// A parse that finds nothing would let the rule pass by reading nothing, which is the failure mode this
+// check exists to catch, so an empty map is itself a failure.
+if (!Object.keys(viaHub).length) failures.push("no hub entries were read from navigation-layout.ts");
+// Placed is what the sidebar actually shows. The registry in navigation.ts is ownership and permission,
+// and it lists pages a hub opens too, so reading it as "in the sidebar" would report every hub child as a
+// contradiction with the map. The pinned list and the layout's own hrefs are the sidebar.
+const pinnedAt = layoutSource.indexOf("export const ADMIN_SIDEBAR_PINNED");
+const viaHubAt = layoutSource.indexOf("export const ADMIN_SIDEBAR_VIA_HUB");
+const layoutAt = layoutSource.indexOf("export const ADMIN_SIDEBAR_LAYOUT");
+// Read the sidebar's own declarations, never the whole file: the hub map lives in the same file and its
+// keys are the pages that are deliberately NOT in the sidebar, so scanning the file would report every
+// hub child as a contradiction with itself.
+const placed = new Set();
+if (pinnedAt < 0 || layoutAt < 0 || viaHubAt < 0) {
+  failures.push("navigation-layout.ts no longer declares ADMIN_SIDEBAR_PINNED, ADMIN_SIDEBAR_VIA_HUB and ADMIN_SIDEBAR_LAYOUT where this check reads them");
+} else {
+  for (const match of (layoutSource.slice(pinnedAt, viaHubAt) + layoutSource.slice(layoutAt)).matchAll(/"((?:\/admin)[^"]*)"/g)) {
+    placed.add(match[1]);
+  }
+}
+if (!placed.size) failures.push("the sidebar's hrefs could not be read from navigation-layout.ts");
+try {
+  assertHubReachability({
+    placed,
+    viaHub,
+    read: (file) => {
+      try { return readSource(file); } catch { return null; }
+    },
+  });
+} catch (error) {
+  failures.push(String(error instanceof Error ? error.message : error));
 }
 
 const routablePages = [];
@@ -124,17 +153,26 @@ for (const page of pages) {
     continue;
   }
   if (redirectOnly.has(href)) continue;
-  if (offNavigation.has(href)) continue;
   routablePages.push(href);
-  if (!hrefs.includes(href)) {
+  // A page opened from a hub is not a sidebar destination, so it is not in the registry either; the map
+  // is where it is declared. Every other canonical page must be in ADMIN_NAVIGATION.
+  if (!hrefs.includes(href) && !viaHub[href]) {
     failures.push(`${href}: canonical admin page is missing from ADMIN_NAVIGATION`);
   }
 }
 for (const href of hrefs) {
   if (!routablePages.includes(href)) failures.push(`${href}: navigation target has no page of its own`);
 }
-if (routablePages.length !== hrefs.length) {
-  failures.push(`expected ${hrefs.length} admin pages that render themselves, found ${routablePages.length}`);
+// The sidebar is not the only way in, so the count is over every canonical page and the reachability
+// rule is separate: a page in neither the sidebar nor the hub map is a page only a typed URL reaches.
+const accountedPages = new Set([...hrefs, ...Object.keys(viaHub)]);
+if (routablePages.length !== accountedPages.size) {
+  failures.push(`expected ${accountedPages.size} admin pages that render themselves (${hrefs.length} in the registry, ${Object.keys(viaHub).length} opened from a hub), found ${routablePages.length}`);
+}
+for (const href of routablePages) {
+  if (!placed.has(href) && !viaHub[href]) {
+    failures.push(`${href}: canonical admin page is in neither the sidebar nor the hub map, so only a typed URL reaches it`);
+  }
 }
 for (const href of detailRoutes) {
   if (!/requireAdmin(Permission|AnyAdminPermission|Api)?\(/.test(readSource("src/app/(ar)" + href.replace(/^\/admin/, "/admin") + "/page.tsx"))) {
