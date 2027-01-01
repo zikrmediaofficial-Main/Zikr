@@ -22,7 +22,7 @@ export default async function AdminDashboardPage() {
       <nav aria-label="أدوات التشغيل" className="mt-8">
         <Link
           href="/admin/omnis"
-          className="inline-flex items-center gap-2 rounded-xl border border-brand-gold/20 bg-black/15 px-4 py-2 text-sm text-brand-gold hover:bg-brand-gold/10"
+          className="inline-flex items-center gap-2 rounded-xl border border-brand-gold/20 bg-black/15 px-4 py-2 text-sm text-brand-gold hover:bg-brand-gold/10 on-dark"
         >
           مركز القيادة OMNIS — حالة الوحدات وسجل التنفيذ
         </Link>
