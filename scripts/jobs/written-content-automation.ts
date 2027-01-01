@@ -217,6 +217,10 @@ export function buildWrittenArticlePayload(
  slug: string,
  now: string,
 ) {
+ const categoryId=resolveWrittenArticleCategoryId(source.kind,source.articleCategory);
+ if(!categoryId){
+  throw new Error("No approved article shelf mapping for written source "+source.kind+":"+str(source.articleCategory||"(unclassified)")+"; the draft was not inserted or queued.");
+ }
  const post=buildWrittenPost(source,draft);
  const articleBody=(draft.article??"").trim();
  // The long body carries the article; the source quotation stays literal and the reference
@@ -235,6 +239,7 @@ export function buildWrittenArticlePayload(
   author: "فريق تحرير ZIKR",
   published: false,
   featured: false,
+  category_id: categoryId,
   tags: [source.kind, "ذِكر", "محتوى موثق"],
   metadata: {
    automation: "written-content-v2",
