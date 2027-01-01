@@ -161,3 +161,61 @@ assert.equal(cardLinkRefusal({ ...emptyCard, metadata: { videoGenerationRequestI
 assert.equal(cardLinkRefusal({ ...emptyCard, metadata: { filmRequestId: REQUEST } }, REQUEST), null, "the same film linking twice is a retry, not a conflict");
 
 console.log("catalog card link: a published film links the card it was written for, and only its own");
+
+// ── a film published to Facebook, and the kind of id it carries ─────────────────────────────
+// The card used to be linkable only with a YouTube id, so a film published to Facebook alone was skipped
+// silently and its card kept no publication at all. The publish step now hands the Facebook id and its kind
+// over, and the card records both.
+{
+  const store = fakeStore({ content: { cardSlug: "story-yusuf-patience" }, card: emptyCard });
+  const outcome = await linkPublishedFilmToCard({
+    requestId: REQUEST,
+    youtubeId: "",
+    facebookId: "1234567890_9876543210",
+    facebookIdKind: "post",
+    publishedAt: link.publishedAt,
+    request: store.request,
+  });
+  assert.equal(outcome.status, "linked", "a Facebook-only publication links the card");
+  const patch = store.calls.find((call) => call.method === "PATCH");
+  assert.ok(patch, "the card is written");
+  assert.equal(patch!.body?.facebook_id, "1234567890_9876543210", "the card carries the platform id");
+  assert.equal("youtube_id" in (patch!.body ?? {}), false, "and no empty YouTube id beside it");
+  assert.equal("thumbnail_url" in (patch!.body ?? {}), false, "nor a YouTube poster for a film YouTube does not have");
+  const metadata = patch!.body?.metadata as Record<string, unknown>;
+  assert.equal(metadata.facebookPublishedId, "1234567890_9876543210");
+  assert.equal(metadata.facebookPublishedIdKind, "post", "the kind is recorded, so the player can embed it without guessing");
+  assert.equal("youtubePublishedVideoId" in metadata, false, "an empty YouTube key reads as a publication that does not exist");
+}
+
+// The same card is not re-linked on the next pass: the publication it carries is the one being linked.
+{
+  const linkedCard: CardLinkRow = {
+    ...emptyCard,
+    metadata: { videoGenerationRequestId: REQUEST, facebookPublishedId: "1234567890_9876543210", facebookPublishedIdKind: "post" },
+  };
+  const store = fakeStore({ content: { cardSlug: "story-yusuf-patience" }, card: linkedCard });
+  const outcome = await linkPublishedFilmToCard({
+    requestId: REQUEST,
+    youtubeId: "",
+    facebookId: "1234567890_9876543210",
+    facebookIdKind: "post",
+    request: store.request,
+  });
+  assert.equal(outcome.status, "already_linked");
+  assert.equal(store.calls.filter((call) => call.method === "PATCH").length, 0);
+}
+
+// A bare video id is recorded as a video, which is what lets the player embed it.
+{
+  const store = fakeStore({ content: { cardSlug: "story-yusuf-patience" }, card: emptyCard });
+  await linkPublishedFilmToCard({
+    requestId: REQUEST,
+    youtubeId: "",
+    facebookId: "9876543210",
+    facebookIdKind: "video",
+    request: store.request,
+  });
+  const metadata = store.calls.find((call) => call.method === "PATCH")!.body?.metadata as Record<string, unknown>;
+  assert.equal(metadata.facebookPublishedIdKind, "video");
+}
