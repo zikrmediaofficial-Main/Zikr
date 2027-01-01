@@ -46,6 +46,8 @@ type Reciter = { code: string; nameAr: string };
 type Props = {
   initial: SettingsDocument;
   userId: string;
+  /** Optional preloaded catalogue for callers such as /profile; /settings loads it client-side. */
+  reciters?: Reciter[];
 };
 
 const INTERVAL_LABELS: Record<number, string> = {
@@ -149,8 +151,8 @@ function Section({
   );
 }
 
-export function SettingsHub({ initial, userId }: Props) {
-  const [reciters, setReciters] = useState<Reciter[]>([]);
+export function SettingsHub({ initial, userId, reciters: initialReciters }: Props) {
+  const [reciters, setReciters] = useState<Reciter[]>(() => initialReciters ?? []);
   const [doc, setDoc] = useState<SettingsDocument>(initial);
   const [saving, setSaving] = useState<SectionId | null>(null);
   const [statuses, setStatuses] = useState<Partial<Record<SectionId, string>>>({});
@@ -167,6 +169,10 @@ export function SettingsHub({ initial, userId }: Props) {
   useEffect(() => {
     setAudioUnlocked(isAudioUnlocked());
     void getQuranAudioUsage().then((usage) => setDownloads({ count: usage.count, bytes: usage.bytes }));
+
+    // Other callers may already have the public catalogue. Keep that behaviour and only fetch
+    // the static asset on routes, such as /settings, that do not preload it.
+    if (initialReciters?.length) return;
 
     // This catalogue is a public static asset. Loading it in the browser keeps the 35 KB list
     // and the quran-server module graph out of the Worker request that renders /settings.
@@ -191,7 +197,7 @@ export function SettingsHub({ initial, userId }: Props) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [initialReciters?.length]);
 
   const patch = useCallback((updater: (current: SettingsDocument) => SettingsDocument) => {
     setDoc((current) => updater(current));
