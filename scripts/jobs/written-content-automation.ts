@@ -104,13 +104,13 @@ async function loadSources(includeKids = false):Promise<WrittenContentSource[]>{
   if(/adhkar|azkar|dhikr|أذكار|ذكر/u.test(category+" "+title)){
    out.push({kind:"adhkar",id:String(x.id),title,sourceText:text,reference:x.author_name?"مكتبة ZIKR المعتمدة — "+str(x.author_name):"مكتبة الأذكار المعتمدة في ZIKR",publicPath:"/adhkar",categoryLabel:"الأذكار",sourceVerified:true,quoteRequired:true});
   }else if(/knowledge|ethics|adab|آداب|أخلاق|معلومة|معرفة/u.test(category)){
-   out.push({kind:"knowledge",id:String(x.id),title,sourceText:text.slice(0,6000),reference:x.author_name?"مكتبة ZIKR المعتمدة — "+str(x.author_name):"مكتبة ZIKR المعتمدة",publicPath:"/articles",categoryLabel:"معلومة وفائدة",sourceVerified:true,quoteRequired:false});
+   out.push({kind:"knowledge",id:String(x.id),title,sourceText:text.slice(0,6000),reference:x.author_name?"مكتبة ZIKR المعتمدة — "+str(x.author_name):"مكتبة ZIKR المعتمدة",publicPath:"/articles",categoryLabel:"معلومة وفائدة",articleCategory:category,sourceVerified:true,quoteRequired:false});
   }
  }
  for(const x of stories){
   const text=str(x.summary)||str(x.content);
   if(!text)continue;
-  out.push({kind:"story",id:String(x.id),title:str(x.title),sourceText:text.slice(0,6000),reference:"قصة منشورة ومعتمدة في ZIKR: "+str(x.title),publicPath:"/stories/"+str(x.slug),categoryLabel:"القصص",sourceVerified:true,quoteRequired:false});
+  out.push({kind:"story",id:String(x.id),title:str(x.title),sourceText:text.slice(0,6000),reference:"قصة منشورة ومعتمدة في ZIKR: "+str(x.title),publicPath:"/stories/"+str(x.slug),categoryLabel:"القصص",articleCategory:str(x.category),sourceVerified:true,quoteRequired:false});
  }
  for(const x of sections){
   const prophet=prophetMap.get(String(x.prophet_id)),text=str(x.content_ar);
