@@ -57,13 +57,19 @@ assert.equal(
 //    builder. The English route re-exports the Arabic page, so this is one place, not two.
 const service = readFileSync("src/features/hadith/services/hadith.ts", "utf8");
 assert.match(service, /fromSnapshot: true/, "the bundled snapshot path must mark its response");
-const arPage = readFileSync("src/app/(ar)/hadith/[book]/page.tsx", "utf8");
-assert.match(arPage, /hadithBookFacts\(/, "the book page must build its facts through the shared builder");
+// The builder moved from the route into the listing both routes render, so the assertion follows
+// it: the rule is that the header states its facts through the one builder, not that the builder is
+// called from a particular file. Asserting the file name pinned a spelling and failed on a change
+// that kept the rule (gate on 966993cf, 361 of 1056 scripts/tests passed before it).
+const listing = readFileSync("src/features/hadith/components/hadith-book-listing.tsx", "utf8");
+assert.match(listing, /hadithBookFacts\(/, "the header must build its facts through the shared builder");
 assert.doesNotMatch(
-  arPage,
+  listing,
   /result\.total\.toLocaleString/,
-  "the page must not format the raw total itself, which is how the snapshot's count became the book's",
+  "and must not format the raw total itself, which is how the snapshot's count became the book's",
 );
+const arPage = readFileSync("src/app/(ar)/hadith/[book]/page.tsx", "utf8");
+assert.match(arPage, /HadithBookListing/, "the book page renders the shared listing, so one fix covers both routes");
 const enPage = readFileSync("src/app/en/hadith/[book]/page.tsx", "utf8");
 assert.match(enPage, /withEnglishLocale\(ArabicPage\)/, "the English route must render the same page, so one fix covers both");
 

@@ -58,6 +58,7 @@ function nextWithPathHeader(request: NextRequest) {
   const response = NextResponse.next({ request: { headers } });
   response.headers.set("Content-Security-Policy", csp);
   response.headers.set("x-zikr-request-class", classifyRequest({ pathname: request.nextUrl.pathname, search: request.nextUrl.search, headers: request.headers }));
+
   return response;
 }
 
@@ -110,6 +111,27 @@ export async function proxy(request: NextRequest) {
   // asset. Free-plan analytics cannot separate them, so the class travels with the response and
   // whoever counts requests reads it from here rather than guessing.
   response.headers.set("x-zikr-request-class", classifyRequest({ pathname: request.nextUrl.pathname, search: request.nextUrl.search, headers: request.headers }));
+  // Pagination that used to live in the query string: /hadith/<book>?page=N.
+  //
+  // Page one of a collection became a prerendered route on 2026-12-31, and a page that reads a query
+  // string cannot be prerendered, so later pages moved to /hadith/<book>/page/<n>. Old links,
+  // bookmarks and crawler URLs still carry ?page=N, and ignoring the parameter would serve page one
+  // under a page-N address - a wrong page rather than a redirect. This is the one place the old
+  // address can be answered without rendering anything: a redirect costs no page render.
+  const legacyPage = request.nextUrl.searchParams.get("page");
+  if (legacyPage !== null) {
+    const bookPath = /^\/(?:en\/)?hadith\/([^/]+)\/?$/.exec(pathname);
+    const pageNumber = /^[1-9][0-9]*$/.test(legacyPage) ? Number(legacyPage) : null;
+    if (bookPath && pageNumber !== null && pageNumber > 1) {
+      const target = request.nextUrl.clone();
+      target.pathname = `${pathname.replace(/\/$/, "")}/page/${pageNumber}`;
+      target.searchParams.delete("page");
+      // The redirect carries the response's cookies like every other one here: a bare redirect is
+      // reserved for the canonical-host rewrite, which runs before the response exists at all.
+      return copyResponseCookies(response, NextResponse.redirect(target, 308));
+    }
+  }
+
   // A request with no Supabase session cookie cannot belong to a signed-in user, so the
   // session read - and the client built before it - is pure cost there. On /auth/login,
   // which is no-store, that cost lands on the request that has to start a cold isolate.
