@@ -23,8 +23,15 @@ import { readFileSync } from "node:fs";
 
 process.env.SUPABASE_URL = "https://restricted-supabase.invalid";
 process.env.NEXT_PUBLIC_SUPABASE_URL = "https://restricted-supabase.invalid";
-process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "test-service-role-key";
-process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "test-anon-key";
+// `??` keeps an explicitly EMPTY key, and CircleCI exports SUPABASE_SERVICE_ROLE_KEY=""
+// on purpose (no secrets in source-verify). These assignments run BEFORE the service
+// import below on purpose: src/lib/env.ts snapshots process.env once at module load
+// (validatedEnv), so a key set after the import would never be seen and the admin
+// client would throw before any fetch — the visibility request would not happen and
+// the count would read 1, not 2. The fetch below is fully mocked, so fixed fake keys
+// are safe in every environment.
+process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "test-service-role-key";
+process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "test-anon-key";
 
 type Row = Record<string, unknown>;
 
