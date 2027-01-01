@@ -582,6 +582,13 @@ function parseMirrorMetadata(value: unknown): Record<string, unknown> {
 }
 
 export function isCacheableContentPath(path: string): boolean {
-  const bare = path.split("?")[0] ?? "";
-  return CACHEABLE_CONTENT_PATHS.some(allowed => bare === allowed);
+  const queryIndex = path.indexOf("?");
+  const bare = queryIndex < 0 ? path : path.slice(0, queryIndex);
+  if (!CACHEABLE_CONTENT_PATHS.some(allowed => bare === allowed)) return false;
+
+  // A public table does not make every query on it cacheable. Full-text searches are visitor-
+  // specific and high-cardinality; caching them burns D1 writes without reducing repeat corpus reads.
+  const query = queryIndex < 0 ? "" : path.slice(queryIndex + 1);
+  if (/(?:^|&)searchable_normalized=/.test(query)) return false;
+  return true;
 }
