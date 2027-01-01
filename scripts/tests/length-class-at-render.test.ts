@@ -46,4 +46,14 @@ assert.ok(
   "the measurement is the narration plus the render's own tail, not an estimate",
 );
 
-console.log("length-class-at-render: ok (a row that declares nothing is classified by the length the render measured)");
+// ---- a short-family film that cannot reach the floor says so instead of being rendered -------------
+assert.ok(
+  worker.includes('request.category !== "quran" && request.content?.longForm === false'),
+  "every short-family film is held to the window, not only adhkar: a dua has no count to repeat itself to",
+);
+assert.ok(
+  worker.includes("const shortFamilySeconds = audioDuration + RENDER_AUDIO_TAIL_SECONDS;"),
+  "and it is measured on the audio the voice produced, not on an estimate",
+);
+
+console.log("length-class-at-render: ok (a row that declares nothing is classified by the length the render measured, and a short film that cannot reach the floor says why)");

@@ -6810,6 +6810,27 @@ const assPath = temp + "/captions.ass";
         );
       }
     }
+    // The window, for every short-family film and not only for adhkar.
+    //
+    // The adhkar branch above can repeat a dhikr by its own stated count and climb into the window. A dua, a
+    // hadith or a story has no repetition to spend, so a text whose own narration is under the floor is a text
+    // that cannot become a film - and rendering it spends an encode to be told so three steps later. It is
+    // refused here, in the gate's own sentence and with its numbers, so the row says why it cannot be made
+    // rather than the slot being silently empty. Five duas in the dead-master set are exactly this: 78 to 117
+    // characters, 8.8 to 14.6 seconds, and no count to repeat them to.
+    if (request.category !== "quran" && request.content?.longForm === false) {
+      const shortFamilySeconds = audioDuration + RENDER_AUDIO_TAIL_SECONDS;
+      if (shortFamilySeconds < AUTO_FILM_MIN_SECONDS || shortFamilySeconds > AUTO_FILM_MAX_SECONDS) {
+        throw new AdhkarWindowRefusalError({
+          reason: shortFamilySeconds < AUTO_FILM_MIN_SECONDS ? "cannot-reach-floor" : "overshoots-ceiling",
+          statedCount: 1,
+          shortestSeconds: shortFamilySeconds,
+          longestSeconds: shortFamilySeconds,
+          floorSeconds: AUTO_FILM_MIN_SECONDS,
+          ceilingSeconds: AUTO_FILM_MAX_SECONDS,
+        });
+      }
+    }
     const quranIsSpan = quranWindowFromContent(request.content, bundledQuranAyahCount) !== null;
     const duration = resolveRenderDuration(
       audioDuration,
