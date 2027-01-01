@@ -1,3 +1,9 @@
+// resource-gate: cost requests=3 bytes=140084
+// requests: the page itself and the two admin reads behind it (the recent films, the type panel).
+// bytes: the worst case a single view spends on images - seven families at four plates each, 28
+// thumbnails at the measured maximum of 5,003 bytes. At the measured average it is 79,604. A filtered
+// shelf shows 24 (68 KB at the average), and opening one plate is a deliberate single preview at
+// 35,571 bytes on average. The 262 KB ceiling is not reached in any of those shapes.
 export const dynamic = "force-dynamic";
 
 import type { Metadata } from "next";
