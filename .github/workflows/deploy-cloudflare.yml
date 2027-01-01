@@ -1033,6 +1033,8 @@ jobs:
     outputs:
       ordering: ${{ steps.ordering.outputs.state }}
       served_at_lock: ${{ steps.ordering.outputs.served }}
+      main_moved: ${{ steps.ordering.outputs.main_moved }}
+      main_tip: ${{ steps.ordering.outputs.main_tip }}
       public_worker: ${{ steps.deploy.outcome }}
       admin_worker: ${{ steps.deploy_admin.outcome }}
       cron_worker: ${{ steps.cron-trigger.outcome }}
@@ -1081,6 +1083,25 @@ jobs:
           }
           candidate="$GITHUB_SHA"
           [[ "$candidate" =~ ^[0-9a-f]{40}$ ]] || block 'The pinned candidate is not a full commit SHA.'
+
+          # Freshness was checked before the gate and build, which can run for tens of minutes.
+          # main can move while those jobs work. Recheck under the production mutation lock so an
+          # older build never overwrites a newer main tip after it has already passed the early gate.
+          if [[ "$GITHUB_REF" == "refs/heads/main" ]]; then
+            main_tip=$(timeout 20 git ls-remote "https://github.com/${GITHUB_REPOSITORY}.git" refs/heads/main | cut -f1)
+            [[ "$main_tip" =~ ^[0-9a-f]{40}$ ]] || block "Could not verify main's tip under the production mutation lock."
+            echo "main_tip=$main_tip" >> "$GITHUB_OUTPUT"
+            if [[ "$main_tip" != "$candidate" ]]; then
+              echo "main_moved=true" >> "$GITHUB_OUTPUT"
+              echo "state=superseded" >> "$GITHUB_OUTPUT"
+              echo "::notice::main moved to ${main_tip} while this run built ${candidate}. No production writes were performed."
+              exit 0
+            fi
+          else
+            echo "main_tip=" >> "$GITHUB_OUTPUT"
+          fi
+          echo "main_moved=false" >> "$GITHUB_OUTPUT"
+
           body=$(curl -fsS --max-time 20 \
             -H 'cache-control: no-cache' -H "x-zikr-ci-smoke: ${ZIKR_CI_SMOKE_TOKEN:-}" \
             "https://zikrmediaofficial.dpdns.org/api/health?cb=deploy-order-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-$(date +%s%N)") \
@@ -3664,6 +3685,37 @@ jobs:
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
+  # A run can pass freshness, the quality gate and the build, then wait for the production
+  # mutation lock while main moves. The under-lock ordering step refuses that stale build; this
+  # job hands the next run the current main tip without giving the deploy job workflow-write access.
+  deploy_tip_handoff:
+    name: Hand off a superseded build to the current main tip
+    needs: [freshness, gate, build, deploy]
+    if: github.ref == 'refs/heads/main' && needs.deploy.outputs.main_moved == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - name: Dispatch a deploy for main's current tip
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tip=$(timeout 20 gh api "repos/${GITHUB_REPOSITORY}/commits/main" --jq .sha)
+          [[ "$tip" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Could not read main's current tip for the deploy handoff."; exit 1; }
+          if [[ "$tip" == "$GITHUB_SHA" ]]; then
+            echo "::error::The under-lock guard reported main moved, but main now points back to this run's SHA. Refusing an unverified handoff."
+            exit 1
+          fi
+          gh workflow run deploy-cloudflare.yml --repo "$GITHUB_REPOSITORY" --ref main
+          {
+            echo "### Deploy handoff"
+            echo ""
+            echo "Dispatched `deploy-cloudflare.yml` on current main tip `${tip}`; the older build `${GITHUB_SHA}` performed no production writes."
+          } >> "$GITHUB_STEP_SUMMARY"
+
   # THE RUN'S COLOUR IS THE DEPLOY'S COLOUR.
   #
   # On 2026-12-19 run 50437272938 concluded SUCCESS with freshness=success and gate, deploy
@@ -3680,7 +3732,7 @@ jobs:
   # can no longer be read as evidence that this commit shipped.
   conclusion:
     name: The run's colour is the deploy's colour
-    needs: [freshness, gate, deploy]
+    needs: [freshness, gate, deploy, deploy_tip_handoff]
     # main, and a deploy-candidate tag: a manual branch dispatch is a proof run that never deploys
     # on purpose, and turning those red would teach people that red here means "proof run" rather
     # than "nothing shipped". A tag deploy does ship, so it needs the same colour and the same
@@ -3705,6 +3757,9 @@ jobs:
           CRON_WORKER: ${{ needs.deploy.outputs.cron_worker }}
           ORDERING: ${{ needs.deploy.outputs.ordering }}
           SERVED_AT_LOCK: ${{ needs.deploy.outputs.served_at_lock }}
+          MAIN_MOVED: ${{ needs.deploy.outputs.main_moved }}
+          MAIN_TIP: ${{ needs.deploy.outputs.main_tip }}
+          HANDOFF: ${{ needs.deploy_tip_handoff.result }}
           SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
@@ -3718,8 +3773,13 @@ jobs:
             exit 1
           fi
           if [ "${ORDERING}" = "superseded" ]; then
-            message="NEWER DEPLOY ALREADY LANDED. Under the mutation lock, production served ${SERVED_AT_LOCK}, a descendant of pinned ${SHA}. This run deployed nothing and performed zero production writes."
-            echo "::notice::${message}"
+            if [ "${MAIN_MOVED}" = "true" ]; then
+              message="MAIN MOVED DURING BUILD. The tip is now ${MAIN_TIP}; this run built ${SHA} and performed zero production writes. Handoff result: ${HANDOFF}."
+              echo "::notice::${message}"
+            else
+              message="NEWER DEPLOY ALREADY LANDED. Under the mutation lock, production served ${SERVED_AT_LOCK}, a descendant of pinned ${SHA}. This run deployed nothing and performed zero production writes."
+              echo "::notice::${message}"
+            fi
             echo "$message" >> "$GITHUB_STEP_SUMMARY"
             # This is not a shipped run. A success would start the separate workflow_run load check.
             exit 1
