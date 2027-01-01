@@ -48,6 +48,12 @@ function stub(name, body) {
   writeFileSync(file(name), `#!/usr/bin/env bash\nset -eu\n${body}\n`);
   chmodSync(file(name), 0o755);
 }
+stub('git', `
+echo "$*" >> "$GIT_CALLS"
+[[ "$*" == "ls-remote https://github.com/$GITHUB_REPOSITORY.git refs/heads/main" ]]
+[[ "$GIT_OK" == yes ]] || exit 1
+printf '%s\\trefs/heads/main\\n' "$MAIN_TIP"
+`);
 stub('curl', `
 [[ " $* " == *' -fsS '* && " $* " == *'cache-control: no-cache'* && " $* " == *'x-zikr-ci-smoke: fixture-only'* ]]
 [[ "\${!#}" == https://zikrmediaofficial.dpdns.org/api/health?cb=deploy-order-* ]]
@@ -72,6 +78,8 @@ function run(served, relation, overrides = {}) {
     ...result,
     outputs: Object.fromEntries(readFileSync(file('outputs'), 'utf8').trim().split('\n').filter(Boolean).map((line) => line.split('='))),
     compareCalls: readFileSync(file('compare-calls'), 'utf8').trim().split('\n').filter(Boolean),
+    gitCalls: readFileSync(file('git-calls'), 'utf8').trim().split('\\n').filter(Boolean),
+    curlCalls: readFileSync(file('curl-calls'), 'utf8').trim().split('\\n').filter(Boolean),
   };
 }
 
@@ -89,7 +97,7 @@ try {
   // completes, so the first read the tag makes inside the lock sees the strict descendant.
   const stale = run(newer, 'ahead');
   assert.equal(stale.status, 0, stale.stderr);
-  assert.deepEqual(stale.outputs, { served: newer, state: 'superseded' });
+  assert.deepEqual(stale.outputs, { main_tip: '', main_moved: 'false', served: newer, state: 'superseded' });
   assert.match(stale.stdout, /Newer deploy already landed/);
   assert.equal(stale.compareCalls.length, 1);
   assert.notEqual(stale.outputs.state, 'admitted', 'every subsequent step is fenced, including all writes');
@@ -99,7 +107,8 @@ try {
   const reported = spawnSync('bash', ['-c', conclusion.run], {
     encoding: 'utf8',
     env: { ...env, FRESHNESS: 'success', GATE: 'success', DEPLOY: 'success', STALE: 'false',
-      BLOCKED: 'false', ORDERING: stale.outputs.state, SERVED_AT_LOCK: stale.outputs.served, SHA: pinned },
+      BLOCKED: 'false', ORDERING: stale.outputs.state, SERVED_AT_LOCK: stale.outputs.served,
+      MAIN_MOVED: 'false', MAIN_TIP: '', HANDOFF: 'skipped', SHA: pinned },
   });
   assert.equal(reported.status, 1, 'a no-write run must not trigger the success-only load check');
   const summary = readFileSync(file('summary'), 'utf8');
