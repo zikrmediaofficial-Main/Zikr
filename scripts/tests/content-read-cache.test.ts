@@ -496,18 +496,20 @@ for (const refused of [
   "/rest/v1/background_reminder_preferences",
   "/rest/v1/video_generation_requests",
   "/rest/v1/content_cache_version",
+  "/rest/v1/companions",
+  "/rest/v1/companion_stories",
   "/auth/v1/user",
   "/rest/v1/some_long_tail_table",
 ]) {
   assert.equal(isCacheableContentPath(refused), false, `${refused} is not cacheable`);
 }
 assert.equal(
-  isCacheableContentPath("/rest/v1/companions?select=id,name_ar&searchable_normalized=plfts(simple).عمر"),
+  isCacheableContentPath("/rest/v1/duas?select=id,title_ar&searchable_normalized=plfts(simple).دعاء"),
   false,
   "full-text search queries stay uncached even on allowlisted public tables",
 );
 assert.equal(
-  isCacheableContentPath("/rest/v1/companions?select=id,name_ar&slug=eq.umar&limit=1"),
+  isCacheableContentPath("/rest/v1/duas?select=id,title_ar&slug=eq.dua-1&limit=1"),
   true,
   "a bounded public detail lookup may use D1",
 );
