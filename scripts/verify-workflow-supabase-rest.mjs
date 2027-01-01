@@ -38,6 +38,12 @@ const ALLOWLIST = [
     reason:
       "This is explanatory text about the retired gateway path; the queue read now uses QUEUE_BACKEND=postgres over SUPABASE_DB_URL, and the literal names the failure the switch avoids.",
   },
+  {
+    file: "translate-generated-article-drafts.yml",
+    path: "/rest/v1/articles?select=id&published=eq.false&metadata->>automation=eq.written-content-v2&category_id=not.is.null&or=(title_en.is.null,title_en.eq.,summary_en.is.null,summary_en.eq.,content_en.is.null,content_en.eq.,content_en.eq.Original%20Arabic%20editorial%20article%20prepared%20for%20Zikr.)&limit=1",
+    reason:
+      "Bounded hourly preflight with the service-role key that only asks whether one classified, categorised, unpublished written-content-v2 draft still needs English before the translation batch starts; no row content is read or published by this probe.",
+  },
 ];
 
 function inspect(workflowDir) {

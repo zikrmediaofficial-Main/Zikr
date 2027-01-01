@@ -1,5 +1,9 @@
+import { hasPublishableAutomatedArticleTranslation } from "../../../lib/content-quality";
+
 export type TranslationQueueRecoveryArticle = {
   published: boolean;
+  category_id?: string | null;
+  metadata?: Record<string, unknown> | null;
   title_en: string | null;
   summary_en: string | null;
   content_en: string | null;
@@ -29,10 +33,13 @@ export function resolveStaleTranslationQueueRecovery(input: {
       errorMessage: "Source article no longer exists; stale translation claim requires review.",
     };
   }
-  if (input.article.published !== true) {
+  const isApprovedGeneratedDraft = input.article.published === false
+    && input.article.metadata?.automation === "written-content-v2"
+    && Boolean(input.article.category_id?.trim());
+  if (input.article.published !== true && !isApprovedGeneratedDraft) {
     return {
       status: "failed",
-      errorMessage: "Source article is no longer published; stale translation claim was not exposed.",
+      errorMessage: "Source article is neither published nor a classified written-content-v2 draft; stale translation claim was not exposed.",
     };
   }
   if (!input.sourceHashMatches) {
@@ -51,6 +58,17 @@ export function resolveStaleTranslationQueueRecovery(input: {
     return {
       status: "failed",
       errorMessage: "English article fields are incomplete after the stale translation lease expired.",
+    };
+  }
+  if (input.article.metadata?.automation === "written-content-v2" && !hasPublishableAutomatedArticleTranslation({
+    automation: input.article.metadata.automation,
+    title_en: draftPayload.title_en,
+    summary_en: draftPayload.summary_en,
+    content_en: draftPayload.content_en,
+  })) {
+    return {
+      status: "failed",
+      errorMessage: "Generated draft English body is not publication-quality after the stale translation lease expired.",
     };
   }
 

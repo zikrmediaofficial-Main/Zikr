@@ -1,0 +1,94 @@
+name: ZIKR Generated Article Draft Translation
+
+on:
+  workflow_run:
+    workflows: ["cron-worker - ZIKR Site Content Publisher"]
+    types: [completed]
+  schedule:
+    - cron: "35 * * * *"
+  workflow_dispatch:
+    inputs:
+      batch_size:
+        description: "Maximum number of classified generated article drafts to translate (1-10)"
+        required: false
+        default: "5"
+
+concurrency:
+  group: zikr-generated-article-draft-translation
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  translate:
+    name: Translate classified unpublished generated articles
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main'))
+    environment: production
+    timeout-minutes: 50
+    env:
+      SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
+      TRANSLATION_BATCH_SIZE: ${{ github.event.inputs.batch_size || '5' }}
+      TRANSLATION_UNPUBLISHED_GENERATED_DRAFTS: true
+    steps:
+      - uses: actions/checkout@v7
+      - name: Validate production translation credentials
+        shell: bash
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "${SUPABASE_SERVICE_ROLE_KEY:-}" || { echo "::error::Missing production Supabase service-role secret." >&2; exit 1; }
+          test -n "${GEMINI_API_KEY:-}" || { echo "::error::Missing production GEMINI_API_KEY secret." >&2; exit 1; }
+          echo "Credentials are present. This worker only selects unpublished written-content-v2 articles with an editorial category." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Check for classified generated drafts needing English
+        id: candidates
+        shell: bash
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          const base = process.env.SUPABASE_URL;
+          const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+          const query = "/rest/v1/articles?select=id&published=eq.false&metadata->>automation=eq.written-content-v2&category_id=not.is.null&or=(title_en.is.null,title_en.eq.,summary_en.is.null,summary_en.eq.,content_en.is.null,content_en.eq.,content_en.eq.Original%20Arabic%20editorial%20article%20prepared%20for%20Zikr.)&limit=1";
+          const response = await fetch(base + query, {
+            headers: { apikey: key, Authorization: "Bearer " + key },
+          });
+          if (!response.ok) throw new Error("Draft translation preflight failed: HTTP " + response.status);
+          const rows = await response.json();
+          const found = Array.isArray(rows) && rows.length > 0;
+          const { appendFileSync } = await import("node:fs");
+          appendFileSync(process.env.GITHUB_OUTPUT, "has_drafts=" + String(found) + "\n");
+          console.log(found ? "Eligible generated drafts need English translation." : "No eligible generated drafts need translation.");
+          NODE
+      - uses: pnpm/action-setup@v6
+        if: steps.candidates.outputs.has_drafts == 'true'
+        with:
+          version: 9.15.0
+          run_install: false
+      - uses: actions/setup-node@v7
+        if: steps.candidates.outputs.has_drafts == 'true'
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - name: Install dependencies
+        if: steps.candidates.outputs.has_drafts == 'true'
+        run: pnpm install --frozen-lockfile --prefer-offline --reporter=append-only
+      - name: Translate one bounded draft batch
+        if: steps.candidates.outputs.has_drafts == 'true'
+        shell: bash
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ secrets.GEMINI_MODEL || 'gemini-3.1-flash-lite' }}
+          GEMINI_FALLBACK_MODEL: ${{ secrets.GEMINI_FALLBACK_MODEL || 'gemini-3.5-flash-lite' }}
+        run: |
+          set -euo pipefail
+          timeout --signal=TERM --kill-after=60s 40m pnpm translate:articles:en
