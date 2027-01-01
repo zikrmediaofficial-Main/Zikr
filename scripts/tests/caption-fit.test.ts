@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { CAPTION_MAX_CHARS, fitCaptionLines } from "../../src/features/social/services/caption-fit";
 import { buildVerseCaption, buildVerseCaptionParts } from "../../src/features/social/services/verse-caption";
 
-assert.equal(CAPTION_MAX_CHARS, 200, "the owner's caption cap is 200 characters");
+// The cap is ours, not his. He never gave a number: what he asked for on 20 December is that the caption
+// carries the website link, the install link, the licence where there is one and the clip's title. The cap
+// governs the optional lines only, and these assertions hold it to that.
+assert.equal(CAPTION_MAX_CHARS, 200, "the cap we apply to the optional lines");
 
 // The row this was measured on: social_publish_queue 2026-12-20, the سورة النصر film (dveP9z_NNuI),
 // whose published description is 514 characters over ten lines.
@@ -14,14 +17,23 @@ const verseInput = {
   publicPath: "/quran/110",
   canonicalOrigin: "https://zikrmediaofficial.dpdns.org",
   reciterNameAr: "عاقب عزيز",
+  licenceLine: "التلاوة: Quran data provided by Quran Foundation (quran.com). القارئ: عاقب عزيز",
 };
 const parts = buildVerseCaptionParts(verseInput);
-assert.ok(parts.caption.length <= CAPTION_MAX_CHARS, "the caption fits the cap");
-assert.equal(
-  /Quran Foundation|Tanzil|zikrmediaofficial/.test(parts.caption),
-  false,
-  "no credit and no link in the caption, whatever their length",
-);
+assert.match(parts.caption, /https:\/\/zikrmediaofficial\.dpdns\.org\/quran\/110/, "the site link is in the caption, whatever the cap");
+assert.match(parts.caption, /Quran Foundation/, "the licence the row carries is in the caption");
+const withLicence = buildVerseCaptionParts({
+  ...verseInput,
+  title: "سورة النصر — آية اليوم",
+  appDownloadLine: "نزّل تطبيق ذِكر لأندرويد: https://zikrmediaofficial.dpdns.org/api/download/android",
+  licenceLine: "التلاوة: Quran data provided by Quran Foundation (quran.com). القارئ: عاقب عزيز",
+});
+assert.match(withLicence.caption, /سورة النصر — آية اليوم/, "the clip's title is in the caption");
+assert.match(withLicence.caption, /api\/download\/android/, "the install link is in the caption");
+assert.match(withLicence.caption, /Quran Foundation/, "and the licence, when the row has one to name");
+for (const line of withLicence.caption.split("\n\n")) {
+  assert.ok(withLicence.description.includes(line), "every caption line is in the description whole");
+}
 assert.equal(parts.description, buildVerseCaption(verseInput), "the description is the full text, unchanged");
 assert.ok(parts.description.length > CAPTION_MAX_CHARS, "and the full text is longer than the cap, which is the point");
 

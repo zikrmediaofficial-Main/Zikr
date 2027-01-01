@@ -48,6 +48,17 @@ export const VERSE_CAPTION_TAGS = "#القرآن_الكريم #تدبر";
 export type VerseCaptionInput = {
   verseText: string;
   reflection?: string | null;
+  /** The clip's own title, when the row has one: the owner asked for it in the caption on 20 December. */
+  title?: string | null;
+  /** The install line. The channel's own constant, so the caption and the film say the same thing. */
+  appDownloadLine?: string | null;
+  /**
+   * The licence line, when the film's audio has one we can actually name.
+   *
+   * Absent means the caption says nothing about a licence rather than naming a source we cannot support:
+   * the owner's instruction, and the state the Quran audio is in until its provenance is recorded.
+   */
+  licenceLine?: string | null;
   surahName: string;
   ayahNumber: string;
   publicPath: string;
@@ -63,8 +74,8 @@ function clean(value: string | null | undefined): string {
 
 type VerseCaptionLines = {
   lines: string[];
-  /** Lines that are never caption material: the credits and the canonical link. */
-  descriptionOnly: string[];
+  /** Lines the caption always carries, whatever the cap: the title, the links and the licence. */
+  required: string[];
 };
 
 function verseCaptionLines(input: VerseCaptionInput): VerseCaptionLines {
@@ -79,20 +90,24 @@ function verseCaptionLines(input: VerseCaptionInput): VerseCaptionLines {
     throw new Error("A verse caption needs the verse text, the surah and the ayah number.");
   }
   const publicPath = input.publicPath.startsWith("/") ? input.publicPath : "/" + input.publicPath;
-  const credit = verseCaptionCredit(input.reciterNameAr);
+  const licence = clean(input.licenceLine);
   const link = origin + publicPath;
+  const title = clean(input.title);
+  const appLine = clean(input.appDownloadLine);
   const lines = [
+    title,
     verseText,
     clean(input.reflection),
     "سورة " + surahName + " — الآية " + ayahNumber,
-    credit,
+    licence,
     clean(input.tags ?? VERSE_CAPTION_TAGS),
     link,
+    appLine,
   ].filter((line) => line.length > 0);
-  // The credit and the link are description-only by rule, not by length: a caption that keeps a
-  // credit only when it happens to fit is a caption the licence cannot rely on.
-  const descriptionOnly = [credit, link].filter((line) => line.length > 0);
-  return { lines, descriptionOnly };
+  // What the owner named on 20 December is required, not optional: the clip's title, the site link, the
+  // install link and the licence. The cap governs what else fits; it cannot drop these.
+  const required = [title, link, appLine, licence].filter((line) => line.length > 0);
+  return { lines, required };
 }
 
 /** The full text, unchanged: what the description field carries. */
@@ -108,8 +123,8 @@ export function buildVerseCaption(input: VerseCaptionInput): string {
  * description. Nothing is cut, so nothing ends mid-sentence.
  */
 export function buildVerseCaptionParts(input: VerseCaptionInput): CaptionParts {
-  const { lines, descriptionOnly } = verseCaptionLines(input);
-  return fitCaptionLines(lines, { descriptionOnly });
+  const { lines, required } = verseCaptionLines(input);
+  return fitCaptionLines(lines, { required });
 }
 
 /**

@@ -39,6 +39,7 @@ import {
 } from "../../src/lib/supabase/admin-rest";
 import { canonicalPublicOrigin } from "../../src/lib/site";
 import { buildVerseCaption, parseVerseTitle, verseCaptionCredit } from "../../src/features/social/services/verse-caption";
+import { APP_DOWNLOAD_SENTENCE_AR } from "../../src/features/social/services/published-description-rewrite";
 import { buildNextRowVersionUpdatedAt } from "../../src/lib/supabase/row-version";
 import { clearStaleApprovalVerdictOnRequeue } from "../../src/features/social/services/social-publish-recovery-policy";
 import { hasSuspiciousReligiousAttribution } from "../../src/features/videos/services/religious-attribution-guard";
@@ -7714,6 +7715,15 @@ function buildAutomatedSocialCaption(request: GeneratedRequest, publicUrl: strin
       return buildVerseCaption({
         verseText: verse.verseText,
         reflection: typeof ai.reflection === "string" ? ai.reflection : null,
+        // The three things the owner asked the caption to carry on 20 December, alongside the verse: the
+        // clip's title, the install line the channel already uses, and the licence - the last one only when
+        // the row records a reciter we can name. No recorded reciter means no licence line rather than one
+        // naming a man the audio did not use.
+        title: request.title,
+        appDownloadLine: APP_DOWNLOAD_SENTENCE_AR,
+        licenceLine: (typeof content.reciterNameAr === "string" && content.reciterNameAr.trim()
+          ? verseCaptionCredit(content.reciterNameAr)
+          : null),
         surahName: verse.surahName,
         ayahNumber: verse.ayahNumber,
         publicPath: new URL(publicUrl).pathname,
