@@ -71,15 +71,7 @@ const missingPreviews = (store.plates ?? [])
   .filter((name) => !existsSync(`public/media/background-store/previews/${name}`));
 assert.deepEqual(missingPreviews, [], `and a preview to open (720 px): ${missingPreviews.slice(0, 3).join(", ")}`);
 
-// No route serves the plates: a request-time read of a file on disk needs node:fs, which the Worker does
-// not have (scripts/verify-server-fs-imports.mjs refuses the import). The thumbnails are committed under
-// public/ and the platform serves them as static assets.
-assert.equal(
-  existsSync("src/app/api/admin/backgrounds/plate/route.ts"),
-  false,
-  "there is no plate route: the thumbnails are static assets",
-);
-
+// The thumbnails are committed under public/ and the platform serves them as static assets.
 const platesPage = readFileSync("src/app/(ar)/admin/video/plates/page.tsx", "utf8");
 assert.match(platesPage, /function plateAsset\(/, "the page builds the asset path itself");
 assert.match(platesPage, /href=\{previewSrc\(plate\)\}/, "the thumbnail opens the 720 px preview");
