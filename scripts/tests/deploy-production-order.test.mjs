@@ -136,9 +136,9 @@ try {
   });
   assert.equal(mainMoved.status, 0, mainMoved.stderr);
   assert.deepEqual(mainMoved.outputs, { main_tip: newer, main_moved: 'true', state: 'superseded' });
-  assert.equal(mainMoved.gitCalls.length, 1);
+  assert.match(mainMoved.gitCalls, /ls-remote https:\/\/github.com\/example\/Zikr.git refs\/heads\/main/);
   assert.equal(mainMoved.compareCalls.length, 0);
-  assert.equal(mainMoved.curlCalls.length, 0, 'a superseded main build must stop before production health or writes');
+  assert.equal(mainMoved.curlCalls.trim(), '', 'a superseded main build must stop before production health or writes');
   assert.match(mainMoved.stdout, /main moved to/);
 
   // A current main tip proceeds to the normal under-lock production ordering check.
@@ -150,8 +150,8 @@ try {
   assert.equal(currentMain.outputs.main_moved, 'false');
   assert.equal(currentMain.outputs.main_tip, pinned);
   assert.equal(currentMain.outputs.state, 'admitted');
-  assert.equal(currentMain.gitCalls.length, 1);
-  assert.equal(currentMain.curlCalls.length, 1);
+  assert.match(currentMain.gitCalls, /ls-remote https:\/\/github.com\/example\/Zikr.git refs\/heads\/main/);
+  assert.match(currentMain.curlCalls, /api\/health\?cb=deploy-order-/);
 
   const unverifiableMain = run(pinned, 'unused', {
     GITHUB_REF: 'refs/heads/main',
@@ -160,7 +160,7 @@ try {
   });
   assert.equal(unverifiableMain.status, 1);
   assert.equal(unverifiableMain.outputs.state, 'blocked');
-  assert.equal(unverifiableMain.curlCalls.length, 0, 'unknown main freshness must fail closed before reading/writing production');
+  assert.equal(unverifiableMain.curlCalls.trim(), '', 'unknown main freshness must fail closed before reading/writing production');
 
   for (const blocked of [run('unknown', 'unused'), run(earlier, 'unused', { HEALTH_OK: 'no' }),
     run(earlier, 'behind', { COMPARE_OK: 'no' }), run(earlier, 'diverged'), run(earlier, 'identical')]) {
