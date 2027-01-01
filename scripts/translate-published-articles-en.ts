@@ -2,6 +2,7 @@ import { assertCanonicalSupabaseProjectUrl } from "./lib/canonical-supabase-proj
 import { createHash } from "node:crypto";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { resolveStaleTranslationQueueRecovery } from "../src/features/articles/services/translation-queue-recovery";
+import { hasPublishableAutomatedArticleTranslation } from "../src/lib/content-quality";
 
 function requireEnvironmentValue(name: string): string {
   const value = process.env[name]?.trim();
@@ -34,6 +35,8 @@ const batchSize = parseBatchSize(process.env.TRANSLATION_BATCH_SIZE);
  * while it is still hidden and go live translated, instead of publishing an
  * English page whose whole body is the one-line placeholder.
  */
+const translateUnpublishedGeneratedDrafts = process.env.TRANSLATION_UNPUBLISHED_GENERATED_DRAFTS === "true";
+
 const namedSlugs = (process.env.TRANSLATION_SLUGS ?? "")
   .split(",")
   .map((slug) => slug.trim())
@@ -42,7 +45,7 @@ const namedSlugs = (process.env.TRANSLATION_SLUGS ?? "")
 /** A body that says nothing yet: empty, or the placeholder the generator writes. */
 const PLACEHOLDER_ENGLISH = "Original Arabic editorial article prepared for Zikr.";
 
-const ARTICLE_SELECT = "id,title_ar,summary_ar,content_ar,title_en,summary_en,content_en,updated_at";
+const ARTICLE_SELECT = "id,title_ar,summary_ar,content_ar,title_en,summary_en,content_en,updated_at,published,category_id,metadata";
 
 /**
  * The candidate query. Unset slugs keep the default exactly as it was: published rows whose English
