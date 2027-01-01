@@ -219,6 +219,12 @@ import { parseVideoCompositionOverrides } from "../../src/features/videos/servic
 import { resolveFilmBookends, type FilmBookends } from "../../src/features/videos/services/film-bookends";
 import { backgroundAttribution } from "../../src/features/videos/services/background-attribution";
 import {
+  PROCEDURAL_MOTION_ASSETS,
+  proceduralGrainFilter,
+  proceduralMotionChain,
+  proceduralMotionPlan,
+} from "../../src/features/videos/services/procedural-motion";
+import {
   SPEC_BRAND_MARK,
   brandMarkSpecProblems,
   checkCompositionAgainstSpec,
@@ -7051,8 +7057,14 @@ const assPath = temp + "/captions.ass";
           `drawbox=x=${accentX}:y=${accentY}:w=${accentW}:h=${composition.accentThickness}:color=0x${composition.accentHex}@0.92:t=fill`,
           `drawbox=x=${panelX + panelW - composition.accentThickness - Math.round(panelW * 0.055)}:y=${panelY + Math.round(panelH * 0.075)}:w=${composition.accentThickness}:h=${Math.round(panelH * 0.28)}:color=0x${composition.accentHex}@0.62:t=fill`,
         ];
-    const filter = [
-      sourceFilter,
+    // The picture is the plate and its camera, with the procedural light over it. The grade, the scrim and
+    // the words come after, so the caption is drawn on a picture that moves under it rather than with it.
+    //
+    // The probes below measure a frame of this film through `filter`, which is the same picture and the same
+    // grade in one single-input chain: they cannot take the light layers, because a probe with overlays needs
+    // its own inputs and the files resolved on its path. The lights are additive and sit under the scrim, so
+    // what the probes measure - the ink's height and the caption against its scrim - is not what they change.
+    const gradeTail = [
       ...panelBoxes,
       "eq=contrast=" + composition.contrast + ":saturation=" + composition.saturation + ":brightness=0.00",
       "unsharp=5:5:0.25:5:5:0.0",
@@ -7061,6 +7073,32 @@ const assPath = temp + "/captions.ass";
       "ass=filename=" + assPath + ":fontsdir=" + captionFontDirFor(composition.fontFamily) + CAPTION_SHAPING,
       "format=yuv420p",
     ].join(",");
+    const filter = sourceFilter + "," + gradeTail;
+    // Movement without a GPU: the camera moves the plate, two lights sway across it at their own rates, and
+    // a temporal grain keeps every frame from being the frame before it. The closing card is exempt - the
+    // bands fade out before it, because a light sweeping behind the logo is a moving light behind a still.
+    const motionPlan = proceduralMotionPlan({
+      seed: request.id,
+      durationSeconds: duration,
+      closingCardStartSeconds: bookends.closing.startSeconds,
+    });
+    const lightAssets = {
+      warm: path.resolve(process.cwd(), PROCEDURAL_MOTION_ASSETS.warm),
+      cool: path.resolve(process.cwd(), PROCEDURAL_MOTION_ASSETS.cool),
+    };
+    for (const [layer, assetPath] of Object.entries(lightAssets)) {
+      if (!existsSync(assetPath)) {
+        throw new Error(
+          `[video-motion] the ${layer} light layer is missing at ${assetPath}; a film renders its own movement, so it does not publish without it.`,
+        );
+      }
+    }
+    const lightChain = proceduralMotionChain(motionPlan, {
+      firstInputIndex: 4,
+      width,
+      height,
+      pictureLabel: "shot",
+    });
     // A fixed bitrate ceiling lets a two-minute episode outgrow the 50 MiB storage
     // ceiling, so the ceiling is derived from this render's own length.
     const renderBitrateCapBps = resolveRenderVideoBitrateCap(duration, isVertical);
@@ -7099,11 +7137,15 @@ const assPath = temp + "/captions.ass";
       "-y", ...(aiVideoPath || animatedBackground ? ["-stream_loop", "-1", "-i", backgroundPath] : ["-loop", "1", "-framerate", "30", "-i", backgroundPath]), "-i", audioPath,
       "-loop", "1", "-i", markPaths.corner,
       "-loop", "1", "-i", markPaths.endCard,
+      "-loop", "1", "-i", lightAssets.warm,
+      "-loop", "1", "-i", lightAssets.cool,
       "-map", "[v]",
       "-map", "1:a:0",
       "-t", duration.toFixed(2),
       "-filter_complex",
-      `[0:v]${filter}[base];` +
+      `[0:v]${sourceFilter},${proceduralGrainFilter(motionPlan)}[shot];` +
+        lightChain.segments.join(";") + ";" +
+        `[${lightChain.outputLabel}]${gradeTail}[base];` +
         `[2:v]scale=${markWidth}:-1:flags=lanczos[corner];` +
         `[3:v]scale=${endMarkWidth}:-1:flags=lanczos[endmark];` +
         `[base][corner]overlay=${markX}:${markY}:format=auto[withcorner];` +
