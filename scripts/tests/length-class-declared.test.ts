@@ -62,24 +62,24 @@ const PASSING: AutoApprovalInput = {
   media: { seconds: 35.3, firstFrameLuma: 30.4, motionShare: 1 },
 };
 
-// The exact row that was refused: same numbers, only the declaration differs.
+// The exact row that was refused until 2027-01-01: same numbers, and now it publishes. The owner's
+// ruling - a film is not refused for its length, what renders publishes - means an undeclared film is
+// measured and recorded, not refused, and the declaration only decides what the record says.
 const undeclared = evaluateAutoApproval({ ...PASSING, media: { ...PASSING.media, lengthClass: "unknown" } });
-assert.equal(undeclared.approved, false, "an undeclared 35.3-second film is refused against the shorts band");
-assert.equal(!undeclared.approved && undeclared.gate, "media");
+assert.equal(undeclared.approved, true, "an undeclared 35.3-second film publishes at its own length");
 assert.match(
-  !undeclared.approved ? undeclared.reason : "",
-  /35\.3s long/,
-  "and the refusal names the length, which is the only thing it has against the film",
+  undeclared.record.gates.find((gate) => gate.id === "media")?.measured ?? "",
+  /35\.3s/,
+  "and its record still says how long it is",
 );
 
 const declared = evaluateAutoApproval({ ...PASSING, media: { ...PASSING.media, lengthClass: "long" } });
 assert.equal(declared.approved, true, "the same film, declared long-form, approves on its true length");
 const threshold = declared.record.gates.find((gate) => gate.id === "media")?.threshold ?? "";
-assert.match(
-  threshold,
-  new RegExp(`at most ${MEDIA_MAX_LONG_FORM_SECONDS}s`),
-  "and the record says which envelope it was measured against",
-);
+// The envelope no longer refuses anything, so what the record keeps is the fact of the class, not a ceiling
+// the film was measured against.
+assert.match(threshold, /no length rule/, "and the record says length is a measurement, not a rule");
+assert.match(threshold, /recorded as long-form/, "naming the class it was recorded with");
 assert.equal(declaredLengthClass(35.3, "other"), "long", "which is the class the writer would have declared");
 
 // --- the worker declares it once, before the row exists ---

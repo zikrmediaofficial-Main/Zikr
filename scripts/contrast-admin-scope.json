@@ -312,6 +312,23 @@
       ]
     },
     {
+      "href": "/admin/video/plates",
+      "section": "الإنتاج",
+      "label": "الصور والخلفيات والقوالب",
+      "theme": "light",
+      "captured": false,
+      "state": "uncaptured",
+      "reason": "new screen: no signed-in capture of it has been taken yet, so it is listed as uncaptured with this reason rather than omitted. Owned by the video lane.",
+      "plannedWidths": [
+        1280,
+        390
+      ],
+      "measuredWidths": [
+        390,
+        1280
+      ]
+    },
+    {
       "href": "/admin/video/quality",
       "section": "الإنتاج",
       "label": "الجودة والأداء",

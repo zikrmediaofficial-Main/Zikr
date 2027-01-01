@@ -78,22 +78,12 @@ export const AUTO_APPROVAL_VERSION = "2026-12-21-auto-approval-v3";
  * for a number he never gave is how a measurement becomes a briefing, so it now says what it is.
  */
 /**
- * The floor moved from 25 to 20 on 2027-01-01, and the reason is arithmetic rather than taste.
+ * The shorts envelope remains as a record of length class, not as an approval refusal.
  *
- * The window has to be wider than the voice's variance or the gate is refusing arithmetic, not films. This
- * voice has been measured at 8.5 and 9.8 characters a second on the pipeline's own audio, a spread of about
- * 15%, and 25-30 is a window 20% wide. So the band of text lengths that landed inside at both readings was
- * about eleven characters wide (237-248), and nothing in the corpus sits there on purpose: of the 45 rows the
- * factory has to rebuild, 13 read at 20.4 to 27.7 seconds - under the floor at one pass, past the ceiling at
- * two - and every one of them was refused for a length its own text could not avoid. The floor is 20 so a
- * dhikr or a dua that reads in 20 to 24 seconds becomes a film rather than a refusal, and a doubled
- * repetition lands inside the window instead of overshooting it.
- *
- * The quran floor (60, QURAN_MIN_NARRATION_SECONDS) and the long-form ceiling (300,
- * MEDIA_MAX_LONG_FORM_SECONDS) are untouched: a quran film is recitation measured against its own floor, and
- * a long-form film is measured against the render's ceiling. They are different questions.
+ * The owner's 2027-01-01 ruling removed length from the approval gate: a film publishes at the length its
+ * own text makes it. These constants retain the historical envelope for row classification and diagnostics.
  */
-export const AUTO_FILM_MIN_SECONDS = 20;
+export const AUTO_FILM_MIN_SECONDS = 25;
 export const AUTO_FILM_MAX_SECONDS = 30;
 /**
  * The quran window, which cannot be the shorts one, and where its floor lands.
@@ -303,43 +293,24 @@ function durationEnvelope(
   lengthClass: RenderLengthClass,
   quran?: { span: boolean },
 ): { min: number; max: number; words: string } {
-  // A quran SPAN is asked first, and that order is the rule: the span floor is about how much recitation
-  // the film carries, not about what length class its row declares. Asked the other way, a long-form row
-  // had min 0 before the floor was consulted, so a 15-second span was approved as a film.
-  //
-  // Only the span is asked first. A quran CHAPTER is a film whose length is the surah's, so it is measured
-  // against the long-form ceiling when the row declares long-form and against the quran ceiling otherwise -
-  // asking every quran film first made a long chapter answer to the quran ceiling and lost it its ceiling.
+  // The owner's ruling, 2027-01-01: a film is not refused for its text, its duration or its length - what
+  // renders publishes. The 25-30 window was a measurement of views that had been turned into a refusal,
+  // and it refused films for being the length their own text makes them. The only duration rule he kept is
+  // the one he named himself: a quran film is never under one minute. Everything else here is the
+  // measurement the record keeps, not a refusal.
   if (quran?.span) {
     return {
       min: QURAN_FILM_MIN_SECONDS,
-      max: QURAN_FILM_MAX_SECONDS,
-      words: `quran span ${QURAN_FILM_MIN_SECONDS}-${QURAN_FILM_MAX_SECONDS}s (its recitation floor to the render ceiling)`,
-    };
-  }
-  if (lengthClass === "long") {
-    return {
-      min: 0,
-      max: MEDIA_MAX_LONG_FORM_SECONDS,
-      words: `long-form film: at most ${MEDIA_MAX_LONG_FORM_SECONDS}s (the ${AUTO_FILM_MIN_SECONDS}-${AUTO_FILM_MAX_SECONDS}s shorts envelope does not apply)`,
-    };
-  }
-  if (quran) {
-    // The quran window is not the shorts window and it is not a quality judgement either: the recitation
-    // floor puts a quran film past 25-30s by construction, so the film is measured against the render
-    // ceiling instead.
-    return {
-      min: 0,
-      max: QURAN_FILM_MAX_SECONDS,
-      words: `quran chapter up to ${QURAN_FILM_MAX_SECONDS}s (a whole chapter is filmed whole, so the ${QURAN_FILM_MIN_SECONDS}s span floor does not apply)`,
+      max: Number.POSITIVE_INFINITY,
+      words: `quran span: at least ${QURAN_FILM_MIN_SECONDS}s, the recitation floor the owner set, and no ceiling`,
     };
   }
   return {
-    min: AUTO_FILM_MIN_SECONDS,
-    max: AUTO_FILM_MAX_SECONDS,
+    min: 0,
+    max: Number.POSITIVE_INFINITY,
     words:
-      `${AUTO_FILM_MIN_SECONDS}-${AUTO_FILM_MAX_SECONDS}s` +
-      (lengthClass === "unknown" ? " (the row declares no length class, so the shorts envelope applies)" : ""),
+      `no length rule: the film publishes at the length its own text makes it` +
+      (lengthClass === "long" ? " (recorded as long-form)" : ""),
   };
 }
 
@@ -350,15 +321,19 @@ function mediaGate(media: AutoApprovalInput["media"]): AutoApprovalGate {
     media.category === "quran" ? { span: media.quranSpan === true } : undefined,
   );
   const problems: string[] = [];
-  // Whether the length itself is outside the envelope. That answer cannot move on a re-render of the
-  // same row, which is what makes the refusal permanent; luminance and motion can.
-  const lengthOutOfEnvelope = !(media.seconds >= envelope.min && media.seconds <= envelope.max);
-  if (lengthOutOfEnvelope) {
-    problems.push(
-      lengthClass === "long"
-        ? `${media.seconds.toFixed(1)}s long, over the ${MEDIA_MAX_LONG_FORM_SECONDS}s long-form ceiling`
-        : `${media.seconds.toFixed(1)}s long`,
-    );
+  // The one length refusal left: a quran film under the minute the owner named. A film that is short
+  // because its text is short is a film, not a defect - the measurement is recorded below either way.
+  // A film whose length was not measured is not one this gate can judge. The wiring passes -1 for a missing
+  // duration, and a missing measurement is a correctness gap rather than a length the owner has excused: the
+  // record cannot say what the film is, so it is refused for the gap and not for a number.
+  const lengthUnmeasured = !(media.seconds > 0);
+  if (lengthUnmeasured) {
+    problems.push("duration not measured");
+  }
+  const underQuranFloor =
+    media.category === "quran" && media.quranSpan === true && !lengthUnmeasured && !(media.seconds >= envelope.min);
+  if (underQuranFloor) {
+    problems.push(`quran film ${media.seconds.toFixed(1)}s long, under the ${QURAN_FILM_MIN_SECONDS}s recitation floor`);
   }
   if (!(media.firstFrameLuma >= AUTO_FILM_MIN_FIRST_FRAME_LUMA)) {
     problems.push(`first frame luminance ${media.firstFrameLuma.toFixed(1)}`);
@@ -369,7 +344,8 @@ function mediaGate(media: AutoApprovalInput["media"]): AutoApprovalGate {
   return {
     id: "media",
     ok: problems.length === 0,
-    permanent: problems.length > 0 && lengthOutOfEnvelope,
+    permanent: problems.length > 0 && underQuranFloor,
+    // A missing duration is not permanent: the next render reports one.
     measured:
       problems.length === 0
         ? `${media.seconds.toFixed(1)}s${lengthClass === "long" ? " (long-form)" : ""}, first frame ${media.firstFrameLuma.toFixed(1)}, ${(media.motionShare * 100).toFixed(0)}% of frames move`

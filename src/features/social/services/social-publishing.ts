@@ -2936,9 +2936,16 @@ export async function processSocialPublishItem(
   // The film has its own catalog row; the card it was written for has none of its media. A request
   // that names a card (content.cardSlug) links the confirmed publication onto that card here, so the
   // card becomes renderable instead of staying an empty shell beside a published film.
+  // The Facebook publication travels with the link. Facebook returns two ids - a video id and a page post
+  // id of the form "<pageId>_<postId>" - and which one a film has decides how the site embeds it, so the
+  // kind is recorded with it rather than guessed at the page.
+  const facebookRemoteId = typeof mergedResults.facebook?.remoteId === "string" ? mergedResults.facebook.remoteId.trim() : "";
+  const facebookVideoId = typeof mergedResults.facebook?.videoId === "string" ? mergedResults.facebook.videoId.trim() : "";
   const cardLink = await linkPublishedFilmToCard({
     requestId: publishedItem.content_id ?? "",
     youtubeId: typeof mergedResults.youtube?.remoteId === "string" ? mergedResults.youtube.remoteId : "",
+    facebookId: facebookRemoteId || facebookVideoId,
+    facebookIdKind: facebookRemoteId ? "post" : facebookVideoId ? "video" : null,
   }).catch((linkError: unknown) => {
     // A link failure must not turn a confirmed publication into a failed one: the film is out, and
     // the next pass over this row calls the same idempotent link.

@@ -87,10 +87,19 @@ assert.equal(!refusedSpan.approved && refusedSpan.gate, "media");
 assert.match(!refusedSpan.approved ? refusedSpan.reason : "", /15\.4s long/);
 const refusedThreshold =
   refusedSpan.record.gates.find((gate) => gate.id === "media")?.threshold ?? "";
+// The envelope lost its ceiling on 2027-01-01: a film is not refused for its length, and the one rule the
+// owner kept is that a quran film is never under a minute. So the record names the floor and says there is
+// no ceiling - and the guard is that it names the rule that produced the refusal, not the spelling of a
+// window that no longer exists.
 assert.match(
   refusedThreshold,
-  new RegExp(`quran span ${QURAN_FILM_MIN_SECONDS}-${QURAN_FILM_MAX_SECONDS}s`),
-  "the record names the quran span window, so the refusal can be re-examined against the rule that produced it",
+  new RegExp(`quran span: at least ${QURAN_FILM_MIN_SECONDS}s`),
+  "the record names the quran span floor, so the refusal can be re-examined against the rule that produced it",
+);
+assert.match(
+  refusedThreshold,
+  /no ceiling/,
+  "and says the ceiling is gone rather than leaving a reader to assume the old 135s bound",
 );
 assert.equal(QURAN_FILM_MIN_SECONDS, QURAN_MIN_NARRATION_SECONDS, "the gate's floor is the recitation floor, not a second number");
 
@@ -168,7 +177,11 @@ const longEnough = decideFromRender(
 );
 assert.equal(longEnough.approved, true, "a span that clears a minute is inside the quran window");
 
-// A non-quran film is still measured against the shorts envelope, so the new window did not loosen anything.
+// The owner's ruling of 2027-01-01 removed the duration rules a film was refused for: what renders
+// publishes, and the one length rule he kept is the quran floor asserted above. So a non-quran film of the
+// same length is now admitted, and its record says there is no length rule instead of naming an envelope
+// that no longer refuses anything. The case is kept, inverted, rather than deleted: it is the half that
+// would catch the floor leaking out of quran into every category.
 const shortsFilm = decideFromRender(
   factsFromRenderContent({
     title: "ذكر الصباح",
@@ -179,13 +192,9 @@ const shortsFilm = decideFromRender(
     category: "adhkar",
   }),
 );
-assert.equal(shortsFilm.approved, false, "the same 33.4 seconds is still refused for an adhkar film");
+assert.equal(shortsFilm.approved, true, "the same 33.4 seconds is admitted for an adhkar film, because no duration rule refuses it now");
 const shortsThreshold = shortsFilm.record.gates.find((gate) => gate.id === "media")?.threshold ?? "";
-assert.match(
-  shortsThreshold,
-  new RegExp(`^${AUTO_FILM_MIN_SECONDS}-${AUTO_FILM_MAX_SECONDS}s`),
-  "and the record names the shorts envelope from the constants the gate decides with, not from a literal that goes stale the moment the envelope moves",
-);
+assert.match(shortsThreshold, /^no length rule/, "and the record says there is no length rule rather than naming the old envelope");
 
 // --- the seeder refuses the span at the door ---
 

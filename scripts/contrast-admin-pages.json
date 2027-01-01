@@ -12,6 +12,7 @@
     "/admin/video",
     "/admin/video/control-centre",
     "/admin/video/library",
+    "/admin/video/plates",
     "/admin/video/quality",
     "/admin/video/requests",
     "/admin/video/studio",

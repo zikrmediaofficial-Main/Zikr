@@ -34,7 +34,20 @@ const SEPARATOR = "\n\n";
  */
 export function fitCaptionLines(
   lines: readonly string[],
-  options: { maxChars?: number; descriptionOnly?: readonly string[] } = {},
+  options: {
+    maxChars?: number;
+    descriptionOnly?: readonly string[];
+    /**
+     * Lines that must be in the caption however long they are: the title, the site link, the install link
+     * and the licence. The cap governs what else gets in, not whether these do.
+     *
+     * The owner asked for exactly this on 20 December: the caption carries the website link, the app link,
+     * the licence where there is one and the clip's title. The cap is our own number and it was never his,
+     * so it cannot be allowed to drop the four things he named - and a credit that appears only when it
+     * happens to fit is a credit the licence cannot rely on.
+     */
+    required?: readonly string[];
+  } = {},
 ): CaptionParts {
   const requested = options.maxChars;
   const maxChars = typeof requested === "number" && Number.isFinite(requested)
@@ -44,24 +57,34 @@ export function fitCaptionLines(
     (options.descriptionOnly ?? []).filter((line): line is string => typeof line === "string" && line.length > 0),
   );
   const all = lines.filter((line): line is string => typeof line === "string" && line.length > 0);
-  const captionLines: string[] = [];
-  let captionLength = 0;
+  const mustHave = new Set(
+    (options.required ?? []).filter((line): line is string => typeof line === "string" && line.length > 0),
+  );
+  // The required lines are in the caption whatever the cap is, so the budget that remains is the budget for
+  // what is optional. They are chosen first and ordered afterwards, so a required line that sits below the
+  // verse in the text still sits below it in the caption.
+  const chosen = new Set<string>(all.filter((line) => mustHave.has(line)));
+  let captionLength = all
+    .filter((line) => chosen.has(line))
+    .reduce((total, line, index) => total + line.length + (index === 0 ? 0 : SEPARATOR.length), 0);
   for (const line of all) {
+    if (chosen.has(line)) continue;
     // A reserved line is skipped rather than ended on: the credits sit at the end of a caption
     // today, but a line that must never be caption material should not be able to end the caption
     // from the middle either.
     if (reserved.has(line)) continue;
-    const added = captionLines.length === 0 ? line.length : line.length + SEPARATOR.length;
+    const added = captionLength === 0 ? line.length : line.length + SEPARATOR.length;
     if (captionLength + added <= maxChars) {
-      captionLines.push(line);
+      chosen.add(line);
       captionLength += added;
       continue;
     }
-    // The first line that does not fit ends the caption. Letting a later short line in would leave a
-    // gap where a line was dropped - a caption reading "verse, tags" with the reflection missing
-    // between them - so everything from here on stays in the description.
+    // The first optional line that does not fit ends the caption. Letting a later short line in would leave
+    // a gap where a line was dropped - a caption reading "verse, tags" with the reflection missing between
+    // them - so everything from here on stays in the description.
     break;
   }
+  const captionLines = all.filter((line) => chosen.has(line));
   return {
     caption: captionLines.join(SEPARATOR).trim(),
     description: all.join(SEPARATOR).replace(/\n{3,}/gu, "\n\n").trim(),

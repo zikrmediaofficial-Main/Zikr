@@ -15,7 +15,7 @@ import { MEDIA_MAX_LONG_FORM_SECONDS } from "../../src/features/videos/services/
 // did, so the render states the class from the narration it measured, and only when the row says nothing.
 
 // ---- the class is a fact about the length, and its boundary is the shorts ceiling -----------------
-assert.equal(declaredLengthClass(20.5, "adhkar"), "short", "a 20-second film is a short");
+assert.equal(declaredLengthClass(25.5, "adhkar"), "short", "a 25-second film is a short");
 assert.equal(declaredLengthClass(30, "other"), "short", "exactly at the shorts ceiling is still a short");
 assert.equal(declaredLengthClass(30.1, "other"), "long", "past it is long-form");
 assert.equal(declaredLengthClass(50, "story"), "long", "a 50-second story is long-form, and was being measured as a short");
@@ -23,7 +23,7 @@ assert.equal(declaredLengthClass(0, "adhkar"), null, "an unknown length is not a
 
 // ---- the envelopes this change does NOT move -----------------------------------------------------
 // These values classify a short render; they do not refuse other content by duration.
-assert.equal(AUTO_FILM_MIN_SECONDS, 20, "the declared short class begins at 20 seconds");
+assert.equal(AUTO_FILM_MIN_SECONDS, 25, "the recorded shorts envelope begins at 25 seconds");
 assert.equal(AUTO_FILM_MAX_SECONDS, 30, "the declared short class ends at 30 seconds");
 assert.equal(QURAN_FILM_MIN_SECONDS, 60, "the quran recitation floor is untouched");
 assert.equal(MEDIA_MAX_LONG_FORM_SECONDS, 300, "and the long-form ceiling the gate applies is still 300");

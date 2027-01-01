@@ -51,14 +51,19 @@ assert.equal(await masterAnswers("https://example.test/no-head.mp4"), true);
 assert.equal(calls[1].method, "GET");
 assert.equal(calls[1].range, "bytes=0-0");
 
-// 7. The detail page cannot honour the marker without the probe.
+// 7. The detail page cannot play our master without the probe, and the platform comes first.
 const page = readFileSync(new URL("../../src/app/(ar)/videos/[slug]/page.tsx", import.meta.url), "utf8");
-// The rule, not a spelling: whatever expression defines the marker, it must await the probe.
-const markerBlock = page.slice(page.indexOf("const prefersMasterPlayback"), page.indexOf("const publicCaption"));
-assert.ok(markerBlock.includes("await masterAnswers("), "the marker must be gated on the probe");
+// The rule, not a spelling: whatever expression decides the player, it must await the probe before it
+// chooses our master, and the platform embed must be what the page renders by default.
+const playerBlock = page.slice(page.indexOf("const masterUrl"), page.indexOf("const publicCaption"));
+assert.ok(playerBlock.includes("await masterAnswers("), "playing our master must be gated on the probe");
 assert.ok(
-  page.indexOf("masterAnswers") < page.indexOf("video.youtubeId && !prefersMasterPlayback"),
+  page.indexOf("masterAnswers") < page.indexOf("src={platform.embedUrl}"),
   "the probe must be resolved before the player is chosen",
+);
+assert.ok(
+  page.includes('const showsMaster = masterPlayable && (overridesToMaster || !platform);'),
+  "our master plays only when no platform carries the film, or when a person overrode it",
 );
 
 // 8. A hosted film is probed at an absolute URL, and a path that cannot be resolved is not a master.
@@ -74,8 +79,11 @@ assert.equal(
 );
 assert.equal(resolveMasterUrl("not a url"), null, "an unresolvable master is not a master");
 assert.equal(resolveMasterUrl("http://example.test/film.mp4"), null, "a plain-http master is not a master");
+// The page names the decision now: the master is playable only when it resolves to a URL and that URL
+// answers. Same property as before - an unresolvable master falls back to the embed - read from the
+// value the page actually computes.
 assert.ok(
-  page.includes("Boolean(masterUrl) && (await masterAnswers(masterUrl as string))"),
+  page.includes("const masterPlayable = masterUrl !== null && (await masterAnswers(masterUrl));"),
   "an unresolvable master must fall back to the embed",
 );
 

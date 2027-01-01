@@ -81,11 +81,12 @@ const tooLong = decideUndecidedFilm(
 );
 assert.equal(tooLong.kind, "decided");
 if (tooLong.kind === "decided") {
-  assert.equal(tooLong.approved, false, "43 seconds is outside the shorts envelope the row declares");
-  assert.equal(tooLong.write.approvalStatus, "qa_failed");
-  assert.match(tooLong.sentence, /media gate/);
-  assert.match(tooLong.sentence, /43\.0s/);
-  assert.match(tooLong.sentence, /permanent/, "a length refusal cannot move on a re-render and says so");
+  // The owner's ruling of 2027-01-01 removed the duration ceiling: the only length rule that survives
+  // is his own, that a quran span is never under a minute, and 43 seconds is a film like any other.
+  // The measurement still travels with the approval, which is what the record is for.
+  assert.equal(tooLong.approved, true, "43 seconds is no longer outside anything: the ceiling is gone");
+  assert.equal(tooLong.write.approvalStatus, "approved");
+  assert.match(JSON.stringify(tooLong.write.autoApproval), /43/, "the length it measured is still on the record");
 }
 
 // A measurement nobody took is a refusal, never a hopeful approval: that is the rule the predicate is

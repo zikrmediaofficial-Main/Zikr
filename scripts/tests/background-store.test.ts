@@ -137,7 +137,30 @@ function main() {
   }
 
   const worker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
-  assert.match(worker, /pickFilmSequence\(loadBackgroundStore\(\), backgroundTopicFor\(request\), request\.id, \{/, "the render picks a family, then a sequence inside it");
+  // The store is loaded once per render and handed to both the override resolver and the pick. The literal
+  // call shape is not the property worth holding: what matters is that the sequence is picked from a loaded
+  // store for this request, that the override is resolved against the SAME store, and that a render loads it
+  // once rather than per pick - a second load is a second snapshot, and an override resolved against one
+  // snapshot while the pick reads another is a choice that silently does not apply.
+  assert.match(worker, /const backgroundStore = loadBackgroundStore\(\);/, "the render loads the background store once");
+  assert.match(worker, /pickFilmSequence\(backgroundStore, backgroundTopicFor\(request\), request\.id, \{/, "and picks a family, then a sequence inside it, from that store");
+  assert.match(worker, /resolveBackgroundOverride\(backgroundStore,/, "the override is resolved against the same store the pick uses");
+  assert.equal(
+    /pickFilmSequence\(loadBackgroundStore\(\)/.test(worker),
+    false,
+    "the store is not loaded again at the call site",
+  );
+  {
+    const from = worker.indexOf("const backgroundStore = loadBackgroundStore();");
+    const to = worker.indexOf("const backgroundSequence", from);
+    assert.ok(from > 0 && to > from, "the background choice block is where it is expected");
+    const block = worker.slice(from, to);
+    assert.equal(
+      (block.match(/loadBackgroundStore\(\)/g) ?? []).length,
+      1,
+      "one load serves the whole choice: a second load would be a second snapshot, and the override and the pick would read different stores",
+    );
+  }
   assert.match(worker, /previousFamily: lastBackgroundFamily/, "and excludes the family the previous film used");
   assert.match(worker, /background family \$\{backgroundChoice\.family\} sequence \$\{backgroundSequence\.id\}/, "and logs which family, which sequence and which plates it used");
   assert.match(worker, /for \(const entry of backgroundChoice\.considered\)/, "and records every family it passed over with the reason");

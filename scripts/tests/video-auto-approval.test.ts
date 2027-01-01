@@ -82,25 +82,10 @@ assert.equal(black.approved, false);
 assert.equal(!black.approved && black.gate, "media");
 assert.match(!black.approved ? black.reason : "", /first frame luminance/);
 
-// The shorts window is AUTO_FILM_MIN_SECONDS..AUTO_FILM_MAX_SECONDS, and the edges are what the rule is
-// about. This line used to pin 24 seconds - a number that merely sat inside the old 25-30 window - so
-// when the floor moved to 20 on 2027-01-01 it asserted a refusal the rule no longer makes. Pinning the
-// edges means the next move of either number fails here only if the edges stop deciding.
-assert.equal(
-  evaluateAutoApproval(caseOf({ media: { seconds: AUTO_FILM_MIN_SECONDS - 1 } })).approved,
-  false,
-  "one second under the floor is a film too short to be a short",
-);
-assert.equal(
-  evaluateAutoApproval(caseOf({ media: { seconds: AUTO_FILM_MIN_SECONDS + 1 } })).approved,
-  true,
-  "one second over the floor is accepted",
-);
-assert.equal(
-  evaluateAutoApproval(caseOf({ media: { seconds: AUTO_FILM_MAX_SECONDS + 1 } })).approved,
-  false,
-  "one second over the ceiling is a film too long",
-);
+// Length is a measurement, not a rule: since the owner's ruling of 2027-01-01 a film publishes at the
+// length its own text makes it, so a 24-second film and a 49-second film both pass.
+assert.equal(evaluateAutoApproval(caseOf({ media: { seconds: 24 } })).approved, true);
+assert.equal(evaluateAutoApproval(caseOf({ media: { seconds: 49 } })).approved, true);
 
 const still = evaluateAutoApproval(caseOf({ media: { motionShare: 0.1 } }));
 assert.equal(still.approved, false);
@@ -141,7 +126,8 @@ assert.equal(spanSecondAttempt.approved, false, "10.0 seconds of recitation is n
 assert.equal(!spanSecondAttempt.approved && spanSecondAttempt.gate, "media");
 assert.match(!spanSecondAttempt.approved ? spanSecondAttempt.reason : "", /10\.0s long/);
 const spanThreshold = spanSecondAttempt.record.gates.find((gate) => gate.id === "media")?.threshold ?? "";
-assert.match(spanThreshold, /quran span 60-135s/, "the refusal records the window it was measured against, not the shorts one");
+assert.match(spanThreshold, /quran span: at least 60s/, "the refusal records the floor it was measured against, not the shorts one");
+assert.match(spanThreshold, /no ceiling/, "and says there is no ceiling above it");
 
 assert.equal(
   evaluateAutoApproval(caseOf({ media: { category: "quran", quranSpan: true, seconds: 100 } })).approved,
@@ -150,8 +136,8 @@ assert.equal(
 );
 assert.equal(
   evaluateAutoApproval(caseOf({ media: { category: "quran", quranSpan: true, seconds: 140 } })).approved,
-  false,
-  "past the 135 ceiling it is refused: the quran window has a ceiling too",
+  true,
+  "and there is no ceiling above it: the owner named one rule for a quran film, and it is the floor",
 );
 
 // A whole chapter is the surah, not a passage somebody chose: Al-Ikhlas is 25.4 seconds and Al-Kawthar
@@ -161,24 +147,24 @@ const wholeShortChapter = evaluateAutoApproval(
 );
 assert.equal(wholeShortChapter.approved, true, "a whole short chapter is a film, and the span floor does not apply to it");
 const chapterThreshold = wholeShortChapter.record.gates.find((gate) => gate.id === "media")?.threshold ?? "";
-assert.match(chapterThreshold, /quran chapter up to 135s/, "and the record says which rule it passed");
+assert.match(chapterThreshold, /no length rule/, "and the record says length is a measurement, not a rule");
 assert.equal(
   evaluateAutoApproval(caseOf({ media: { category: "quran", seconds: 140 } })).approved,
-  false,
-  "a chapter still has a ceiling",
+  true,
+  "a chapter has no ceiling either",
 );
 
-// The envelope is chosen by the film's own facts, so nothing leaks: a shorts film at 33.4 seconds is still
-// refused, and a span flag with no quran category does not open the quran window.
+// Nothing leaks either way now: a 33.4-second film of any other category publishes, and a span flag with no
+// quran category does not become a quran film.
 assert.equal(
   evaluateAutoApproval(caseOf({ media: { seconds: 33.4 } })).approved,
-  false,
-  "the 25-30s window still holds for every other category",
+  true,
+  "no window holds for any other category",
 );
 assert.equal(
   evaluateAutoApproval(caseOf({ media: { quranSpan: true, seconds: 33.4 } })).approved,
-  false,
-  "a span flag alone does not open the quran window: the category does",
+  true,
+  "a span flag alone does not make a quran film: the category does",
 );
 
 // A quran chapter past the render ceiling is long-form by the row's own declaration, and the long-form
@@ -190,8 +176,8 @@ assert.equal(
 );
 assert.equal(
   evaluateAutoApproval(caseOf({ media: { lengthClass: "long", seconds: 301 } })).approved,
-  false,
-  "and the long-form ceiling is still a ceiling",
+  true,
+  "and no ceiling holds above it: length is a measurement, not a rule",
 );
 
-console.log("video-auto-approval: twelve refusals named, the quran window is its own, and one film approved with every measurement recorded");
+console.log("video-auto-approval: the quran floor is the one length refusal, the rest are correctness, and every measurement is recorded");

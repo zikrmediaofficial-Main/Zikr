@@ -49,6 +49,7 @@ export const ADMIN_SIDEBAR_VIA_HUB: Readonly<Record<string, { hub: string; reaso
   "/admin/sections": { hub: "/admin/omnis/studio", reason: "محرر أقسام الموقع يُفتح من استوديو الموقع" },
   "/admin/omnis/pages": { hub: "/admin/omnis/studio", reason: "منشئ الصفحات يُفتح من استوديو الموقع" },
   "/admin/reminders": { hub: "/admin/notifications", reason: "التذكيرات تُفتح من التنبيهات" },
+  "/admin/video/plates": { hub: "/admin/video", reason: "استوديو الصور والخلفيات يُفتح من مركز الفيديو" },
 };
 
 /**

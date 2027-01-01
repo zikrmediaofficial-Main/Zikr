@@ -39,6 +39,7 @@ import {
 } from "../../src/lib/supabase/admin-rest";
 import { canonicalPublicOrigin } from "../../src/lib/site";
 import { buildVerseCaption, parseVerseTitle, verseCaptionCredit } from "../../src/features/social/services/verse-caption";
+import { APP_DOWNLOAD_SENTENCE_AR } from "../../src/features/social/services/published-description-rewrite";
 import { buildNextRowVersionUpdatedAt } from "../../src/lib/supabase/row-version";
 import { clearStaleApprovalVerdictOnRequeue } from "../../src/features/social/services/social-publish-recovery-policy";
 import { hasSuspiciousReligiousAttribution } from "../../src/features/videos/services/religious-attribution-guard";
@@ -216,8 +217,22 @@ import { describePurgeLease, purgeLeaseBlocksGeneration, readPurgeLease } from "
 import { getServerEnv } from "../../src/lib/env";
 import { isVideoTemplateAssetAllowedForAudience, parseVideoTemplateConfig, videoTemplateAssetPath, videoTemplateScene, type VideoTemplateAudience, type VideoTemplateAsset } from "../../src/features/videos/services/template-config";
 import { parseVideoCompositionOverrides } from "../../src/features/videos/services/video-composition";
-import { resolveFilmBookends } from "../../src/features/videos/services/film-bookends";
-import { checkCompositionAgainstSpec } from "../../src/features/videos/services/video-production-spec";
+import { resolveFilmBookends, type FilmBookends } from "../../src/features/videos/services/film-bookends";
+import { backgroundAttribution } from "../../src/features/videos/services/background-attribution";
+import { readBackgroundOverride, resolveBackgroundOverride } from "../../src/features/videos/services/background-override";
+import {
+  PROCEDURAL_MOTION_ASSETS,
+  proceduralGrainFilter,
+  proceduralMotionChain,
+  proceduralMotionPlan,
+} from "../../src/features/videos/services/procedural-motion";
+import {
+  SPEC_BRAND_MARK,
+  brandMarkSpecProblems,
+  checkCompositionAgainstSpec,
+  cornerMarkBox,
+  endCardMarkBox,
+} from "../../src/features/videos/services/video-production-spec";
 import { CURRENT_VIDEO_RENDERER_VERSION, versionedTemplateLabel } from "../../src/features/videos/services/video-template-version";
 import { applyAutomatedVideoTemplateBinding, selectAutomatedVideoTemplate, type VideoTemplateCandidateInput, type VideoTemplateUsage } from "../../src/features/videos/services/video-template-selection";
 import { buildVideoStoryboard, buildVideoStoryboardFilterGraph, type VideoStoryboard, type VideoStoryboardVisualBeat } from "../../src/features/videos/services/video-storyboard";
@@ -273,7 +288,7 @@ import { isReadyAdminNarrationAsset, resolveVideoAudioSource } from "../../src/f
 import { GENERAL_VIDEO_SCENES, KIDS_VIDEO_SCENES, isVideoSceneAllowedForAudience, resolveVideoHookLine, resolveDeterministicVideoHook, resolveDeterministicVideoMotion, resolveDeterministicVideoScene, resolveDeterministicVideoVisualTheme, type VideoScene, type VideoHookStyle } from "../../src/features/videos/services/video-creative-variation";
 import { clampCaptionBand, paginateCaptionText, resolveCaptionBandRatio, resolveVideoComposition, type VideoCompositionProfile } from "../../src/features/videos/services/video-composition";
 import { MAX_AUTO_VIDEO_SECONDS, QURAN_MAX_VIDEO_SECONDS, RENDER_AUDIO_TAIL_SECONDS, assertFilmCarriesItsNarration, autoFilmMaxSeconds, estimatedNarrationSeconds, resolveRenderDuration, resolveRenderVideoBitrateCap } from "../../src/features/videos/services/render-duration";
-import { AdhkarWindowRefusalError, adhkarNarrationText, adhkarRepetitionsForSeconds, adhkarRepetitionsInWindow, type AdhkarWindowRefusal } from "../../src/features/videos/services/adhkar-repetition";
+import { adhkarNarrationText } from "../../src/features/videos/services/adhkar-repetition";
 import { HADY_MAX_VIDEO_SECONDS, renderEnvelopeSeconds, resolveVideoDurationClass, reviewedCeilingSeconds as reviewedCeilingFromTable } from "../../src/features/videos/services/duration-ceilings";
 import { durationCeilingVersion } from "../../src/features/videos/services/qa-duration-rejudgement";
 import { measuredRequestDurationSeconds, resolveVideoCatalogDuration, resolveVideoResolution } from "../../src/features/videos/services/video-render-contract";
@@ -2001,6 +2016,10 @@ export function makeAss(
   // The look this render draws with, when the caller has already resolved one. A clip resolves its own
   // and passes it here so the caption and the scrim cannot disagree about which band the words are in.
   lookOverride?: FullFrameLook,
+  // The bookends this render already resolved, when the caller resolved them first. The renderer draws the
+  // channel's lockup over the closing card, so the card's words and the mark that sits on it have to come
+  // from one computation: passed here, the overlay and the dialogue are timed from the same value.
+  resolvedBookends?: FilmBookends,
 ) {
   const { width, height } = composition;
   const playResX = width;
@@ -2164,7 +2183,7 @@ export function makeAss(
   const hookEnd = Math.min(2.4, Math.max(0.8, duration * 0.16));
   // The bookends and the spec, before a single line is drawn. A film that would open on nothing, close on
   // nothing, or draw a panel outside the band is refused here rather than published and noticed afterwards.
-  const bookends = resolveFilmBookends({
+  const bookends = resolvedBookends ?? resolveFilmBookends({
     category,
     audience,
     durationSeconds: duration,
@@ -2182,7 +2201,6 @@ export function makeAss(
       "Dialogue: 5,0:00:00.00," + assTimestamp(duration) + ",Badge,,0,0,0,," + badge,
       "Dialogue: 6,0:00:00.20," + assTimestamp(hookEnd) + ",Hook,,0,0,0,,{\\fad(180,260)}" + assEscape(resolveVideoHookLine({ id: openingSeed, category, audience, style: hookStyle, line: hookLine })),
       "Dialogue: 0,0:00:00.12," + assTimestamp(duration) + ",Title,,0,0,0,,{\\fad(220,420)\\an8\\pos(" + composition.bodyX + "," + composition.titleY + ")}" + assEscape(normalizedTitle),
-      "Dialogue: 3,0:00:00.00," + assTimestamp(duration) + ",Brand,,0,0,0,,ZIKR • ذِكرٌ",
     ]),
     ...textEvents,
     // The citation under the dhikr, on the safe line the dhikr itself no longer occupies.
@@ -3383,31 +3401,6 @@ function declaredSlotContentMode(): number | null {
 }
 
 /**
- * What an empty adhkar slot says about why it is empty.
- *
- * "N dhikr are too short" was the whole sentence until 2027-01-01, and it named one side of the window
- * only. A dhikr that is past the ceiling at every count its own text states is not short, and the person
- * reading a skipped slot needs to know which side the pool ran out of - the two call for different
- * answers, one about the corpus and one about the envelope.
- */
-export function adhkarWindowShortageSentence(
-  total: number,
-  refusals: Partial<Record<AdhkarWindowRefusal, number>>,
-): string {
-  const parts: string[] = [];
-  const below = refusals["cannot-reach-floor"] ?? 0;
-  const above = refusals["overshoots-ceiling"] ?? 0;
-  const noCount = refusals["no-stated-count"] ?? 0;
-  const noText = refusals["no-text"] ?? 0;
-  if (below > 0) parts.push(`${below} لا يبلغ حد الفيلم ولو بتكراره العدد الذي يذكره نصه`);
-  if (above > 0) parts.push(`${above} يتجاوز سقف الفيلم بأول تكرار يبلغ حده`);
-  if (noCount > 0) parts.push(`${noCount} قصير ولا يذكر عددًا يُكرَّر به`);
-  if (noText > 0) parts.push(`${noText} بلا نص`);
-  const opening = `${total} ذكر لا يصير فيلمًا داخل نافذة ${AUTO_FILM_MIN_SECONDS}-${AUTO_FILM_MAX_SECONDS} ثانية`;
-  return parts.length > 0 ? `${opening}: ${parts.join("، و")}` : opening;
-}
-
-/**
  * The first dhikr in the rotation that can become a film: unfilmed, and long enough after the repetitions
  * its own text states.
  *
@@ -3428,13 +3421,10 @@ export function pickAdhkarCandidate<T>(
   return pickAdhkarWithReuse(pool, candidates, {
     filmHash: (row) => adhkarCandidateFilmHash(row as { id?: unknown; text?: unknown }),
     filmedAt,
-    repetitionsFor: (row) =>
-      adhkarRepetitionsInWindow({
-        text: String((row as { text?: unknown }).text ?? ""),
-        statedCount: Number((row as { count?: number }).count ?? 1),
-        floorSeconds: AUTO_FILM_MIN_SECONDS,
-        ceilingSeconds: AUTO_FILM_MAX_SECONDS,
-      }),
+    // Nothing is too short to film. The count was only ever derived to climb over a floor the gate no
+    // longer has, and a dhikr said once is a film at the length the dhikr is - the owner's ruling on
+    // 1 January: what renders publishes.
+    repetitionsFor: () => ({ fits: true as const, repetitions: 1, statedCount: 1 }),
     ...(options.reuseAfterDays === undefined ? {} : { reuseAfterDays: options.reuseAfterDays }),
     ...(options.now === undefined ? {} : { now: options.now }),
   });
@@ -3504,7 +3494,7 @@ async function slotTypeSupply(input: {
     return {
       available: false,
       reasonAr: pick.tooShortForFloor > 0
-        ? adhkarWindowShortageSentence(pick.tooShortForFloor, pick.refusals)
+        ? `${pick.tooShortForFloor} ذكر لا يصير فيلمًا`
         : `كل أذكار هذه الفتحة (${candidates.length}) لها فيلم بالفعل`,
     };
   }
@@ -4354,7 +4344,7 @@ export async function seedAutomatedVideoRequests(
           automationKey: key,
           cause: tooShortForFloor > 0 ? "no-content" : "duplicate",
           reasonAr: tooShortForFloor > 0
-            ? `${adhkarWindowShortageSentence(tooShortForFloor, adhkarPick.refusals)}، فلا يُولَّد فيلم يرفضه البوّاب بعد التوليد.`
+            ? `${tooShortForFloor} ذكر لا يصير فيلمًا، والفتحة تُترك بلا فيلم بدل توليد صف لا يُنشر.`
             : `كل أذكار هذه الفتحة (${adhkarCandidates.length}) لها فيلم بالفعل، وكلها صُوّرت خلال ${ADHKAR_SOURCE_REUSE_DAYS} يومًا؛ الفتحة تُترك بلا فيلم بدل نشر الذكر نفسه مرة ثانية بمعرّف محتوى جديد.`,
           refusedIds: [],
           publishSlotId: slotStamp.publish_slot_id ?? null,
@@ -6159,47 +6149,11 @@ const assPath = temp + "/captions.ass";
     const isVertical = height >= width;
 
     const narrationProfile = narrationProfileForRequest(request);
-    // An adhkar film's length is the dhikr's length, so the count is decided here, from the row's own
-    // text, before a voice is spent on it. The card draws the count; the narration says the words.
-    const adhkarBaseText = request.category === "adhkar" ? contentText(request) : "";
-    const adhkarStatedCount = Math.max(
-      1,
-      Math.trunc(Number(request.content?.countAr ?? (request.content as { count?: unknown } | null | undefined)?.count ?? 1) || 1),
-    );
-    // The count the row records, when it records one. It is kept unless the window answers a different
-    // count, and the change is written onto the row rather than made quietly: a re-render that said the
-    // dhikr a different number of times while its record still claimed the old one would be a film whose
-    // own record is wrong.
-    const adhkarRecordedRepetitions = Math.trunc(Number(request.content?.adhkarRepetitions ?? 0)) || 0;
-    let narrationText: string;
-    if (request.category === "adhkar") {
-      const fit = adhkarRepetitionsInWindow({
-        text: adhkarBaseText,
-        statedCount: adhkarStatedCount,
-        floorSeconds: AUTO_FILM_MIN_SECONDS,
-        ceilingSeconds: AUTO_FILM_MAX_SECONDS,
-      });
-      // The starting count only. The authoritative answer is the measured one, further down, once the
-      // voice has actually spoken: this estimate is a rate applied to characters and the voice does not
-      // keep it. When the estimate finds no count, the row is still narrated once so the measurement
-      // has a real number to answer from.
-      const startingRepetitions = fit.fits ? fit.repetitions : Math.max(1, adhkarRecordedRepetitions || 1);
-      narrationText = adhkarNarrationText(adhkarBaseText, startingRepetitions);
-      if (startingRepetitions !== adhkarRecordedRepetitions) {
-        request.content = {
-          ...request.content,
-          adhkarRepetitions: startingRepetitions,
-          ...(adhkarRecordedRepetitions > 0 ? { adhkarRepetitionsFrom: adhkarRecordedRepetitions } : {}),
-        };
-        if (adhkarRecordedRepetitions > 0) {
-          console.log(
-            `[template-video] ${request.id}: the row recorded ${adhkarRecordedRepetitions} repetitions of the dhikr; the ${AUTO_FILM_MIN_SECONDS}-${AUTO_FILM_MAX_SECONDS}s window answers ${startingRepetitions}, and the row is updated to say so.`,
-          );
-        }
-      }
-    } else {
-      narrationText = contentText(request);
-    }
+    // The dhikr's own count, when its row records one, and once otherwise. The window this used to climb
+    // into is gone: a dhikr said once at twelve seconds is a twelve-second film and it publishes.
+    const narrationText = request.category === "adhkar"
+      ? adhkarNarrationText(contentText(request), Number(request.content?.adhkarRepetitions ?? 1))
+      : contentText(request);
     // The card and the narration are the same string, and two of the doors that write an adhkar request
     // run this guard. The render did not, so a row written by any other door - a seeder, a migration, the
     // studio route before it called it - drew an empty card and narrated its description. This is the
@@ -6679,75 +6633,7 @@ const assPath = temp + "/captions.ass";
     await assertNarrationQuality(audioPath, narrationText, request.category, request.content?.audience, signal);
     throwIfVideoLeaseAborted(signal);
     const audioProbe = await probeMedia(audioPath, signal);
-    let audioDuration = Number(audioProbe.format?.duration ?? 0);
-    // The window, on the audio the voice actually produced rather than on the estimate above.
-    //
-    // This is the check that makes "the factory produces films that clear the gate" true rather than
-    // hoped for. The estimate is a rate applied to characters, and this voice reads slower than it: the
-    // two adhkar films of 23 December read 98 characters in 11.496 seconds and 30 in 3.072, which is 8.5
-    // and 9.8 characters a second against the estimator's 11. So a count chosen to sit at 26 estimated
-    // seconds can arrive at 35, and the gate refuses the finished film for passing a ceiling nothing
-    // warned about. Here the film's length is known before a frame is drawn: if the count the voice was
-    // given does not land inside the window, the count the measurement answers is synthesised once, and
-    // a dhikr with no such count is refused with its numbers instead of encoded, uploaded and refused.
-    if (request.category === "adhkar") {
-      const insideWindow = (seconds: number) => seconds >= AUTO_FILM_MIN_SECONDS && seconds <= AUTO_FILM_MAX_SECONDS;
-      if (!insideWindow(audioDuration + RENDER_AUDIO_TAIL_SECONDS)) {
-        const spoken = Math.max(1, Number(request.content?.adhkarRepetitions ?? 1) || 1);
-        const onePassSeconds = audioDuration / spoken;
-        const measured = adhkarRepetitionsForSeconds({
-          onePassSeconds,
-          statedCount: adhkarStatedCount,
-          floorSeconds: AUTO_FILM_MIN_SECONDS,
-          ceilingSeconds: AUTO_FILM_MAX_SECONDS,
-        });
-        if (!measured.fits || audioKind !== "arabic_tts_narration") {
-          // A recording this film does not own cannot be re-said, so its length is a fact rather than a
-          // choice: it is refused here with the numbers, and the row says why in one sentence.
-          throw new AdhkarWindowRefusalError({
-            reason: measured.fits ? "overshoots-ceiling" : measured.reason,
-            statedCount: measured.statedCount,
-            shortestSeconds: onePassSeconds,
-            longestSeconds: Math.max(onePassSeconds, audioDuration),
-            floorSeconds: AUTO_FILM_MIN_SECONDS,
-            ceilingSeconds: AUTO_FILM_MAX_SECONDS,
-          });
-        }
-        narrationText = adhkarNarrationText(adhkarBaseText, measured.repetitions);
-        request.content = { ...request.content, adhkarRepetitions: measured.repetitions, adhkarRepetitionsFrom: spoken };
-        console.log(
-          `[template-video] ${request.id}: the voice read the dhikr in ${onePassSeconds.toFixed(2)}s, so ${spoken} repetition(s) measured ${audioDuration.toFixed(2)}s against a ${AUTO_FILM_MIN_SECONDS}-${AUTO_FILM_MAX_SECONDS}s window; saying it ${measured.repetitions} time(s) is ${measured.seconds.toFixed(2)}s, and the voice is asked again.`,
-        );
-        await execFileAsync(
-          getArabicTtsPython(),
-          [
-            "scripts/generate-arabic-voice.py",
-            "--text", narrationText,
-            "--output", audioPath,
-            "--voice", ttsVoice,
-            `--rate=${ttsRate}`,
-            `--pitch=${ttsPitch}`,
-          ],
-          { maxBuffer: 4 * 1024 * 1024, signal },
-        );
-        await assertNarrationQuality(audioPath, narrationText, request.category, request.content?.audience, signal);
-        const reprobe = await probeMedia(audioPath, signal);
-        audioDuration = Number(reprobe.format?.duration ?? 0);
-        if (!insideWindow(audioDuration + RENDER_AUDIO_TAIL_SECONDS)) {
-          // The measurement was taken from the first reading and the voice is not perfectly steady, so
-          // the second reading can land outside the window by a fraction. That is still a film the gate
-          // would refuse, and it is refused here instead of after the encode.
-          throw new AdhkarWindowRefusalError({
-            reason: audioDuration + RENDER_AUDIO_TAIL_SECONDS > AUTO_FILM_MAX_SECONDS ? "overshoots-ceiling" : "cannot-reach-floor",
-            statedCount: adhkarStatedCount,
-            shortestSeconds: audioDuration / Math.max(1, measured.repetitions),
-            longestSeconds: audioDuration,
-            floorSeconds: AUTO_FILM_MIN_SECONDS,
-            ceilingSeconds: AUTO_FILM_MAX_SECONDS,
-          });
-        }
-      }
-    }
+    const audioDuration = Number(audioProbe.format?.duration ?? 0);
     // A quran span is rendered up to the minute; a chapter is not padded at all and ships at the length its
     // recitation is. The gate reads the same distinction - durationEnvelope holds a span to
     // QURAN_FILM_MIN_SECONDS and gives a chapter no floor - so the renderer now reads it from the same
@@ -6826,13 +6712,34 @@ const assPath = temp + "/captions.ass";
     // change a single film.
     const studioType = studioTypeForRequest(request);
     const preferredFamily = studioType ? ((await loadTypeBackgroundFamilies()).get(studioType) ?? null) : null;
-    const backgroundChoice = fullFrameLook().enabled
-      ? pickFilmSequence(loadBackgroundStore(), backgroundTopicFor(request), request.id, {
-          previousFamily: lastBackgroundFamily,
-          platesNeeded: 4,
-          preferredFamily,
-        })
-      : { sequence: null, family: null, considered: [] };
+    // A person's choice is read before the chooser runs and wins when it is valid. A choice that cannot be
+    // honoured is reported, not swallowed: a person who picked a plate and got another one without a word
+    // is worse off than one who is told the plate is gone.
+    const backgroundStore = loadBackgroundStore();
+    const overrideRequest = readBackgroundOverride(request.content?.backgroundOverride);
+    const overrideResolution = fullFrameLook().enabled
+      ? resolveBackgroundOverride(backgroundStore, overrideRequest, { topic: backgroundTopicFor(request) })
+      : null;
+    const backgroundChoice = overrideResolution?.applied
+      ? {
+          sequence: overrideResolution.sequence,
+          family: overrideResolution.family,
+          considered: [
+            { family: "override", reason: `a person chose ${overrideResolution.record.kind} ${overrideResolution.record.requested}` },
+          ],
+        }
+      : fullFrameLook().enabled
+        ? pickFilmSequence(backgroundStore, backgroundTopicFor(request), request.id, {
+            previousFamily: lastBackgroundFamily,
+            platesNeeded: 4,
+            preferredFamily,
+          })
+        : { sequence: null, family: null, considered: [] };
+    if (overrideResolution && !overrideResolution.applied) {
+      console.warn(
+        `[video-worker] background override for ${request.id} was not honoured: ${overrideResolution.reason}. The chooser picked instead.`,
+      );
+    }
     const backgroundSequence: BackgroundSequence | null = backgroundChoice.sequence;
     if (backgroundSequence) {
       lastBackgroundFamily = backgroundChoice.family;
@@ -6905,6 +6812,16 @@ const assPath = temp + "/captions.ass";
       height,
       template: compositionTemplate,
     });
+    // The bookends, resolved once, before the captions are built: the ASS builder draws the closing
+    // card's words and the render overlays the channel's lockup on that same card, so the two read one
+    // window instead of computing one each and drifting when a family changes the closing card's height.
+    const bookends = resolveFilmBookends({
+      category: request.category,
+      audience: request.content?.audience,
+      durationSeconds: duration,
+      hasEndCard: request.category === "quran",
+      closingLineAr: displaySource(sourceUrl),
+    });
     await writeFile(
       assPath,
       makeAss(
@@ -6924,6 +6841,8 @@ const assPath = temp + "/captions.ass";
         typeof request.content?.hookLine === "string" ? request.content.hookLine : undefined,
         request,
         maxDurationSeconds,
+        undefined,
+        bookends,
       ),
       "utf8",
     );
@@ -7119,8 +7038,14 @@ const assPath = temp + "/captions.ass";
           `drawbox=x=${accentX}:y=${accentY}:w=${accentW}:h=${composition.accentThickness}:color=0x${composition.accentHex}@0.92:t=fill`,
           `drawbox=x=${panelX + panelW - composition.accentThickness - Math.round(panelW * 0.055)}:y=${panelY + Math.round(panelH * 0.075)}:w=${composition.accentThickness}:h=${Math.round(panelH * 0.28)}:color=0x${composition.accentHex}@0.62:t=fill`,
         ];
-    const filter = [
-      sourceFilter,
+    // The picture is the plate and its camera, with the procedural light over it. The grade, the scrim and
+    // the words come after, so the caption is drawn on a picture that moves under it rather than with it.
+    //
+    // The probes below measure a frame of this film through `filter`, which is the same picture and the same
+    // grade in one single-input chain: they cannot take the light layers, because a probe with overlays needs
+    // its own inputs and the files resolved on its path. The lights are additive and sit under the scrim, so
+    // what the probes measure - the ink's height and the caption against its scrim - is not what they change.
+    const gradeTail = [
       ...panelBoxes,
       "eq=contrast=" + composition.contrast + ":saturation=" + composition.saturation + ":brightness=0.00",
       "unsharp=5:5:0.25:5:5:0.0",
@@ -7129,15 +7054,83 @@ const assPath = temp + "/captions.ass";
       "ass=filename=" + assPath + ":fontsdir=" + captionFontDirFor(composition.fontFamily) + CAPTION_SHAPING,
       "format=yuv420p",
     ].join(",");
+    const filter = sourceFilter + "," + gradeTail;
+    // Movement without a GPU: the camera moves the plate, two lights sway across it at their own rates, and
+    // a temporal grain keeps every frame from being the frame before it. The closing card is exempt - the
+    // bands fade out before it, because a light sweeping behind the logo is a moving light behind a still.
+    const motionPlan = proceduralMotionPlan({
+      seed: request.id,
+      durationSeconds: duration,
+      closingCardStartSeconds: bookends.closing.startSeconds,
+    });
+    const lightAssets = {
+      warm: path.resolve(process.cwd(), PROCEDURAL_MOTION_ASSETS.warm),
+      cool: path.resolve(process.cwd(), PROCEDURAL_MOTION_ASSETS.cool),
+    };
+    for (const [layer, assetPath] of Object.entries(lightAssets)) {
+      if (!existsSync(assetPath)) {
+        throw new Error(
+          `[video-motion] the ${layer} light layer is missing at ${assetPath}; a film renders its own movement, so it does not publish without it.`,
+        );
+      }
+    }
+    const lightChain = proceduralMotionChain(motionPlan, {
+      firstInputIndex: 4,
+      width,
+      height,
+      pictureLabel: "shot",
+    });
     // A fixed bitrate ceiling lets a two-minute episode outgrow the 50 MiB storage
     // ceiling, so the ceiling is derived from this render's own length.
     const renderBitrateCapBps = resolveRenderVideoBitrateCap(duration, isVertical);
+    // The channel's logo: the star in the corner of every frame, the lockup over the closing card.
+    //
+    // The film used to carry the word «ZIKR • ذِكرٌ» as a caption line, which is a wordmark and not the
+    // channel's logo; the spec named a mark asset that nothing drew, so no film has ever carried one. Both
+    // placements come from SPEC_BRAND_MARK now, and a film whose mark cannot be drawn is refused rather
+    // than published without it - one placement without the other is the thing the owner asked to stop.
+    const markProblems = brandMarkSpecProblems();
+    if (markProblems.length > 0) {
+      throw new Error(`[video-spec] the brand mark spec is incomplete: ${markProblems.join("; ")}`);
+    }
+    const markPaths = {
+      corner: path.resolve(process.cwd(), SPEC_BRAND_MARK.corner.asset),
+      endCard: path.resolve(process.cwd(), SPEC_BRAND_MARK.endCard.asset),
+    };
+    for (const [placement, assetPath] of Object.entries(markPaths)) {
+      if (!existsSync(assetPath)) {
+        throw new Error(`[video-spec] the ${placement} brand mark is missing at ${assetPath}; a film does not publish without it.`);
+      }
+    }
+    const markBox = cornerMarkBox();
+    const markWidth = Math.max(2, Math.round(width * markBox.width));
+    const markX = Math.round(width * markBox.x);
+    const markY = Math.round(height * markBox.y);
+    const endCardMark = endCardMarkBox();
+    const endMarkWidth = Math.max(2, Math.round(width * endCardMark.width));
+    // The lockup is centred on the frame and its centre sits at the spec's fraction, so the words below it
+    // and the mark above them cannot drift apart when a family changes the closing card's height.
+    const endMarkCentreY = Math.round(height * SPEC_BRAND_MARK.endCard.centerYFraction);
+    const closingCard = bookends.closing;
+    const endMarkWindow =
+      `between(t,${closingCard.startSeconds.toFixed(2)},${closingCard.endSeconds.toFixed(2)})`;
     const args = [
       "-y", ...(aiVideoPath || animatedBackground ? ["-stream_loop", "-1", "-i", backgroundPath] : ["-loop", "1", "-framerate", "30", "-i", backgroundPath]), "-i", audioPath,
-      "-map", "0:v:0",
+      "-loop", "1", "-i", markPaths.corner,
+      "-loop", "1", "-i", markPaths.endCard,
+      "-loop", "1", "-i", lightAssets.warm,
+      "-loop", "1", "-i", lightAssets.cool,
+      "-map", "[v]",
       "-map", "1:a:0",
       "-t", duration.toFixed(2),
-      "-vf", filter,
+      "-filter_complex",
+      `[0:v]${sourceFilter},${proceduralGrainFilter(motionPlan)}[shot];` +
+        lightChain.segments.join(";") + ";" +
+        `[${lightChain.outputLabel}]${gradeTail}[base];` +
+        `[2:v]scale=${markWidth}:-1:flags=lanczos[corner];` +
+        `[3:v]scale=${endMarkWidth}:-1:flags=lanczos[endmark];` +
+        `[base][corner]overlay=${markX}:${markY}:format=auto[withcorner];` +
+        `[withcorner][endmark]overlay=(W-w)/2:${endMarkCentreY}-h/2:format=auto:enable='${endMarkWindow}'[v]`,
       "-c:v", "libx264", "-preset", "medium", "-crf", String(VIDEO_OUTPUT_CRF), "-profile:v", "high",
       "-maxrate", String(renderBitrateCapBps), "-bufsize", String(renderBitrateCapBps * 2),
       "-pix_fmt", "yuv420p", "-r", "30", "-movflags", "+faststart",
@@ -7310,6 +7303,20 @@ const assPath = temp + "/captions.ass";
         resolution: width + "x" + height,
         durationSeconds: renderedDurationSeconds,
         scene,
+        // Which plate sequence this film actually drew, and every family the chooser passed over with
+        // its reason. It used to exist only as a log line, so the plates library could list what it
+        // held and not say which films used it - the one question that makes it a library.
+        background: backgroundAttribution({
+          sequence: backgroundSequence,
+          family: backgroundChoice.family,
+          considered: backgroundChoice.considered,
+          // The record says the choice was a person's, so "why this background" never shows the chooser's
+          // reasoning for a selection the chooser did not make.
+          override: overrideResolution?.applied ? overrideResolution.record : null,
+          ...(overrideResolution && !overrideResolution.applied
+            ? { overrideRejected: overrideResolution.reason }
+            : {}),
+        }),
         motion,
         sourceLocked: ["quran", "hadith", "dua", "adhkar", "story"].includes(request.category),
         aiVisualPolicyVersion: AI_VISUAL_POLICY_VERSION,
@@ -7708,6 +7715,15 @@ function buildAutomatedSocialCaption(request: GeneratedRequest, publicUrl: strin
       return buildVerseCaption({
         verseText: verse.verseText,
         reflection: typeof ai.reflection === "string" ? ai.reflection : null,
+        // The three things the owner asked the caption to carry on 20 December, alongside the verse: the
+        // clip's title, the install line the channel already uses, and the licence - the last one only when
+        // the row records a reciter we can name. No recorded reciter means no licence line rather than one
+        // naming a man the audio did not use.
+        title: request.title,
+        appDownloadLine: APP_DOWNLOAD_SENTENCE_AR,
+        licenceLine: (typeof content.reciterNameAr === "string" && content.reciterNameAr.trim()
+          ? verseCaptionCredit(content.reciterNameAr)
+          : null),
         surahName: verse.surahName,
         ayahNumber: verse.ayahNumber,
         publicPath: new URL(publicUrl).pathname,
@@ -10384,12 +10400,7 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
       // source costs three renders and then says «فاشل» about something a person can fix
       // in a minute, so it is recorded terminally, in its own state, with the reason in
       // the panel's own words instead of under a retry count.
-      // A dhikr that cannot fit the gate's window is a fact about its own text, not a transient fault:
-      // retrying measures the same dhikr. It carries its own terminal state the way a source gap does,
-      // so it goes through the same verdict path as every other rejection rather than beside it.
-      const verdict = error instanceof AdhkarWindowRefusalError
-        ? { terminal: true, status: "failed" as const, summary: error.message }
-        : classifyRequestRejection(message, { title: request.title });
+      const verdict = classifyRequestRejection(message, { title: request.title });
       const terminalStatus = verdict.status ?? (attempts >= engineConfig().maxRetries ? "failed" : "retry_wait");
       try {
         await patchProcessingRequestWithLease({

@@ -1,0 +1,73 @@
+name: Background store scenes
+
+# The studio's free generator: a plate becomes a scene with a camera move, an exposure breath and grain,
+# rendered by ffmpeg on a runner. No model, no credits, no GPU.
+#
+# Dispatched by the plates page in the admin (video.manage). It renders one topic's shelf, measures every
+# clip against the picker's own floor, and uploads what it produced: the recipe table the store ingests and
+# the clips themselves. Nothing is committed from here - the table is a change to a repository file and it
+# goes through the merge lane like any other, so a person sees what was generated before it becomes the
+# shelf the factory draws from.
+
+on:
+  workflow_dispatch:
+    inputs:
+      topic:
+        description: "The shelf to render (see TOPICS in scripts/background-store/scenes.mjs)"
+        required: true
+        default: adhkar
+        type: string
+      only:
+        description: "One recipe id, or empty for the whole shelf"
+        required: false
+        default: ""
+        type: string
+
+concurrency:
+  group: background-store-scenes-${{ inputs.topic }}
+  cancel-in-progress: false
+
+jobs:
+  scenes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Render the shelf
+        run: |
+          set -euo pipefail
+          node --version
+          ffmpeg -version | head -1
+          if [ -n "${{ inputs.only }}" ]; then
+            node scripts/background-store/scenes.mjs --topic "${{ inputs.topic }}" --only "${{ inputs.only }}"
+          else
+            node scripts/background-store/scenes.mjs --topic "${{ inputs.topic }}"
+          fi
+      - name: What it cost and where it went
+        if: always()
+        run: |
+          {
+            echo "### Background store: ${{ inputs.topic }}"
+            echo ""
+            echo "- Credits spent: 0. ffmpeg on this runner, no model was called."
+            echo "- The recipe table is in the artifact \`background-store-${{ inputs.topic }}\`."
+            echo "- The clips are in the same artifact, under the shelf's own directory."
+            echo "- Nothing was committed: the table reaches the store through a pull request, so a person sees the shelf before the factory draws from it."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: background-store-${{ inputs.topic }}
+          path: |
+            scripts/background-store/scenes-plates.json
+            media/background-store/plates
+          if-no-files-found: warn
+          retention-days: 14

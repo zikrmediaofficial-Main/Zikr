@@ -39,6 +39,10 @@ export function cardSlugFromContent(content: unknown): string | null {
 }
 
 export type CardLinkInput = {
+  /** The Facebook id this film was published under, when it was published to Facebook. */
+  facebookId?: string;
+  /** Which kind of id that is, so the player can embed it without guessing. */
+  facebookIdKind?: "video" | "post" | null;
   requestId: string;
   youtubeId: string;
   publishedAt: string;
@@ -82,15 +86,31 @@ export function cardLinkRefusal(row: CardLinkRow | null, requestId: string): str
 
 /** True when the card already describes this film's publication, so the write can be skipped. */
 export function cardAlreadyLinked(row: CardLinkRow, input: CardLinkInput): boolean {
-  return cardFilmRequestId(row.metadata) === input.requestId
-    && row.metadata?.youtubePublishedVideoId === input.youtubeId;
+  if (cardFilmRequestId(row.metadata) !== input.requestId) return false;
+  // A film can be published to either platform, so the card is linked when the publication it is being
+  // linked for is already on it. Checking only YouTube left a Facebook publication re-writing the card on
+  // every pass.
+  if (input.youtubeId.trim()) return row.metadata?.youtubePublishedVideoId === input.youtubeId;
+  const facebookId = (input.facebookId ?? "").trim();
+  return Boolean(facebookId) && row.metadata?.facebookPublishedId === facebookId;
 }
+
+/**
+ * Which kind of Facebook id a film's record carries.
+ *
+ * Facebook hands back two: a video `id` from the video_reels endpoint and a `post_id` of the form
+ * "<pageId>_<postId>", and the two need different embed URLs. A record that says which one it stored lets the
+ * player embed every film; without it the page has to guess, and a guess renders an empty frame. So the
+ * writer states it, and the player reads it.
+ */
+export type FacebookIdKind = "video" | "post";
 
 /** The metadata a linked card carries: which film it is, and where that film plays. */
 export function buildCardLinkMetadata(
   existing: Record<string, unknown> | null | undefined,
-  input: CardLinkInput,
+  input: CardLinkInput & { facebookId?: string | null; facebookIdKind?: FacebookIdKind | null },
 ): Record<string, unknown> {
+  const facebookId = typeof input.facebookId === "string" ? input.facebookId.trim() : "";
   return {
     ...(existing ?? {}),
     // The card carries a FILM. `filmRequestId` is the name the rule reads from now on; the older
@@ -98,11 +118,25 @@ export function buildCardLinkMetadata(
     // and a card that stopped carrying it would vanish from every one of those lists.
     filmRequestId: input.requestId,
     videoGenerationRequestId: input.requestId,
-    youtubePublishedVideoId: input.youtubeId,
-    youtubePublishedUrl: "https://www.youtube.com/watch?v=" + input.youtubeId,
-    youtubePublishedAt: input.publishedAt,
+    // A film published to Facebook alone carries no YouTube id, and writing an empty one would put a
+    // player with no video behind a key that reads as a publication.
+    ...(input.youtubeId.trim()
+      ? {
+          youtubePublishedVideoId: input.youtubeId,
+          youtubePublishedUrl: "https://www.youtube.com/watch?v=" + input.youtubeId,
+          youtubePublishedAt: input.publishedAt,
+        }
+      : {}),
     mediaFallbackAvailable: true,
     cardLinkedAt: input.publishedAt,
+    // Facebook where it is what carries the film, with the kind of id it is: the player cannot tell a video
+    // id from a page post id, and guessing is how a film falls back to our master for no reason.
+    ...(facebookId
+      ? {
+          facebookPublishedId: facebookId,
+          facebookPublishedIdKind: input.facebookIdKind ?? (facebookId.includes("_") ? "post" : "video"),
+        }
+      : {}),
   };
 }
 
@@ -134,6 +168,8 @@ type RequestFn = <T>(path: string, init?: {
 export async function linkPublishedFilmToCard(input: {
   requestId: string;
   youtubeId: string;
+  facebookId?: string;
+  facebookIdKind?: "video" | "post" | null;
   publishedAt?: string;
   request?: RequestFn;
 }): Promise<CardLinkOutcome> {
@@ -143,8 +179,12 @@ export async function linkPublishedFilmToCard(input: {
   const request: RequestFn = input.request ?? ((path, init) => supabaseServerAdminRequest(path, init));
 
   const youtubeId = input.youtubeId.trim();
-  if (!/^[A-Za-z0-9_-]{6,20}$/.test(youtubeId)) {
-    return { status: "skipped", reason: "the platform result carries no usable YouTube id" };
+  const youtubeOk = /^[A-Za-z0-9_-]{6,20}$/.test(youtubeId);
+  const facebookId = (input.facebookId ?? "").trim();
+  // A film published to Facebook alone is a published film, and its card must carry the publication it
+  // has. Requiring a YouTube id here skipped every Facebook-only publication silently.
+  if (!youtubeOk && !facebookId) {
+    return { status: "skipped", reason: "the platform result carries no usable YouTube or Facebook id" };
   }
   if (!input.requestId) return { status: "skipped", reason: "the queue item names no generation request" };
 
@@ -171,7 +211,12 @@ export async function linkPublishedFilmToCard(input: {
   }
 
   const publishedAt = input.publishedAt ?? new Date().toISOString();
-  const link: CardLinkInput = { requestId: input.requestId, youtubeId, publishedAt };
+  const link: CardLinkInput = {
+    requestId: input.requestId,
+    youtubeId: youtubeOk ? youtubeId : "",
+    publishedAt,
+    ...(facebookId ? { facebookId, facebookIdKind: input.facebookIdKind ?? null } : {}),
+  };
   if (cardAlreadyLinked(card, link)) {
     return { status: "already_linked", slug, cardId: card.id };
   }
@@ -183,8 +228,8 @@ export async function linkPublishedFilmToCard(input: {
       method: "PATCH",
       headers: { "Content-Type": "application/json", Prefer: "return=representation" },
       body: JSON.stringify({
-        youtube_id: youtubeId,
-        thumbnail_url: cardPosterForYoutube(youtubeId),
+        ...(youtubeOk ? { youtube_id: youtubeId, thumbnail_url: cardPosterForYoutube(youtubeId) } : {}),
+        ...(facebookId ? { facebook_id: facebookId } : {}),
         metadata: buildCardLinkMetadata(card.metadata, link),
         updated_at: publishedAt,
       }),

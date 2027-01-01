@@ -28,6 +28,7 @@
 // both trees rather than only in Arabic.
 // The newest one is /admin/video/library, the page the owner asked for by name: campaigns, generated
 // backgrounds and programme episodes with publish, use and next-episode actions.
+// The newest one is /admin/video/plates, the studio's catalog of generated backgrounds and templates.
 // One more admin page retired in phase four: /admin/omnis/video-pipeline showed what the video studio
 // already shows, so it is a rule onto /admin/video and the count drops by one.
 // Nine admin pages retired in one move: the aliases that existed only to redirect (/admin/library,
@@ -57,7 +58,7 @@
 // The four added are /qisas, /qisas/[slug] and their English mirrors: the station-based Quranic
 // stories section, which serves the corpus entries that had no reader page at all.
 // The two newest are /hadith/:book/page/:page and its English mirror: the paginated book pages.
-export const EXPECTED_PLATFORM_PAGES = 250;
+export const EXPECTED_PLATFORM_PAGES = 251;
 // 95 Next.js route handlers. The three newest are the TikTok trio: the webhook
 // receiver the console requires, the connect entry point and the OAuth callback.
 // The last four are the video default rows the studio edits:

@@ -175,6 +175,9 @@
       "path": "/admin/video/library"
     },
     {
+      "path": "/admin/video/plates"
+    },
+    {
       "path": "/admin/video/quality"
     },
     {

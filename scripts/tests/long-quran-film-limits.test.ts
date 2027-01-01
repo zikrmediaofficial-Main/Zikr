@@ -122,9 +122,13 @@ assert.match(
   /maxDurationSeconds,\n\s+textScreen,/,
   "and the technical QA measurement is given the film's ceiling",
 );
+// The call gained arguments after the ceiling (the look override and the resolved bookends), so the
+// literal tail that used to follow it no longer describes the call. What has to hold is that the
+// ceiling is still handed over, immediately after the row it belongs to; a caller that drops it
+// measures the audio against a constant that predates long chapters.
 assert.match(
   worker,
-  /request,\n\s+maxDurationSeconds,\n\s+\),\n\s+"utf8",/,
+  /request,\n\s+maxDurationSeconds,/,
   "makeAss carries the ceiling to the caption builder",
 );
 
