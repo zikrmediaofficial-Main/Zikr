@@ -48,3 +48,11 @@ assert.match(page, /playbackSource === "master"/, "the marker survives as an ove
 assert.doesNotMatch(page, /prefersMasterPlayback/, "the old opt-in name is gone: the platform is the default now");
 
 console.log("platform-playback: ok (the platform is the truth, our master is the fallback, the marker is an override)");
+
+// ---- the kind the record states, and the fallback when it states none ---------------------------
+assert.equal(facebookPlayback("9876543210", "video")?.watchUrl, "https://www.facebook.com/video.php?v=9876543210",
+  "a video id embeds once the record says it is one");
+assert.equal(facebookPlayback("1234567890_9876543210", "video"), null, "a kind that contradicts the id is not pasted into a URL");
+assert.equal(facebookPlayback("9876543210", "post"), null);
+assert.equal(facebookPlayback("9876543210", null)?.platform, undefined, "an unstated bare id still gets no embed");
+assert.equal(platformPlayback(null, "9876543210", "video")?.platform, "facebook");

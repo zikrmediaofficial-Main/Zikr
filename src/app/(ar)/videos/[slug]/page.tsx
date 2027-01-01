@@ -251,7 +251,9 @@ export default async function VideoDetailPage({ params }: VideoDetailPageProps) 
   // The id is read through the narrowing helper rather than passed straight from untyped metadata: the
   // Facebook player builds a URL out of it, and a value that is not a string has no business there.
   const facebookTarget = readFacebookTarget(video.metadata);
-  const platform = platformPlayback(video.youtubeId, facebookTarget.id);
+  // The kind travels with the id: the player builds a different URL for a post than for a video,
+  // and readFacebookTarget has already narrowed it to one of the two or null.
+  const platform = platformPlayback(video.youtubeId, facebookTarget.id, facebookTarget.kind);
   const overridesToMaster = video.metadata?.playbackSource === "master";
   const showsMaster = masterPlayable && (overridesToMaster || !platform);
   const publicCaption = typeof video.metadata?.caption === 'string' ? video.metadata.caption : null;
