@@ -219,8 +219,8 @@ export async function getInternalGeneratedVideosListing(
 export async function getPublishedVideoSlugs(): Promise<{ slug: string }[]> {
   if (!isSupabaseConfigured()) return [];
   const rows = await supabaseServerContentRequest<Array<Record<string, unknown>>>(
-    `/rest/v1/videos?select=slug,published,youtube_id,video_url,thumbnail_url,metadata&published=eq.true&or=(metadata->>audience.is.null,metadata->>audience.eq.general)&order=created_at.desc`,
-    { timeoutMs: 8000, retries: 1, cache: "no-store" },
+    `/rest/v1/videos?select=slug,published,youtube_id,thumbnail_url,metadata&published=eq.true&or=(metadata->>audience.is.null,metadata->>audience.eq.general)&order=created_at.desc`,
+    { timeoutMs: 8000, retries: 1 },
   ).catch(error => {
     console.error("[content] Failed to list published video slugs:", error);
     return [];

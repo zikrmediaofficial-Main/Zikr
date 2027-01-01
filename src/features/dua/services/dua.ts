@@ -4,6 +4,7 @@ import { readPublicJson, readPublicText } from "@/lib/server/public-asset";
 import {
   isSupabaseConfigured,
   supabaseServerAnonRequest,
+  supabaseServerContentRequest,
 } from "@/lib/supabase/server";
 
 import type { DuaCategory, Dua } from "@/features/dua/types/dua";
@@ -125,7 +126,7 @@ async function getOfflineOrFallbackDuas(): Promise<Dua[]> {
 export async function getDuaCategories(): Promise<DuaCategory[]> {
   if (!isSupabaseConfigured()) return FALLBACK_DUA_CATEGORIES;
 
-  const rows = await supabaseServerAnonRequest<Array<Record<string, unknown>>>(
+  const rows = await supabaseServerContentRequest<Array<Record<string, unknown>>>(
     "/rest/v1/dua_categories?select=id,name_ar,name_en,slug,icon&published=eq.true&order=name_ar.asc",
   ).catch((error) => {
     console.error("[dua] Failed to fetch dua categories:", error);
@@ -185,7 +186,7 @@ export async function getDuas(
   query += `&limit=${safeLimit}`;
 
   let databaseLookupFailed = false;
-  const rows = await supabaseServerAnonRequest<DuaRow[]>(query).catch(
+  const rows = await supabaseServerContentRequest<DuaRow[]>(query).catch(
     (error) => {
       databaseLookupFailed = true;
       console.error("[dua] Failed to fetch duas:", error);
@@ -290,11 +291,11 @@ export async function getPublishedDuaSlugs(): Promise<{ slug: string }[]> {
     const local = await getOfflineOrFallbackDuas();
     return local.filter((dua) => dua.slug?.trim()).map((dua) => ({ slug: dua.slug.trim() }));
   }
-  const rows = await supabaseServerAnonRequest<Array<{ slug: string }>>(
+  const rows = await supabaseServerContentRequest<Array<{ slug: string }>>(
     `/rest/v1/duas?select=slug&published=eq.true&order=created_at.desc`,
     // The same budget as the slug read above: anon carries a 3s statement timeout, so a longer
     // app-side timeout would only outlive the sentence that says what went wrong.
-    { timeoutMs: 3500, retries: 0, cache: "no-store" },
+    { timeoutMs: 3500, retries: 0 },
   ).catch(error => {
     console.error("[dua] Failed to list published dua slugs:", error);
     return [];
@@ -316,9 +317,9 @@ export async function getDuaBySlug(slug: string, locale?: Locale): Promise<Dua |
 
   const safeSlug = encodeURIComponent(cleanSlug);
   let databaseLookupFailed = false;
-  const rows = await supabaseServerAnonRequest<DuaRow[]>(
+  const rows = await supabaseServerContentRequest<DuaRow[]>(
     `/rest/v1/duas?select=id,title_ar,title_en,slug,text_ar,text_en,occasion_ar,occasion_en,source_ar,source_en,benefits_ar,benefits_en,metadata,category_id,published&slug=eq.${safeSlug}&published=eq.true&limit=1`,
-    { timeoutMs: 3500, retries: 0, cache: "no-store" },
+    { timeoutMs: 3500, retries: 0 },
   ).catch(error => {
     databaseLookupFailed = true;
     console.error("[dua] Failed to fetch dua by slug:", error);

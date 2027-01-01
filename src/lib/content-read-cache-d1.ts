@@ -451,22 +451,37 @@ export function contentCacheScope(
  * /rest/v1/content_cache_version 1,991, /rest/v1/video_generation_requests 1,951, /rest/v1/articles
  * 1,884, /rest/v1/background_reminder_preferences 1,799, then a long tail.
  *
- * Four of those are public content a visitor's page reads and that repeats across visitors:
- * videos, site_settings, kids_content and articles. The rest are excluded on purpose:
- *   - /auth/v1/user and /rest/v1/profiles are per-user answers, so a body keyed by URL would be
- *     one person's data served to the next.
- *   - /rest/v1/video_generation_requests is the queue, which the publisher writes.
- *   - /rest/v1/content_cache_version is one row and cheaper to read than to cache.
+ * The 1 January 2027 edge-log review found a small, repeated public-corpus set that the first
+ * allowlist missed: duas (87 query shapes, ~254 reads each), prophets (60, ~210), battles (47, ~193),
+ * prophet_sections (28, ~210), battle_events (23, ~216), and hadith_books (23, ~78). Hadith reads
+ * were 3,160 query shapes and ~8.9 reads each. Companions and companion_stories are intentionally
+ * excluded despite repeats: publication and deletion must be visible immediately on those routes.
+ * These are published shared-corpus reads; their callers must carry the public-content marker.
+ *
+ * Keep private, operational and high-cardinality search reads excluded:
+ *   - /auth/v1/user and /rest/v1/profiles are per-user answers.
+ *   - /rest/v1/video_generation_requests is the publisher queue.
+ *   - /rest/v1/content_cache_version is the single invalidation token.
  *   - /rest/v1/background_reminder_preferences is per-user.
- * Everything outside this list falls through to the live read exactly as before. A cache that
- * tried to cover the long tail of 7,850 distinct URLs would spend the write budget on one-hit
- * pages and buy nothing.
+ *   - Dynamic full-text searches and other one-off URLs do not belong in this allowlist.
+ * A path being named here is not enough: the public-content marker, force-cache mode, positive TTL
+ * and service/anon role isolation are independently required by contentCacheScope().
  */
 export const CACHEABLE_CONTENT_PATHS = [
   "/rest/v1/videos",
   "/rest/v1/site_settings",
   "/rest/v1/kids_content",
   "/rest/v1/articles",
+  "/rest/v1/article_categories",
+  "/rest/v1/hadiths",
+  "/rest/v1/hadith_books",
+  "/rest/v1/duas",
+  "/rest/v1/dua_categories",
+  "/rest/v1/prophets",
+  "/rest/v1/prophet_sections",
+  "/rest/v1/battles",
+  "/rest/v1/battle_events",
+  "/rest/v1/stories",
   // The reciter list. It is public, it does not depend on the reader, and it is read by three
   // callers on a request path: /settings, /profile and /api/quran/reciters. Measured on
   // 2026-12-21 the response is 38 KB and the origin took ~300 ms to answer it, and /settings is
@@ -566,6 +581,13 @@ function parseMirrorMetadata(value: unknown): Record<string, unknown> {
 }
 
 export function isCacheableContentPath(path: string): boolean {
-  const bare = path.split("?")[0] ?? "";
-  return CACHEABLE_CONTENT_PATHS.some(allowed => bare === allowed);
+  const queryIndex = path.indexOf("?");
+  const bare = queryIndex < 0 ? path : path.slice(0, queryIndex);
+  if (!CACHEABLE_CONTENT_PATHS.some(allowed => bare === allowed)) return false;
+
+  // A public table does not make every query on it cacheable. Full-text searches are visitor-
+  // specific and high-cardinality; caching them burns D1 writes without reducing repeat corpus reads.
+  const query = queryIndex < 0 ? "" : path.slice(queryIndex + 1);
+  if (/(?:^|&)searchable_normalized=/.test(query)) return false;
+  return true;
 }

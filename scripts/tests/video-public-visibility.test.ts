@@ -13,6 +13,7 @@
  * Run with: tsx scripts/tests/video-public-visibility.test.ts
  */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
@@ -97,5 +98,12 @@ test("each condition on its own decides the answer", () => {
     "unpublished alone must exclude",
   );
 });
+
+// The live videos table has no video_url column; public media is resolved from youtube_id and metadata.
+// Keep the slug query aligned with the deployed schema so a bad projection cannot turn the whole
+// public video-slug catalogue into HTTP 400 responses.
+const videoService = readFileSync("src/features/videos/services/videos.ts", "utf8");
+assert.match(videoService, /select=slug,published,youtube_id,thumbnail_url,metadata&published=eq\.true/);
+assert.doesNotMatch(videoService, /select=slug,published,youtube_id,video_url/);
 
 console.log("video public visibility: siteHidden, audience, media and published each decide on their own.");

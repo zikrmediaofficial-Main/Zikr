@@ -165,7 +165,7 @@ async function getDatabaseCompanions(): Promise<CompanionSummary[] | null> {
   try {
     const rows = await supabaseServerContentRequest<CompanionSummary[]>(
       "/rest/v1/companions?select=id,name_ar,name_en,title_ar,bio_ar,slug,category,birth_place_ar,death_place_ar,death_year&published=eq.true&order=name_ar.asc",
-      { cache: "no-store", timeoutMs: 5000, retries: 0 },
+      { timeoutMs: 5000, retries: 0, cache: "no-store" },
     );
     return Array.isArray(rows)
       ? uniqueCompanionSummaries(rows.filter((row) => row.slug && row.name_ar))
@@ -234,7 +234,7 @@ export async function searchPublishedCompanions(query: string): Promise<Companio
     try {
       const rows = await supabaseServerContentRequest<Record<string, unknown>[]>(
         `/rest/v1/companions?select=id,name_ar,name_en,title_ar,bio_ar,slug,category&published=is.true&searchable_normalized=plfts(simple).${encodeURIComponent(normalizedQuery)}&limit=6`,
-        { timeoutMs: 5000, retries: 0, cache: "no-store" },
+        { timeoutMs: 5000, retries: 0 },
       );
       if (rows.length) return uniqueCompanionSummaries(rows.map(mapCompanionRow).filter((row) => row.slug && row.name_ar));
     } catch (error) {
@@ -273,7 +273,7 @@ export async function getCompanionBySlug(
     try {
       const rows = await supabaseServerContentRequest<Record<string, unknown>[]>(
       `/rest/v1/companions?select=id,name_ar,name_en,title_ar,bio_ar,slug,category,birth_place_ar,death_place_ar,death_year,metadata&slug=eq.${encodeURIComponent(cleanSlug)}&published=eq.true&limit=1`,
-        { cache: "no-store", timeoutMs: 5000, retries: 0 },
+        { timeoutMs: 5000, retries: 0, cache: "no-store" },
     );
 
     const row = rows[0];
@@ -298,7 +298,7 @@ export async function getCompanionBySlug(
       try {
         const storyRows = await supabaseServerContentRequest<Record<string, unknown>[]>(
           `/rest/v1/companion_stories?select=id,companion_id,title_ar,title_en,content_ar,content_en,story_type,order_num&companion_id=eq.${encodeURIComponent(String(row.id))}&order=order_num.asc&limit=100`,
-          { cache: "no-store", timeoutMs: 5000, retries: 0 },
+          { timeoutMs: 5000, retries: 0, cache: "no-store" },
         );
         dbStories = storyRows.map(mapStoryRow);
       } catch (error) {
