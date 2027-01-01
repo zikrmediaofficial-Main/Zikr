@@ -28,6 +28,7 @@
 // both trees rather than only in Arabic.
 // The newest one is /admin/video/library, the page the owner asked for by name: campaigns, generated
 // backgrounds and programme episodes with publish, use and next-episode actions.
+// The newest one is /admin/video/plates, the studio's catalog of generated backgrounds and templates.
 // One more admin page retired in phase four: /admin/omnis/video-pipeline showed what the video studio
 // already shows, so it is a rule onto /admin/video and the count drops by one.
 // Nine admin pages retired in one move: the aliases that existed only to redirect (/admin/library,
