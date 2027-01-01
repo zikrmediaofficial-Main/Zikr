@@ -1454,6 +1454,8 @@ jobs:
         env:
           SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           # The same hold and the same date. A bump that answers 402 is not a deploy defect while
           # the project is restricted: the cache key carries the build commit, so this build's pages
           # are retired by the deploy itself, and the row is what a PUBLISH reads.
