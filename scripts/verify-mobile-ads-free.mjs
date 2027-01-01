@@ -65,7 +65,7 @@ requireCondition(
 );
 requireCondition(
   serviceWorker.includes('searchParams.get("native") === "1"') &&
-    serviceWorker.includes('serviceWorkerLocation.origin === "https://zikrmediaofficial.vercel.app"') &&
+    serviceWorker.includes('serviceWorkerLocation.origin === "https://zikrmediaofficial.dpdns.org"') &&
     !serviceWorker.includes("importScripts('https://5gvci.com"),
   "The service worker must not import third-party Monetag code.",
 );
