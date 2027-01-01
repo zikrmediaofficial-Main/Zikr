@@ -5,6 +5,10 @@ import { asWrittenRecord, findPublishedWrittenOverlap, type PublishedWrittenArti
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
 import { getFacebookPageConnectionHealth } from "../../src/features/social/services/facebook-credentials";
 import { buildSocialImage, socialImagePublicId } from "./social-image";
+import { describePlanStatus, nextFreePlanSlots, parseWrittenPlanSlots, planTakenIndices, planWrittenSlots, type WrittenPlanSlot } from "../../src/features/social/services/written-content";
+import { cairoWallClockToUtc } from "../../src/features/social/services/video-publishing-schedule";
+import { cairoDayKey } from "../../src/features/social/services/quran-day-uniqueness";
+import { appendFileSync } from "node:fs";
 import type { SocialImageFormat } from "../../src/features/social/services/social-image-card";
 import { writtenPostTargetPlatforms, buildWrittenArticleBackfillCreatedAtFilter, buildWrittenBackfillQueuePayload, countUniqueWrittenContentReservations, buildWrittenPost, buildWrittenSocialQueuePayload, buildStorySocialQueuePayload, createStoryAutomationKey, chooseWrittenSourceKind, shouldBackfillKidsWrittenPost, scheduleKidsBackfillWithinUtcDay, containsKidsPersonalDataSolicitation, createWrittenAutomationKey, createWrittenSocialAutomationKey, isEligibleKidsWrittenPostForPublishing, isKidsWrittenPostCandidate, isKidsWrittenSourceReservation, isSafeWrittenBackfillSource, normalizeWrittenCategory, validateWrittenArticleBody, validateWrittenPostDraft, type CurrentKidsStory, type WrittenContentSource, type WrittenPostDraft } from "../../src/features/social/services/written-content";
 
@@ -375,7 +379,11 @@ async function enqueueDailyStory(
  }
 }
 
-async function enqueue(source: WrittenContentSource, draft: WrittenPostDraft) {
+async function enqueue(
+ source: WrittenContentSource,
+ draft: WrittenPostDraft,
+ options?: { scheduledAt?: string; plan?: { batch: string; index: number } },
+) {
  const automationKey=createWrittenAutomationKey(source.kind,source.id);
  const isKidsStory=source.kind==="kids_story";
  const slug=isKidsStory?"":writtenArticleSlug(automationKey);
@@ -445,9 +453,18 @@ async function enqueue(source: WrittenContentSource, draft: WrittenPostDraft) {
  if(!socialRows[0]){
   const targetPlatforms=await resolveWrittenPostTargets();
   if(!targetPlatforms.length)return {status:"blocked",id:articleId};
+  // A planned batch publishes on its own slot, not five minutes from now: the slot is the cadence.
+  if(options?.scheduledAt)socialScheduledAt=options.scheduledAt;
   const socialPayload=buildWrittenSocialQueuePayload(
    source,draft,articleId,socialAutomationKey,nowIso,targetPlatforms,socialScheduledAt,
   );
+  if(options?.plan){
+   // Flat keys so the queue can be filtered by batch (metadata->>planBatch), and a nested copy so a
+   // person reading the row sees which slot of which batch it is.
+   (socialPayload.metadata as Row).planBatch=options.plan.batch;
+   (socialPayload.metadata as Row).planIndex=options.plan.index;
+   (socialPayload.metadata as Row).plan={batch:options.plan.batch,index:options.plan.index,slot:socialScheduledAt};
+  }
   const postWithImage=await attachSocialImage(source,socialPayload,nowIso);
   await supabaseServerAdminRequest("/rest/v1/social_publish_queue",{
    method:"POST",
@@ -618,6 +635,73 @@ function writtenContentElapsed(stage: string): void {
  console.info("[written-content] timing " + stage + "=" + (Date.now() - WRITTEN_CONTENT_STARTED_AT) + "ms");
 }
 
+/**
+ * A planned batch, and the timetable it is spread over.
+ *
+ * WRITTEN_CONTENT_PLAN_TOTAL=24 with WRITTEN_CONTENT_PLAN_BATCH=<id> turns a run into "fill the next
+ * free slots of this batch". The hours are the owner's cadence: eight a day, two hours apart, inside
+ * the hours his audience is awake. WRITTEN_CONTENT_PLAN_START (a Cairo date) anchors the timetable, so
+ * the indices a row carries mean the same thing on every later run - a batch that resumed with a
+ * different timetable would put two posts in the same hour.
+ */
+const WRITTEN_PLAN_DEFAULT_SLOTS = "09:00,11:00,13:00,15:00,17:00,19:00,21:00,23:00";
+
+type WrittenPlan = { total: number; batch: string; slots: Array<{ hour: number; minute: number }>; start: string };
+
+function writtenPlanConfig(now: Date): WrittenPlan | null {
+ const total = Math.trunc(Number(process.env.WRITTEN_CONTENT_PLAN_TOTAL ?? 0));
+ const batch = String(process.env.WRITTEN_CONTENT_PLAN_BATCH ?? "").trim();
+ if (!Number.isFinite(total) || total <= 0 || !batch) return null;
+ const slots = parseWrittenPlanSlots(process.env.WRITTEN_CONTENT_PLAN_SLOTS ?? WRITTEN_PLAN_DEFAULT_SLOTS);
+ if (!slots.length) throw new Error("WRITTEN_CONTENT_PLAN_SLOTS holds no usable hour.");
+ const start = String(process.env.WRITTEN_CONTENT_PLAN_START ?? "").trim() || String(cairoDayKey(now) ?? "");
+ if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) throw new Error("WRITTEN_CONTENT_PLAN_START must be a Cairo date (YYYY-MM-DD).");
+ return { total: Math.min(total, 500), batch: batch.slice(0, 64), slots, start };
+}
+
+type PlannedSlot = WrittenPlanSlot & { at: string };
+
+/**
+ * The batch's timetable in real time: slot n is start + floor(n / slots.length) days, at that day's
+ * hour, converted from Cairo wall clock. Headroom of one extra day is generated so a run that starts
+ * after the first hour of the day still finds `total` slots ahead of it.
+ */
+function writtenPlanTimetable(plan: WrittenPlan, now: Date): PlannedSlot[] {
+ const [year, month, day] = plan.start.split("-").map((part) => Number(part));
+ const headroom = plan.total + plan.slots.length;
+ const base = planWrittenSlots({ total: headroom, slots: plan.slots });
+ const dated = base.map((slot) => {
+  const at = cairoWallClockToUtc({ year, month, day: day + slot.dayOffset, hour: slot.hour, minute: slot.minute });
+  return { ...slot, at: at.toISOString() };
+ });
+ // The batch's indices are the first `total` slots of the anchored timetable, so index 7 is the same
+ // hour tomorrow as it was yesterday whatever this run's clock says.
+ return dated.slice(0, plan.total).filter((slot) => Date.parse(slot.at) > now.getTime());
+}
+
+async function readPlanRows(batch: string): Promise<Row[]> {
+ return await readRequired<Row>(
+  "/rest/v1/social_publish_queue?metadata->>planBatch=eq." + encodeURIComponent(batch) +
+   "&select=id,status,scheduled_at,published_at,metadata&limit=500",
+ );
+}
+
+/** The batch as a person reads it, in the log and in the run's own summary. */
+async function reportPlan(plan: WrittenPlan, rows: Row[]): Promise<void> {
+ const lines = describePlanStatus({ batch: plan.batch, total: plan.total, rows: rows as Array<{ status?: string | null; scheduled_at?: string | null; published_at?: string | null; metadata?: unknown }> });
+ lines.push("- daily target bypassed for this batch: its ceiling is the batch total, not " + (process.env.WRITTEN_CONTENT_DAILY_TARGET ?? "3") + " a day.");
+ const block = "\n" + lines.join("\n") + "\n";
+ console.log("[written-content] " + lines.join(" | "));
+ const summaryFile = process.env.GITHUB_STEP_SUMMARY;
+ if (summaryFile) {
+  try {
+   appendFileSync(summaryFile, block);
+  } catch (error) {
+   console.warn("[written-content] the run summary could not be written:", error instanceof Error ? error.message : String(error));
+  }
+ }
+}
+
 export async function runWrittenContentAutomation(options:{category?:string;batchSize?:number;allowKids?:boolean}={}){
  // Gemini generation is side-effecting; require an explicit opt-in.
  if(process.env.WRITTEN_CONTENT_ENABLED?.trim().toLowerCase()!=="true")return {enabled:false,created:0,duplicates:0,skipped:0};
@@ -642,8 +726,23 @@ export async function runWrittenContentAutomation(options:{category?:string;batc
   throw new Error("Daily written-content reservation scan reached its safe row limit; refusing to generate without a complete check.");
  }
  const dailyUsed=countUniqueWrittenContentReservations(todays,todaysSocial);
- const remaining=Math.max(0,dailyTarget-dailyUsed);
- if(!remaining){
+ // A planned batch is its own authority: the daily target exists to stop the ordinary generator
+ // flooding the page, and a batch already carries a timetable that is the answer to that question.
+ const plan=writtenPlanConfig(new Date());
+ let planFree:PlannedSlot[]=[];
+ if(plan){
+  const planRows=await readPlanRows(plan.batch);
+  await reportPlan(plan,planRows);
+  const taken=planTakenIndices(planRows);
+  planFree=writtenPlanTimetable(plan,new Date()).filter(slot=>!taken.includes(slot.index));
+  writtenContentElapsed("plan");
+  if(!planFree.length){
+   console.log("[written-content] planned batch "+plan.batch+" has no slot left ahead of it; nothing to draft.");
+   return {enabled:true,created:0,duplicates:0,skipped:0,facebookBackfilled:0,dailyTarget,planBatch:plan.batch,planTotal:plan.total,planRemaining:0};
+  }
+ }
+ const remaining=plan?planFree.length:Math.max(0,dailyTarget-dailyUsed);
+ if(!remaining&&!plan){
   // The day's allowance is already spent, so there is nothing to draft - but the catch-up on old
   // articles still belongs to this run while there is clock left for it.
   if(!writtenContentBudgetSpent())facebookBackfilled=await enqueueExistingWrittenArticlesForFacebook(100,allowKids);
@@ -685,7 +784,8 @@ export async function runWrittenContentAutomation(options:{category?:string;batc
   candidates.splice(candidates.indexOf(source),1);
   if(!candidates.length)groups.delete(kind);
   try{
-   const draft=await makeDraft(source,apiKey),result=await enqueue(source,draft);
+   const slot=plan?planFree[ids.length]:undefined;
+   const draft=await makeDraft(source,apiKey),result=await enqueue(source,draft,slot&&plan?{scheduledAt:slot.at,plan:{batch:plan.batch,index:slot.index}}:undefined);
    if(result.status==="queued"){
     ids.push(result.id);
     if(kind==="kids_story")hasKidsPostToday=true;
@@ -699,8 +799,20 @@ export async function runWrittenContentAutomation(options:{category?:string;batc
   console.warn("[written-content] time budget is spent, so the written-post backfill did not run this time; it is not lost, the next run picks it up.");
  }
  writtenContentElapsed("backfill");
+ if(plan){
+  try{await reportPlan(plan,await readPlanRows(plan.batch));}catch(error){console.warn("[written-content] the batch could not be re-counted after this run:",error instanceof Error?error.message:String(error));}
+ }
  writtenContentElapsed("total");
- return {enabled:true,created:ids.length,duplicates,skipped,facebookBackfilled,dailyTarget,dailyUsed:dailyUsed+ids.length,ids,stoppedEarly,timeBudgetSeconds:WRITTEN_CONTENT_TIME_BUDGET_SECONDS};
+ return {enabled:true,created:ids.length,duplicates,skipped,facebookBackfilled,dailyTarget,dailyUsed:dailyUsed+ids.length,ids,stoppedEarly,timeBudgetSeconds:WRITTEN_CONTENT_TIME_BUDGET_SECONDS,
+  ...(plan?{planBatch:plan.batch,planTotal:plan.total,planRemaining:Math.max(0,planFree.length-ids.length)}:{})};
 }
 const args=process.argv.slice(2),c=args.indexOf("--category"),b=args.indexOf("--batch-size");
+// "How many of the batch exist, and which are missing" without opening the database: the same table
+// the run writes into its own summary, printed on demand.
+if(args.includes("--plan-status")){
+ const plan=writtenPlanConfig(new Date());
+ if(!plan){console.error("[written-content] --plan-status needs WRITTEN_CONTENT_PLAN_TOTAL and WRITTEN_CONTENT_PLAN_BATCH.");process.exitCode=1;}
+ else readPlanRows(plan.batch).then(async(rows)=>{await reportPlan(plan,rows);}).catch((error)=>{console.error("[written-content] the batch could not be read:",error instanceof Error?error.message:String(error));process.exitCode=1;});
+} else {
 runWrittenContentAutomation({category:c>=0?args[c+1]:undefined,batchSize:b>=0?Number(args[b+1]):undefined}).then(result=>{console.log("[written-content]",JSON.stringify(result));if(result.enabled&&result.created===0&&result.duplicates===0&&result.skipped>0)process.exitCode=1;}).catch(error=>{console.error("[written-content] failed",error instanceof Error?error.message:error);process.exitCode=1;});
+}
