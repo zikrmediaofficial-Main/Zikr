@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { assertPublishedMediaIsReleaseBacked } from "../../src/features/videos/services/video-media-contract";
-import { isMediaReleaseAssetUrl, mediaFallbackRecord, MEDIA_RELEASE_TAG, storeGeneratedFilm } from "../../src/features/videos/services/media-release-publish";
+import { MediaReleaseStorageError, isMediaReleaseAssetUrl, mediaFallbackRecord, MEDIA_RELEASE_TAG, storeGeneratedFilm } from "../../src/features/videos/services/media-release-publish";
+import { classifyRequestRejection } from "../../src/features/videos/services/video-request-rejection";
 
 const RELEASE_MASTER =
   "https://github.com/zikrmediaofficial-Main/Zikr/releases/download/media-archive-2026-12-20/auto-adhkar-evening-16-eac91d5c8cfc9bb0-427498ee.mp4";
@@ -48,8 +49,8 @@ test("the AI factory publishes the master and its poster to the release, with Cl
   const factory = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
   assert.match(factory, /uploadToRelease: \(\) => publishGeneratedFilmToMediaRelease\(bytes, publicId, signal\)/,
     "the release is attempted first, through the shared storeGeneratedFilm");
-  assert.match(factory, /uploadToCloudinary: \(\) => uploadToCloudinary\(bytes, publicId, signal\)/,
-    "Cloudinary is reached only as the fallback");
+  assert.doesNotMatch(factory, /uploadToCloudinary:/,
+    "there is no second uploader: a release failure is a refusal on the row, not a metered upload");
   assert.match(factory, /name: assetName \+ "\.mp4"/);
   assert.match(factory, /name: assetName \+ "-poster\.jpg"/);
   assert.match(factory, /rendered\.posterUrl \?\? resolveCloudinaryVideoPoster\(rendered\.videoUrl\)/);
@@ -76,90 +77,66 @@ test("a fallback to Cloudinary is recorded on the row, with the reason it happen
   assert.equal(mediaFallbackRecord("why", at).at, at, "the record keeps the time the fallback happened");
 });
 
-test("the worker records the fallback instead of only warning about it", () => {
-  const worker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
-  assert.match(worker, /MEDIA RELEASE UPLOAD FAILED/, "the run output says it in words a log reader can find");
-  assert.match(worker, /console\.error\(/, "a fallback is an error line, not a warning someone scrolls past");
-  assert.equal((worker.match(/mediaFallback: rendered\.releaseFallback/g) ?? []).length, 2,
-    "both the re-render refresh and a new catalog row carry the record");
-  assert.match(worker, /releaseFallback: stored\.releaseFallback/,
-    "the row carries whatever storeGeneratedFilm recorded about the host the film landed on");
-  const releaseModule = readFileSync("src/features/videos/services/media-release-publish.ts", "utf8");
-  assert.match(releaseModule, /releaseFallback: mediaFallbackRecord\(reason\)/,
-    "the reason the release upload threw is the reason the row carries");
-});
-
 test("a film is stored on the release without Cloudinary being touched", async () => {
-  let cloudinaryCalls = 0;
   const stored = await storeGeneratedFilm({
     uploadToRelease: async () => ({ videoUrl: RELEASE_MASTER, posterUrl: RELEASE_POSTER, bytes: 1234 }),
-    uploadToCloudinary: async () => {
-      cloudinaryCalls += 1;
-      throw new Error("the fallback must not be reached when the release took the film");
-    },
   });
-  assert.equal(cloudinaryCalls, 0, "the release succeeding means no Cloudinary upload at all");
   assert.deepEqual(stored, { secureUrl: RELEASE_MASTER, bytes: 1234, posterUrl: RELEASE_POSTER, releaseFallback: null });
 });
 
 test("a release-hosted film needs no Cloudinary configuration at all", async () => {
   const stored = await storeGeneratedFilm({
     uploadToRelease: async () => ({ videoUrl: RELEASE_MASTER, posterUrl: null, bytes: 10 }),
-    uploadToCloudinary: async () => {
-      throw new Error("Cloudinary video upload is not configured; refusing to use Supabase Storage as a fallback.");
-    },
   });
   assert.equal(stored.secureUrl, RELEASE_MASTER);
   assert.equal(stored.releaseFallback, null);
 });
 
-test("a failed release falls back to Cloudinary and records the reason", async () => {
-  const seen: string[] = [];
-  const stored = await storeGeneratedFilm({
-    uploadToRelease: async () => { throw new Error("Media release upload failed (HTTP 502)"); },
-    uploadToCloudinary: async () => ({
-      secureUrl: "https://res.cloudinary.com/dcuveyab9/video/upload/v1/auto-x.mp4",
-      bytes: 99,
-    }),
-    onReleaseFailure: reason => seen.push(reason),
-  });
-  assert.equal(stored.secureUrl, "https://res.cloudinary.com/dcuveyab9/video/upload/v1/auto-x.mp4");
-  assert.equal(stored.posterUrl, null, "the fallback has no release poster to offer");
-  assert.equal(stored.releaseFallback?.host, "cloudinary");
-  assert.match(stored.releaseFallback?.reason ?? "", /HTTP 502/);
-  assert.deepEqual(seen, ["Media release upload failed (HTTP 502)"], "the failure is reported once, with its reason");
-});
 
-test("a failed release and a failed fallback stores nothing", async () => {
+test("a failed release stores nothing and carries the release's own reason", async () => {
+  const seen: string[] = [];
   await assert.rejects(
     () => storeGeneratedFilm({
-      uploadToRelease: async () => { throw new Error("release unreachable"); },
-      uploadToCloudinary: async () => { throw new Error("Cloudinary video upload is not configured"); },
+      uploadToRelease: async () => {
+        seen.push("release");
+        throw new Error("Media release upload failed (HTTP 502)");
+      },
     }),
-    /not configured/,
-    "with neither host available the film is not stored, and the error is the one that stopped it",
+    (error: unknown) => {
+      assert.ok(error instanceof MediaReleaseStorageError, "the failure is the module's own type, so the worker can name it");
+      assert.equal(error.reason, "Media release upload failed (HTTP 502)", "the row carries the release's words, not a summary");
+      assert.match(error.message, /did not take the film/);
+      return true;
+    },
   );
+  assert.deepEqual(seen, ["release"], "the release was attempted, and nothing else was");
 });
 
-test("the worker asks the release first, and the Cloudinary upload lives inside the fallback", () => {
+test("the worker has one uploader, and no metered upload to fall back to", () => {
   const worker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
-  const storeCall = worker.indexOf("const stored = await storeGeneratedFilm({");
-  const releaseLine = worker.indexOf("uploadToRelease: () => publishGeneratedFilmToMediaRelease(", storeCall);
-  const cloudinaryLine = worker.indexOf("uploadToCloudinary: () => uploadToCloudinary(", storeCall);
-  assert.ok(storeCall >= 0 && releaseLine > storeCall && cloudinaryLine > releaseLine,
-    "the release is attempted before the Cloudinary fallback");
-  const cloudinaryPost = worker.indexOf("api.cloudinary.com");
-  assert.ok(cloudinaryPost > cloudinaryLine, "the metered upload is inside the fallback, not before it");
-  assert.equal(worker.includes("uploadGeneratedVideoToCloudinary"), false,
-    "the name that said Cloudinary when it now means either host is gone");
-  // The film path must not read Cloudinary configuration before it has tried the release: an
-  // environment with a repository token and no Cloudinary account is a supported deployment.
-  const fallbackStart = worker.indexOf("async function uploadToCloudinary(");
-  const storeBody = worker.slice(worker.indexOf("async function storeGeneratedVideo("), fallbackStart);
-  assert.ok(fallbackStart > 0 && storeBody.length > 0, "the storage path is split into the release attempt and the fallback");
-  assert.equal(/CLOUDINARY_/.test(storeBody), false,
-    "nothing in the release-first path reads Cloudinary configuration");
-  const fallbackBody = worker.slice(fallbackStart, worker.indexOf("\n}\n", fallbackStart));
-  assert.match(fallbackBody, /process\.env\.CLOUDINARY_CLOUD_NAME/,
-    "the Cloudinary credentials are read only where the fallback uses them");
+  assert.match(worker, /uploadToRelease: \(\) => publishGeneratedFilmToMediaRelease\(bytes, publicId, signal\)/,
+    "the release is the uploader");
+  assert.equal(worker.includes("uploadToCloudinary"), false,
+    "the metered uploader is gone from the worker, not merely unused");
+  assert.equal(worker.includes("api.cloudinary.com"), false,
+    "and no code path in the worker can post a film to the metered account");
+  assert.equal(worker.includes("MEDIA RELEASE UPLOAD FAILED"), false,
+    "a release failure no longer announces itself as a fallback, because there is none");
+});
+
+test("a release that refuses for a reason no retry fixes is terminal, and a 5xx is not", () => {
+  const missingToken = classifyRequestRejection(
+    "the media release did not take the film: No GH_TOKEN or GITHUB_TOKEN for the media release.",
+  );
+  assert.equal(missingToken.terminal, true, "a missing token does not appear on the third attempt");
+  assert.equal(missingToken.status, "failed", "so the row stops on the attempt that produced it");
+  assert.match(missingToken.summary ?? "", /مستودع الوسائط/, "and the panel says what happened, in Arabic");
+
+  const forbidden = classifyRequestRejection("the media release did not take the film: Media release upload failed (HTTP 403): {}");
+  assert.equal(forbidden.terminal, true, "a 403 is a refusal, not a hiccup");
+
+  const server = classifyRequestRejection("the media release did not take the film: Media release upload failed (HTTP 503): {}");
+  assert.equal(server.terminal, false, "a 5xx may well succeed on the next attempt");
+  assert.equal(server.status, null, "and it keeps the retry state rather than claiming a terminal one");
+  assert.match(server.summary ?? "", /كلاوديناري/, "the panel says plainly that nothing went to Cloudinary instead");
 });
