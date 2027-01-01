@@ -604,7 +604,10 @@ async function enqueueExistingWrittenArticlesForFacebook(limit=100,allowKids=fal
  * is in the middle of and print what it skipped. WRITTEN_CONTENT_TIME_BUDGET_SECONDS moves it.
  */
 const WRITTEN_CONTENT_STARTED_AT = Date.now();
-const WRITTEN_CONTENT_TIME_BUDGET_SECONDS = clamp(process.env.WRITTEN_CONTENT_TIME_BUDGET_SECONDS, 900, 120, 1800);
+// 13 minutes by default: the workflow's ceiling is 20, and up to 2 of those can be spent before this
+// process starts (checkout, install, the ffmpeg step). The budget has to leave room for the write in
+// flight plus the summary, or the runner's axe lands in the middle of it again.
+const WRITTEN_CONTENT_TIME_BUDGET_SECONDS = clamp(process.env.WRITTEN_CONTENT_TIME_BUDGET_SECONDS, 780, 120, 1800);
 
 function writtenContentBudgetSpent(): boolean {
  return Date.now() - WRITTEN_CONTENT_STARTED_AT >= WRITTEN_CONTENT_TIME_BUDGET_SECONDS * 1000;

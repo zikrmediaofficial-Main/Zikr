@@ -33,7 +33,7 @@ jobs:
     # Twenty, not ten. Measured: every run from 2026-12-29 14:10 to 2027-01-01 03:00 was reported as
     # cancelled at exactly the old ten-minute limit, with "Generate and enqueue" killed at 9m38s and
     # nothing written - so the Page went twelve days without a post and the run said only "cancelled".
-    # The step now bounds itself (WRITTEN_CONTENT_TIME_BUDGET_SECONDS, 15 minutes by default) and
+    # The step now bounds itself (WRITTEN_CONTENT_TIME_BUDGET_SECONDS, 13 minutes by default) and
     # prints a timing line per stage, so a slow stage is visible in the log instead of being inferred
     # from the clock. This ceiling is the runner's axe, not the plan: it exists so a hung run cannot
     # hold the concurrency group forever, and it sits above the budget so the job can always finish
@@ -49,7 +49,7 @@ jobs:
       WRITTEN_CONTENT_CATEGORY: ${{ inputs.category || 'auto' }}
       WRITTEN_CONTENT_ALLOW_KIDS: ${{ github.event_name == 'schedule' && 'true' || inputs.allow_kids || 'false' }}
       # The work stops itself before the runner's ceiling. See the comment on timeout-minutes.
-      WRITTEN_CONTENT_TIME_BUDGET_SECONDS: "900"
+      WRITTEN_CONTENT_TIME_BUDGET_SECONDS: "780"
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -90,8 +90,16 @@ jobs:
           # before; nothing here installs anything from Microsoft, so its source is removed rather
           # than tolerated. The timeout is the bound: a slow mirror must not hold the job open.
           sudo rm -f /etc/apt/sources.list.d/*microsoft*.list /etc/apt/sources.list.d/*microsoft*.sources || true
-          if ! timeout 240 sudo apt-get update; then echo "::warning::apt-get update timed out; the post will publish without an image." >&2; exit 0; fi
-          if ! timeout 240 sudo apt-get install -y --no-install-recommends ffmpeg; then echo "::warning::ffmpeg install timed out; the post will publish without an image." >&2; exit 0; fi
+          # One bound for the whole install, not one per command. The budget below is counted from the
+          # moment the Node process starts, so time spent here is time the job does not have: two
+          # 240-second bounds plus a 900-second budget would sit at 23 minutes under a 20-minute
+          # ceiling, which is the same "killed mid-write" this workflow is being fixed for. 120
+          # seconds is generous for this package on a healthy mirror, and a mirror that needs more is
+          # a mirror to stop waiting on: the post publishes as text and says why.
+          if ! timeout 120 bash -c 'sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg'; then
+            echo "::warning::ffmpeg could not be installed within 120s; the post will publish without an image." >&2
+            exit 0
+          fi
           command -v ffmpeg >/dev/null && ffmpeg -version | head -n 1
       - name: Verify written-content contracts
         run: pnpm written-content:check
