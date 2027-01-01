@@ -7,7 +7,7 @@ import { requireAdminApi } from "@/features/admin/services/admin";
 import { requireAdminStepUpApi } from "@/features/admin/services/security";
 import { recordAdminAuditEvent } from "@/features/admin/services/audit";
 import { runPostCommitAudit } from "@/features/admin/services/post-commit-audit";
-import { createAdminClient, supabaseServerAdminRequest } from "@/lib/supabase/server";
+import { bumpPublicContentCacheVersion, createAdminClient, supabaseServerAdminRequest } from "@/lib/supabase/server";
 import { getConfirmedYoutubeFallbackId, shouldKeepPublishedVideoAfterMediaPurge, wasPublishedBeforeMediaPurge } from "@/features/videos/services/video-media-contract";
 import { isGeneratedCloudinaryVideoUrl } from "@/features/videos/services/video-media-url";
 import { isVideoAutomationEnabled } from "@/features/videos/services/background-job-settings";
@@ -915,6 +915,9 @@ export async function POST(request: NextRequest) {
       automationRunsRedacted += 1;
     }
 
+    // These edits change public video rows, including publication visibility and metadata.
+    // Retire the shared D1 slug/list cache only after the catalog mutations all succeeded.
+    await bumpPublicContentCacheVersion("admin generated-video catalog purge");
     dataCleanupFinished = true;
     await restoreVideoAutomation(automationWasEnabled);
     if (purgeLockToken) {
