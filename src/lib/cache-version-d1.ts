@@ -7,13 +7,11 @@
  * that read leaves the Worker on the static token, where a bump changes nothing and the TTL is the
  * only invalidation left. D1 is not restricted, and the read is one row.
  *
- * ONE WRITER PER EVENT. Two writers of a version token is a cache that invalidates itself
- * unpredictably, so this module used to read and never write, and the publisher owned every bump.
- * That rule is still right for content: a publish bumps, and nothing else does. It was wrong for
- * the navigation, which is what a section save changes - the publisher never runs for a section
- * save, so before this the cached section directory kept serving the old navigation until the TTL
- * expired, a day later. The write exists now, it is one statement, and it has exactly two callers:
- * the publisher, for content, and the section save, for the section directory.
+ * ONE BUMP PER MUTATION. D1 has one public-pages version row. The publisher bumps it after an
+ * automated publish batch; the section save bumps it after a navigation change; and the admin
+ * Worker bumps it after a direct edit, unpublish, source-verification withdrawal, or reminder change
+ * that affects a cached public response. These callers share the same D1 database and use this
+ * single UPDATE so no public read keeps an older body beyond the Worker version-read memo window.
  */
 
 export type D1LikeBinding = {
