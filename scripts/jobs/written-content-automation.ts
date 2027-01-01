@@ -5,7 +5,8 @@ import { asWrittenRecord, findPublishedWrittenOverlap, type PublishedWrittenArti
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
 import { getFacebookPageConnectionHealth } from "../../src/features/social/services/facebook-credentials";
 import { buildSocialImage, socialImagePublicId } from "./social-image";
-import { writtenPostTargetPlatforms, buildWrittenArticleBackfillCreatedAtFilter, buildWrittenBackfillQueuePayload, countUniqueWrittenContentReservations, buildWrittenPost, buildWrittenSocialQueuePayload, chooseWrittenSourceKind, shouldBackfillKidsWrittenPost, scheduleKidsBackfillWithinUtcDay, containsKidsPersonalDataSolicitation, createWrittenAutomationKey, createWrittenSocialAutomationKey, isEligibleKidsWrittenPostForPublishing, isKidsWrittenPostCandidate, isKidsWrittenSourceReservation, isSafeWrittenBackfillSource, normalizeWrittenCategory, validateWrittenArticleBody, validateWrittenPostDraft, type CurrentKidsStory, type WrittenContentSource, type WrittenPostDraft } from "../../src/features/social/services/written-content";
+import type { SocialImageFormat } from "../../src/features/social/services/social-image-card";
+import { writtenPostTargetPlatforms, buildWrittenArticleBackfillCreatedAtFilter, buildWrittenBackfillQueuePayload, countUniqueWrittenContentReservations, buildWrittenPost, buildWrittenSocialQueuePayload, buildStorySocialQueuePayload, createStoryAutomationKey, chooseWrittenSourceKind, shouldBackfillKidsWrittenPost, scheduleKidsBackfillWithinUtcDay, containsKidsPersonalDataSolicitation, createWrittenAutomationKey, createWrittenSocialAutomationKey, isEligibleKidsWrittenPostForPublishing, isKidsWrittenPostCandidate, isKidsWrittenSourceReservation, isSafeWrittenBackfillSource, normalizeWrittenCategory, validateWrittenArticleBody, validateWrittenPostDraft, type CurrentKidsStory, type WrittenContentSource, type WrittenPostDraft } from "../../src/features/social/services/written-content";
 
 type Row = Record<string, unknown>;
 const str=(v:unknown)=>typeof v==="string"?v.trim():"";
@@ -274,6 +275,7 @@ async function attachSocialImage<T extends { title: string; body: string; automa
  source: WrittenContentSource,
  payload: T,
  now: string,
+ format: SocialImageFormat = "post",
 ): Promise<T> {
  const existing = asWrittenRecord(payload.metadata);
  if (process.env.SOCIAL_IMAGE_ENABLED?.trim().toLowerCase() === "false") {
@@ -289,13 +291,13 @@ async function attachSocialImage<T extends { title: string; body: string; automa
    // The seed is the source, not the clock: the same source drawn twice gets the same plate, so a
    // retry never changes the picture under a caption that was already written for it.
    seed: source.kind + ":" + source.id,
-   format: "post",
+   format,
    siteUrl: process.env.NEXT_PUBLIC_SITE_URL,
    outDir: path.join(tmpdir(), "zikr-social-image"),
-   publicId: socialImagePublicId(automationKey, "post"),
+   publicId: socialImagePublicId(automationKey, format),
   });
   console.info(
-   "[written-content] image drawn for " + source.kind + ":" + source.id +
+   "[written-content] " + format + " image drawn for " + source.kind + ":" + source.id +
    " plate=" + image.plate.id + " (" + image.plate.reason + (image.plate.matchedWord ? ":" + image.plate.matchedWord : "") + ")" +
    " bytes=" + image.bytes,
   );
@@ -320,6 +322,54 @@ async function attachSocialImage<T extends { title: string; body: string; automa
   const message = error instanceof Error ? error.message : String(error);
   console.warn("[written-content] no image for " + source.kind + ":" + source.id + "; the post publishes as text:", message);
   return { ...payload, metadata: { ...existing, image: { error: message.slice(0, 400), at: now } } };
+ }
+}
+
+/**
+ * One story a day, from the day's own post.
+ *
+ * The owner asked for a share to stories every day (2027-01-01). "Every day" is the rule, not "every
+ * post": the generator runs three times a day and a story per run would be three stories a day, so
+ * the first row created in a day claims it and the rest of the day's runs see it and stop.
+ *
+ * The story is skipped rather than queued without a picture: a story with no image is not a story,
+ * and a queued row that can only fail is a row someone has to read and clean up.
+ */
+async function enqueueDailyStory(
+ source: WrittenContentSource,
+ draft: WrittenPostDraft,
+ contentId: string,
+ now: string,
+): Promise<"created" | "already-today" | "no-target" | "disabled" | "failed"> {
+ if (process.env.SOCIAL_STORY_ENABLED?.trim().toLowerCase() === "false") return "disabled";
+ const dayStart = new Date(now);
+ dayStart.setUTCHours(0, 0, 0, 0);
+ const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
+ const today = await read<Row>(
+  "/rest/v1/social_publish_queue?content_type=eq.story_post&created_at=gte." + encodeURIComponent(dayStart.toISOString()) +
+   "&created_at=lt." + encodeURIComponent(dayEnd.toISOString()) + "&select=id&limit=1",
+ );
+ if (today[0]) return "already-today";
+ const targetPlatforms = await resolveWrittenPostTargets();
+ if (!targetPlatforms.length) return "no-target";
+ try {
+  const automationKey = createStoryAutomationKey(source.kind, source.id);
+  const payload = buildStorySocialQueuePayload(source, draft, contentId, automationKey, now, targetPlatforms, now);
+  const withImage = await attachSocialImage(source, payload, now, "story");
+  if (!str((withImage as Row).image_url)) {
+   console.warn("[written-content] the day's story was not queued: no image could be drawn for it.");
+   return "failed";
+  }
+  await supabaseServerAdminRequest("/rest/v1/social_publish_queue", {
+   method: "POST",
+   headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
+   body: JSON.stringify(withImage),
+  });
+  console.info("[written-content] story queued for " + source.kind + ":" + source.id);
+  return "created";
+ } catch (error) {
+  console.warn("[written-content] the day's story was not queued:", error instanceof Error ? error.message : String(error));
+  return "failed";
  }
 }
 
@@ -402,7 +452,8 @@ async function enqueue(source: WrittenContentSource, draft: WrittenPostDraft) {
    headers:{"Content-Type":"application/json",Prefer:"return=minimal"},
    body:JSON.stringify(postWithImage),
   });
-  return {status:"queued",id:articleId};
+  const story = await enqueueDailyStory(source, draft, articleId, nowIso);
+  return {status:"queued",id:articleId,story};
  }
  return {status:"duplicate",id:articleId};
 }

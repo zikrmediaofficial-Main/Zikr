@@ -2,6 +2,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import {
+  buildStorySocialQueuePayload,
+  isStoryContentType,
+  STORY_CONTENT_TYPE,
+} from "../../src/features/social/services/written-content";
+import {
   buildSocialImageAss,
   buildSocialImageScrimSvg,
   chooseImagePlate,
@@ -124,5 +129,35 @@ assert.match(publishing, /credentials\.pageId\)\}\/photos`/, "photo posts go to 
 assert.match(publishing, /published: "true"/, "a photo post is published, not left unpublished");
 assert.match(publishing, /item\.image_url\s*\?\s*publishFacebookPhotoPost\(item\)/, "a row with an image takes the photo path");
 assert.equal(/params\.set\("link", item\.image_url\)/.test(publishing), false, "the image is no longer sent as a link");
+
+// The day's story: its own content type, its own 9:16 picture, and no caption field to send.
+assert.equal(STORY_CONTENT_TYPE, "story_post");
+assert.equal(isStoryContentType("story_post"), true);
+assert.equal(isStoryContentType("written_post"), false);
+assert.equal(isStoryContentType(null), false);
+const storyRow = buildStorySocialQueuePayload(
+  { kind: "quran", id: "src-1", title: "سورة الجمعة", sourceText: "﴿يسبح لله...﴾", reference: "القرآن الكريم", publicPath: "/quran/62", categoryLabel: "القرآن الكريم", sourceVerified: true, quoteRequired: true },
+  { eligible: true, title: "سورة الجمعة — الآيات ١-١١", hook: "مقدمة", reflection: "تأمل", question: "" },
+  "article-1",
+  "story-v1:quran:src-1",
+  "2027-01-01T00:00:00.000Z",
+  ["facebook"],
+  "2027-01-01T00:00:00.000Z",
+);
+assert.equal(storyRow.content_type, "story_post");
+assert.equal(storyRow.image_url, null, "the image is attached when it has been drawn, not before");
+assert.deepEqual(storyRow.target_platforms, ["facebook"], "a story is delivered by the Page, not by a new platform");
+assert.equal(storyRow.automation_key, "story-v1:quran:src-1");
+assert.match(String(storyRow.title), /سورة الجمعة/);
+assert.match(String(storyRow.metadata.storyCaption), /مقدمة/, "the caption is recorded even though a story cannot carry it");
+
+// The story's two calls, asserted where they live: an unpublished photo first, then the story.
+const storyCalls = readFileSync("src/features/social/services/social-publishing.ts", "utf8");
+assert.match(storyCalls, /\/photo_stories`/, "the story is published on the photo_stories edge");
+assert.match(storyCalls, /published: "false"/, "the photo is uploaded unpublished, which is what a story requires");
+assert.match(storyCalls, /temporary: "true"/);
+assert.match(storyCalls, /photo_id: photo\.id/, "the story is published from the uploaded photo id");
+assert.match(storyCalls, /isStoryContentType\(item\.content_type\)/, "a story row takes the story path");
+assert.match(storyCalls, /content_type=eq\.story_post/, "the story gets its own candidate scan");
 
 console.log("social-image-card: all assertions passed");

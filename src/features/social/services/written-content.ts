@@ -308,6 +308,81 @@ export function assertWrittenPostTargets(targets: readonly string[]): string[] {
  return clean;
 }
 
+/**
+ * A story row.
+ *
+ * The owner asked for a share to stories every day (2027-01-01). A Facebook story is not a post
+ * with a caption: the API takes a photo or a video and nothing else, so the words have to be in the
+ * picture. That is why this row carries its own 9:16 card and why its body is kept for the record
+ * rather than sent - and why it is a separate upload: Meta refuses a photo that has already been
+ * published as a post when it is used in a story.
+ *
+ * Its platform is still "facebook": a story is delivered by the same Page, with the same credential,
+ * and the queue's platform list is a list of accounts, not of API edges. The content type is what
+ * tells the publisher which call to make.
+ */
+export const STORY_CONTENT_TYPE = "story_post";
+
+export function isStoryContentType(value: unknown): boolean {
+  return typeof value === "string" && value.trim().toLowerCase() === STORY_CONTENT_TYPE;
+}
+
+export function createStoryAutomationKey(kind: string, id: string) {
+ return `story-v1:${kind}:${id}`;
+}
+
+export function buildStorySocialQueuePayload(
+ source: WrittenContentSource,
+ draft: WrittenPostDraft,
+ contentId: string,
+ automationKey: string,
+ now: string,
+ targetPlatforms: readonly string[],
+ scheduledAt: string = now,
+) {
+ const post = buildWrittenPost(source, draft);
+ return {
+  content_type: STORY_CONTENT_TYPE,
+  content_id: contentId,
+  title: post.title,
+  body: post.body,
+  image_url: null,
+  video_url: null,
+  target_platforms: assertWrittenPostTargets(targetPlatforms),
+  status: "queued",
+  scheduled_at: scheduledAt,
+  published_at: null,
+  error_message: null,
+  metadata: {
+   contentType: STORY_CONTENT_TYPE,
+   publicPath: post.publicPath,
+   // The caption is recorded, not sent: a story has no caption field, and a person reading the row
+   // should still see what the picture says.
+   storyCaption: post.body,
+   ...(source.kind === "kids_story" ? {
+    audience: "kids",
+    kidsContentId: source.id,
+    ageGroup: source.ageGroup ?? null,
+   } : {}),
+   source: {
+    type: source.kind,
+    id: source.id,
+    title: source.title,
+    reference: source.reference,
+    verified: source.sourceVerified,
+   },
+   generation: {
+    provider: "gemini",
+    version: "written-story-v1",
+    generatedAt: now,
+   },
+  },
+  automation_key: automationKey,
+  created_at: now,
+  updated_at: now,
+ };
+}
+
 export function buildWrittenSocialQueuePayload(
  source: WrittenContentSource,
  draft: WrittenPostDraft,
