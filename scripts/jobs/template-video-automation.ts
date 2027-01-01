@@ -218,6 +218,7 @@ import { isVideoTemplateAssetAllowedForAudience, parseVideoTemplateConfig, video
 import { parseVideoCompositionOverrides } from "../../src/features/videos/services/video-composition";
 import { resolveFilmBookends, type FilmBookends } from "../../src/features/videos/services/film-bookends";
 import { backgroundAttribution } from "../../src/features/videos/services/background-attribution";
+import { readBackgroundOverride, resolveBackgroundOverride } from "../../src/features/videos/services/background-override";
 import {
   PROCEDURAL_MOTION_ASSETS,
   proceduralGrainFilter,
@@ -6710,13 +6711,34 @@ const assPath = temp + "/captions.ass";
     // change a single film.
     const studioType = studioTypeForRequest(request);
     const preferredFamily = studioType ? ((await loadTypeBackgroundFamilies()).get(studioType) ?? null) : null;
-    const backgroundChoice = fullFrameLook().enabled
-      ? pickFilmSequence(loadBackgroundStore(), backgroundTopicFor(request), request.id, {
-          previousFamily: lastBackgroundFamily,
-          platesNeeded: 4,
-          preferredFamily,
-        })
-      : { sequence: null, family: null, considered: [] };
+    // A person's choice is read before the chooser runs and wins when it is valid. A choice that cannot be
+    // honoured is reported, not swallowed: a person who picked a plate and got another one without a word
+    // is worse off than one who is told the plate is gone.
+    const backgroundStore = loadBackgroundStore();
+    const overrideRequest = readBackgroundOverride(request.content?.backgroundOverride);
+    const overrideResolution = fullFrameLook().enabled
+      ? resolveBackgroundOverride(backgroundStore, overrideRequest, { topic: backgroundTopicFor(request) })
+      : null;
+    const backgroundChoice = overrideResolution?.applied
+      ? {
+          sequence: overrideResolution.sequence,
+          family: overrideResolution.family,
+          considered: [
+            { family: "override", reason: `a person chose ${overrideResolution.record.kind} ${overrideResolution.record.requested}` },
+          ],
+        }
+      : fullFrameLook().enabled
+        ? pickFilmSequence(backgroundStore, backgroundTopicFor(request), request.id, {
+            previousFamily: lastBackgroundFamily,
+            platesNeeded: 4,
+            preferredFamily,
+          })
+        : { sequence: null, family: null, considered: [] };
+    if (overrideResolution && !overrideResolution.applied) {
+      console.warn(
+        `[video-worker] background override for ${request.id} was not honoured: ${overrideResolution.reason}. The chooser picked instead.`,
+      );
+    }
     const backgroundSequence: BackgroundSequence | null = backgroundChoice.sequence;
     if (backgroundSequence) {
       lastBackgroundFamily = backgroundChoice.family;
@@ -7287,6 +7309,12 @@ const assPath = temp + "/captions.ass";
           sequence: backgroundSequence,
           family: backgroundChoice.family,
           considered: backgroundChoice.considered,
+          // The record says the choice was a person's, so "why this background" never shows the chooser's
+          // reasoning for a selection the chooser did not make.
+          override: overrideResolution?.applied ? overrideResolution.record : null,
+          ...(overrideResolution && !overrideResolution.applied
+            ? { overrideRejected: overrideResolution.reason }
+            : {}),
         }),
         motion,
         sourceLocked: ["quran", "hadith", "dua", "adhkar", "story"].includes(request.category),

@@ -23,6 +23,13 @@ export type BackgroundAttribution = {
   plateIds: string[];
   /** Every family the chooser passed over, with the reason it gave. This is the "why". */
   considered: Array<{ family: string; reason: string }>;
+  /**
+   * Present when a person chose this background rather than the chooser. The film then says so, and the
+   * chooser's own reasons are not offered as the reason for a choice it did not make.
+   */
+  override?: { kind: "sequence" | "family"; requested: string; recordedAt: string; recordedBy: string | null };
+  /** A person's choice that could not be honoured, and why: the film then says the chooser picked instead. */
+  overrideRejected?: string;
   recordedAt: string;
 };
 
@@ -31,6 +38,8 @@ export function backgroundAttribution(input: {
   sequence: BackgroundSequence | null | undefined;
   family?: string | null;
   considered?: ReadonlyArray<{ family: string; reason: string }>;
+  override?: { kind: "sequence" | "family"; requested: string; recordedAt: string; recordedBy: string | null } | null;
+  overrideRejected?: string | null;
   recordedAt?: string;
 }): BackgroundAttribution | null {
   const sequence = input.sequence ?? null;
@@ -40,6 +49,8 @@ export function backgroundAttribution(input: {
     family: input.family ?? sequence.family ?? null,
     plateIds: [...sequence.plateIds],
     considered: (input.considered ?? []).map((entry) => ({ family: String(entry.family), reason: String(entry.reason) })),
+    ...(input.override ? { override: input.override } : {}),
+    ...(input.overrideRejected ? { overrideRejected: input.overrideRejected } : {}),
     recordedAt: input.recordedAt ?? new Date().toISOString(),
   };
 }
@@ -65,11 +76,31 @@ export function parseBackgroundAttribution(value: unknown): BackgroundAttributio
         .map((entry) => ({ family: String(entry.family ?? ""), reason: String(entry.reason ?? "") }))
         .filter((entry) => entry.family.length > 0)
     : [];
+  const override =
+    record.override && typeof record.override === "object" && !Array.isArray(record.override)
+      ? (() => {
+          const entry = record.override as Record<string, unknown>;
+          const kind: "sequence" | "family" | null =
+            entry.kind === "sequence" || entry.kind === "family" ? entry.kind : null;
+          const requested = typeof entry.requested === "string" ? entry.requested : "";
+          if (!kind || !requested) return undefined;
+          return {
+            kind,
+            requested,
+            recordedAt: typeof entry.recordedAt === "string" ? entry.recordedAt : "",
+            recordedBy: typeof entry.recordedBy === "string" ? entry.recordedBy : null,
+          };
+        })()
+      : undefined;
   return {
     sequenceId,
     family: typeof record.family === "string" && record.family.trim() ? record.family.trim() : null,
     plateIds,
     considered,
+    ...(override ? { override } : {}),
+    ...(typeof record.overrideRejected === "string" && record.overrideRejected
+      ? { overrideRejected: record.overrideRejected }
+      : {}),
     recordedAt: typeof record.recordedAt === "string" ? record.recordedAt : "",
   };
 }
