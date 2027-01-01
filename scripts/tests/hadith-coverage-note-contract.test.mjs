@@ -36,11 +36,20 @@ assert.match(
   "the hadith service must read coverage_note from the book row",
 );
 
+// The note is rendered by the listing both routes render, so the assertion reads the file that
+// renders it rather than the route that delegates to it. Same rule as hadith-book-facts: a builder
+// that moves one layer down is not a note that stopped being shown.
+const bookListing = read("src/features/hadith/components/hadith-book-listing.tsx");
+assert.match(
+  bookListing,
+  /coverageNote/,
+  "the Arabic book listing must render the coverage note",
+);
 const bookPage = read("src/app/(ar)/hadith/[book]/page.tsx");
 assert.match(
   bookPage,
-  /coverageNote/,
-  "the Arabic book page must render the coverage note",
+  /HadithBookListing/,
+  "and the Arabic book page must render that listing, so the note reaches the page",
 );
 
 const englishBookPage = read("src/app/en/hadith/[book]/page.tsx");
