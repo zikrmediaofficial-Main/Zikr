@@ -493,6 +493,31 @@ export function planWrittenSlots(input: { total: number; slots: ReadonlyArray<{ 
  return out;
 }
 
+/**
+ * Immediate mode: the same batch, the same indices, the same count - but the remaining slots are
+ * scheduled inside a window starting now instead of across the timetable.
+ *
+ * The owner overruled the three-day spread on 2027-01-01 and asked for all 24 now. Nothing about the
+ * batch changes except when each post is due: index i is now + i * spacing, so the posts queue in
+ * order, a few seconds apart, and the publisher takes them one after another rather than in the same
+ * second. The spacing never drops below a floor, because "immediate" is not a reason to fire 24
+ * calls at once at an API that will answer by throttling us.
+ */
+export function planImmediateTimes(input: {
+ total: number;
+ now: Date;
+ windowSeconds: number;
+ minSpacingSeconds?: number;
+}): string[] {
+ const total = Math.max(0, Math.trunc(Number(input.total) || 0));
+ if (total === 0) return [];
+ const floor = Math.max(1, Math.trunc(Number(input.minSpacingSeconds ?? 5) || 5));
+ const window = Math.max(0, Math.trunc(Number(input.windowSeconds) || 0));
+ const spacing = Math.max(floor, Math.ceil(window / total));
+ const start = input.now.getTime();
+ return Array.from({ length: total }, (_, index) => new Date(start + index * spacing * 1000).toISOString());
+}
+
 /** The indices a batch already holds. A row without a usable index is ignored, not counted as zero. */
 export function planTakenIndices(rows: ReadonlyArray<{ metadata?: unknown }>): number[] {
  const taken: number[] = [];
