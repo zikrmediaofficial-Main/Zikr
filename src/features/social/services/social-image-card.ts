@@ -173,6 +173,18 @@ export function assertVerseLabelMatchesSource(input: { title: string; reference?
   }
 }
 
+/**
+ * A card's label is metadata, and metadata is written in Latin digits.
+ *
+ * The owner's decision, 2027-01-01: «سورة الذاريات — الآية 56», not «… ٥٦». A reference has to be
+ * readable one way - ٥ is an oval at card size and reads as ٠, which is how a card carrying
+ * Adh-Dhariyat 56 was read as 60 by a native reader. Scripture is not metadata: the passage keeps its
+ * own script and its own numerals, and nothing here touches the body of the card.
+ */
+export function labelInLatinDigits(text: string): string {
+  return toLatinDigits(String(text ?? ""));
+}
+
 export type SocialImageCard = {
   kicker: string;
   title: string;
@@ -206,7 +218,9 @@ export function socialImageCardText(input: {
   const bodyLimit = input.format === "story" ? STORY_BODY_CHARS : POST_BODY_CHARS;
   return {
     kicker: clipToWords(input.kicker ?? "", 48),
-    title: clipToWords(input.title, TITLE_CHARS),
+    // The title is the card's label, so its numerals are Latin. The body below is not: it is the
+    // passage itself and keeps the script it came in.
+    title: clipToWords(labelInLatinDigits(input.title), TITLE_CHARS),
     body: clipToWords(bodySource, bodyLimit),
     footer: clipToWords(input.footer, 64),
     quote: Boolean(quote),
