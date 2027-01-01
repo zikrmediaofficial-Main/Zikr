@@ -14,7 +14,7 @@
  */
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { hasRealEditorialBody, PUBLIC_CONTENT_THRESHOLDS } from "../../src/lib/content-quality";
+import { hasPublishableAutomatedArticleTranslation, hasRealEditorialBody, PUBLIC_CONTENT_THRESHOLDS } from "../../src/lib/content-quality";
 
 const ARABIC_LETTER = /[\u0621-\u064A]/g;
 const LATIN_LETTER = /[A-Za-z]/g;
@@ -38,6 +38,20 @@ const rows: Row[] = readdirSync("content/articles")
   .map((file) => JSON.parse(readFileSync(`content/articles/${file}`, "utf8")) as Row);
 
 assert.ok(rows.length > 100, "the content library lost files");
+
+// Generated site articles must stay unpublished until all English fields and the complete body exist.
+assert.equal(hasPublishableAutomatedArticleTranslation({
+  automation: "written-content-v2", title_en: null, summary_en: null, content_en: null,
+}), false, "an Arabic-only generated draft is not publishable");
+assert.equal(hasPublishableAutomatedArticleTranslation({
+  automation: "written-content-v2", title_en: "Title", summary_en: "Summary", content_en: "short",
+}), false, "a short or placeholder body cannot pass the publication gate");
+assert.equal(hasPublishableAutomatedArticleTranslation({
+  automation: "written-content-v2", title_en: "Title", summary_en: "Summary", content_en: "A".repeat(PUBLIC_CONTENT_THRESHOLDS.article),
+}), true, "a complete generated English translation can publish");
+assert.equal(hasPublishableAutomatedArticleTranslation({
+  automation: "manual-editorial", title_en: null, summary_en: null, content_en: null,
+}), true, "the new gate is limited to automated written-content-v2 articles");
 
 const undeclared: string[] = [];
 const wronglyDeclared: string[] = [];
