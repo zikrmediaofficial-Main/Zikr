@@ -17,6 +17,16 @@ assert.equal(deploy.outputs.served_at_lock, '${{ steps.ordering.outputs.served }
 assert.equal(deploy.outputs.main_moved, '${{ steps.ordering.outputs.main_moved }}');
 assert.equal(deploy.outputs.main_tip, '${{ steps.ordering.outputs.main_tip }}');
 
+const cacheRetirement = deploy.steps.find((step) => step.name === 'Retire the Worker page cache for this build');
+assert.ok(cacheRetirement, 'the deploy must retire the public page cache after the Worker is live');
+assert.equal(cacheRetirement.env.CLOUDFLARE_API_TOKEN, '${{ secrets.CLOUDFLARE_API_TOKEN }}', 'D1 cache retirement needs the Cloudflare API token');
+assert.equal(cacheRetirement.env.CLOUDFLARE_ACCOUNT_ID, '${{ secrets.CLOUDFLARE_ACCOUNT_ID }}', 'D1 cache retirement needs the canonical Cloudflare account');
+assert.match(cacheRetirement.run, /bump-cache-version\.mjs/, 'deploy cache retirement must use the shared Supabase and D1 bump');
+
+const strictCacheBump = readFileSync('scripts/ci/bump-cache-version.mjs', 'utf8');
+assert.match(strictCacheBump, /bumpD1CacheVersion\(version\)/, 'a deploy cannot stop after bumping only the Supabase row');
+assert.match(strictCacheBump, /D1 cache-version mirror did not advance/, 'a missing D1 write must fail the deploy retirement step');
+
 const handoff = jobs.deploy_tip_handoff;
 assert.ok(handoff, 'a build superseded while waiting for the production lock must hand off to the current main tip');
 assert.ok(handoff.needs.includes('deploy'));
