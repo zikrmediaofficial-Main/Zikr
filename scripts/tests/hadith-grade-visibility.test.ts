@@ -69,8 +69,13 @@ assert.equal(degreeBadge("صحيح — ضمن صحيح البخاري"), null, "
 assert.equal(degreeBadge(undefined), null);
 assert.equal(degreeBadge("غير مذكور في سجل المصدر"), null, "the placeholder raises no label");
 
+// The row is rendered by the listing component both routes render, so the assertion reads the file
+// that draws it. Fourth assertion on this pull request to pin an identifier to a file the identifier
+// moved out of; the property is what matters, not the path.
+const listingRows = stripComments(readFileSync("src/features/hadith/components/hadith-book-listing.tsx", "utf8"));
+assert.ok(listingRows.includes("h.degreeBadge"), "the listing row must render the degree badge");
 const listingPage = stripComments(readFileSync("src/app/(ar)/hadith/[book]/page.tsx", "utf8"));
-assert.ok(listingPage.includes("h.degreeBadge"), "the listing row must render the degree badge");
+assert.ok(listingPage.includes("HadithBookListing"), "and the book page must render that listing");
 // The badge label lives in the catalogue now; the Arabic must still be ضعيف, per
 // the user's ruling that a weak hadith stays visible and labelled next to its name.
 assert.ok(
