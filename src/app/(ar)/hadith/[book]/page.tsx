@@ -41,7 +41,9 @@ export async function generateMetadata({ params }: BookPageProps): Promise<Metad
  */
 export async function generateStaticParams(): Promise<{ book: string }[]> {
   const books = await getHadithBooks('ar').catch(() => []);
-  return books.map((book) => ({ book: book.slug }));
+  // A book with no slug has no address to prerender; the type is `string | undefined` on the row and
+  // flatMap is what says so to the compiler rather than a cast that would hide it.
+  return books.flatMap((book) => (book.slug ? [{ book: book.slug }] : []));
 }
 
 export default async function BookPage({ params }: BookPageProps) {

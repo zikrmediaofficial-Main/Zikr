@@ -19,7 +19,13 @@ function parsePage(segment: string): number | null {
 export async function generateMetadata({ params }: BookPageProps): Promise<Metadata> {
   const { book: slug, page: segment } = await params;
   const page = parsePage(segment);
-  if (page === null) return pageMetadata({ title: 'كتاب الحديث', path: `/hadith/${slug}` });
+  if (page === null) {
+    return pageMetadata({
+      title: 'كتاب الحديث',
+      description: 'تصفح كتب الحديث كاملة مع أرقام الأحاديث والنصوص العربية.',
+      path: `/hadith/${slug}`,
+    });
+  }
   const locale = await getRequestLocale();
   const isEnglish = locale === "en";
   const result = await getHadithBook(slug, page, 1, locale).catch(() => null);
