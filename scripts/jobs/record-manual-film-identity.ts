@@ -12,6 +12,7 @@ import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
 import { installQueueBackend } from "../lib/install-queue-backend";
 import { buildNextRowVersionUpdatedAt } from "../../src/lib/supabase/row-version";
 import {
+  channelPublicationEvidence,
   identityPatch,
   identityRefusal,
   parseRecordIdentityArgs,
@@ -32,7 +33,7 @@ async function loadRequest(id: string): Promise<IdentityRequestRow | null> {
 }
 
 async function main() {
-  const { ids, apply, confirmation } = parseRecordIdentityArgs(process.argv.slice(2), PROJECT_REF);
+  const { ids, apply, confirmation, acceptReplacedMaster } = parseRecordIdentityArgs(process.argv.slice(2), PROJECT_REF);
   await installQueueBackend("[record-manual-film-identity]");
   if (apply) console.log(`mode=apply ids=${ids.length} confirmation=${confirmation}`);
 
@@ -75,16 +76,45 @@ async function main() {
     console.log(`  source_hash: ${computed.sourceHash}`);
     console.log(`  content_hash:${computed.contentHash}`);
 
+    // The one approval a hand-placed film can actually carry: the moment it went out on its channel.
+    // Printed, never written: whether it satisfies the gate is the gate's decision, not this job's.
+    try {
+      const catalog = await supabaseServerAdminRequest<Array<{ id: string }>>(
+        "/rest/v1/videos?metadata->>videoGenerationRequestId=eq." + encodeURIComponent(id) + "&select=id&limit=1",
+      );
+      const catalogId = catalog?.[0]?.id;
+      const social = catalogId
+        ? await supabaseServerAdminRequest<Array<{ id: string; status: string | null; target_platforms: string[] | null; published_at: string | null }>>(
+            "/rest/v1/social_publish_queue?content_id=eq." + encodeURIComponent(catalogId) +
+              "&select=id,status,target_platforms,published_at&order=published_at.desc&limit=10",
+          )
+        : [];
+      const publication = channelPublicationEvidence(social ?? []);
+      console.log(
+        publication
+          ? `  channel publication: ${publication.platforms.join(", ")} at ${publication.publishedAt} (queue row ${publication.rowId})`
+          : "  channel publication: none recorded",
+      );
+    } catch (error) {
+      console.log(`  channel publication: could not be read (${error instanceof Error ? error.message : String(error)})`);
+    }
+
     const state = storedIdentityState(row, computed);
     if (state === "agree") {
       console.log("  already recorded and agreeing with the file; nothing to write");
       continue;
     }
-    if (state === "disagree") {
-      const reason = "the row already stores hashes this file does not produce; a disagreement is a finding, not a value to overwrite";
+    if (state === "disagree" && !acceptReplacedMaster) {
+      const reason = "the row already stores hashes this file does not produce; a disagreement is a finding, not a value to overwrite (pass --accept-replaced-master to record the file's own digest instead)";
       refused.push({ id, reason });
       console.log(`  refused: ${reason}`);
       continue;
+    }
+    if (state === "disagree") {
+      console.log(
+        `  the stored identity disagrees with this file: stored source=${String(row.source_hash ?? "none")} content=${String(row.content_hash ?? "none")} film=${String(content.filmSha256 ?? "none")}` +
+          " - recording the file's own digest because --accept-replaced-master was given",
+      );
     }
     if (!apply) {
       console.log("  would record the three values above");
