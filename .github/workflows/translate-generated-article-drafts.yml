@@ -1,0 +1,66 @@
+name: ZIKR Generated Article Draft Translation
+
+on:
+  workflow_run:
+    workflows: ["cron-worker - ZIKR Site Content Publisher"]
+    types: [completed]
+  schedule:
+    - cron: "35 * * * *"
+  workflow_dispatch:
+    inputs:
+      batch_size:
+        description: "Maximum number of classified generated article drafts to translate (1-10)"
+        required: false
+        default: "5"
+
+concurrency:
+  group: zikr-generated-article-draft-translation
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  translate:
+    name: Translate classified unpublished generated articles
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main'))
+    environment: production
+    timeout-minutes: 50
+    env:
+      SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
+      TRANSLATION_BATCH_SIZE: ${{ github.event.inputs.batch_size || '5' }}
+      TRANSLATION_UNPUBLISHED_GENERATED_DRAFTS: true
+    steps:
+      - uses: actions/checkout@v7
+      - name: Validate production translation credentials
+        shell: bash
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "${SUPABASE_SERVICE_ROLE_KEY:-}" || { echo "::error::Missing production Supabase service-role secret." >&2; exit 1; }
+          test -n "${GEMINI_API_KEY:-}" || { echo "::error::Missing production GEMINI_API_KEY secret." >&2; exit 1; }
+          echo "Credentials are present. This worker only selects unpublished written-content-v2 articles with an editorial category." >> "$GITHUB_STEP_SUMMARY"
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 9.15.0
+          run_install: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --prefer-offline --reporter=append-only
+      - name: Translate one bounded draft batch
+        shell: bash
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ secrets.GEMINI_MODEL || 'gemini-3.1-flash-lite' }}
+          GEMINI_FALLBACK_MODEL: ${{ secrets.GEMINI_FALLBACK_MODEL || 'gemini-3.5-flash-lite' }}
+        run: |
+          set -euo pipefail
+          timeout --signal=TERM --kill-after=60s 40m pnpm translate:articles:en
