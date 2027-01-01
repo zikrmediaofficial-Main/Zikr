@@ -5,7 +5,8 @@ import { asWrittenRecord, findPublishedWrittenOverlap, type PublishedWrittenArti
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
 import { getFacebookPageConnectionHealth } from "../../src/features/social/services/facebook-credentials";
 import { buildSocialImage, socialImagePublicId } from "./social-image";
-import { describePlanStatus, nextFreePlanSlots, parseWrittenPlanSlots, planImmediateTimes, planTakenIndices, planWrittenSlots, type WrittenPlanSlot } from "../../src/features/social/services/written-content";
+import { buildCaptionFromPublishedArticle, buildDeterministicPost, buildDeterministicWrittenQueuePayload, isModelQuotaError } from "../../src/features/social/services/written-content";
+import { describePlanRows, describePlanStatus, nextFreePlanSlots, parseWrittenPlanSlots, planImmediateTimes, planTakenIndices, planWrittenSlots, type WrittenPlanSlot } from "../../src/features/social/services/written-content";
 import { cairoWallClockToUtc } from "../../src/features/social/services/video-publishing-schedule";
 import { cairoDayKey } from "../../src/features/social/services/quran-day-uniqueness";
 import { appendFileSync } from "node:fs";
@@ -252,7 +253,7 @@ export function buildWrittenArticlePayload(
     type: source.kind,
     id: source.id,
     title: source.title,
-    reference: source.reference,
+    reference: source.reference ?? null,
     verified: source.sourceVerified,
    },
   },
@@ -275,8 +276,10 @@ export function buildWrittenArticlePayload(
  * the reason it was chosen and the word in the caption that chose it. "The image relates to the text"
  * is then a fact a person can check against a row, not a claim in a commit message.
  */
+type ImageSource = { kind: string; id: string; reference?: string | null; categoryLabel?: string | null };
+
 async function attachSocialImage<T extends { title: string; body: string; automation_key?: string | null; metadata?: unknown }>(
- source: WrittenContentSource,
+ source: ImageSource,
  payload: T,
  now: string,
  format: SocialImageFormat = "post",
@@ -291,9 +294,9 @@ async function attachSocialImage<T extends { title: string; body: string; automa
    title: payload.title,
    body: payload.body,
    kind: source.kind,
-   kicker: source.categoryLabel,
+   kicker: source.categoryLabel ?? null,
    // The row's own reference, so a verse label on the card is checked against the row it came from.
-   reference: source.reference,
+   reference: source.reference ?? null,
    // The seed is the source, not the clock: the same source drawn twice gets the same plate, so a
    // retry never changes the picture under a caption that was already written for it.
    seed: source.kind + ":" + source.id,
@@ -593,10 +596,17 @@ async function enqueueExistingWrittenArticlesForFacebook(limit=100,allowKids=fal
     continue;
    }
    if(sourceType==="kids_story"&&(!liveKidsStory||!isEligibleKidsWrittenPostForPublishing(queuePayload,liveKidsStory)))continue;
+   // A backfilled post carries a card like any other. Without this the catch-up path published
+   // text-only, which is the one thing the owner asked us to stop doing.
+   const backfilledWithImage=await attachSocialImage(
+    {kind:sourceType,id:sourceId,reference:sourceReference,categoryLabel:null},
+    queuePayload,
+    nowIso,
+   );
    await supabaseServerAdminRequest("/rest/v1/social_publish_queue",{
     method:"POST",
     headers:{"Content-Type":"application/json",Prefer:"return=minimal"},
-    body:JSON.stringify(queuePayload),
+    body:JSON.stringify(backfilledWithImage),
    });
    existingKeys.add(automationKey);
    created++;
@@ -704,6 +714,7 @@ async function readPlanRows(batch: string): Promise<Row[]> {
 async function reportPlan(plan: WrittenPlan, rows: Row[]): Promise<void> {
  const lines = describePlanStatus({ batch: plan.batch, total: plan.total, rows: rows as Array<{ status?: string | null; scheduled_at?: string | null; published_at?: string | null; metadata?: unknown }> });
  lines.push("- daily target bypassed for this batch: its ceiling is the batch total, not " + (process.env.WRITTEN_CONTENT_DAILY_TARGET ?? "3") + " a day.");
+ for (const line of describePlanRows(rows)) lines.push(line);
  if (plan.windowMinutes > 0) lines.push("- immediate mode: the remaining slots are scheduled inside the next " + plan.windowMinutes + " minutes, a few seconds apart.");
  const block = "\n" + lines.join("\n") + "\n";
  console.log("[written-content] " + lines.join(" | "));
@@ -715,6 +726,160 @@ async function reportPlan(plan: WrittenPlan, rows: Row[]): Promise<void> {
    console.warn("[written-content] the run summary could not be written:", error instanceof Error ? error.message : String(error));
   }
  }
+}
+
+/**
+ * Fill a batch's free slots from content we already hold, with no model call anywhere.
+ *
+ * Two sources, in this order, because the first makes the better post: an article that already
+ * published carries a hook and an article that a model wrote on an earlier day; a corpus row carries
+ * its own verified text and its reference. Articles first, then corpus rows, and if both run out the
+ * batch simply creates fewer rows and says so - it does not invent anything to reach a number.
+ */
+type DeterministicCandidate = {
+ kind: string;
+ id: string;
+ title: string;
+ body: string;
+ publicPath: string;
+ source: Record<string, unknown>;
+ automationKey: string;
+ reference: string;
+ categoryLabel: string | null;
+ from: "article" | "corpus";
+};
+
+async function deterministicCandidates(allowKids: boolean, wanted: number): Promise<DeterministicCandidate[]> {
+ const cutoff = encodeURIComponent(new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString());
+ const articles = await read<Row>(
+  "/rest/v1/articles?metadata->>automation=eq.written-content-v2&published=eq.true&created_at=gte." + cutoff +
+   "&select=id,title,summary,summary_ar,content,slug,metadata,created_at&order=created_at.desc&limit=" + Math.min(200, Math.max(20, wanted * 4)),
+ );
+ const queued = new Set(
+  (await read<Row>("/rest/v1/social_publish_queue?select=automation_key&limit=1000"))
+   .map((row) => str(row.automation_key))
+   .filter(Boolean),
+ );
+ const out: DeterministicCandidate[] = [];
+ for (const row of articles) {
+  const metadata = asWrittenRecord(row.metadata);
+  const source = asWrittenRecord(metadata.source);
+  const sourceType = str(source.type).toLowerCase();
+  const sourceId = str(source.id);
+  const title = str(row.title);
+  const content = str(row.content);
+  if (!title || !content || !sourceType || !sourceId) continue;
+  if (sourceType === "kids_story" && !allowKids) continue;
+  const automationKey = createWrittenSocialAutomationKey(sourceType, sourceId);
+  if (queued.has(automationKey)) continue;
+  const reference = str(source.reference);
+  out.push({
+   kind: sourceType,
+   id: sourceId,
+   title,
+   // The hook the article already published with, so the caption opens the way the article did.
+   body: buildCaptionFromPublishedArticle({ summary: str(row.summary) || str(row.summary_ar), body: content, reference }),
+   publicPath: str(metadata.publicPath) || "/articles/" + str(row.slug),
+   source: { type: sourceType, id: sourceId, title: str(source.title) || title, reference, verified: true },
+   automationKey,
+   reference,
+   categoryLabel: null,
+   from: "article",
+  });
+  if (out.length >= wanted) return out;
+ }
+ if (out.length >= wanted) return out;
+
+ // Then the corpus itself: a verse, a hadith, a dua, a dhikr, a story, each with its own text and
+ // its own reference. Nothing is composed that the row does not say.
+ const sources = await loadSources(allowKids);
+ for (const source of sources) {
+  if (source.kind === "kids_story" && !allowKids) continue;
+  const automationKey = createWrittenSocialAutomationKey(source.kind, source.id);
+  if (queued.has(automationKey)) continue;
+  const post = buildDeterministicPost({
+   kind: source.kind,
+   title: source.title,
+   sourceText: source.sourceText,
+   reference: source.reference,
+   quoteRequired: source.quoteRequired,
+  });
+  out.push({
+   kind: source.kind,
+   id: source.id,
+   title: post.title,
+   body: post.body,
+   publicPath: source.publicPath,
+   source: { type: source.kind, id: source.id, title: source.title, reference: source.reference, verified: source.sourceVerified },
+   automationKey,
+   reference: source.reference,
+   categoryLabel: source.categoryLabel,
+   from: "corpus",
+  });
+  if (out.length >= wanted) return out;
+ }
+ return out;
+}
+
+async function fillPlanDeterministically(
+ plan: WrittenPlan,
+ freeSlots: PlannedSlot[],
+ now: Date,
+ allowKids: boolean,
+): Promise<{ ids: string[]; fromArticles: number; fromCorpus: number; skipped: number }> {
+ const targetPlatforms = await resolveWrittenPostTargets();
+ if (!targetPlatforms.length) {
+  console.warn("[written-content] the batch cannot be filled: no Facebook target is connected.");
+  return { ids: [], fromArticles: 0, fromCorpus: 0, skipped: freeSlots.length };
+ }
+ const candidates = await deterministicCandidates(allowKids, freeSlots.length);
+ console.log("[written-content] deterministic fill: " + candidates.length + " candidate(s) for " + freeSlots.length + " slot(s), no model call.");
+ const ids: string[] = [];
+ let fromArticles = 0;
+ let fromCorpus = 0;
+ let skipped = 0;
+ for (const slot of freeSlots) {
+  const candidate = candidates[ids.length + skipped];
+  if (!candidate) break;
+  try {
+   const payload = buildDeterministicWrittenQueuePayload({
+    kind: candidate.kind,
+    contentId: candidate.id,
+    title: candidate.title,
+    body: candidate.body,
+    publicPath: candidate.publicPath,
+    source: candidate.source,
+    automationKey: candidate.automationKey,
+    now: now.toISOString(),
+    scheduledAt: slot.at,
+    targetPlatforms,
+    plan: { batch: plan.batch, index: slot.index },
+   });
+   const withImage = await attachSocialImage(
+    { kind: candidate.kind, id: candidate.id, reference: candidate.reference, categoryLabel: candidate.categoryLabel },
+    payload,
+    now.toISOString(),
+   );
+   // The row id comes back so the per-post report can name the post it built rather than describe it.
+   const created = await supabaseServerAdminRequest<Row[] | Row>("/rest/v1/social_publish_queue?select=id", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+    body: JSON.stringify(withImage),
+   });
+   const rowId = str((Array.isArray(created) ? created[0] : created)?.id);
+   ids.push(candidate.automationKey);
+   if (candidate.from === "article") fromArticles += 1;
+   else fromCorpus += 1;
+   console.info(
+    "[written-content] batch slot " + slot.index + " row " + (rowId || "(id not returned)") + " <- " + candidate.from + " " + candidate.kind + ":" + candidate.id +
+     " provider=deterministic at " + slot.at + (str((withImage as Row).image_url) ? " with a card" : " WITHOUT a card"),
+   );
+  } catch (error) {
+   skipped += 1;
+   console.warn("[written-content] batch slot " + slot.index + " was not filled:", error instanceof Error ? error.message : String(error));
+  }
+ }
+ return { ids, fromArticles, fromCorpus, skipped };
 }
 
 export async function runWrittenContentAutomation(options:{category?:string;batchSize?:number;allowKids?:boolean}={}){
@@ -762,8 +927,20 @@ export async function runWrittenContentAutomation(options:{category?:string;batc
    return {enabled:true,created:0,duplicates:0,skipped:0,facebookBackfilled:0,dailyTarget,planBatch:plan.batch,planTotal:plan.total,planRemaining:0};
   }
  }
- const remaining=plan?planFree.length:Math.max(0,dailyTarget-dailyUsed);
- if(!remaining&&!plan){
+ if(plan){
+  // A batch never touches the model. Everything it needs is already ours: articles that published
+  // and rows in the corpus. This is the path the owner asked for after the quota died, and it is the
+  // default for a batch rather than a fallback, because a batch is a deadline and a model is not.
+  const filled=await fillPlanDeterministically(plan,planFree,new Date(),allowKids);
+  writtenContentElapsed("deterministic");
+  try{await reportPlan(plan,await readPlanRows(plan.batch));}catch(error){console.warn("[written-content] the batch could not be re-counted after this run:",error instanceof Error?error.message:String(error));}
+  writtenContentElapsed("total");
+  return {enabled:true,created:filled.ids.length,duplicates:0,skipped:filled.skipped,facebookBackfilled:0,dailyTarget,
+   planBatch:plan.batch,planTotal:plan.total,planRemaining:Math.max(0,planFree.length-filled.ids.length),
+   fromArticles:filled.fromArticles,fromCorpus:filled.fromCorpus,deterministic:true};
+ }
+ const remaining=Math.max(0,dailyTarget-dailyUsed);
+ if(!remaining){
   // The day's allowance is already spent, so there is nothing to draft - but the catch-up on old
   // articles still belongs to this run while there is clock left for it.
   if(!writtenContentBudgetSpent())facebookBackfilled=await enqueueExistingWrittenArticlesForFacebook(100,allowKids);
@@ -789,7 +966,7 @@ export async function runWrittenContentAutomation(options:{category?:string;batc
   todaysKidsPosts.some(isKidsWrittenPostCandidate));
  const groups = new Map<WrittenContentSource["kind"], WrittenContentSource[]>();
  for (const item of pool) groups.set(item.kind, [...(groups.get(item.kind) ?? []), item]);
- const ids:string[]=[];let duplicates=0,skipped=0,stoppedEarly=false;
+ const ids:string[]=[];let duplicates=0,skipped=0,stoppedEarly=false,modelQuotaExhausted=false,fallbackFilled=0,fallbackFromArticles=0,fallbackFromCorpus=0;
  while(ids.length<Math.min(batchSize,remaining)&&groups.size){
   if(writtenContentBudgetSpent()){
    console.warn("[written-content] time budget of "+WRITTEN_CONTENT_TIME_BUDGET_SECONDS+"s is spent before the next draft; stopping here rather than being killed mid-write. Drafted "+ids.length+" of "+Math.min(batchSize,remaining)+".");
@@ -805,14 +982,44 @@ export async function runWrittenContentAutomation(options:{category?:string;batc
   candidates.splice(candidates.indexOf(source),1);
   if(!candidates.length)groups.delete(kind);
   try{
-   const slot=plan?planFree[ids.length]:undefined;
-   const draft=await makeDraft(source,apiKey),result=await enqueue(source,draft,slot&&plan?{scheduledAt:slot.at,plan:{batch:plan.batch,index:slot.index}}:undefined);
+   // A plan never reaches this loop: it returned above, built without the model. So every draft
+   // here is an ordinary one and takes its place in the day's allowance, not in a timetable.
+   const draft=await makeDraft(source,apiKey),result=await enqueue(source,draft);
    if(result.status==="queued"){
     ids.push(result.id);
     if(kind==="kids_story")hasKidsPostToday=true;
    }else if(result.status==="duplicate")duplicates++;
    else skipped++;
-  }catch(error){skipped++;console.warn("[written-content] quarantined",source.kind,source.id,error instanceof Error?error.message:String(error));}
+  }catch(error){
+   if(isModelQuotaError(error)){
+    // The account is out, not the request. Stop asking and build the rest from what we hold.
+    modelQuotaExhausted=true;
+    console.warn("[written-content] the model is out of quota, so the rest of this run is built deterministically: "+ (error instanceof Error?error.message:String(error)).slice(0,200));
+    break;
+   }
+   skipped++;console.warn("[written-content] quarantined",source.kind,source.id,error instanceof Error?error.message:String(error));
+  }
+ }
+ // The model ran out mid-run: build what is left of this run's allowance from what we hold, so a
+ // spent quota costs freshness and not the post.
+ if(modelQuotaExhausted){
+  const wanted=Math.max(0,Math.min(batchSize,remaining)-ids.length);
+  if(wanted>0&&!writtenContentBudgetSpent()){
+   const dayKey=String(cairoDayKey(new Date())??"unknown");
+   const times=planImmediateTimes({total:wanted,now:new Date(),windowSeconds:120});
+   const slots=times.map((at,index)=>({index,dayOffset:0,hour:0,minute:0,at}));
+   const filled=await fillPlanDeterministically(
+    {total:wanted,batch:"fallback-"+dayKey,slots:[],start:dayKey,windowMinutes:0},
+    slots,
+    new Date(),
+    allowKids,
+   );
+   fallbackFilled=filled.ids.length;
+   fallbackFromArticles=filled.fromArticles;
+   fallbackFromCorpus=filled.fromCorpus;
+   skipped+=filled.skipped;
+   console.info("[written-content] quota fallback created "+fallbackFilled+" post(s): "+fallbackFromArticles+" from articles, "+fallbackFromCorpus+" from the corpus.");
+  }
  }
  if(!writtenContentBudgetSpent()){
   facebookBackfilled=await enqueueExistingWrittenArticlesForFacebook(100,allowKids);
@@ -820,12 +1027,9 @@ export async function runWrittenContentAutomation(options:{category?:string;batc
   console.warn("[written-content] time budget is spent, so the written-post backfill did not run this time; it is not lost, the next run picks it up.");
  }
  writtenContentElapsed("backfill");
- if(plan){
-  try{await reportPlan(plan,await readPlanRows(plan.batch));}catch(error){console.warn("[written-content] the batch could not be re-counted after this run:",error instanceof Error?error.message:String(error));}
- }
  writtenContentElapsed("total");
- return {enabled:true,created:ids.length,duplicates,skipped,facebookBackfilled,dailyTarget,dailyUsed:dailyUsed+ids.length,ids,stoppedEarly,timeBudgetSeconds:WRITTEN_CONTENT_TIME_BUDGET_SECONDS,
-  ...(plan?{planBatch:plan.batch,planTotal:plan.total,planRemaining:Math.max(0,planFree.length-ids.length)}:{})};
+ return {enabled:true,created:ids.length+fallbackFilled,duplicates,skipped,facebookBackfilled,dailyTarget,dailyUsed:dailyUsed+ids.length,ids,stoppedEarly,timeBudgetSeconds:WRITTEN_CONTENT_TIME_BUDGET_SECONDS,
+  ...(modelQuotaExhausted?{modelQuotaExhausted:true,fallbackFilled,fallbackFromArticles,fallbackFromCorpus}:{})};
 }
 const args=process.argv.slice(2),c=args.indexOf("--category"),b=args.indexOf("--batch-size");
 // "How many of the batch exist, and which are missing" without opening the database: the same table

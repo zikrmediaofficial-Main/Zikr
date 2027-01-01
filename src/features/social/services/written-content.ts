@@ -1,6 +1,7 @@
 
 import { stripArabicMarks } from '@/lib/search/arabic-marks';
 import { APP_DOWNLOAD_SENTENCE_AR } from "./published-description-rewrite";
+import { verseLabelIn } from "./social-image-card";
 import { getManualReconciliationPlatforms, hasMalformedSocialPlatformResults, normalizeSocialPlatformResults } from "./platform-availability";
 import { isSocialPlatformDeletionCurrent } from "./social-deletion-visibility";
 
@@ -566,6 +567,191 @@ export function describePlanStatus(input: {
    : "- every slot in the batch exists.",
   "- the daily target does not apply to a planned batch: its ceiling is the batch total.",
  ];
+}
+
+/**
+ * A caption built without a model, from a row we already hold.
+ *
+ * The owner's ruling of 2027-01-01, after the model account ran out of quota and 24 posts died with
+ * it: a post that needs nothing but content we own must never depend on a paid model. So there are
+ * two deterministic shapes here, and neither invents a line.
+ *
+ * The article shape takes a post that was written on an earlier day - its hook, the opening of its
+ * article, its reference - and assembles the caption from those parts. The reflection is the one
+ * already written, not a fresh one; that is the difference the owner is told about, and it is the
+ * only difference.
+ *
+ * The corpus shape takes a row (a verse, a hadith, a dua, a dhikr, a story) and builds the caption
+ * out of the text and its reference, in the same order verse-caption.ts uses for films: the passage,
+ * then the reference, then the app line. Nothing is added, so nothing can be wrong.
+ */
+export const DETERMINISTIC_CAPTION_MAX_CHARS = 900;
+
+/** Whether a generation failure is the account running out, rather than the request being wrong. */
+export function isModelQuotaError(value: unknown): boolean {
+ const message = value instanceof Error ? value.message : String(value ?? "");
+ return /\b429\b|resource_exhausted|exceeded your current quota|quota exceeded|rate limit/i.test(message);
+}
+
+function cutAtWord(text: string, maxChars: number): string {
+ const clean = String(text ?? "").replace(/\s+/g, " ").trim();
+ if (clean.length <= maxChars) return clean;
+ const head = clean.slice(0, maxChars);
+ const space = head.lastIndexOf(" ");
+ return (space > 0 ? head.slice(0, space) : head).trim();
+}
+
+/** The label a Quran card and caption both use, taken from the row's own reference. */
+export function verseLabelFromReference(reference: string): string | null {
+ const label = verseLabelIn(reference);
+ if (!label || !label.surah || !label.ayah.length) return null;
+ return "سورة " + label.surah + " — " + (label.ayah.length > 1 ? "الآيات " : "الآية ") + label.ayah.join("-");
+}
+
+export function buildDeterministicPost(input: {
+ kind: string;
+ title: string;
+ sourceText: string;
+ reference: string;
+ quoteRequired: boolean;
+ appLine?: string;
+}): { title: string; body: string } {
+ const appLine = input.appLine ?? APP_DOWNLOAD_SENTENCE_AR;
+ const passage = String(input.sourceText ?? "").trim();
+ const reference = String(input.reference ?? "").trim();
+ const label = input.kind === "quran" ? verseLabelFromReference(reference) : null;
+ const title = (label ?? String(input.title ?? "").trim()) || reference;
+ const lines: string[] = [];
+ if (input.quoteRequired && passage) {
+  lines.push("«" + cutAtWord(passage, DETERMINISTIC_CAPTION_MAX_CHARS) + "»");
+ } else if (passage) {
+  lines.push(cutAtWord(passage, DETERMINISTIC_CAPTION_MAX_CHARS));
+ }
+ if (reference) lines.push(reference);
+ if (appLine) lines.push(appLine);
+ return { title, body: lines.filter(Boolean).join("\n\n") };
+}
+
+/** The caption of a post built from an article that already published: its own words, in order. */
+export function buildCaptionFromPublishedArticle(input: {
+ summary: string;
+ body: string;
+ reference: string;
+ appLine?: string;
+ maxChars?: number;
+}): string {
+ const appLine = input.appLine ?? APP_DOWNLOAD_SENTENCE_AR;
+ const max = Math.max(120, Math.trunc(Number(input.maxChars ?? DETERMINISTIC_CAPTION_MAX_CHARS) || DETERMINISTIC_CAPTION_MAX_CHARS));
+ const lines: string[] = [];
+ const hook = cutAtWord(input.summary, 260);
+ if (hook) lines.push(hook);
+ // The opening of the article, which is the part that reads as a post rather than as an article.
+ const opening = cutAtWord(String(input.body ?? "").split(/\n\s*\n/).slice(0, 2).join("\n\n"), max);
+ if (opening) lines.push(opening);
+ const reference = String(input.reference ?? "").trim();
+ if (reference && !opening.includes(reference)) lines.push("المرجع: " + reference);
+ if (appLine) lines.push(appLine);
+ return lines.filter(Boolean).join("\n\n");
+}
+
+/** A queue row built without a model call. Same shape as a drafted post, different provenance. */
+export function buildDeterministicWrittenQueuePayload(input: {
+ kind: string;
+ contentId: string;
+ title: string;
+ body: string;
+ publicPath: string;
+ source: Record<string, unknown>;
+ automationKey: string;
+ now: string;
+ scheduledAt: string;
+ targetPlatforms: readonly string[];
+ plan?: { batch: string; index: number } | null;
+}) {
+ return {
+  content_type: "written_post",
+  content_id: input.contentId,
+  title: input.title,
+  body: input.body,
+  image_url: null,
+  video_url: null,
+  target_platforms: assertWrittenPostTargets(input.targetPlatforms),
+  status: "queued",
+  scheduled_at: input.scheduledAt,
+  published_at: null,
+  error_message: null,
+  metadata: {
+   contentType: "written_post",
+   publicPath: input.publicPath,
+   source: input.source,
+   // Said plainly on the row: this caption was assembled, not written by a model. A reader must be
+   // able to tell the two apart without opening the run log.
+   generation: {
+    provider: "deterministic",
+    version: "written-deterministic-v1",
+    generatedAt: input.now,
+    model: null,
+   },
+   ...(input.plan
+    ? { planBatch: input.plan.batch, planIndex: input.plan.index, plan: { batch: input.plan.batch, index: input.plan.index, slot: input.scheduledAt } }
+    : {}),
+  },
+  automation_key: input.automationKey,
+  created_at: input.now,
+  updated_at: input.now,
+ };
+}
+
+/**
+ * The batch, row by row, so the per-post report comes from the run itself.
+ *
+ * The owner asked to be told, post by post, where the words came from and whether a model wrote them.
+ * That has to be readable from the run's own log and summary, because the queue table is not a public
+ * surface and a report assembled from guesses is worse than no report.
+ */
+export function describePlanRows(rows: ReadonlyArray<{
+ id?: string | null;
+ status?: string | null;
+ scheduled_at?: string | null;
+ metadata?: unknown;
+}>): string[] {
+ const described = rows
+  .map((row) => {
+   const metadata = row?.metadata && typeof row.metadata === "object" && !Array.isArray(row.metadata)
+    ? row.metadata as Record<string, unknown>
+    : {};
+   const plan = metadata.plan && typeof metadata.plan === "object" && !Array.isArray(metadata.plan)
+    ? metadata.plan as Record<string, unknown>
+    : {};
+   const index = Number(metadata.planIndex ?? plan.index);
+   const source = metadata.source && typeof metadata.source === "object" && !Array.isArray(metadata.source)
+    ? metadata.source as Record<string, unknown>
+    : {};
+   const generation = metadata.generation && typeof metadata.generation === "object" && !Array.isArray(metadata.generation)
+    ? metadata.generation as Record<string, unknown>
+    : {};
+   const image = metadata.image && typeof metadata.image === "object" && !Array.isArray(metadata.image)
+    ? metadata.image as Record<string, unknown>
+    : {};
+   const plate = image.plate && typeof image.plate === "object" && !Array.isArray(image.plate)
+    ? image.plate as Record<string, unknown>
+    : {};
+   return {
+    index: Number.isInteger(index) ? index : Number.POSITIVE_INFINITY,
+    line: [
+     "- slot " + (Number.isInteger(index) ? index : "?"),
+     String(row.id ?? ""),
+     String(row.status ?? ""),
+     "<- " + String(source.type ?? "?") + ":" + String(source.id ?? "?"),
+     "provider=" + String(generation.provider ?? "none"),
+     "plate=" + String(plate.id ?? "none"),
+     "at " + String(row.scheduled_at ?? plan.slot ?? "?"),
+    ].join(" "),
+   };
+  })
+  .sort((left, right) => left.index - right.index)
+  .map((entry) => entry.line);
+ return described.length ? described : ["- no row of this batch exists yet."];
 }
 
 export function buildStoryFromPublishedPostPayload(input: {
