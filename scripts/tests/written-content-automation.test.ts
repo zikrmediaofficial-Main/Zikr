@@ -638,8 +638,8 @@ assert.match(worker, /enqueueExistingWrittenArticlesForFacebook/);
 assert.match(worker, /\/rest\/v1\/kids_content/);
 assert.match(
   worker,
-  /\/rest\/v1\/stories\?select=id,title,summary,content,slug&published=eq\.true&is_approved=eq\.true&user_id=is\.null/,
-  "social source generation must exclude user-owned stories exactly as the public stories service does",
+  /\/rest\/v1\/stories\?select=id,title,summary,content,slug,category&published=eq\.true&is_approved=eq\.true&user_id=is\.null/,
+  "social source generation must exclude user-owned stories and carry the approved source category for editorial shelf assignment",
 );
 const publicStoriesService = stripComments(readFileSync("src/features/stories/services/stories.ts", "utf8"));
 assert.match(
