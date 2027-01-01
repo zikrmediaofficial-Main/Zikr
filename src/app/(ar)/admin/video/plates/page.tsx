@@ -200,7 +200,7 @@ export default async function AdminVideoPlatesPage({
         ) : (
           <ul className="space-y-2">
             {recentFilms.map((film) => (
-              <li key={film.id} className="rounded-xl border border-brand-gold/10 bg-black/20 p-3">
+              <li key={film.id} className="rounded-xl border border-brand-gold/10 bg-black/20 p-3 on-dark">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <p className="min-w-0 text-sm text-brand-cream/80">
                     <span className="truncate">{film.title ?? "بلا عنوان"}</span>
@@ -319,7 +319,7 @@ export default async function AdminVideoPlatesPage({
       >
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {library.families.map((family) => (
-            <div key={family.family} className="rounded-xl border border-brand-gold/10 bg-black/20 p-4">
+            <div key={family.family} className="rounded-xl border border-brand-gold/10 bg-black/20 p-4 on-dark">
               <p className="text-sm font-semibold text-brand-gold">{family.family}</p>
               <p className="mt-1 text-xs text-brand-cream/60">
                 {family.plates} طبق · {family.sequences} مشهد · {family.films} فيلم
