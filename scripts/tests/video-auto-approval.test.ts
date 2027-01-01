@@ -11,6 +11,8 @@ import assert from "node:assert/strict";
 
 import {
   AUTO_APPROVAL_VERSION,
+  AUTO_FILM_MAX_SECONDS,
+  AUTO_FILM_MIN_SECONDS,
   evaluateAutoApproval,
   type AutoApprovalInput,
 } from "../../src/features/videos/services/video-auto-approval";
@@ -80,8 +82,25 @@ assert.equal(black.approved, false);
 assert.equal(!black.approved && black.gate, "media");
 assert.match(!black.approved ? black.reason : "", /first frame luminance/);
 
-assert.equal(evaluateAutoApproval(caseOf({ media: { seconds: 24 } })).approved, false);
-assert.equal(evaluateAutoApproval(caseOf({ media: { seconds: 49 } })).approved, false);
+// The shorts window is AUTO_FILM_MIN_SECONDS..AUTO_FILM_MAX_SECONDS, and the edges are what the rule is
+// about. This line used to pin 24 seconds - a number that merely sat inside the old 25-30 window - so
+// when the floor moved to 20 on 2027-01-01 it asserted a refusal the rule no longer makes. Pinning the
+// edges means the next move of either number fails here only if the edges stop deciding.
+assert.equal(
+  evaluateAutoApproval(caseOf({ media: { seconds: AUTO_FILM_MIN_SECONDS - 1 } })).approved,
+  false,
+  "one second under the floor is a film too short to be a short",
+);
+assert.equal(
+  evaluateAutoApproval(caseOf({ media: { seconds: AUTO_FILM_MIN_SECONDS + 1 } })).approved,
+  true,
+  "one second over the floor is accepted",
+);
+assert.equal(
+  evaluateAutoApproval(caseOf({ media: { seconds: AUTO_FILM_MAX_SECONDS + 1 } })).approved,
+  false,
+  "one second over the ceiling is a film too long",
+);
 
 const still = evaluateAutoApproval(caseOf({ media: { motionShare: 0.1 } }));
 assert.equal(still.approved, false);
