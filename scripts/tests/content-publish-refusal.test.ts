@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {
   ContentPublishRefusal,
   failureMessageFor,
+  publishFailureOutcome,
   videoEligibilityFailures,
 } from "../../src/features/videos/services/content-publish-refusal";
 
@@ -77,6 +78,15 @@ const message = failureMessageFor(
 assert.match(message, /^media_asset · Generated video is not/);
 assert.match(message, / · approval: refused without a reason$/);
 assert.doesNotMatch(message, /retryable/);
+
+const translationPending = new ContentPublishRefusal(
+  "translation_pending",
+  "Automated article is waiting for English translation.",
+  { retryable: true },
+);
+assert.deepEqual(publishFailureOutcome(translationPending), {
+  action: "defer", code: "translation_pending", delayMinutes: 60,
+}, "generated articles must wait an hour for the official English sync rather than fail or publish untranslated");
 
 const transient = failureMessageFor(new ContentPublishRefusal("claim_lost", "lost its processing claim", { retryable: true }));
 assert.match(transient, /^claim_lost · lost its processing claim · retryable$/);
