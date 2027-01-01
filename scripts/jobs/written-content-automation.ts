@@ -288,6 +288,8 @@ async function attachSocialImage<T extends { title: string; body: string; automa
    body: payload.body,
    kind: source.kind,
    kicker: source.categoryLabel,
+   // The row's own reference, so a verse label on the card is checked against the row it came from.
+   reference: source.reference,
    // The seed is the source, not the clock: the same source drawn twice gets the same plate, so a
    // retry never changes the picture under a caption that was already written for it.
    seed: source.kind + ":" + source.id,

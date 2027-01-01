@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+import { buildSocialImage } from "../jobs/social-image";
+import {
+  assertVerseLabelMatchesSource,
+  toLatinDigits,
+  verseLabelIn,
+} from "../../src/features/social/services/social-image-card";
 import {
   buildStorySocialQueuePayload,
   isStoryContentType,
@@ -159,5 +165,53 @@ assert.match(storyCalls, /temporary: "true"/);
 assert.match(storyCalls, /photo_id: photo\.id/, "the story is published from the uploaded photo id");
 assert.match(storyCalls, /isStoryContentType\(item\.content_type\)/, "a story row takes the story path");
 assert.match(storyCalls, /content_type=eq\.story_post/, "the story gets its own candidate scan");
+
+// THE AYAH GUARD. A Quran card carries a number, and a wrong number on a religious card cannot be
+// corrected after it has been read. The number is only allowed on the card when the row that
+// supplied the passage states the same surah and the same ayah.
+const dhariyat56 = "«وَمَا خَلَقْتُ الْجِنَّ وَالْإِنسَ إِلَّا لِيَعْبُدُونِ»";
+const rowReference = "القرآن الكريم — سورة الذاريات، الآية ٥٦";
+
+assert.deepEqual(verseLabelIn("سورة الذاريات — الآية ٥٦"), { surah: "الذاريات", ayah: ["56"] });
+assert.deepEqual(verseLabelIn("سورة الجمعة — الآيات ١-١١"), { surah: "الجمعة", ayah: ["1", "11"] });
+assert.equal(verseLabelIn("تأملات في آية الاستنفار والمسؤولية"), null);
+assert.equal(toLatinDigits("٥٦"), "56");
+
+// The failure this guard exists for: a label of 60 over a passage that is ayah 56.
+assert.throws(
+  () => socialImageCardText({ title: "سورة الذاريات — الآية ٦٠", body: dhariyat56, footer: "ZIKR", format: "post", reference: rowReference }),
+  /ayah does not match/,
+  "a label that disagrees with the row must not be drawn",
+);
+assert.throws(
+  () => socialImageCardText({ title: "سورة الذاريات — الآية ٦٠", body: dhariyat56, footer: "ZIKR", format: "post" }),
+  /does not state/,
+  "a label with no row reference to check it against must not be drawn",
+);
+assert.throws(
+  () => socialImageCardText({ title: "سورة يوسف — الآية ٥٦", body: dhariyat56, footer: "ZIKR", format: "post", reference: rowReference }),
+  /surah does not match/,
+);
+const verified = socialImageCardText({ title: "سورة الذاريات — الآية ٥٦", body: dhariyat56, footer: "ZIKR", format: "post", reference: rowReference });
+assert.match(verified.title, /٥٦/, "the verified label is the one drawn");
+assert.doesNotThrow(() => assertVerseLabelMatchesSource({ title: "دعاء حسن الخلق", reference: "من مكتبة الأدعية" }));
+assert.doesNotThrow(() => socialImageCardText({ title: "دعاء حسن الخلق", body: "«اللهم اهدني لأحسن الأخلاق»", footer: "ZIKR", format: "post", reference: "من مكتبة الأدعية" }));
+
+// And the refusal holds at the renderer, before anything is drawn or uploaded: the same mismatched
+// label makes buildSocialImage reject rather than produce a picture.
+await assert.rejects(
+  () => buildSocialImage({
+    title: "سورة الذاريات — الآية ٦٠",
+    body: dhariyat56,
+    kind: "quran",
+    reference: rowReference,
+    seed: "quran:guard",
+    format: "post",
+    outDir: "/tmp/zikr-social-guard",
+    publicId: "guard",
+    upload: false,
+  }),
+  /ayah does not match/,
+);
 
 console.log("social-image-card: all assertions passed");
