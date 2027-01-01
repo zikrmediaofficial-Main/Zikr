@@ -1,5 +1,6 @@
 
 import { stripArabicMarks } from '@/lib/search/arabic-marks';
+import { APP_DOWNLOAD_SENTENCE_AR } from "./published-description-rewrite";
 import { getManualReconciliationPlatforms, hasMalformedSocialPlatformResults, normalizeSocialPlatformResults } from "./platform-availability";
 import { isSocialPlatformDeletionCurrent } from "./social-deletion-visibility";
 
@@ -236,7 +237,11 @@ export function buildWrittenPost(source:WrittenContentSource,draft:WrittenPostDr
  const quote=source.quoteRequired?`«${source.sourceText.trim()}»`:draft.reflection.trim();
  const reflection=source.quoteRequired?draft.reflection.trim():"";
  const question=typeof draft.question==="string"?draft.question.trim():"";
- return {title:draft.title.trim(),body:[draft.hook.trim(),quote,reflection,question,source.reference.trim()].filter(Boolean).join("\n\n"),publicPath:source.publicPath};
+ // The app line the caption standard requires, and the same sentence the channel already publishes.
+ // Never on a child-directed post: the film pipeline has the same rule for its on-screen CTA, and a
+ // children's post is not a place to send anyone off the page.
+ const appLine=source.kind==="kids_story"?"":APP_DOWNLOAD_SENTENCE_AR;
+ return {title:draft.title.trim(),body:[draft.hook.trim(),quote,reflection,question,source.reference.trim(),appLine].filter(Boolean).join("\n\n"),publicPath:source.publicPath};
 }
 
 export function countUniqueWrittenContentReservations(
@@ -441,6 +446,103 @@ export function buildWrittenSocialQueuePayload(
  * again in a shape that fits a phone - and the source block is copied from the post's row so the
  * story records where its text came from, not where the copy came from.
  */
+/**
+ * A planned batch of posts: N of them, spread over a fixed set of hours.
+ *
+ * The owner asked for 24 image posts and said why the cadence matters: Facebook penalises bulk
+ * posting and the page's reach is the thing being grown. So a batch is not "24 rows now" - it is 24
+ * rows, each on a named hour, and a run fills the next free hour rather than dumping what it can.
+ *
+ * The plan is counted from the rows themselves, not from a counter: a row carries planBatch and
+ * planIndex in its metadata, so "how many of the 24 exist and which are missing" is a read of the
+ * queue, and a re-dispatch after a partial run resumes instead of doubling.
+ */
+export type WrittenPlanSlot = {
+ index: number;
+ dayOffset: number;
+ hour: number;
+ minute: number;
+};
+
+/** "09:00,11:00" -> hours and minutes. Anything malformed is dropped rather than guessed at. */
+export function parseWrittenPlanSlots(spec: string | null | undefined): Array<{ hour: number; minute: number }> {
+ const out: Array<{ hour: number; minute: number }> = [];
+ for (const part of String(spec ?? "").split(",")) {
+  const match = /^\s*(\d{1,2}):(\d{2})\s*$/.exec(part);
+  if (!match) continue;
+  const hour = Number(match[1]);
+  const minute = Number(match[2]);
+  if (hour < 0 || hour > 23 || minute < 0 || minute > 59) continue;
+  out.push({ hour, minute });
+ }
+ return out.sort((left, right) => left.hour * 60 + left.minute - (right.hour * 60 + right.minute));
+}
+
+/**
+ * The batch's whole timetable: slot n is day floor(n / slots.length), at that day's hours. Pure, so
+ * the arithmetic can be asserted without a clock or a database.
+ */
+export function planWrittenSlots(input: { total: number; slots: ReadonlyArray<{ hour: number; minute: number }> }): WrittenPlanSlot[] {
+ const total = Math.max(0, Math.trunc(Number(input.total) || 0));
+ if (!input.slots.length) return [];
+ const out: WrittenPlanSlot[] = [];
+ for (let index = 0; index < total; index += 1) {
+  const slot = input.slots[index % input.slots.length];
+  out.push({ index, dayOffset: Math.floor(index / input.slots.length), hour: slot.hour, minute: slot.minute });
+ }
+ return out;
+}
+
+/** The indices a batch already holds. A row without a usable index is ignored, not counted as zero. */
+export function planTakenIndices(rows: ReadonlyArray<{ metadata?: unknown }>): number[] {
+ const taken: number[] = [];
+ for (const row of rows) {
+  const metadata = row?.metadata && typeof row.metadata === "object" && !Array.isArray(row.metadata)
+   ? row.metadata as Record<string, unknown>
+   : {};
+  const plan = metadata.plan && typeof metadata.plan === "object" && !Array.isArray(metadata.plan)
+   ? metadata.plan as Record<string, unknown>
+   : {};
+  // planIndex is flat on the row so PostgREST can filter a batch with metadata->>planBatch; the
+  // nested copy is what a person reads in the row.
+  const index = Number(metadata.planIndex ?? plan.index);
+  if (Number.isInteger(index) && index >= 0) taken.push(index);
+ }
+ return [...new Set(taken)].sort((left, right) => left - right);
+}
+
+/** The slots still to fill, in timetable order. */
+export function nextFreePlanSlots(input: { plan: readonly WrittenPlanSlot[]; taken: readonly number[] }): WrittenPlanSlot[] {
+ const taken = new Set(input.taken);
+ return input.plan.filter((slot) => !taken.has(slot.index));
+}
+
+/**
+ * The batch, as a person reads it: how many exist, how many are missing, and what is published.
+ * Written to the run's own summary as well as the log, because "19 of 24, these five missing" has to
+ * be answerable without opening the database.
+ */
+export function describePlanStatus(input: {
+ batch: string;
+ total: number;
+ rows: ReadonlyArray<{ status?: string | null; scheduled_at?: string | null; published_at?: string | null; metadata?: unknown }>;
+}): string[] {
+ const taken = planTakenIndices(input.rows);
+ const missing: number[] = [];
+ for (let index = 0; index < input.total; index += 1) if (!taken.includes(index)) missing.push(index);
+ const published = input.rows.filter((row) => row.status === "published").length;
+ const failed = input.rows.filter((row) => row.status === "failed").length;
+ const queued = input.rows.filter((row) => row.status === "queued" || row.status === "processing" || row.status === "partial").length;
+ return [
+  "**Planned batch `" + input.batch + "`** - " + taken.length + " of " + input.total + " exist.",
+  "- published: " + published + ", queued: " + queued + ", failed: " + failed,
+  missing.length
+   ? "- missing slot indices: " + missing.join(", ")
+   : "- every slot in the batch exists.",
+  "- the daily target does not apply to a planned batch: its ceiling is the batch total.",
+ ];
+}
+
 export function buildStoryFromPublishedPostPayload(input: {
  sourceRowId: string;
  /** The article or kids story the post itself was made from; the story carries the same source. */
