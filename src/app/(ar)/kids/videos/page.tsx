@@ -25,7 +25,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function KidsVideosPage() {
   const [videoResult, locale] = await Promise.all([
-    getKidsGeneratedVideos(60)
+    getKidsGeneratedVideos(60, { cacheable: true })
       .then((videos) => ({ videos, unavailable: false as const }))
       .catch((error) => {
         console.warn("[kids/videos] list lookup failed:", error instanceof Error ? error.message : String(error));
