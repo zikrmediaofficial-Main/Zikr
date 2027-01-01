@@ -216,8 +216,14 @@ import { describePurgeLease, purgeLeaseBlocksGeneration, readPurgeLease } from "
 import { getServerEnv } from "../../src/lib/env";
 import { isVideoTemplateAssetAllowedForAudience, parseVideoTemplateConfig, videoTemplateAssetPath, videoTemplateScene, type VideoTemplateAudience, type VideoTemplateAsset } from "../../src/features/videos/services/template-config";
 import { parseVideoCompositionOverrides } from "../../src/features/videos/services/video-composition";
-import { resolveFilmBookends } from "../../src/features/videos/services/film-bookends";
-import { checkCompositionAgainstSpec } from "../../src/features/videos/services/video-production-spec";
+import { resolveFilmBookends, type FilmBookends } from "../../src/features/videos/services/film-bookends";
+import {
+  SPEC_BRAND_MARK,
+  brandMarkSpecProblems,
+  checkCompositionAgainstSpec,
+  cornerMarkBox,
+  endCardMarkBox,
+} from "../../src/features/videos/services/video-production-spec";
 import { CURRENT_VIDEO_RENDERER_VERSION, versionedTemplateLabel } from "../../src/features/videos/services/video-template-version";
 import { applyAutomatedVideoTemplateBinding, selectAutomatedVideoTemplate, type VideoTemplateCandidateInput, type VideoTemplateUsage } from "../../src/features/videos/services/video-template-selection";
 import { buildVideoStoryboard, buildVideoStoryboardFilterGraph, type VideoStoryboard, type VideoStoryboardVisualBeat } from "../../src/features/videos/services/video-storyboard";
@@ -2043,6 +2049,10 @@ export function makeAss(
   // The look this render draws with, when the caller has already resolved one. A clip resolves its own
   // and passes it here so the caption and the scrim cannot disagree about which band the words are in.
   lookOverride?: FullFrameLook,
+  // The bookends this render already resolved, when the caller resolved them first. The renderer draws the
+  // channel's lockup over the closing card, so the card's words and the mark that sits on it have to come
+  // from one computation: passed here, the overlay and the dialogue are timed from the same value.
+  resolvedBookends?: FilmBookends,
 ) {
   const { width, height } = composition;
   const playResX = width;
@@ -2206,7 +2216,7 @@ export function makeAss(
   const hookEnd = Math.min(2.4, Math.max(0.8, duration * 0.16));
   // The bookends and the spec, before a single line is drawn. A film that would open on nothing, close on
   // nothing, or draw a panel outside the band is refused here rather than published and noticed afterwards.
-  const bookends = resolveFilmBookends({
+  const bookends = resolvedBookends ?? resolveFilmBookends({
     category,
     audience,
     durationSeconds: duration,
@@ -2224,7 +2234,6 @@ export function makeAss(
       "Dialogue: 5,0:00:00.00," + assTimestamp(duration) + ",Badge,,0,0,0,," + badge,
       "Dialogue: 6,0:00:00.20," + assTimestamp(hookEnd) + ",Hook,,0,0,0,,{\\fad(180,260)}" + assEscape(resolveVideoHookLine({ id: openingSeed, category, audience, style: hookStyle, line: hookLine })),
       "Dialogue: 0,0:00:00.12," + assTimestamp(duration) + ",Title,,0,0,0,,{\\fad(220,420)\\an8\\pos(" + composition.bodyX + "," + composition.titleY + ")}" + assEscape(normalizedTitle),
-      "Dialogue: 3,0:00:00.00," + assTimestamp(duration) + ",Brand,,0,0,0,,ZIKR • ذِكرٌ",
     ]),
     ...textEvents,
     // The citation under the dhikr, on the safe line the dhikr itself no longer occupies.
@@ -6815,6 +6824,16 @@ const assPath = temp + "/captions.ass";
       height,
       template: compositionTemplate,
     });
+    // The bookends, resolved once, before the captions are built: the ASS builder draws the closing
+    // card's words and the render overlays the channel's lockup on that same card, so the two read one
+    // window instead of computing one each and drifting when a family changes the closing card's height.
+    const bookends = resolveFilmBookends({
+      category: request.category,
+      audience: request.content?.audience,
+      durationSeconds: duration,
+      hasEndCard: request.category === "quran",
+      closingLineAr: displaySource(sourceUrl),
+    });
     await writeFile(
       assPath,
       makeAss(
@@ -6834,6 +6853,8 @@ const assPath = temp + "/captions.ass";
         typeof request.content?.hookLine === "string" ? request.content.hookLine : undefined,
         request,
         maxDurationSeconds,
+        undefined,
+        bookends,
       ),
       "utf8",
     );
@@ -7042,12 +7063,50 @@ const assPath = temp + "/captions.ass";
     // A fixed bitrate ceiling lets a two-minute episode outgrow the 50 MiB storage
     // ceiling, so the ceiling is derived from this render's own length.
     const renderBitrateCapBps = resolveRenderVideoBitrateCap(duration, isVertical);
+    // The channel's logo: the star in the corner of every frame, the lockup over the closing card.
+    //
+    // The film used to carry the word «ZIKR • ذِكرٌ» as a caption line, which is a wordmark and not the
+    // channel's logo; the spec named a mark asset that nothing drew, so no film has ever carried one. Both
+    // placements come from SPEC_BRAND_MARK now, and a film whose mark cannot be drawn is refused rather
+    // than published without it - one placement without the other is the thing the owner asked to stop.
+    const markProblems = brandMarkSpecProblems();
+    if (markProblems.length > 0) {
+      throw new Error(`[video-spec] the brand mark spec is incomplete: ${markProblems.join("; ")}`);
+    }
+    const markPaths = {
+      corner: path.resolve(process.cwd(), SPEC_BRAND_MARK.corner.asset),
+      endCard: path.resolve(process.cwd(), SPEC_BRAND_MARK.endCard.asset),
+    };
+    for (const [placement, assetPath] of Object.entries(markPaths)) {
+      if (!existsSync(assetPath)) {
+        throw new Error(`[video-spec] the ${placement} brand mark is missing at ${assetPath}; a film does not publish without it.`);
+      }
+    }
+    const markBox = cornerMarkBox();
+    const markWidth = Math.max(2, Math.round(width * markBox.width));
+    const markX = Math.round(width * markBox.x);
+    const markY = Math.round(height * markBox.y);
+    const endCardMark = endCardMarkBox();
+    const endMarkWidth = Math.max(2, Math.round(width * endCardMark.width));
+    // The lockup is centred on the frame and its centre sits at the spec's fraction, so the words below it
+    // and the mark above them cannot drift apart when a family changes the closing card's height.
+    const endMarkCentreY = Math.round(height * SPEC_BRAND_MARK.endCard.centerYFraction);
+    const closingCard = bookends.closing;
+    const endMarkWindow =
+      `between(t,${closingCard.startSeconds.toFixed(2)},${closingCard.endSeconds.toFixed(2)})`;
     const args = [
       "-y", ...(aiVideoPath || animatedBackground ? ["-stream_loop", "-1", "-i", backgroundPath] : ["-loop", "1", "-framerate", "30", "-i", backgroundPath]), "-i", audioPath,
-      "-map", "0:v:0",
+      "-loop", "1", "-i", markPaths.corner,
+      "-loop", "1", "-i", markPaths.endCard,
+      "-map", "[v]",
       "-map", "1:a:0",
       "-t", duration.toFixed(2),
-      "-vf", filter,
+      "-filter_complex",
+      `[0:v]${filter}[base];` +
+        `[2:v]scale=${markWidth}:-1:flags=lanczos[corner];` +
+        `[3:v]scale=${endMarkWidth}:-1:flags=lanczos[endmark];` +
+        `[base][corner]overlay=${markX}:${markY}:format=auto[withcorner];` +
+        `[withcorner][endmark]overlay=(W-w)/2:${endMarkCentreY}-h/2:format=auto:enable='${endMarkWindow}'[v]`,
       "-c:v", "libx264", "-preset", "medium", "-crf", String(VIDEO_OUTPUT_CRF), "-profile:v", "high",
       "-maxrate", String(renderBitrateCapBps), "-bufsize", String(renderBitrateCapBps * 2),
       "-pix_fmt", "yuv420p", "-r", "30", "-movflags", "+faststart",

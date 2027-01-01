@@ -175,26 +175,92 @@ export function captionBlockInSpec(box: { top: number; bottom: number; lines: nu
 }
 
 /**
- * The brand mark, in the template rather than in each episode, so no film can ship without it.
+ * The channel's mark, as one spec: the star in the corner of every frame, and the lockup large over the
+ * closing card.
  *
- * The corner mark is the star alone, at 6% of the frame width in the top corner, and it is checked
- * against the caption band and the text panel rather than trusted: a mark that lands on the words
- * is worse than no mark, and the failure has to be a failed render rather than a reviewer's catch.
+ * They are one value because they are one identity. A film that carries the corner and closes on nothing
+ * is the film the owner asked about on 12 December: a mark in a corner, no logo at the end. So neither
+ * placement can be set without the other - `brandMarkSpecProblems` names what is missing, the renderer
+ * refuses a film on it, and the test flips each field in turn to prove the refusal fires.
+ *
+ * The corner asset is the star alone, because that is the channel's avatar: the YouTube avatar on
+ * @ZikrMediaOfficial is this eight-point star with the ring, the same geometry as
+ * public/branding/zikr-mark-reversed.svg in this repository. The end card carries the lockup, because a
+ * closing card has room to spell the name and the corner does not. Reversed, because every field they sit
+ * on is dark and the standard mark's deep teal disappears into the night scenes. PNGs, because ffmpeg has
+ * no SVG decoder: both rasters are committed beside their SVGs so the render draws what the brand draws.
  */
-export const SPEC_CORNER_MARK = {
-  // The reversed mark, because every field it sits on is dark: the standard mark's deep teal
-  // disappeared into the night scenes, which is the difference between a mark and a decoration.
-  asset: "public/branding/zikr-mark-reversed.svg",
-  widthFraction: 0.07,
-  marginFraction: 0.045,
-  corner: "top-left" as const,
+export const SPEC_BRAND_MARK = {
+  corner: {
+    asset: "public/branding/zikr-mark-reversed.png",
+    /** 7% of the frame width: a corner mark, not a second subject. */
+    widthFraction: 0.07,
+    /** The same margin from the left edge and from the top, on every frame of every film. */
+    marginFraction: 0.045,
+    corner: "top-left" as const,
+  },
+  endCard: {
+    asset: "public/branding/zikr-logo-lockup-reversed.png",
+    /** Half the frame width: the closing card is where the logo is the subject. */
+    widthFraction: 0.52,
+    /** Where the lockup's centre sits, as a fraction of the frame height. The closing words sit at 0.84. */
+    centerYFraction: 0.42,
+  },
 } as const;
 
-/** The end card carries the full lockup, reversed, on the night field. */
-export const SPEC_END_CARD_MARK = {
-  asset: "public/branding/zikr-logo-lockup-reversed.png",
-  widthFraction: 0.52,
-} as const;
+/** The two placements, kept as names so a caller can say which one it means. */
+export const SPEC_CORNER_MARK = SPEC_BRAND_MARK.corner;
+export const SPEC_END_CARD_MARK = SPEC_BRAND_MARK.endCard;
+
+/** The lockup's own aspect ratio, from the committed raster: 640x170. */
+export const SPEC_LOCKUP_ASPECT = 170 / 640;
+
+export type BrandMarkPlacement = {
+  kind: "corner" | "end-card";
+  asset: string;
+  widthFraction: number;
+};
+
+/** Both placements, in the order the renderer draws them. */
+export function brandMarkPlacements(): BrandMarkPlacement[] {
+  return [
+    { kind: "corner", asset: SPEC_BRAND_MARK.corner.asset, widthFraction: SPEC_BRAND_MARK.corner.widthFraction },
+    { kind: "end-card", asset: SPEC_BRAND_MARK.endCard.asset, widthFraction: SPEC_BRAND_MARK.endCard.widthFraction },
+  ];
+}
+
+/**
+ * What is wrong with the mark spec, in sentences a person can act on. Empty means both placements are set
+ * and neither can run without the other.
+ */
+export function brandMarkSpecProblems(): string[] {
+  const problems: string[] = [];
+  const corner = SPEC_BRAND_MARK.corner;
+  const endCard = SPEC_BRAND_MARK.endCard;
+  const check = (kind: "corner" | "end-card", asset: string, widthFraction: number) => {
+    if (!String(asset ?? "").trim()) problems.push(`${kind}: no asset`);
+    else if (!String(asset).endsWith(".png")) {
+      problems.push(`${kind}: ${asset} is not a PNG, and ffmpeg cannot decode an SVG`);
+    }
+    if (!(widthFraction > 0)) problems.push(`${kind}: no width, so nothing would be drawn`);
+    if (widthFraction > 0.6) problems.push(`${kind}: ${widthFraction} of the frame width is the whole picture, not a mark`);
+  };
+  check("corner", corner.asset, corner.widthFraction);
+  check("end-card", endCard.asset, endCard.widthFraction);
+  if (!(corner.marginFraction > 0)) problems.push("corner: no margin, so the mark would touch the edge");
+  if (!(corner.marginFraction < 0.25)) problems.push("corner: a quarter of the frame is a margin, not a corner");
+  if (!(endCard.centerYFraction > 0.1 && endCard.centerYFraction < 0.8)) {
+    problems.push("end-card: the lockup would land off the card or on the closing words");
+  }
+  return problems;
+}
+
+/** The lockup's box on the closing card, in frame fractions, for the collision check. */
+export function endCardMarkBox(): FrameBox {
+  const width = SPEC_BRAND_MARK.endCard.widthFraction;
+  const height = width * SPEC_LOCKUP_ASPECT;
+  return { x: (1 - width) / 2, y: SPEC_BRAND_MARK.endCard.centerYFraction - height / 2, width, height };
+}
 
 export type FrameBox = { x: number; y: number; width: number; height: number };
 
