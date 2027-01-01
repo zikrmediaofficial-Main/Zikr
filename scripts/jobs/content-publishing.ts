@@ -1,4 +1,5 @@
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
+import { hasPublishableAutomatedArticleTranslation } from "../../src/lib/content-quality";
 import { ContentPublishRefusal, approvalIsTheOnlyFailure, failureMessageFor, publishFailureOutcome, videoEligibilityFailures } from "../../src/features/videos/services/content-publish-refusal";
 import { inspectVideoQueueItemApproval } from "../../src/features/videos/services/video-publish-approval";
 import { assertPublishedMediaIsReleaseBacked, isApprovedZikrOwnedMedia, resolveVideoMediaUrl } from "../../src/features/videos/services/video-media-contract";
@@ -130,9 +131,12 @@ async function validateScheduledArticleForPublication(articleId: string): Promis
     updated_at: string;
     published: boolean | null;
     category_id: string | null;
+    title_en: string | null;
+    summary_en: string | null;
+    content_en: string | null;
     metadata: Record<string, unknown> | null;
   }>>(
-    "/rest/v1/articles?id=eq." + encodeURIComponent(articleId) + "&select=id,updated_at,published,category_id,metadata&limit=1",
+    "/rest/v1/articles?id=eq." + encodeURIComponent(articleId) + "&select=id,updated_at,published,category_id,title_en,summary_en,content_en,metadata&limit=1",
   );
   const article = rows?.[0];
   const metadata = article?.metadata && typeof article.metadata === "object" && !Array.isArray(article.metadata)
@@ -149,6 +153,18 @@ async function validateScheduledArticleForPublication(articleId: string): Promis
   if (!article.category_id) {
     throw new Error(
       `Scheduled article ${articleId} has no shelf (articles.category_id is null); publication was blocked until a category is assigned.`,
+    );
+  }
+  if (!hasPublishableAutomatedArticleTranslation({
+    automation: metadata.automation,
+    title_en: article.title_en,
+    summary_en: article.summary_en,
+    content_en: article.content_en,
+  })) {
+    throw new ContentPublishRefusal(
+      "translation_pending",
+      "Automated written article is waiting for its complete English title, summary and publication-quality body; publication remains queued.",
+      { retryable: true },
     );
   }
   return article.updated_at;
