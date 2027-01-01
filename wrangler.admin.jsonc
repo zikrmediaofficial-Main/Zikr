@@ -25,6 +25,13 @@
     // committed in the CI workflows. RLS protects the data, not its secrecy.
     "NEXT_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im50Zmx2aWVydnpjc3J4bmRicHVrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg1MjEwMjMsImV4cCI6MjExNDA5NzAyM30.xEU-QuKr0LRtvaedI_twB8iwFUzRd6Iub5rU2eyTzTM"
   },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "zikr-queue",
+      "database_id": "148404f8-686e-49b0-bdf1-f885377c1e41"
+    }
+  ],
   "observability": {
     "enabled": true,
     "redact_query_string": true
