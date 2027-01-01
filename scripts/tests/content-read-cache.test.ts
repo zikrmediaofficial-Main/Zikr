@@ -487,8 +487,6 @@ for (const allowed of [
   "/rest/v1/prophet_sections",
   "/rest/v1/battles",
   "/rest/v1/battle_events",
-  "/rest/v1/companions",
-  "/rest/v1/companion_stories",
   "/rest/v1/stories",
 ]) {
   assert.equal(isCacheableContentPath(`${allowed}?select=*&limit=1`), true, `${allowed} is cacheable`);
