@@ -79,8 +79,11 @@ assert.equal(
 );
 assert.equal(resolveMasterUrl("not a url"), null, "an unresolvable master is not a master");
 assert.equal(resolveMasterUrl("http://example.test/film.mp4"), null, "a plain-http master is not a master");
+// The page names the decision now: the master is playable only when it resolves to a URL and that URL
+// answers. Same property as before - an unresolvable master falls back to the embed - read from the
+// value the page actually computes.
 assert.ok(
-  page.includes("Boolean(masterUrl) && (await masterAnswers(masterUrl as string))"),
+  page.includes("const masterPlayable = masterUrl !== null && (await masterAnswers(masterUrl));"),
   "an unresolvable master must fall back to the embed",
 );
 
