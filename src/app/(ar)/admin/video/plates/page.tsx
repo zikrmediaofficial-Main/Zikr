@@ -42,6 +42,9 @@ export default async function AdminVideoPlatesPage({
   const canGenerate = hasAdminPermission(admin.role, "video.manage");
   const params = await searchParams;
   const familyFilter = typeof params.family === "string" ? params.family : null;
+  // The question the page exists to answer is "what should I fix or delete", so it is one click, not a
+  // sort a person has to do in their head.
+  const shelfFilter = params.filter === "unused" || params.filter === "incomplete" ? params.filter : null;
   const generated = typeof params.generate === "string" ? params.generate : null;
   const generatedTopic = typeof params.topic === "string" ? params.topic : "";
   const { library, filmsReadable, filmsRead, typeBindings, bindingsReadable } = await loadPlateStudio();
@@ -151,6 +154,70 @@ export default async function AdminVideoPlatesPage({
           </form>
         </AdminCard>
       ) : null}
+
+      <AdminCard
+        title="ما يحتاج إصلاحاً"
+        description="سؤال الصفحة الحقيقي: ماذا أحذف أو أصلح. اضغط واحداً لتراه."
+        action={
+          <div className="flex gap-2">
+            <Link
+              href="/admin/video/plates?filter=unused"
+              className={`rounded-lg border px-3 py-1 text-xs ${shelfFilter === "unused" ? "border-brand-gold/40 bg-brand-gold/15 text-brand-gold" : "border-brand-gold/15 text-brand-cream/60 hover:text-brand-gold"}`}
+            >
+              أطباق لم يستخدمها شيء ({library.plates.filter((plate) => plate.filmIds.length === 0).length})
+            </Link>
+            <Link
+              href="/admin/video/plates?filter=incomplete"
+              className={`rounded-lg border px-3 py-1 text-xs ${shelfFilter === "incomplete" ? "border-brand-gold/40 bg-brand-gold/15 text-brand-gold" : "border-brand-gold/15 text-brand-cream/60 hover:text-brand-gold"}`}
+            >
+              مشاهد ناقصة ({library.sequences.filter((sequence) => !sequence.complete).length})
+            </Link>
+            {shelfFilter ? (
+              <Link href="/admin/video/plates" className="rounded-lg border border-brand-gold/15 px-3 py-1 text-xs text-brand-cream/60 hover:text-brand-gold">
+                إلغاء
+              </Link>
+            ) : null}
+          </div>
+        }
+      >
+        {shelfFilter === "unused" ? (
+          <div className="space-y-2">
+            <p className="text-xs text-brand-cream/50">
+              {library.plates.filter((plate) => plate.filmIds.length === 0).length} طبقاً لا يسجّل أي فيلم أنه رسمه.
+              {library.totals.filmsWithoutAttribution > 0
+                ? ` تنبيه: ${library.totals.filmsWithoutAttribution} فيلماً لا يحمل سجل خلفية أصلاً، فهذه القائمة تعني «لا فيلم مسجَّل استخدمه» وليست «لم يُستخدم قط».`
+                : " كل الأفلام في آخر دفعة تحمل سجل خلفية، فالقائمة كاملة."}
+            </p>
+            <ul className="grid gap-2 text-xs text-brand-cream/70 sm:grid-cols-2 lg:grid-cols-3">
+              {library.plates
+                .filter((plate) => plate.filmIds.length === 0)
+                .map((plate) => (
+                  <li key={plate.id} className="rounded-lg border border-brand-gold/10 bg-black/20 px-3 py-2">
+                    <span className="font-mono">{plate.id}</span>
+                    <span className="text-brand-cream/40"> · {plate.family ?? "—"} · {plate.topic}</span>
+                  </li>
+                ))}
+            </ul>
+          </div>
+        ) : shelfFilter === "incomplete" ? (
+          <ul className="space-y-2 text-xs text-brand-cream/70">
+            {library.sequences.filter((sequence) => !sequence.complete).length === 0 ? (
+              <li className="text-brand-cream/50">لا مشهد ناقص: كل مشهد في المخزن يشير إلى أطباق موجودة.</li>
+            ) : (
+              library.sequences
+                .filter((sequence) => !sequence.complete)
+                .map((sequence) => (
+                  <li key={sequence.id} className="rounded-lg border border-red-400/20 bg-red-500/5 px-3 py-2">
+                    <span className="font-mono">{sequence.id}</span>
+                    <span className="text-brand-cream/50"> · {sequence.plateIds.join(", ")}</span>
+                  </li>
+                ))
+            )}
+          </ul>
+        ) : (
+          <p className="text-xs text-brand-cream/45">اختر واحداً من الزرّين أعلاه.</p>
+        )}
+      </AdminCard>
 
       <AdminCard
         title="العائلات"
