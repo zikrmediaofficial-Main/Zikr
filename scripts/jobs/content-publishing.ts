@@ -1,5 +1,5 @@
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
-import { ContentPublishRefusal, failureMessageFor, videoEligibilityFailures } from "../../src/features/videos/services/content-publish-refusal";
+import { ContentPublishRefusal, approvalIsTheOnlyFailure, failureMessageFor, publishFailureOutcome, videoEligibilityFailures } from "../../src/features/videos/services/content-publish-refusal";
 import { inspectVideoQueueItemApproval } from "../../src/features/videos/services/video-publish-approval";
 import { assertPublishedMediaIsReleaseBacked, isApprovedZikrOwnedMedia, resolveVideoMediaUrl } from "../../src/features/videos/services/video-media-contract";
 import { describePurgeLease, purgeLeaseBlocksGeneration, readPurgeLease } from "../../src/features/videos/services/video-purge-lease";
@@ -38,6 +38,59 @@ async function deferVideoPublication(itemId: string, claimUpdatedAt: string): Pr
       }),
     },
   );
+}
+
+/**
+ * Put a row back in the queue instead of ending it.
+ *
+ * The same shape as `deferVideoPublication` above, and for the same reason: a refusal that a later tick
+ * could clear is not a failure. The row keeps its id, its content and its place in the schedule order;
+ * only the due time moves. The version filter is the exact processing claim, so a row another worker has
+ * taken over is left alone.
+ */
+async function deferContentPublication(
+  itemId: string,
+  claimUpdatedAt: string,
+  sentence: string,
+  delayMinutes: number,
+): Promise<void> {
+  await supabaseServerAdminRequest(
+    "/rest/v1/content_publish_queue?id=eq." + encodeURIComponent(itemId) +
+      "&status=eq.processing&updated_at=eq." + encodeURIComponent(claimUpdatedAt),
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
+      body: JSON.stringify({
+        status: "queued",
+        scheduled_at: new Date(Date.now() + delayMinutes * 60_000).toISOString(),
+        error_message: sentence,
+        updated_at: buildNextRowVersionUpdatedAt(claimUpdatedAt),
+      }),
+    },
+  );
+}
+
+/**
+ * Whether the content row a queue item names is already published.
+ *
+ * The stale-claim recovery needs this and nothing else: a worker that died after committing the
+ * publication left a row that says `processing` and content that is live. Writing that row `failed`
+ * is a false failure about work that is done, and requeueing it asks the publisher to publish the
+ * same row twice. `null` means the question could not be answered, and the caller keeps the old
+ * behaviour rather than guessing.
+ */
+async function readContentPublishedState(contentTable: string, contentId: string): Promise<boolean | null> {
+  if (!CONTENT_TABLES.has(contentTable)) return null;
+  try {
+    const rows = await supabaseServerAdminRequest<Array<{ published: boolean | null }>>(
+      `/rest/v1/${contentTable}?id=eq.${encodeURIComponent(contentId)}&select=published&limit=1`,
+    );
+    if (!Array.isArray(rows) || rows.length === 0) return null;
+    return rows[0]?.published === true;
+  } catch (error) {
+    console.error("[content-publishing] Could not read the content row's published state:", error);
+    return null;
+  }
 }
 
 async function rollbackScheduledContentPublication(item: QueueItem, publishedUpdatedAt: string | null): Promise<void> {
@@ -136,6 +189,12 @@ export type InternalVideoPublicationVerdict = {
   requestId: string;
   /** Which approval route the gate accepted, so a caller can print it rather than infer it. */
   approvalRoute: string | null;
+  /**
+   * True when the only thing standing between this film and publication is an approval nobody has
+   * written yet. The publisher defers those instead of failing them: an approval that arrives after the
+   * slot must still be able to publish the film.
+   */
+  approvalPending: boolean;
 };
 
 /**
@@ -238,6 +297,9 @@ export async function judgeInternalVideoForPublication(videoId: string): Promise
     requestVideoUrl: typeof requests?.[0]?.video_url === "string" ? requests[0].video_url : null,
     requestId,
     approvalRoute: approval.approvalRoute ?? null,
+    // Every failure this run can see is the missing approval. A film with no file, no audience or a
+    // failed kids check has a defect of its own, and those keep the terminal sentence.
+    approvalPending: approvalIsTheOnlyFailure({ failures, approved: approval.approved }),
   };
 }
 
@@ -245,6 +307,16 @@ async function validateInternalVideoForPublication(videoId: string): Promise<str
   const verdict = await judgeInternalVideoForPublication(videoId);
   const diagnostics = videoVerdictFailureDiagnostics(verdict);
   if (diagnostics) {
+    // A film that is finished and simply not approved yet is not refused: it waits. The distinction is
+    // made by the gate above (approvalPending), not guessed here, and it is the difference between a
+    // review that arrives after the slot publishing the film and that review being unable to help.
+    if (verdict.approvalPending) {
+      throw new ContentPublishRefusal(
+        "approval_pending",
+        "Generated video is finished and nothing has approved it yet; publication waits for the approval rather than failing the film.",
+        { retryable: true, diagnostics },
+      );
+    }
     throw new ContentPublishRefusal(
       "media_asset",
       "Generated video is not an unpublished, verified, QA-approved, available ZIKR-owned media asset.",
@@ -263,22 +335,42 @@ async function validateScheduledContentForPublication(item: QueueItem): Promise<
 
 async function recoverStaleContentPublishingClaims(now: Date): Promise<number> {
   const staleBefore = new Date(now.getTime() - 20 * 60_000).toISOString();
-  const staleRows = await supabaseServerAdminRequest<Array<{ id: string; updated_at: string }>>(
-    `/rest/v1/content_publish_queue?status=eq.processing&updated_at=lt.${encodeURIComponent(staleBefore)}&select=id,updated_at&order=updated_at.asc&limit=100`,
+  const staleRows = await supabaseServerAdminRequest<Array<{ id: string; content_table: string; content_id: string; updated_at: string }>>(
+    `/rest/v1/content_publish_queue?status=eq.processing&updated_at=lt.${encodeURIComponent(staleBefore)}&select=id,content_table,content_id,updated_at&order=updated_at.asc&limit=100`,
   );
   let recovered = 0;
   for (const row of staleRows ?? []) {
     const recoveredAt = buildNextRowVersionUpdatedAt(row.updated_at, now);
+    // A claim that expired is a worker that died, not a verdict on the content. What it means depends
+    // on whether the publication landed before the worker did: published content gets a published row,
+    // unpublished content gets another attempt, and only a content row nobody can read keeps the old
+    // sentence and waits for a person.
+    const published = await readContentPublishedState(row.content_table, row.content_id);
+    const body = published === true
+      ? {
+          status: "published",
+          published_at: now.toISOString(),
+          error_message: null,
+          updated_at: recoveredAt,
+        }
+      : published === false
+        ? {
+            status: "queued",
+            scheduled_at: new Date(now.getTime() + 5 * 60_000).toISOString(),
+            error_message: "The worker's claim expired before it published; the row was requeued automatically.",
+            updated_at: recoveredAt,
+          }
+        : {
+            status: "failed",
+            error_message: "Stale content publishing claim expired; manual review is required before retry.",
+            updated_at: recoveredAt,
+          };
     const updated = await supabaseServerAdminRequest<Array<{ id: string }>>(
       `/rest/v1/content_publish_queue?id=eq.${encodeURIComponent(row.id)}&status=eq.processing&updated_at=eq.${encodeURIComponent(row.updated_at)}`,
       {
         method: "PATCH",
         headers: { "Content-Type": "application/json", Prefer: "return=representation" },
-        body: JSON.stringify({
-          status: "failed",
-          error_message: "Stale content publishing claim expired; manual review is required before retry.",
-          updated_at: recoveredAt,
-        }),
+        body: JSON.stringify(body),
       },
     );
     if (updated?.some(item => item.id === row.id)) recovered += 1;
@@ -291,7 +383,7 @@ export async function processScheduledContent(limit = 20) {
   const nowIso = now.toISOString();
   const recovered = await recoverStaleContentPublishingClaims(now);
   if (recovered > 0) {
-    console.warn(`[content-publishing] Recovered ${recovered} stale processing claim(s) to failed for manual review.`);
+    console.warn(`[content-publishing] Recovered ${recovered} stale processing claim(s): published rows closed, unpublished rows requeued.`);
   }
   const rows = await supabaseServerAdminRequest<QueueItem[]>(
     `/rest/v1/content_publish_queue?status=eq.queued&scheduled_at=lte.${encodeURIComponent(nowIso)}&select=id,content_table,content_id,scheduled_at,updated_at&order=scheduled_at.asc&limit=${limit}`,
@@ -409,6 +501,16 @@ export async function processScheduledContent(limit = 20) {
         } else if (!queueStatus) {
           console.error("[content-publishing] Queue state is unavailable; leaving content unchanged for manual reconciliation.");
         }
+      }
+      const outcome = publishFailureOutcome(error);
+      // A refusal a later tick could clear puts the row back in the queue. A partially committed
+      // publication never takes this path: it is a state a person has to look at, and the rollback
+      // above has already done what it safely can.
+      if (outcome.action === "defer" && !contentPublished) {
+        await deferContentPublication(item.id, claimUpdatedAt, failureMessageFor(error), outcome.delayMinutes).catch((deferError) => {
+          console.error("[content-publishing] Could not defer the queue row; it stays in processing for the stale pass:", deferError);
+        });
+        continue;
       }
       await supabaseServerAdminRequest(
         `/rest/v1/content_publish_queue?id=eq.${encodeURIComponent(item.id)}&status=eq.processing&updated_at=eq.${encodeURIComponent(claimUpdatedAt)}`,
