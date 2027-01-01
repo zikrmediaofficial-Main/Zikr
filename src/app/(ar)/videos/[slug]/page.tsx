@@ -248,7 +248,11 @@ export default async function VideoDetailPage({ params }: VideoDetailPageProps) 
   // explicit override of that default.
   const masterUrl = directVideoUrl ? resolveMasterUrl(directVideoUrl) : null;
   const masterPlayable = Boolean(masterUrl) && (await masterAnswers(masterUrl as string));
-  const platform = platformPlayback(video.youtubeId, video.metadata?.facebookId);
+  const platform = platformPlayback(
+    video.youtubeId,
+    video.metadata?.facebookPublishedId ?? video.metadata?.facebookId,
+    video.metadata?.facebookPublishedIdKind,
+  );
   const overridesToMaster = video.metadata?.playbackSource === "master";
   const showsMaster = masterPlayable && (overridesToMaster || !platform);
   const publicCaption = typeof video.metadata?.caption === 'string' ? video.metadata.caption : null;

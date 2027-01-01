@@ -39,16 +39,41 @@ export function youtubePlayback(youtubeId: string | null | undefined): PlatformP
  * shows the link instead. Which form our rows carry is a question for the writer, not for this function to
  * paper over.
  */
-export function facebookPlayback(facebookId: string | null | undefined): PlatformPlayback | null {
+export function facebookPlayback(
+  facebookId: string | null | undefined,
+  kind?: "video" | "post" | null,
+): PlatformPlayback | null {
   const id = typeof facebookId === "string" ? facebookId.trim() : "";
-  const parts = id.split("_");
-  if (parts.length !== 2 || !/^\d+$/.test(parts[0]) || !/^\d+$/.test(parts[1])) return null;
-  const watchUrl = "https://www.facebook.com/" + parts[0] + "/videos/" + parts[1];
-  return {
-    platform: "facebook",
-    embedUrl: "https://www.facebook.com/plugins/video.php?href=" + encodeURIComponent(watchUrl),
-    watchUrl,
-  };
+  if (!id) return null;
+  // The kind the record states wins. Without one, the id's own shape is the only evidence there is: a page
+  // post id is "<pageId>_<postId>" and a video id is a bare number, so the underscore form embeds and a bare
+  // id does not - rather than building a URL that renders an empty frame.
+  const resolved: "video" | "post" | null =
+    kind === "video" || kind === "post"
+      ? kind
+      : id.includes("_")
+        ? "post"
+        : null;
+  if (resolved === "post") {
+    const parts = id.split("_");
+    if (parts.length !== 2 || !/^\d+$/.test(parts[0]) || !/^\d+$/.test(parts[1])) return null;
+    const watchUrl = "https://www.facebook.com/" + parts[0] + "/videos/" + parts[1];
+    return {
+      platform: "facebook",
+      embedUrl: "https://www.facebook.com/plugins/video.php?href=" + encodeURIComponent(watchUrl),
+      watchUrl,
+    };
+  }
+  if (resolved === "video") {
+    if (!/^\d+$/.test(id)) return null;
+    const watchUrl = "https://www.facebook.com/video.php?v=" + id;
+    return {
+      platform: "facebook",
+      embedUrl: "https://www.facebook.com/plugins/video.php?href=" + encodeURIComponent(watchUrl),
+      watchUrl,
+    };
+  }
+  return null;
 }
 
 /**
@@ -59,6 +84,7 @@ export function facebookPlayback(facebookId: string | null | undefined): Platfor
 export function platformPlayback(
   youtubeId: string | null | undefined,
   facebookId: string | null | undefined,
+  facebookIdKind?: "video" | "post" | null,
 ): PlatformPlayback | null {
-  return youtubePlayback(youtubeId) ?? facebookPlayback(facebookId);
+  return youtubePlayback(youtubeId) ?? facebookPlayback(facebookId, facebookIdKind);
 }

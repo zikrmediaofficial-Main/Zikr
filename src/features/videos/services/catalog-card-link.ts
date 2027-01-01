@@ -86,11 +86,22 @@ export function cardAlreadyLinked(row: CardLinkRow, input: CardLinkInput): boole
     && row.metadata?.youtubePublishedVideoId === input.youtubeId;
 }
 
+/**
+ * Which kind of Facebook id a film's record carries.
+ *
+ * Facebook hands back two: a video `id` from the video_reels endpoint and a `post_id` of the form
+ * "<pageId>_<postId>", and the two need different embed URLs. A record that says which one it stored lets the
+ * player embed every film; without it the page has to guess, and a guess renders an empty frame. So the
+ * writer states it, and the player reads it.
+ */
+export type FacebookIdKind = "video" | "post";
+
 /** The metadata a linked card carries: which film it is, and where that film plays. */
 export function buildCardLinkMetadata(
   existing: Record<string, unknown> | null | undefined,
-  input: CardLinkInput,
+  input: CardLinkInput & { facebookId?: string | null; facebookIdKind?: FacebookIdKind | null },
 ): Record<string, unknown> {
+  const facebookId = typeof input.facebookId === "string" ? input.facebookId.trim() : "";
   return {
     ...(existing ?? {}),
     // The card carries a FILM. `filmRequestId` is the name the rule reads from now on; the older
@@ -103,6 +114,14 @@ export function buildCardLinkMetadata(
     youtubePublishedAt: input.publishedAt,
     mediaFallbackAvailable: true,
     cardLinkedAt: input.publishedAt,
+    // Facebook where it is what carries the film, with the kind of id it is: the player cannot tell a video
+    // id from a page post id, and guessing is how a film falls back to our master for no reason.
+    ...(facebookId
+      ? {
+          facebookPublishedId: facebookId,
+          facebookPublishedIdKind: input.facebookIdKind ?? (facebookId.includes("_") ? "post" : "video"),
+        }
+      : {}),
   };
 }
 
