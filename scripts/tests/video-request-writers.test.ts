@@ -51,11 +51,6 @@ const KNOWN_WRITERS: Array<{ file: string; sites: number; reason: string }> = [
     reason: "the film clip hook queuing a cut of a finished parent film, deduplicated by automation_key",
   },
   {
-    file: "scripts/jobs/publish-slot-scheduler.ts",
-    sites: 1,
-    reason: "the scheduler creating the request for a slot it has just reserved",
-  },
-  {
     file: "scripts/seed-layl-episode.ts",
     sites: 1,
     reason: "seeding the Layl program episodes",
