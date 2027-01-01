@@ -89,6 +89,25 @@ export async function proxy(request: NextRequest) {
     return nextWithPathHeader(request);
   }
 
+  // Pagination that used to live in the query string: /hadith/<book>?page=N.
+  //
+  // Page one of a collection became a prerendered route on 2026-12-31, and a page that reads a query
+  // string cannot be prerendered, so later pages moved to /hadith/<book>/page/<n>. Old links,
+  // bookmarks and crawler URLs still carry ?page=N, and ignoring the parameter would serve page one
+  // under a page-N address - a wrong page rather than a redirect. This is the one place the old
+  // address can be answered without rendering anything: a redirect costs no page render.
+  const legacyPage = request.nextUrl.searchParams.get("page");
+  if (legacyPage !== null) {
+    const bookPath = /^\/(?:en\/)?hadith\/([^/]+)\/?$/.exec(pathname);
+    const pageNumber = /^[1-9][0-9]*$/.test(legacyPage) ? Number(legacyPage) : null;
+    if (bookPath && pageNumber !== null && pageNumber > 1) {
+      const target = request.nextUrl.clone();
+      target.pathname = `${pathname.replace(/\/$/, "")}/page/${pageNumber}`;
+      target.searchParams.delete("page");
+      return NextResponse.redirect(target, 308);
+    }
+  }
+
   const isProtected = matchesPrefix(pathname, PROTECTED_PREFIXES);
   const isAuthOnlyPage = matchesPrefix(pathname, AUTH_ONLY_PATHS);
 
