@@ -326,6 +326,8 @@ function cacheableReadScope(
 
 const CONTENT_READ_CACHE_DEFAULT_TTL_SECONDS = CONTENT_READ_CACHE_FRESH_SECONDS;
 
+const nodePublicContentReadCache = new Map<string, { expiresAt: number; value: unknown }>();
+
 /**
  * Read through the D1 cache, and serve the last good body when the origin refuses.
  *
@@ -340,7 +342,24 @@ async function cachedContentRead<T>(
   scope: "public-service" | "public-anon",
 ): Promise<T> {
   const env = await workerBindings();
-  if (!env) return restRequestUncached<T>(path, init, apiKey);
+  if (!env || !env.DB) {
+    // Node runtimes have no D1 binding. Keep a short in-process read-through cache
+    // instead of bypassing caching or introducing framework cache dependencies.
+    const ttlSeconds =
+      init.contentCacheTtlSeconds ??
+      init.next?.revalidate ??
+      CONTENT_READ_CACHE_DEFAULT_TTL_SECONDS;
+    const key = `content-read|${scope}|${path}`;
+    const now = Date.now();
+    const cached = nodePublicContentReadCache.get(key);
+    if (cached && cached.expiresAt > now) return cached.value as T;
+    const value = await restRequestUncached<T>(path, init, apiKey);
+    nodePublicContentReadCache.set(key, {
+      expiresAt: now + ttlSeconds * 1000,
+      value,
+    });
+    return value;
+  }
 
   const ttlSeconds =
     init.contentCacheTtlSeconds ??
