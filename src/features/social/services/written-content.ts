@@ -49,7 +49,9 @@ const WRITTEN_ARTICLE_CATEGORY_IDS = {
  history: "85a70cc2-d366-4eba-9fa4-a6abebdde838",
  tazkiyah: "a28d9b3b-f9bd-4801-aa14-01a564cc1b54",
  fiqh: "b1811a2a-8ecd-4631-ac59-e7c4653a8d67",
- aqeedah: "6fefb72c-f176-4c7d-a536-ac01522b2872",
+ aqeedah: "c67d78e1-8580-497f-bce3-e22773f57327",
+ family: "6fefb72c-f176-4c7d-a536-ac01522b2872",
+ manhaj: "eebf8aad-0857-48dd-9df4-b71d0d3a8411",
 } as const;
 
 /**
@@ -71,14 +73,22 @@ export function resolveWrittenArticleCategoryId(kind: WrittenSourceKind, sourceC
   case "companions":
    return WRITTEN_ARTICLE_CATEGORY_IDS.history;
   case "story":
-   if (category === "psychological") return WRITTEN_ARTICLE_CATEGORY_IDS.tazkiyah;
+   if (category === "psychological" || category === "tazkiyah") return WRITTEN_ARTICLE_CATEGORY_IDS.tazkiyah;
    if (category === "history" || category === "prophets") return WRITTEN_ARTICLE_CATEGORY_IDS.history;
+   if (category === "family") return WRITTEN_ARTICLE_CATEGORY_IDS.family;
+   if (category === "quran") return WRITTEN_ARTICLE_CATEGORY_IDS.quran;
+   if (category === "fiqh") return WRITTEN_ARTICLE_CATEGORY_IDS.fiqh;
+   if (category === "aqeedah") return WRITTEN_ARTICLE_CATEGORY_IDS.aqeedah;
+   if (category === "manhaj") return WRITTEN_ARTICLE_CATEGORY_IDS.manhaj;
    return null;
   case "knowledge":
    if (category === "tazkiyah") return WRITTEN_ARTICLE_CATEGORY_IDS.tazkiyah;
    if (category === "fiqh") return WRITTEN_ARTICLE_CATEGORY_IDS.fiqh;
    if (category === "aqeedah") return WRITTEN_ARTICLE_CATEGORY_IDS.aqeedah;
    if (category === "history") return WRITTEN_ARTICLE_CATEGORY_IDS.history;
+   if (category === "family") return WRITTEN_ARTICLE_CATEGORY_IDS.family;
+   if (category === "quran") return WRITTEN_ARTICLE_CATEGORY_IDS.quran;
+   if (category === "manhaj") return WRITTEN_ARTICLE_CATEGORY_IDS.manhaj;
    return null;
   default:
    return null;
