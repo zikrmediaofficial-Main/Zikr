@@ -67,6 +67,7 @@
 | `/admin/video/studio` | استوديو الفيديو | `video.read` للعرض؛ التوليد والحفظ `video.manage` |
 | `/admin/video/library` | مكتبات الفيديو (المكتبة · المقاطع · المحتوى الموثق) | `video.read` للعرض؛ التعديل `video.manage` |
 | `/admin/video/templates` | استوديو القوالب | `video.read` للعرض؛ الإصدارات `video.manage` |
+| `/admin/video/plates` | الصور والخلفيات والقوالب | `video.read` للعرض؛ التوليد وتغيير الخلفية `video.manage` |
 | `/admin/video/quality` | الجودة والأداء | `video.read` للعرض؛ الإجراءات `video.manage` |
 | `/admin/audio` | مركز الصوت | `audio.read` |
 | `/admin/audio/quran` | تلاوات القرآن | `audio.read` |
