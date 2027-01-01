@@ -76,6 +76,7 @@ const nextConfig: NextConfig = {
       // public asset and so is not traced by an import. Without this the library renders 200 broken
       // images in production and looks perfect locally.
       './media/background-store/plates/**',
+      './media/background-store/thumbs/**',
       './node_modules/next/dist/server/lib/native-route.external.js',
       './node_modules/next/dist/server/lib/native-route-proxy.js',
       './node_modules/next/dist/server/lib/native-headers.js',

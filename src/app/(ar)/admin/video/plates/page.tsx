@@ -16,8 +16,20 @@ import { lastUsed } from "@/features/videos/services/plate-library";
 
 export const metadata: Metadata = { title: "الصور والخلفيات والقوالب | الأدمن" };
 
-/** How many plates one family shows before the grid becomes a wall. */
-const PLATES_PER_FAMILY = 12;
+/**
+ * How many plates one family shows.
+ *
+ * The budget is bytes, not taste. A 320 px thumbnail measures 8,587 bytes on average across the 219 plates
+ * in the store, largest 17,427 (node scripts/background-store/make-thumbs.mjs --report, 2027-01-01), and a
+ * page view is held to 262 KB: a family shows four, and a filtered shelf shows twenty-four - 206 KB at the
+ * average. Opening one plate is a deliberate single image of up to 2.3 MB, which is a different act and is
+ * labelled as one in the page.
+ */
+const PLATES_PER_FAMILY = 4;
+const PLATES_PER_FILTERED_SHELF = 24;
+
+/** The measured bytes, from `node scripts/background-store/make-thumbs.mjs --report` on 2027-01-01. */
+const PLATE_BYTES = { thumbAverage: 8587, thumbMax: 17427, fullAverage: 375622, fullMax: 2328576 };
 
 export default async function AdminVideoPlatesPage({
   searchParams,
@@ -29,6 +41,7 @@ export default async function AdminVideoPlatesPage({
   // person who may press it, and the action checks again - a hidden button is not a permission.
   const canGenerate = hasAdminPermission(admin.role, "video.manage");
   const params = await searchParams;
+  const familyFilter = typeof params.family === "string" ? params.family : null;
   const generated = typeof params.generate === "string" ? params.generate : null;
   const generatedTopic = typeof params.topic === "string" ? params.topic : "";
   const { library, filmsReadable, filmsRead, typeBindings, bindingsReadable } = await loadPlateStudio();
@@ -192,39 +205,57 @@ export default async function AdminVideoPlatesPage({
         </div>
       </AdminCard>
 
-      {library.families.map((family) => {
-        const plates = library.plates.filter((plate) => plate.family === family.family);
-        return (
-          <AdminCard
-            key={family.family}
-            title={`أطباق ${family.family}`}
-            description={`${plates.length} طبقاً · يُعرض ${Math.min(plates.length, PLATES_PER_FAMILY)}`}
-          >
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {plates.slice(0, PLATES_PER_FAMILY).map((plate) => (
-                <figure key={plate.id} className="overflow-hidden rounded-xl border border-brand-gold/10 bg-black/25">
-                  {/* The plate is a render input, not a public asset, so the admin serves it by id. */}
-                  <Image
-                    src={`/api/admin/backgrounds/plate?id=${encodeURIComponent(plate.id)}`}
-                    alt={plate.id}
-                    width={480}
-                    height={270}
-                    unoptimized
-                    className="h-28 w-full object-cover"
-                  />
-                  <figcaption className="space-y-1 p-3">
-                    <p className="truncate font-mono text-[11px] text-brand-cream/80">{plate.id}</p>
-                    <p className="text-[11px] text-brand-cream/50">
-                      {plate.topic} · حركة {plate.motionScore.toFixed(2)} · استُخدم في {plate.filmIds.length}
-                    </p>
-                    <p className="line-clamp-2 text-[11px] text-brand-cream/40">{plate.licence}</p>
-                  </figcaption>
-                </figure>
-              ))}
-            </div>
-          </AdminCard>
-        );
-      })}
+      {library.families
+        .filter((family) => (familyFilter ? family.family === familyFilter : true))
+        .map((family) => {
+          const plates = library.plates.filter((plate) => plate.family === family.family);
+          const shown = familyFilter ? PLATES_PER_FILTERED_SHELF : PLATES_PER_FAMILY;
+          return (
+            <AdminCard
+              key={family.family}
+              title={`أطباق ${family.family}`}
+              description={`${plates.length} طبقاً · يُعرض ${Math.min(plates.length, shown)} · الصورة المصغّرة ${Math.round(PLATE_BYTES.thumbAverage / 1024)} كيلوبايت، والطبق الكامل حتى ${Math.round(PLATE_BYTES.fullMax / 1024)} كيلوبايت يُفتح بالطلب`}
+              action={
+                <Link
+                  href={familyFilter === family.family ? "/admin/video/plates" : `/admin/video/plates?family=${encodeURIComponent(family.family)}`}
+                  className="text-xs text-brand-gold hover:underline"
+                >
+                  {familyFilter === family.family ? "كل العائلات" : "اعرض الرف كله"}
+                </Link>
+              }
+            >
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {plates.slice(0, shown).map((plate) => (
+                  <figure key={plate.id} className="overflow-hidden rounded-xl border border-brand-gold/10 bg-black/25">
+                    {/* The grid draws the committed 320 px thumbnail; the full plate is one deliberate click. */}
+                    <a
+                      href={`/api/admin/backgrounds/plate?id=${encodeURIComponent(plate.id)}&size=full`}
+                      target="_blank"
+                      rel="noreferrer"
+                      title={`افتح الطبق الكامل (حتى ${Math.round(PLATE_BYTES.fullMax / 1024)} كيلوبايت)`}
+                    >
+                      <Image
+                        src={`/api/admin/backgrounds/plate?id=${encodeURIComponent(plate.id)}`}
+                        alt={plate.id}
+                        width={320}
+                        height={180}
+                        unoptimized
+                        className="h-28 w-full object-cover"
+                      />
+                    </a>
+                    <figcaption className="space-y-1 p-3">
+                      <p className="truncate font-mono text-[11px] text-brand-cream/80">{plate.id}</p>
+                      <p className="text-[11px] text-brand-cream/50">
+                        {plate.topic} · حركة {plate.motionScore.toFixed(2)} · استُخدم في {plate.filmIds.length}
+                      </p>
+                      <p className="line-clamp-2 text-[11px] text-brand-cream/40">{plate.licence}</p>
+                    </figcaption>
+                  </figure>
+                ))}
+              </div>
+            </AdminCard>
+          );
+        })}
 
       <AdminCard
         title="القوالب لكل نوع"

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
+import store from "../../src/features/videos/data/background-store.json";
 import { buildPlateLibrary } from "../../src/features/videos/services/plate-library";
 import { backgroundUsageIndex } from "../../src/features/videos/services/background-attribution";
 
@@ -57,5 +58,32 @@ assert.equal(
   false,
   "a reader is not given a write credential by opening the page",
 );
+
+// ---- the library draws thumbnails, and every plate has one ------------------------------------------
+// A plate is up to 542 KB and the grid used to load them full size: a 60 MB page. The thumbnails are
+// committed, so the grid never depends on a resize at request time.
+const missingThumbs = (store.plates ?? [])
+  .map((plate) => String(plate.path).split("/").pop()!.replace(/\.(jpe?g|png)$/i, ".jpg"))
+  .filter((name) => !existsSync(`media/background-store/thumbs/${name}`));
+assert.deepEqual(missingThumbs, [], `every plate needs a committed thumbnail (run node scripts/background-store/make-thumbs.mjs): ${missingThumbs.slice(0, 3).join(", ")}`);
+
+const route = readFileSync("src/app/api/admin/backgrounds/plate/route.ts", "utf8");
+assert.match(route, /params\.get\("size"\) === "full"/, "the full plate is served only when asked for");
+assert.match(route, /"x-plate-size": wantsFull \? "full" : "thumb"/, "and the response says which one it was");
+assert.match(route, /thumbs/, "the default is the committed thumbnail");
+
+const platesPage = readFileSync("src/app/(ar)/admin/video/plates/page.tsx", "utf8");
+assert.match(
+  platesPage,
+  /src=\{`\/api\/admin\/backgrounds\/plate\?id=\$\{encodeURIComponent\(plate\.id\)\}`\}/,
+  "the grid draws the thumbnail",
+);
+assert.equal(
+  /src=\{`[^`]*size=full/.test(platesPage),
+  false,
+  "no image element loads a full plate; the full one is a link a person opens",
+);
+assert.match(platesPage, /size=full/, "and that link exists");
+assert.match(platesPage, /thumbAverage: \d+/, "the page declares the measured thumbnail bytes");
 
 console.log("plate-library: ok (the store and the films join, unknown is not unused, and the page wears the frame)");
