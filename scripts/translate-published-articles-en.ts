@@ -168,7 +168,7 @@ function hashSource(article: ArticleRow): string {
     .digest("hex");
 }
 
-function parseJson(text: string): {
+function parseJson(text: string, article: ArticleRow): {
   title_en: string;
   summary_en: string;
   content_en: string;
@@ -182,6 +182,14 @@ function parseJson(text: string): {
   const content_en = typeof parsed.content_en === "string" ? parsed.content_en.trim() : "";
   if (!title_en || !summary_en || !content_en) {
     throw new Error("Gemini returned an incomplete English article.");
+  }
+  if (article.metadata?.automation === "written-content-v2" && !hasPublishableAutomatedArticleTranslation({
+    automation: article.metadata.automation,
+    title_en,
+    summary_en,
+    content_en,
+  })) {
+    throw new Error("Gemini returned an English translation below the 1,800-character publication-quality floor.");
   }
   return { title_en, summary_en, content_en };
 }
@@ -440,7 +448,7 @@ async function main() {
     try {
       const raw = await generateGeminiTextForJob(buildPrompt(article), 6000);
       if (!raw) throw new Error("Gemini returned no content.");
-      const translation = parseJson(raw);
+      const translation = parseJson(raw, article);
 
       const fieldsToPatch: Array<"title_en" | "summary_en" | "content_en"> = [];
       if (!article.title_en?.trim()) fieldsToPatch.push("title_en");
