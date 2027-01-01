@@ -8,6 +8,7 @@ import {
   verseLabelIn,
 } from "../../src/features/social/services/social-image-card";
 import {
+  buildStoryFromPublishedPostPayload,
   buildStorySocialQueuePayload,
   isStoryContentType,
   STORY_CONTENT_TYPE,
@@ -213,5 +214,32 @@ await assert.rejects(
   }),
   /ayah does not match/,
 );
+
+// The fallback story: built by the publisher from a post that already published, so the day's story
+// does not stop on the day the writer stops.
+const fallbackStory = buildStoryFromPublishedPostPayload({
+  sourceRowId: "queue-row-1",
+  title: "كرسي والدته: دروس في البر والوقت الصغير",
+  body: "هل تعتقد أن البر بالوالدين يتطلب ساعات طويلة من وقتك؟\n\nقصة منشورة ومعتمدة في ZIKR",
+  publicPath: "/stories/kursi",
+  source: { type: "story", id: "src-9", title: "كرسي والدته", reference: "قصة منشورة ومعتمدة في ZIKR", verified: true },
+  automationKey: "story-v1:story:src-9",
+  now: "2027-01-01T04:00:00.000Z",
+  targetPlatforms: ["facebook"],
+});
+assert.equal(fallbackStory.content_type, "story_post");
+assert.equal(fallbackStory.image_url, null);
+assert.equal(fallbackStory.metadata.builtFromPublishedPost, "queue-row-1", "the story records the post it came from");
+assert.equal((fallbackStory.metadata.source as Record<string, unknown>).verified, true, "the source block is the post's own, not a new claim");
+assert.deepEqual(fallbackStory.target_platforms, ["facebook"]);
+
+// And it is the publisher that prepares it, before the claim, so it can publish in the same run.
+const worker = readFileSync("scripts/jobs/social-publishing.ts", "utf8");
+assert.match(worker, /export async function ensureDailyStory/, "the publisher owns the fallback");
+assert.match(worker, /await ensureDailyStory\(\)/, "and calls it");
+const storyAt = worker.indexOf("const story = await ensureDailyStory()");
+const claimAt = worker.indexOf("items = await claimPendingSocialPublishItems(");
+assert.ok(storyAt > 0, "the publisher calls ensureDailyStory");
+assert.ok(claimAt > storyAt, "the story is prepared before the claim, so it can publish in the same run");
 
 console.log("social-image-card: all assertions passed");
