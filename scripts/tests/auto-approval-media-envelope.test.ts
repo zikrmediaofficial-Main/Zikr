@@ -127,7 +127,12 @@ test("a studio episode is long-form by its template, so the shorts window does n
     verses: { state: "match", detail: "no verse claimed" },
     audio: { sourceId: "aqib-azeez-cc0", urls: ["bundled-quran://surah/108"] },
     copy: { title: "t", description: "d", credit: "c", platforms: [{ platform: "instagram", limit: 2200 }] },
-    media: episode.media,
+    media: {
+      seconds: 256,
+      firstFrameLuma: 40,
+      motionShare: 0.8,
+      lengthClass: episode.media.lengthClass,
+    },
   });
   const gate = mediaGate(decision);
   assert.equal(gate.ok, true, "a 256s studio episode is not refused for length");
