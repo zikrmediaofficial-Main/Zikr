@@ -46,7 +46,8 @@ type Reciter = { code: string; nameAr: string };
 type Props = {
   initial: SettingsDocument;
   userId: string;
-  reciters: Reciter[];
+  /** Optional preloaded catalogue for callers such as /profile; /settings loads it client-side. */
+  reciters?: Reciter[];
 };
 
 const INTERVAL_LABELS: Record<number, string> = {
@@ -150,7 +151,8 @@ function Section({
   );
 }
 
-export function SettingsHub({ initial, userId, reciters }: Props) {
+export function SettingsHub({ initial, userId, reciters: initialReciters }: Props) {
+  const [reciters, setReciters] = useState<Reciter[]>(() => initialReciters ?? []);
   const [doc, setDoc] = useState<SettingsDocument>(initial);
   const [saving, setSaving] = useState<SectionId | null>(null);
   const [statuses, setStatuses] = useState<Partial<Record<SectionId, string>>>({});
@@ -167,7 +169,35 @@ export function SettingsHub({ initial, userId, reciters }: Props) {
   useEffect(() => {
     setAudioUnlocked(isAudioUnlocked());
     void getQuranAudioUsage().then((usage) => setDownloads({ count: usage.count, bytes: usage.bytes }));
-  }, []);
+
+    // Other callers may already have the public catalogue. Keep that behaviour and only fetch
+    // the static asset on routes, such as /settings, that do not preload it.
+    if (initialReciters?.length) return;
+
+    // This catalogue is a public static asset. Loading it in the browser keeps the 35 KB list
+    // and the quran-server module graph out of the Worker request that renders /settings.
+    let cancelled = false;
+    void fetch("/offline-content/v1/quran_reciters.json", { cache: "force-cache" })
+      .then(async (response) => (response.ok ? response.json() as Promise<unknown> : []))
+      .then((rows) => {
+        if (cancelled || !Array.isArray(rows)) return;
+        const next = rows.flatMap((row): Reciter[] => {
+          if (!row || typeof row !== "object") return [];
+          const value = row as Record<string, unknown>;
+          return typeof value.code === "string" && typeof value.name_ar === "string"
+            ? [{ code: value.code, nameAr: value.name_ar }]
+            : [];
+        });
+        setReciters(next);
+      })
+      .catch((error) => {
+        console.warn("[settings] Could not load the static Quran reciter catalogue:", error);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [initialReciters?.length]);
 
   const patch = useCallback((updater: (current: SettingsDocument) => SettingsDocument) => {
     setDoc((current) => updater(current));

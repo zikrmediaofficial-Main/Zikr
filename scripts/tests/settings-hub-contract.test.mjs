@@ -24,6 +24,10 @@ const governorates = stripComments(readFileSync("src/features/prayer/data/govern
 // The hub is inside the profile page, and /settings still renders it.
 assert.match(profilePage, /<SettingsHub/);
 assert.match(settingsPage, /<SettingsHub/);
+assert.match(settingsPage, /getNavSessionUser/, "the settings route needs only a lightweight reader identity");
+assert.doesNotMatch(settingsPage, /features\/profile\/services\/profile|features\/quran\/services\/quran-server/, "the page must not load unused profile reads or the full Quran server graph");
+assert.match(hub, /offline-content\/v1\/quran_reciters\.json/, "the reciter dropdown should use the public static catalogue");
+assert.match(hub, /cache: "force-cache"/, "the public reciter asset should use the browser cache");
 assert.match(hub, /\/api\/user\/settings/);
 assert.match(hub, /حفظ هذا القسم/, "each section must save on its own");
 

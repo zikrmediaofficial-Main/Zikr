@@ -37,13 +37,16 @@ export const metadata: Metadata = pageMetadata({
  * cached page there. The heavy imports are dynamic so a signed-out render never evaluates them.
  */
 async function readAccountSettings() {
-  const [{ getCurrentProfileData }, { getCurrentSettings }, { getRecitersFromDb }] = await Promise.all([
-    import("@/features/profile/services/profile"),
+  // The hub only needs the reader id; the full profile payload (favorites, progress and role)
+  // was four extra authenticated reads on every settings render. Decode the cookie locally here.
+  // getCurrentSettings still verifies the user with Supabase Auth before reading any private data.
+  const [{ getNavSessionUser }, { getCurrentSettings }] = await Promise.all([
+    import("@/lib/supabase/server"),
     import("@/features/settings/services/user-settings"),
-    import("@/features/quran/services/quran-server"),
   ]);
 
-  return Promise.all([getCurrentProfileData(), getCurrentSettings(), getRecitersFromDb()]);
+  const [user, settings] = await Promise.all([getNavSessionUser(), getCurrentSettings()]);
+  return { user, settings };
 }
 
 /**
@@ -60,18 +63,17 @@ export default async function SettingsPage() {
   const requestHeaders = await headers();
   const carriesReader = carriesReaderIdentityCookie(requestHeaders.get("cookie"));
 
-  const [profileData, settings, reciters] = carriesReader
-    ? await readAccountSettings()
-    : [null, null, null];
+  const account = carriesReader ? await readAccountSettings() : null;
+  const user = account?.user ?? null;
+  const settings = account?.settings ?? null;
 
   return (
     <Container className="max-w-3xl space-y-6 py-10 sm:py-14">
-      {settings && profileData ? (
+      {settings && user ? (
         <>
           <SettingsHub
             initial={settings ?? DEFAULT_SETTINGS}
-            userId={profileData.user.id}
-            reciters={(reciters ?? []).map((reciter) => ({ code: reciter.code, nameAr: reciter.nameAr }))}
+            userId={user.id}
           />
           <ChangePasswordSection />
         </>
