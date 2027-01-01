@@ -133,6 +133,16 @@ jobs:
             set -euo pipefail
             node scripts/build-content-bundles.mjs
       - run:
+          name: Install ripgrep for source contract tests
+          shell: /bin/bash
+          command: |
+            set -euo pipefail
+            if ! command -v rg >/dev/null 2>&1; then
+              sudo apt-get update -qq
+              sudo apt-get install -y -qq ripgrep
+            fi
+            rg --version
+      - run:
           name: Run the canonical verification suite
           shell: /bin/bash
           command: |
@@ -168,6 +178,7 @@ jobs:
             test -n "${NEXT_PUBLIC_SUPABASE_ANON_KEY:-}" || { echo "Missing NEXT_PUBLIC_SUPABASE_ANON_KEY." >&2; exit 1; }
             test -n "${NEXT_PUBLIC_SITE_URL:-}" || { echo "Missing NEXT_PUBLIC_SITE_URL." >&2; exit 1; }
             test -n "${AUTH_CALLBACK_URL:-}" || { echo "Missing AUTH_CALLBACK_URL." >&2; exit 1; }
+            test -n "${SUPABASE_SERVICE_ROLE_KEY:-}" || { echo "Missing SUPABASE_SERVICE_ROLE_KEY in CircleCI project environment." >&2; exit 1; }
       - run:
           name: Enable pnpm
           shell: /bin/bash
