@@ -441,7 +441,14 @@ async function enforceYoutubeUploadQuota(): Promise<void> {
   const plan = uploadQuotaPlan({ used, slotsStillAhead });
   // Runs every pass, not only when the cap is spent: the reservation has to be made before the backlog
   // spends, or there is nothing left to reserve. With nothing to defer it costs one query and no writes.
-  if (plan.backlogBudget >= YOUTUBE_UPLOADS_PER_QUOTA_DAY && plan.remaining >= YOUTUBE_UPLOADS_PER_QUOTA_DAY) return;
+  //
+  // There used to be an early return here comparing the backlog budget to the cap. That comparison could
+  // only be true when no slot was ahead - backlogBudget is remaining minus slots, so it never reaches the
+  // cap while any slot is still to come - which is never on a day with a film due. So the guard never
+  // fired, the deferral ran every pass, and on 1 January seven film legs were pushed to the next quota
+  // day with 0 of 5 uploads spent. The decision is not this function's to make: it needs the number of
+  // backlog rows, and only deferYoutubeLegToNextQuotaDay reads them. When the budget covers the backlog
+  // it keeps every row and writes nothing, which is what "no deferral" means.
   const deferred = await deferYoutubeLegToNextQuotaDay({
     nextDayStart,
     now,
