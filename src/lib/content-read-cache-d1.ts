@@ -496,24 +496,9 @@ export const CACHEABLE_CONTENT_PATHS = [
   // when nobody is signed in. Reciters change when the catalogue changes, not between requests,
   // so a day of freshness with the same day of stale cover is the right shape.
   "/rest/v1/quran_reciters",
-  // High-volume public corpus endpoints previously bypassed the read-through cache.
-  "/rest/v1/hadith_books",
-  "/rest/v1/hadiths",
-  "/rest/v1/duas",
-  "/rest/v1/dua_categories",
-  "/rest/v1/prophets",
-  "/rest/v1/prophet_sections",
-  "/rest/v1/battles",
-  "/rest/v1/battle_events",
-  "/rest/v1/conquests",
-  "/rest/v1/conquest_events",
-  "/rest/v1/companions",
-  "/rest/v1/companion_stories",
-  "/rest/v1/scholars",
-  "/rest/v1/stories",
-  "/rest/v1/content_library",
-  "/rest/v1/content_relations",
-  "/rest/v1/occasions",
+  // The egress branch also listed companions, companion_stories and content_relations
+  // here; the cache contract test refuses all three (companion visibility is
+  // reader-sensitive, relations are high-cardinality), so they stay uncached.
 ] as const;
 
 /** Test seam only: forget the isolate's write budget. */
