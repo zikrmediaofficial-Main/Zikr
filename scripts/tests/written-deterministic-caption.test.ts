@@ -194,7 +194,14 @@ assert.match(repostBody, /reposted: \{ deletedPostId/, "the deleted id is record
 assert.match(worker, /--repost takes a batch id only/, "the mode refuses to run with any other flag");
 // The stop rule: one row first, the proof read from that post, and not one further delete if it fails.
 assert.match(repostBody, /stage: "proof-failed"/, "a failed proof is its own stage");
-assert.match(repostBody, /repost STOPPED after the first row/, "and it stops instead of carrying on");
+assert.match(repostBody, /repost STOPPED/, "and it stops instead of carrying on");
+// The evidence is batch-level: any post of the batch with a release-hosted card, not only the row this
+// mode replaced - and the negative case still deletes nothing.
+assert.match(repostBody, /const evidence = rows\.filter/, "the proof reads the batch, not one row");
+assert.match(repostBody, /str\(image\.host\) === "release" \|\| isMediaReleaseAssetUrl/, "a release-hosted card is the evidence");
+assert.match(repostBody, /if \(!proven && evidence\.length\)/, "and a batch with no passing post stops");
+assert.match(repostBody, /repost STOPPED: no post of batch/, "naming the batch it refused to touch");
+assert.match(repostBody, /\.slice\(0, 5\)/, "with a bounded number of Graph calls");
 assert.match(repostBody, /proven \? eligible : eligible\.slice\(0, 1\)/, "the first pass replaces exactly one row");
 assert.match(repostBody, /repost proof pending/, "and says how to continue");
 assert.match(workflow, /repost_batch:/, "and it is dispatchable as its own input");
