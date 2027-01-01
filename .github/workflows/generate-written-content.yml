@@ -40,13 +40,8 @@ on:
         required: false
         default: ""
         type: string
-      release_probe_row:
-        description: "One-row proof that Meta fetches a card from the media release: draws it, uploads it there, and queues that row now. Publishes nothing itself."
-        required: false
-        default: ""
-        type: string
-      release_probe_check_row:
-        description: "After the publisher has run: ask Facebook whether that row's post carries a picture."
+      repost_batch:
+        description: "Destructive, one batch only: delete each of this batch's posts that published without a picture, give the row a card from the media release, and requeue it. Replaces one row and stops; run it again after that post is live to prove the card host and replace the rest."
         required: false
         default: ""
         type: string
@@ -164,15 +159,12 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          if [ -n "${{ inputs.recard_batch }}" ]; then
+          if [ -n "${{ inputs.repost_batch }}" ]; then
+            echo "repost mode: published rows of batch ${{ inputs.repost_batch }} that carry no picture"
+            pnpm written-content:generate -- --repost "${{ inputs.repost_batch }}"
+          elif [ -n "${{ inputs.recard_batch }}" ]; then
             echo "repair mode: cards for batch ${{ inputs.recard_batch }}"
             pnpm written-content:generate -- --recard "${{ inputs.recard_batch }}"
-          elif [ -n "${{ inputs.release_probe_row }}" ]; then
-            echo "release probe: row ${{ inputs.release_probe_row }}"
-            pnpm written-content:generate -- --release-probe "${{ inputs.release_probe_row }}"
-          elif [ -n "${{ inputs.release_probe_check_row }}" ]; then
-            echo "release probe check: row ${{ inputs.release_probe_check_row }}"
-            pnpm written-content:generate -- --release-probe-check "${{ inputs.release_probe_check_row }}"
           else
             pnpm written-content:generate -- --category "${WRITTEN_CONTENT_CATEGORY}" --batch-size "${WRITTEN_CONTENT_BATCH_SIZE}"
           fi
