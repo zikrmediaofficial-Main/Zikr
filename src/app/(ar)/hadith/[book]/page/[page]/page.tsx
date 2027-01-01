@@ -1,3 +1,5 @@
+// resource-gate: cache dynamic on purpose: this is the tail of a crawl, not an entrance, and prerendering every page of every collection would multiply the build. The numbers it spends are declared on the next line.
+// resource-gate: cost requests=4 bytes=170000
 import { notFound } from 'next/navigation';
 import { getHadithBook } from '@/features/hadith/services/hadith';
 import { pageMetadata } from '@/lib/site';
