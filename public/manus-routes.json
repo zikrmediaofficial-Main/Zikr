@@ -319,6 +319,9 @@
       "path": "/en/hadith/:book/:id"
     },
     {
+      "path": "/en/hadith/:book/page/:page"
+    },
+    {
       "path": "/en/kids"
     },
     {
@@ -533,6 +536,9 @@
     },
     {
       "path": "/hadith/:book/:id"
+    },
+    {
+      "path": "/hadith/:book/page/:page"
     },
     {
       "path": "/kids"
