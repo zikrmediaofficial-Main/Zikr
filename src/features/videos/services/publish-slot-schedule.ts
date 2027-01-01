@@ -111,8 +111,26 @@ export function reconcileDispatch(input: {
   hasDispatchRow: boolean;
   /** Rows already created for this slot on this slot-date, whatever started them. */
   existingRows: number;
+  /**
+   * Statuses of rows already created for this slot and date, when the caller read them.
+   * A terminal row is not proof that generation produced a film: cancelled and failed rows
+   * are the exact missed-slot state this reconciliation is meant to recover.
+   */
+  existingStatuses?: Array<string | null>;
 }): { dispatch: boolean; reason: string } {
   if (input.hasDispatchRow) return { dispatch: false, reason: "dispatch row already recorded" };
+  if (input.existingStatuses?.length) {
+    const retryableTerminal = new Set(["cancelled", "failed", "needs_source", "qa_failed"]);
+    const allTerminalAndRetryable = input.existingStatuses.every(
+      (status) => typeof status === "string" && retryableTerminal.has(status),
+    );
+    if (allTerminalAndRetryable) {
+      return {
+        dispatch: true,
+        reason: `no dispatch row and ${input.existingStatuses.length} terminal row(s) can be replaced`,
+      };
+    }
+  }
   if (input.existingRows > 0) {
     return { dispatch: false, reason: `reconciled: ${input.existingRows} row(s) already exist for this slot and date` };
   }
