@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { AdminMobileNav, AdminSidebar, type AdminNavGroup } from "@/features/admin/components/admin-sidebar";
 import { requireAdmin } from "@/features/admin/services/admin";
+import { SERVER_AUTH_MARKER_ID, serializeServerAuthIdentity } from "@/lib/auth/server-auth-marker";
 import { hasAdminPermission, type AdminPermission } from "@/features/admin/services/permissions";
 import { ADMIN_NAVIGATION } from "@/features/admin/config/navigation";
 import { buildSidebarGroups } from "@/features/admin/config/navigation-layout";
@@ -47,6 +48,21 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   return (
     <div className="admin-surface flex min-h-screen bg-brand-emeraldDeep" dir="rtl">
+      {/* The identity this layout already resolved, for the client shell to use instead of reading
+          the session again. AuthStateProvider reads it and skips its Supabase import; see
+          src/lib/auth/server-auth-marker.ts for the measurement and the rules. */}
+      <script
+        id={SERVER_AUTH_MARKER_ID}
+        type="application/json"
+        // Server-authored JSON with no user input in it, and the values are escaped by JSON.stringify.
+        dangerouslySetInnerHTML={{
+          __html: serializeServerAuthIdentity({
+            id: profile.id,
+            email: profile.email ?? null,
+            isAdmin: true,
+          }),
+        }}
+      />
       <AdminPageViewTracker />
       <AdminSidebar groups={visibleGroups} />
       <div className="flex min-w-0 flex-1 flex-col">
