@@ -12,7 +12,7 @@ import { t } from "@/lib/i18n/messages";
 import { selectRenderableVideoSlugs } from '@/features/videos/services/prerenderable-video-slugs';
 import { isTrustedGeneratedMediaUrl } from '@/features/videos/services/video-media-contract';
 import { masterAnswers, resolveMasterUrl } from '@/features/videos/services/master-playback';
-import { platformPlayback } from '@/features/videos/services/platform-playback';
+import { platformPlayback, readFacebookTarget } from '@/features/videos/services/platform-playback';
 import { readFailureMark, skipPrerenderWhenReadFailed } from '@/lib/data/prerender-safety';
 import { VideoLikeButton } from '@/features/videos/components/video-like-button';
 import { pageMetadata } from '@/lib/site';
@@ -247,8 +247,11 @@ export default async function VideoDetailPage({ params }: VideoDetailPageProps) 
   // for a film that is not on a platform yet, and playbackSource = "master" survives only as a person's
   // explicit override of that default.
   const masterUrl = directVideoUrl ? resolveMasterUrl(directVideoUrl) : null;
-  const masterPlayable = Boolean(masterUrl) && (await masterAnswers(masterUrl as string));
-  const platform = platformPlayback(video.youtubeId, video.metadata?.facebookId);
+  const masterPlayable = masterUrl !== null && (await masterAnswers(masterUrl));
+  // The id is read through the narrowing helper rather than passed straight from untyped metadata: the
+  // Facebook player builds a URL out of it, and a value that is not a string has no business there.
+  const facebookTarget = readFacebookTarget(video.metadata);
+  const platform = platformPlayback(video.youtubeId, facebookTarget.id);
   const overridesToMaster = video.metadata?.playbackSource === "master";
   const showsMaster = masterPlayable && (overridesToMaster || !platform);
   const publicCaption = typeof video.metadata?.caption === 'string' ? video.metadata.caption : null;
