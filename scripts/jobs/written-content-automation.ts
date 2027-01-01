@@ -5,9 +5,9 @@ import { asWrittenRecord, findPublishedWrittenOverlap, type PublishedWrittenArti
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
 import { getFacebookPageConnectionHealth, getFacebookPageCredentials } from "../../src/features/social/services/facebook-credentials";
 import { getServerEnv } from "../../src/lib/env";
-import { buildSocialImage, isReleasePermissionError, socialImagePublicId, uploadSocialImageToRelease, mediaReleaseToken } from "./social-image";
+import { buildSocialImage, isReleasePermissionError, socialImagePublicId } from "./social-image";
 import { buildCaptionFromPublishedArticle, buildDeterministicPost, buildDeterministicWrittenQueuePayload, isModelQuotaError } from "../../src/features/social/services/written-content";
-import { describePlanRows, describePlanStatus, nextFreePlanSlots, parseWrittenPlanSlots, planImmediateTimes, planTakenIndices, planWrittenSlots, type WrittenPlanSlot } from "../../src/features/social/services/written-content";
+import { describePlanRows, describePlanStatus, nextFreePlanSlots, repostDecision, parseWrittenPlanSlots, planImmediateTimes, planTakenIndices, planWrittenSlots, type WrittenPlanSlot } from "../../src/features/social/services/written-content";
 import { cairoWallClockToUtc } from "../../src/features/social/services/video-publishing-schedule";
 import { cairoDayKey } from "../../src/features/social/services/quran-day-uniqueness";
 import { appendFileSync } from "node:fs";
@@ -989,86 +989,189 @@ export async function recardBatch(batch: string): Promise<{ repaired: number; fa
 }
 
 /**
- * One row, drawn onto the media release, queued now - the proof that Meta fetches a card from there.
+ * Ask Facebook whether a post came out with a picture.
  *
- * A GitHub release asset URL answers with a redirect, and whether Meta's fetcher follows that hop is
- * the one thing about this host that cannot be settled by reading code. So it is settled by one post:
- * this queues exactly one row with a release-hosted card and publishes nothing itself; the publisher
- * takes it, and --release-probe-check asks Facebook whether the post came out with a picture.
+ * The card is fetched by Meta from the media release, which answers with a redirect; whether that hop
+ * survives is the one thing about this host that code cannot settle, so it is asked of Facebook about
+ * the post itself rather than inferred from our own row.
  */
-export async function probeReleaseCard(rowId: string): Promise<{ rowId: string; imageUrl: string; asset: string }> {
- const rows = await readRequired<Row>(
-  "/rest/v1/social_publish_queue?id=eq." + encodeURIComponent(rowId) + "&select=id,status,title,body,image_url,automation_key,metadata&limit=1",
- );
- const row = rows[0];
- if (!row) throw new Error("No queue row " + rowId + " to probe.");
- if (str(row.image_url)) throw new Error("Row " + rowId + " already carries an image; the probe needs a row without one.");
- const metadata = asWrittenRecord(row.metadata);
- const source = asWrittenRecord(metadata.source);
- const token = mediaReleaseToken();
- if (!token) throw new Error("The release probe needs GH_TOKEN or GITHUB_TOKEN. Without a token nothing can be uploaded to the release.");
- const now = new Date().toISOString();
- // Cloudinary is emptied for this call on purpose: the probe proves the release, and a silent
- // fallback would prove nothing.
- const image = await buildSocialImage({
-  title: str(row.title),
-  body: str(row.body),
-  kind: str(source.type) || "story",
-  kicker: null,
-  reference: str(source.reference) || null,
-  seed: (str(source.type) || "story") + ":" + (str(source.id) || rowId),
-  format: "post",
-  siteUrl: process.env.NEXT_PUBLIC_SITE_URL,
-  outDir: path.join(tmpdir(), "zikr-social-probe"),
-  publicId: socialImagePublicId(str(row.automation_key) || "release-probe:" + rowId, "post"),
-  env: { ...process.env, CLOUDINARY_CLOUD_NAME: "", CLOUDINARY_API_KEY: "", CLOUDINARY_API_SECRET: "" },
- });
- await supabaseServerAdminRequest("/rest/v1/social_publish_queue?id=eq." + encodeURIComponent(rowId), {
-  method: "PATCH",
-  headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
-  body: JSON.stringify({
-    image_url: image.secureUrl,
-    metadata: { ...metadata, image: { url: image.secureUrl, host: image.host ?? "release", publicId: image.publicId, format: image.format, width: image.width, height: image.height, bytes: image.bytes, plate: image.plate, drawnAt: now, probe: true } },
-    status: "queued",
-    error_message: null,
-    scheduled_at: now,
-    updated_at: now,
-  }),
- });
- console.info("[written-content] release probe queued row " + rowId + " with " + image.secureUrl + " (host=" + (image.host ?? "release") + ", plate=" + image.plate.id + "). The publisher takes it from here; run --release-probe-check " + rowId + " afterwards.");
- return { rowId, imageUrl: image.secureUrl, asset: image.publicId };
-}
-
-/** Did the probe's post come out with a picture? Asked of Facebook, not inferred from our own row. */
-export async function checkReleaseProbe(rowId: string): Promise<{ status: string; postId: string | null; hasPicture: boolean | null; detail: string }> {
- const rows = await readRequired<Row>(
-  "/rest/v1/social_publish_queue?id=eq." + encodeURIComponent(rowId) + "&select=id,status,image_url,metadata&limit=1",
- );
- const row = rows[0];
- if (!row) throw new Error("No queue row " + rowId + " to check.");
- const status = str(row.status);
- const facebook = asWrittenRecord(asWrittenRecord(asWrittenRecord(row.metadata).platformResults).facebook);
- const postId = str(facebook.remoteId);
- if (!postId) {
-  const detail = "row " + rowId + " is " + (status || "unknown") + " and carries no Facebook post id yet; the publisher has not published it.";
-  console.info("[written-content] release probe check: " + detail);
-  return { status, postId: null, hasPicture: null, detail };
- }
+async function facebookPostPicture(postId: string): Promise<{ hasPicture: boolean; detail: string }> {
  const credentials = await getFacebookPageCredentials();
- if (!credentials.isEnabled || !credentials.accessToken) throw new Error("Facebook publishing is not connected, so the probe cannot be checked.");
+ if (!credentials.isEnabled || !credentials.accessToken) throw new Error("Facebook publishing is not connected, so the post cannot be checked.");
  const version = getServerEnv().FACEBOOK_GRAPH_API_VERSION || "v26.0";
  const url = "https://graph.facebook.com/" + version + "/" + encodeURIComponent(postId) +
   "?fields=id,full_picture,attachments{media_type,media}&access_token=" + encodeURIComponent(credentials.accessToken);
  const response = await fetch(url, { signal: AbortSignal.timeout(30_000) });
- const payload = (await response.json().catch(() => ({}))) as { full_picture?: string; attachments?: { data?: Array<{ media_type?: string; media?: { image?: { src?: string } } }> }; error?: { message?: string } };
- if (!response.ok) throw new Error("Facebook refused the probe check (HTTP " + response.status + "): " + String(payload.error?.message ?? "").slice(0, 200));
+ const payload = (await response.json().catch(() => ({}))) as {
+  full_picture?: string;
+  attachments?: { data?: Array<{ media_type?: string; media?: { image?: { src?: string } } }> };
+  error?: { message?: string };
+ };
+ if (!response.ok) throw new Error("Facebook refused the post check (HTTP " + response.status + "): " + String(payload.error?.message ?? "").slice(0, 200));
  const attachments = Array.isArray(payload.attachments?.data) ? payload.attachments!.data! : [];
  const picture = Boolean(payload.full_picture) || attachments.some((entry) => entry.media_type === "photo" || Boolean(entry.media?.image?.src));
- const detail = picture
-  ? "post " + postId + " carries a picture, so Meta fetched the card from the media release."
-  : "post " + postId + " has NO picture: Meta did not fetch the card from the media release, so that host is not usable for photo posts.";
- console.info("[written-content] release probe check: " + detail);
- return { status, postId, hasPicture: picture, detail };
+ return {
+  hasPicture: picture,
+  detail: picture
+   ? "post " + postId + " carries a picture, so Meta fetched the card from the media release."
+   : "post " + postId + " has NO picture: Meta did not fetch the card from the media release, so that host is not usable for photo posts.",
+ };
+}
+
+export type RepostStage = "no-work" | "first-replaced" | "waiting-for-publish" | "proof-failed" | "remaining-replaced";
+
+/**
+ * Take the rows of a batch that published without a picture off the Page, and post them again with
+ * one - proving the card host on the first of them before touching the rest.
+ *
+ * The owner decided on 2027-01-01 that a text-only post is a failed delivery, not a partial one, and
+ * that the posts already live should be replaced. That makes this the only mode in this job that
+ * destroys something irreversible, so it is narrow by construction: it takes a batch id and nothing
+ * else, it acts only on a row that is published AND has no image_url, it refuses any row whose
+ * Facebook post id it cannot read, and it deletes the post before it requeues anything - never the
+ * other way round, so a refused delete cannot leave the Page with two copies of the same words.
+ *
+ * It is also its own proof of the host. The first row is deleted, recarded from the media release and
+ * requeued; nothing else is touched. Once that post is live, the next run asks Facebook whether it
+ * carries a picture. A picture means the host works on the exact path the rest will take, and the
+ * remaining rows are replaced in that same run. No picture means it stops: not one further delete,
+ * and the failure is reported in Facebook's own terms. A row that was already text-only costs
+ * nothing to have tried.
+ */
+export async function repostPublishedWithoutPicture(batch: string): Promise<{
+ stage: RepostStage;
+ replaced: number;
+ skipped: number;
+ refused: number;
+ failed: number;
+ proofPostId?: string;
+ proofDetail?: string;
+}> {
+ const rows = await readRequired<Row>(
+  "/rest/v1/social_publish_queue?metadata->>planBatch=eq." + encodeURIComponent(batch) +
+   "&select=id,status,title,body,image_url,automation_key,published_at,metadata&order=metadata->>planIndex.asc&limit=500",
+ );
+ if (!rows.length) throw new Error("No row of batch " + batch + " exists, so there is nothing to replace.");
+ let replaced = 0, skipped = 0, refused = 0, failed = 0;
+
+ const describe = (row: Row) => {
+  const metadata = asWrittenRecord(row.metadata);
+  const facebook = asWrittenRecord(asWrittenRecord(metadata.platformResults).facebook);
+  return { metadata, remoteId: str(facebook.remoteId), reposted: asWrittenRecord(metadata.reposted) };
+ };
+
+ // Where the proof stands. The first row this mode replaced carries metadata.reposted; once it is
+ // published again, its NEW post id is the thing to ask Facebook about.
+ const proofs = rows.filter((row) => Object.keys(describe(row).reposted).length > 0);
+ const settled = proofs.find((row) => str(row.status) === "published" && str(row.image_url));
+ let proofPostId: string | undefined;
+ let proofDetail: string | undefined;
+ let proven = false;
+ if (settled) {
+  const { remoteId } = describe(settled);
+  if (!remoteId) throw new Error("The replaced row " + str(settled.id) + " published again without a Facebook post id, so the proof cannot be read.");
+  const check = await facebookPostPicture(remoteId);
+  proofPostId = remoteId;
+  proofDetail = check.detail;
+  console.info("[written-content] repost proof: " + check.detail);
+  if (!check.hasPicture) {
+   // Stop here. Nothing else is deleted, and the row that failed was already text-only.
+   console.error("[written-content] repost STOPPED after the first row: " + check.detail);
+   return { stage: "proof-failed", replaced: 0, skipped, refused, failed, proofPostId, proofDetail };
+  }
+  proven = true;
+ } else if (proofs.length) {
+  const waiting = str(proofs[0].id);
+  console.info(
+   "[written-content] repost waiting: row " + waiting + " was replaced and is " + (str(proofs[0].status) || "queued") +
+    ". Nothing else is touched until it publishes and the proof is read; run --repost " + batch + " again then.",
+  );
+  return { stage: "waiting-for-publish", replaced: 0, skipped, refused, failed };
+ }
+
+ // Eligible rows, in slot order: published, no picture, and a post id we actually hold.
+ const eligible: Row[] = [];
+ for (const row of rows) {
+  const { metadata, remoteId, reposted } = describe(row);
+  const decision = repostDecision({ status: str(row.status), imageUrl: str(row.image_url), remoteId });
+  if (decision.action === "skip") { skipped += 1; continue; }
+  if (decision.action === "refuse") {
+   refused += 1;
+   console.warn("[written-content] repost REFUSED row " + str(row.id) + ": " + decision.reason + ".");
+   continue;
+  }
+  if (Object.keys(reposted).length > 0) { skipped += 1; continue; }
+  void metadata;
+  eligible.push(row);
+ }
+ if (!eligible.length) {
+  console.info("[written-content] repost " + batch + ": nothing left to replace. " + (proven ? "The host is proven on the rows already replaced." : ""));
+  return { stage: proven ? "remaining-replaced" : "no-work", replaced: 0, skipped, refused, failed, proofPostId, proofDetail };
+ }
+
+ // First pass replaces exactly one row and stops: that row is the proof. Once proven, the rest go in
+ // the same run, each one reported as it goes.
+ const targets = proven ? eligible : eligible.slice(0, 1);
+ for (const row of targets) {
+  const id = str(row.id);
+  const { metadata, remoteId } = describe(row);
+  try {
+   const credentials = await getFacebookPageCredentials();
+   if (!credentials.isEnabled || !credentials.accessToken) throw new Error("Facebook publishing is not connected, so no post can be deleted.");
+   const version = getServerEnv().FACEBOOK_GRAPH_API_VERSION || "v26.0";
+   const deleted = await fetch(
+    "https://graph.facebook.com/" + version + "/" + encodeURIComponent(remoteId) + "?access_token=" + encodeURIComponent(credentials.accessToken),
+    { method: "DELETE", signal: AbortSignal.timeout(30_000) },
+   );
+   const deletedPayload = (await deleted.json().catch(() => ({}))) as { success?: boolean; error?: { message?: string } };
+   if (!deleted.ok || deletedPayload.success === false) {
+    throw new Error("Facebook refused the delete (HTTP " + deleted.status + "): " + String(deletedPayload.error?.message ?? "").slice(0, 200));
+   }
+   // Deleted. Only now is the row made publishable again, so a failure above can never duplicate it.
+   const source = asWrittenRecord(metadata.source);
+   const now = new Date().toISOString();
+   const drawn = await attachSocialImage(
+    { kind: str(source.type) || "story", id: str(source.id) || id, reference: str(source.reference), categoryLabel: str(metadata.categoryLabel) || null },
+    { title: str(row.title), body: str(row.body), automation_key: str(row.automation_key) || null, metadata },
+    now,
+   );
+   const imageUrl = str((drawn as Row).image_url);
+   if (!imageUrl) throw new Error("the post was deleted but the card could not be drawn; the row is left as it was and needs a person");
+   const nextMetadata = asWrittenRecord((drawn as Row).metadata);
+   const remainingResults = Object.fromEntries(Object.entries(asWrittenRecord(metadata.platformResults)).filter(([platform]) => platform !== "facebook"));
+   await supabaseServerAdminRequest("/rest/v1/social_publish_queue?id=eq." + encodeURIComponent(id), {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
+    body: JSON.stringify({
+      image_url: imageUrl,
+      // The row stops claiming a Facebook post that no longer exists, and the publisher will post it
+      // again, this time as a photo post.
+      metadata: { ...nextMetadata, platformResults: remainingResults, reposted: { deletedPostId: remoteId, at: now } },
+      status: "queued",
+      published_at: null,
+      error_message: null,
+      scheduled_at: now,
+      updated_at: now,
+    }),
+   });
+   replaced += 1;
+   console.info("[written-content] repost row " + id + ": deleted Facebook post " + remoteId + ", now queued at " + now + " with a card from the media release.");
+  } catch (error) {
+   failed += 1;
+   console.warn("[written-content] repost row " + id + " FAILED: " + (error instanceof Error ? error.message : String(error)));
+   if (!proven) {
+    // The proof row itself failed before anything was proven; stop rather than touch another post.
+    console.error("[written-content] repost STOPPED: the first row could not be replaced, so nothing else was touched.");
+    break;
+   }
+  }
+ }
+ const stage: RepostStage = proven ? "remaining-replaced" : "first-replaced";
+ console.info("[written-content] repost " + batch + " (" + stage + "): replaced " + replaced + ", skipped " + skipped + ", refused " + refused + ", failed " + failed + ".");
+ if (!proven && replaced > 0) {
+  console.info("[written-content] repost proof pending: run --repost " + batch + " again once row " + str(targets[0].id) + " has published, to read the proof and replace the rest.");
+ }
+ return { stage, replaced, skipped, refused, failed, proofPostId, proofDetail };
 }
 
 export async function runWrittenContentAutomation(options:{category?:string;batchSize?:number;allowKids?:boolean}={}){
@@ -1223,19 +1326,19 @@ export async function runWrittenContentAutomation(options:{category?:string;batc
 const args=process.argv.slice(2),c=args.indexOf("--category"),b=args.indexOf("--batch-size");
 // "How many of the batch exist, and which are missing" without opening the database: the same table
 // the run writes into its own summary, printed on demand.
-const recardAt=args.indexOf("--recard"),probeAt=args.indexOf("--release-probe"),probeCheckAt=args.indexOf("--release-probe-check");
-if(recardAt>=0){
+const recardAt=args.indexOf("--recard"),repostAt=args.indexOf("--repost");
+if(repostAt>=0){
+ // One mode, one batch, nothing else: this deletes posts from the owner's live Page and a stray flag
+ // must not turn it into something wider.
+ const batch=args[repostAt+1]||"";
+ const stray=args.filter((arg,index)=>index!==repostAt&&index!==repostAt+1&&arg.startsWith("--"));
+ if(!batch){console.error("[written-content] --repost needs a batch id and does nothing else.");process.exitCode=1;}
+ else if(stray.length){console.error("[written-content] --repost takes a batch id only; it refuses to run with "+stray.join(" ")+".");process.exitCode=1;}
+ else repostPublishedWithoutPicture(batch).then(result=>{console.log("[written-content]",JSON.stringify(result));if(result.failed>0||result.refused>0||result.stage==="proof-failed")process.exitCode=1;}).catch(error=>{console.error("[written-content] repost failed:",error instanceof Error?error.message:String(error));process.exitCode=1;});
+} else if(recardAt>=0){
  const batch=args[recardAt+1]||process.env.WRITTEN_CONTENT_PLAN_BATCH||"";
  if(!batch){console.error("[written-content] --recard needs a batch id.");process.exitCode=1;}
  else recardBatch(batch).then(result=>{console.log("[written-content]",JSON.stringify(result));if(result.failed>0)process.exitCode=1;}).catch(error=>{console.error("[written-content] recard failed:",error instanceof Error?error.message:String(error));process.exitCode=1;});
-} else if(probeAt>=0){
- const rowId=args[probeAt+1]||"";
- if(!rowId){console.error("[written-content] --release-probe needs a queue row id.");process.exitCode=1;}
- else probeReleaseCard(rowId).then(result=>{console.log("[written-content]",JSON.stringify(result));}).catch(error=>{console.error("[written-content] release probe failed:",error instanceof Error?error.message:String(error));process.exitCode=1;});
-} else if(probeCheckAt>=0){
- const rowId=args[probeCheckAt+1]||"";
- if(!rowId){console.error("[written-content] --release-probe-check needs a queue row id.");process.exitCode=1;}
- else checkReleaseProbe(rowId).then(result=>{console.log("[written-content]",JSON.stringify(result));if(result.hasPicture===false)process.exitCode=1;}).catch(error=>{console.error("[written-content] release probe check failed:",error instanceof Error?error.message:String(error));process.exitCode=1;});
 } else if(args.includes("--plan-status")){
  const plan=writtenPlanConfig(new Date());
  if(!plan){console.error("[written-content] --plan-status needs WRITTEN_CONTENT_PLAN_TOTAL and WRITTEN_CONTENT_PLAN_BATCH.");process.exitCode=1;}

@@ -8,6 +8,7 @@ import {
   buildDeterministicPost,
   buildDeterministicWrittenQueuePayload,
   describePlanRows,
+  repostDecision,
   isModelQuotaError,
   verseLabelFromReference,
 } from "../../src/features/social/services/written-content";
@@ -153,18 +154,49 @@ assert.match(imageJob, /createHash\("sha1"\)\.update\(bytes\)/, "the release ass
 // Repair and proof, wired where they can be run.
 assert.match(worker, /export async function recardBatch/, "the repair exists");
 assert.match(worker, /social_publish_queue\?id=eq\.[\s\S]{0,120}method: "PATCH"/, "and it repairs in place, by row id");
-assert.equal(/method: "DELETE"/.test(worker), false, "nothing in this job deletes a queue row");
+// The only DELETE in this job is aimed at a Facebook post. No queue row is ever destroyed: a repaired
+// or replaced row keeps its id, its key and its slot.
+assert.equal(/social_publish_queue[\s\S]{0,200}method: "DELETE"/.test(worker), false, "nothing in this job deletes a queue row");
+assert.match(worker, /graph\.facebook\.com[\s\S]{0,300}method: "DELETE"/, "the delete that exists targets the Page, by post id");
 assert.match(worker, /Facebook cannot add a photo to a live post/, "a published row is left alone and said so");
-assert.match(worker, /export async function probeReleaseCard/, "the one-row release proof exists");
-assert.match(worker, /export async function checkReleaseProbe/, "and so does its Facebook-side check");
-assert.match(worker, /full_picture/, "the check asks Facebook for the picture, not our own row");
+// The host proof is not a separate mode any more: it is the repost's first row, checked before the
+// rest are touched. The check asks Facebook, not our own row.
+assert.equal(/probeReleaseCard|checkReleaseProbe|--release-probe/.test(worker), false, "the standalone probe is gone");
+assert.match(worker, /async function facebookPostPicture/, "the picture check lives in the repost");
+assert.match(worker, /full_picture/, "and it asks Facebook for the picture, not our own row");
 assert.match(worker, /--recard|recardAt/, "and the repair is reachable from the command line");
 
 const workflow = readFileSync(".github/workflows/generate-written-content.yml", "utf8");
 assert.match(workflow, /recard_batch:/, "the repair can be dispatched");
-assert.match(workflow, /release_probe_row:/, "so can the probe");
+assert.equal(/release_probe/.test(workflow), false, "the workflow no longer carries a probe input");
 assert.match(workflow, /GH_TOKEN: \$\{\{ secrets\.GITHUB_TOKEN \}\}/, "the release upload gets a token");
 assert.match(workflow, /contents: write/, "and the workflow may write, so the release can hold the card");
 assert.match(workflow, /owner's explicit approval, 2027-01-01/, "with the owner's approval written where the next reader will look");
+
+// The one decision that can destroy something on the owner's Page. It has three answers and no
+// defaults: replace only a published row with no picture and a known post id; skip anything with a
+// picture; refuse rather than guess when the post id is missing.
+assert.deepEqual(repostDecision({ status: "published", imageUrl: null, remoteId: "1221_9" }), { action: "repost", remoteId: "1221_9" });
+assert.equal(repostDecision({ status: "published", imageUrl: "https://x/y.jpg", remoteId: "1221_9" }).action, "skip", "a row with a picture is never touched");
+assert.equal(repostDecision({ status: "queued", imageUrl: null, remoteId: "1221_9" }).action, "skip", "an unpublished row has no post to replace");
+assert.equal(repostDecision({ status: "published", imageUrl: null, remoteId: "" }).action, "refuse", "no post id, no delete");
+assert.match((repostDecision({ status: "published", imageUrl: null, remoteId: null }) as { reason: string }).reason, /no Facebook post id/);
+assert.equal(repostDecision({ status: "published", imageUrl: "  ", remoteId: "9" }).action, "repost", "a blank image_url is no picture");
+
+assert.match(worker, /export async function repostPublishedWithoutPicture/, "the repost mode exists");
+// The delete happens before the row is requeued: a refused delete must never leave two copies live.
+const repostBody = worker.slice(worker.indexOf("export async function repostPublishedWithoutPicture"), worker.indexOf("export async function runWrittenContentAutomation"));
+const deleteAt = repostBody.indexOf('method: "DELETE"');
+const requeueAt = repostBody.indexOf('status: "queued"');
+assert.ok(deleteAt > 0 && requeueAt > deleteAt, "the post is deleted before the row is made publishable again");
+assert.match(repostBody, /published_at: null/, "and the row stops claiming a post that no longer exists");
+assert.match(repostBody, /reposted: \{ deletedPostId/, "the deleted id is recorded on the row");
+assert.match(worker, /--repost takes a batch id only/, "the mode refuses to run with any other flag");
+// The stop rule: one row first, the proof read from that post, and not one further delete if it fails.
+assert.match(repostBody, /stage: "proof-failed"/, "a failed proof is its own stage");
+assert.match(repostBody, /repost STOPPED after the first row/, "and it stops instead of carrying on");
+assert.match(repostBody, /proven \? eligible : eligible\.slice\(0, 1\)/, "the first pass replaces exactly one row");
+assert.match(repostBody, /repost proof pending/, "and says how to continue");
+assert.match(workflow, /repost_batch:/, "and it is dispatchable as its own input");
 
 console.log("written-deterministic-caption: all assertions passed");

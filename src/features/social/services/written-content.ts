@@ -703,6 +703,39 @@ export function buildDeterministicWrittenQueuePayload(input: {
 }
 
 /**
+ * Whether a row of a batch may be taken off the Page and posted again.
+ *
+ * This is the only decision in the codebase that can destroy something the owner cannot get back, so
+ * it is a pure function with three answers and no defaults: a row is reposted only when it published
+ * without a picture and we know exactly which post to delete. Everything else is either skipped (it
+ * already has its picture, or it never published) or refused with a reason a person can act on.
+ */
+export type RepostDecision =
+ | { action: "repost"; remoteId: string }
+ | { action: "skip"; reason: string }
+ | { action: "refuse"; reason: string };
+
+export function repostDecision(input: {
+ status?: string | null;
+ imageUrl?: string | null;
+ remoteId?: string | null;
+}): RepostDecision {
+ const status = String(input.status ?? "").trim();
+ const imageUrl = String(input.imageUrl ?? "").trim();
+ const remoteId = String(input.remoteId ?? "").trim();
+ if (imageUrl) {
+  return { action: "skip", reason: "it already has a picture, and a row with a picture is never touched" };
+ }
+ if (status !== "published") {
+  return { action: "skip", reason: "it is not published (" + (status || "no status") + "), so there is no post to replace" };
+ }
+ if (!remoteId) {
+  return { action: "refuse", reason: "it published without a picture but carries no Facebook post id, so there is nothing to delete and nothing I will guess at" };
+ }
+ return { action: "repost", remoteId };
+}
+
+/**
  * The batch, row by row, so the per-post report comes from the run itself.
  *
  * The owner asked to be told, post by post, where the words came from and whether a model wrote them.
