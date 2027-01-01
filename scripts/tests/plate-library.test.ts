@@ -64,26 +64,26 @@ assert.equal(
 // committed, so the grid never depends on a resize at request time.
 const missingThumbs = (store.plates ?? [])
   .map((plate) => String(plate.path).split("/").pop()!.replace(/\.(jpe?g|png)$/i, ".jpg"))
-  .filter((name) => !existsSync(`media/background-store/thumbs/${name}`));
+  .filter((name) => !existsSync(`public/media/background-store/thumbs/${name}`));
 assert.deepEqual(missingThumbs, [], `every plate needs a committed thumbnail (run node scripts/background-store/make-thumbs.mjs): ${missingThumbs.slice(0, 3).join(", ")}`);
 
-const route = readFileSync("src/app/api/admin/backgrounds/plate/route.ts", "utf8");
-assert.match(route, /params\.get\("size"\) === "full"/, "the full plate is served only when asked for");
-assert.match(route, /"x-plate-size": wantsFull \? "full" : "thumb"/, "and the response says which one it was");
-assert.match(route, /thumbs/, "the default is the committed thumbnail");
+// No route serves the plates: a request-time read of a file on disk needs node:fs, which the Worker does
+// not have (scripts/verify-server-fs-imports.mjs refuses the import). The thumbnails are committed under
+// public/ and the platform serves them as static assets.
+assert.equal(
+  existsSync("src/app/api/admin/backgrounds/plate/route.ts"),
+  false,
+  "there is no plate route: the thumbnails are static assets",
+);
 
 const platesPage = readFileSync("src/app/(ar)/admin/video/plates/page.tsx", "utf8");
-assert.match(
-  platesPage,
-  /src=\{`\/api\/admin\/backgrounds\/plate\?id=\$\{encodeURIComponent\(plate\.id\)\}`\}/,
-  "the grid draws the thumbnail",
-);
+assert.match(platesPage, /function thumbSrc\(/, "the page builds the thumbnail's own path");
+assert.match(platesPage, /\/media\/background-store\/thumbs\//, "and that path is the committed public one");
 assert.equal(
-  /src=\{`[^`]*size=full/.test(platesPage),
+  /src=\{`\/api\/admin\/backgrounds\/plate/.test(platesPage),
   false,
-  "no image element loads a full plate; the full one is a link a person opens",
+  "no image is served through a filesystem route",
 );
-assert.match(platesPage, /size=full/, "and that link exists");
 assert.match(platesPage, /thumbAverage: \d+/, "the page declares the measured thumbnail bytes");
 
 // ---- the override control says what it does, and the action writes only that field --------------------

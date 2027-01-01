@@ -28,6 +28,12 @@ export const metadata: Metadata = { title: "الصور والخلفيات وال
 const PLATES_PER_FAMILY = 4;
 const PLATES_PER_FILTERED_SHELF = 24;
 
+/** The thumbnail a plate is drawn with: one committed file per plate, served as a static asset. */
+function thumbSrc(plate: { path: string }): string {
+  const name = plate.path.split("/").pop() ?? "";
+  return `/media/background-store/thumbs/${encodeURIComponent(name.replace(/\.(jpe?g|png)$/i, ".jpg"))}`;
+}
+
 /** The measured bytes, from `node scripts/background-store/make-thumbs.mjs --report` on 2027-01-01. */
 const PLATE_BYTES = { thumbAverage: 8587, thumbMax: 17427, fullAverage: 375622, fullMax: 2328576 };
 
@@ -372,28 +378,26 @@ export default async function AdminVideoPlatesPage({
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {plates.slice(0, shown).map((plate) => (
                   <figure key={plate.id} className="overflow-hidden rounded-xl border border-brand-gold/10 bg-black/25">
-                    {/* The grid draws the committed 320 px thumbnail; the full plate is one deliberate click. */}
-                    <a
-                      href={`/api/admin/backgrounds/plate?id=${encodeURIComponent(plate.id)}&size=full`}
-                      target="_blank"
-                      rel="noreferrer"
-                      title={`افتح الطبق الكامل (حتى ${Math.round(PLATE_BYTES.fullMax / 1024)} كيلوبايت)`}
-                    >
-                      <Image
-                        src={`/api/admin/backgrounds/plate?id=${encodeURIComponent(plate.id)}`}
-                        alt={plate.id}
-                        width={320}
-                        height={180}
-                        unoptimized
-                        className="h-28 w-full object-cover"
-                      />
-                    </a>
+                    {/* A committed 320 px thumbnail under public/, served as a static asset: no route, no
+                        filesystem at request time. The full plate is a render input and the site does not
+                        serve it - publishing 61 MB of masters for a preview is not a trade this page makes. */}
+                    <Image
+                      src={thumbSrc(plate)}
+                      alt={plate.id}
+                      width={320}
+                      height={180}
+                      unoptimized
+                      className="h-28 w-full object-cover"
+                    />
                     <figcaption className="space-y-1 p-3">
                       <p className="truncate font-mono text-[11px] text-brand-cream/80">{plate.id}</p>
                       <p className="text-[11px] text-brand-cream/50">
                         {plate.topic} · حركة {plate.motionScore.toFixed(2)} · استُخدم في {plate.filmIds.length}
                       </p>
                       <p className="line-clamp-2 text-[11px] text-brand-cream/40">{plate.licence}</p>
+                      <p className="truncate font-mono text-[10px] text-brand-cream/30" title="مسار الطبق الكامل في المستودع">
+                        {plate.path.split("/").pop()}
+                      </p>
                     </figcaption>
                   </figure>
                 ))}

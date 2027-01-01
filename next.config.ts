@@ -72,11 +72,6 @@ const nextConfig: NextConfig = {
   // genuinely required module is missing - the fix carries the file, it does not excuse it.
   outputFileTracingIncludes: {
     '/*': [
-      // The plates studio serves a plate's picture from media/background-store/plates, which is not a
-      // public asset and so is not traced by an import. Without this the library renders 200 broken
-      // images in production and looks perfect locally.
-      './media/background-store/plates/**',
-      './media/background-store/thumbs/**',
       './node_modules/next/dist/server/lib/native-route.external.js',
       './node_modules/next/dist/server/lib/native-route-proxy.js',
       './node_modules/next/dist/server/lib/native-headers.js',

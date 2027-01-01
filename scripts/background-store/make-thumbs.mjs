@@ -7,6 +7,11 @@
  * warm. So each plate gets a small copy at build time, at 320 px on its long edge, and the library draws
  * those. The full plate is still there for the one moment it is wanted: a person opening one.
  *
+ * The output lives under public/ rather than beside the plates, because the site serves it: a route that
+ * read the plate from disk would import node:fs at request time, which the Worker has no filesystem for
+ * (scripts/verify-server-fs-imports.mjs refuses it). A static asset under public/ is served by the platform
+ * itself, costs no function time, and needs no route at all.
+ *
  * This script is the generator, and its output is committed. Re-run it when a plate is added or replaced:
  *
  *   node scripts/background-store/make-thumbs.mjs            # write what is missing or stale
@@ -24,7 +29,7 @@ import { execFileSync } from "node:child_process";
 
 const ROOT = process.cwd();
 const PLATES = path.join(ROOT, "media/background-store/plates");
-const THUMBS = path.join(ROOT, "media/background-store/thumbs");
+const THUMBS = path.join(ROOT, "public/media/background-store/thumbs");
 const MANIFEST = path.join(THUMBS, "manifest.json");
 export const THUMB_LONG_EDGE = 320;
 const QUALITY = 72;
