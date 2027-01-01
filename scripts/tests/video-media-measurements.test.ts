@@ -124,14 +124,13 @@ const slowRender = factsFromRenderContent({
   renderDurationMs: 113_793,
 });
 assert.equal(slowRender.media.seconds, 35.3, "the QA duration is the film's length");
-const slowRefusal = decideFromRender(slowRender);
-assert.equal(!slowRefusal.approved && slowRefusal.gate, "media");
-assert.match(!slowRefusal.approved ? slowRefusal.reason : "", /35\.3s long/);
-assert.doesNotMatch(
-  !slowRefusal.approved ? slowRefusal.reason : "",
-  /113\.8/,
-  "the render's wall clock must not be reported as the film's length"
-);
+// The QA duration is the film's length, and since the owner's ruling of 2027-01-01 that length is not a
+// refusal: the film publishes at 35.3s, and what the record keeps is the measurement, not the render clock.
+const slowDecision = decideFromRender(slowRender);
+assert.equal(slowDecision.approved, true, "a 35.3-second film publishes at its own length");
+const slowGate = slowDecision.record.gates.find((gate) => gate.id === "media");
+assert.match(slowGate?.measured ?? "", /^35\.3s/, "and the record says the film is 35.3 seconds");
+assert.doesNotMatch(slowGate?.measured ?? "", /113\.8/, "the render's wall clock is not the film's length");
 
 // And the same film inside the band passes, however long its render took.
 const inBand = factsFromRenderContent({
