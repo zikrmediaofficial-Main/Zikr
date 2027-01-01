@@ -279,7 +279,9 @@ const nextConfig: NextConfig = {
     // revalidate - so the redirect was baked into HTML and served as a 200 with a NEXT_REDIRECT
     // payload. The guard in scripts/tests/redirect-reaches-the-edge.test.mjs found it.
     { source: '/duas', destination: '/dua', permanent: true },
+    { source: '/duas/:slug', destination: '/dua/:slug', permanent: true },
     { source: '/en/duas', destination: '/en/dua', permanent: true },
+    { source: '/en/duas/:slug', destination: '/en/dua/:slug', permanent: true },
     // /youtube was absorbed by /videos. Same reasoning as the lessons tree above: it answers from
     // public/_redirects now, because a rule in this file is a rule the Worker runs.
     { source: '/battles/qaynuqa', destination: '/battles/banu-qaynuqa', permanent: false },
