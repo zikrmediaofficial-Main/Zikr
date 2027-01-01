@@ -10,7 +10,7 @@ import {
   isWorkerRuntime,
   readThroughContentCache,
 } from "@/lib/content-read-cache-d1";
-import { readD1CacheVersion } from "@/lib/cache-version-d1";
+import { bumpD1CacheVersion, readD1CacheVersion } from "@/lib/cache-version-d1";
 
 function getSupabaseConfig() {
   const env = getServerEnv();
@@ -280,6 +280,29 @@ async function workerBindings(): Promise<Record<string, unknown> | null> {
   } catch {
     return null;
   }
+}
+
+/**
+ * Retire every cached public page/content read after an admin edit to published data.
+ *
+ * Both public and admin Workers bind the same D1 database. A failed bump is logged and reported
+ * to the caller, but does not throw after the Supabase mutation has already committed: asking the
+ * administrator to repeat a saved edit would be unsafe. Callers should preserve their normal
+ * revalidation and surface a false result to monitoring when appropriate.
+ */
+export async function bumpPublicContentCacheVersion(reason: string): Promise<boolean> {
+  const env = await workerBindings();
+  if (!env) {
+    console.error(`[cache] cannot retire public content after ${reason}: this runtime has no Worker bindings`);
+    return false;
+  }
+  const result = await bumpD1CacheVersion(env, (message) => console.error(`${message} (${reason})`));
+  if (!result.bumped) {
+    console.error(`[cache] public content invalidation failed after ${reason}: ${result.reason ?? "unknown reason"}`);
+    return false;
+  }
+  console.info(`[cache] retired public content after ${reason}; version=${result.version ?? "unknown"}`);
+  return true;
 }
 
 /**
