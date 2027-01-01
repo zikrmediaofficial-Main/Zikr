@@ -33,6 +33,16 @@ import { MEASURED_NARRATION_RATE } from "./narration-rate";
  */
 export const NARRATION_CHARS_PER_SECOND = MEASURED_NARRATION_RATE.value;
 
+/**
+ * The silence the renderer adds after the narration, in seconds.
+ *
+ * It preserves the end of speech and the audio fade, and it is part of the film: a 25-second narration
+ * makes a 25.8-second film. It was a literal 0.8 in two places in this file until 2027-01-01, when the
+ * adhkar window needed the same number to decide whether a dhikr's film would land inside 25-30 before
+ * spending an encode. A film's length is its audio plus this, and that sentence is written once.
+ */
+export const RENDER_AUDIO_TAIL_SECONDS = 0.8;
+
 /** How many seconds of audio a script of this length will need, by the measured rate. */
 export function estimatedNarrationSeconds(text: string): number {
   return Math.max(0, (text ?? "").trim().length) / NARRATION_CHARS_PER_SECOND;
@@ -42,7 +52,7 @@ export function estimatedNarrationSeconds(text: string): number {
 export function narrationCharacterBudget(ceilingSeconds: number = autoFilmMaxSeconds()): number {
   // The renderer adds 0.8s of tail to the audio before comparing, so the budget is the ceiling
   // minus that tail, at the measured rate.
-  return Math.floor(Math.max(0, ceilingSeconds - 0.8) * NARRATION_CHARS_PER_SECOND);
+  return Math.floor(Math.max(0, ceilingSeconds - RENDER_AUDIO_TAIL_SECONDS) * NARRATION_CHARS_PER_SECOND);
 }
 
 /**
@@ -104,7 +114,7 @@ export function resolveRenderDuration(
   }
 
   const floor = Number.isFinite(floorSeconds) && floorSeconds > 0 ? floorSeconds : 0;
-  const desired = Math.max(Math.min(target, 10), audioDuration + 0.8, floor);
+  const desired = Math.max(Math.min(target, 10), audioDuration + RENDER_AUDIO_TAIL_SECONDS, floor);
   if (desired > maxAllowed) {
     // This message is what the operator reads in the saved-videos list when a render
     // is refused, so it is Arabic and it names both numbers instead of a code.
