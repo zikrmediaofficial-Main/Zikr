@@ -6,7 +6,11 @@ import { join } from 'node:path';
 import { parse } from 'yaml';
 import { stripComments } from '../lib/source-code.mjs';
 
-const jobs = parse(stripComments(readFileSync('.github/workflows/deploy-cloudflare.yml', 'utf8'))).jobs;
+// YAML must be parsed raw, never through the JavaScript comment stripper: its lexer
+// reads the `find ... -not -path './.open-next/assets/*'` shell line as a regex start
+// and blanks the rest of the file, so jobs.deploy vanished. The JS stripper below is
+// still correct for the .mjs bump script.
+const jobs = parse(readFileSync('.github/workflows/deploy-cloudflare.yml', 'utf8')).jobs;
 const deploy = jobs.deploy;
 const [ordering, ...later] = deploy.steps;
 assert.equal(deploy.concurrency.group, 'zikr-production-mutation');
