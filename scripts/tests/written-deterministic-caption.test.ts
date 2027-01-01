@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+import { isReleasePermissionError, releaseCardAssetName } from "../jobs/social-image";
+
 import {
   buildCaptionFromPublishedArticle,
   buildDeterministicPost,
@@ -123,5 +125,46 @@ assert.match(rows[1], /slot 1 row-b queued <- quran:s2 provider=deterministic pl
 assert.deepEqual(describePlanRows([]), ["- no row of this batch exists yet."]);
 assert.match(worker, /Prefer:"return=representation"|Prefer: "return=representation"/, "the fill keeps the row id it created");
 assert.match(worker, /describePlanRows\(rows\)/, "and the plan report lists the rows");
+
+// A card that cannot be hosted is not a text post. The permission failure is recognised as its own
+// class, so the caller stops instead of rerouting the upload to a metered account that is spent.
+assert.equal(isReleasePermissionError(new Error("Media release upload failed (HTTP 403): Resource not accessible by integration")), true);
+assert.equal(isReleasePermissionError(new Error("The media release refused the card upload (HTTP 403): Resource not accessible by integration)")), true);
+assert.equal(isReleasePermissionError(new Error("Media release upload failed (HTTP 500): upstream")), false);
+assert.equal(isReleasePermissionError(new Error("Cloudinary credits are spent (25/25); no image was uploaded.")), false);
+
+// The asset name carries a hash of the bytes: the same card uploads once, and a card whose caption
+// changed becomes a new asset instead of quietly returning the older picture under the newer words.
+const cardBytes = new Uint8Array([1, 2, 3, 4, 5]);
+const cardName = releaseCardAssetName("zikr/social/written-social-v1:quran:src-1-post", cardBytes);
+assert.match(cardName, /^zikr-social-written-social-v1-quran-src-1-post-[0-9a-f]{10}\.jpg$/);
+assert.equal(releaseCardAssetName("zikr/social/written-social-v1:quran:src-1-post", cardBytes), cardName, "the same card is the same asset");
+assert.notEqual(releaseCardAssetName("zikr/social/written-social-v1:quran:src-1-post", new Uint8Array([1, 2, 3, 4, 6])), cardName, "different bytes are a different asset");
+assert.equal(releaseCardAssetName("///", cardBytes).startsWith("social-card-"), true, "an empty id still names an asset");
+
+const imageJob = readFileSync("scripts/jobs/social-image.ts", "utf8");
+// Release first, Cloudinary as the recorded fallback, and a permission refusal never falls back.
+assert.match(imageJob, /uploadSocialImageToRelease/, "the card uploads to the media release");
+assert.match(imageJob, /uploadMediaReleaseAsset/, "through the same transport the films use");
+assert.match(imageJob, /No Cloudinary fallback was attempted/, "a refused token stops the upload rather than hiding it");
+assert.match(imageJob, /fallback: \{ host: "cloudinary", reason/, "a fallback is written on the record, not only logged");
+assert.match(imageJob, /createHash\("sha1"\)\.update\(bytes\)/, "the release asset name is content-addressed, so a changed card is a new asset");
+
+// Repair and proof, wired where they can be run.
+assert.match(worker, /export async function recardBatch/, "the repair exists");
+assert.match(worker, /social_publish_queue\?id=eq\.[\s\S]{0,120}method: "PATCH"/, "and it repairs in place, by row id");
+assert.equal(/method: "DELETE"/.test(worker), false, "nothing in this job deletes a queue row");
+assert.match(worker, /Facebook cannot add a photo to a live post/, "a published row is left alone and said so");
+assert.match(worker, /export async function probeReleaseCard/, "the one-row release proof exists");
+assert.match(worker, /export async function checkReleaseProbe/, "and so does its Facebook-side check");
+assert.match(worker, /full_picture/, "the check asks Facebook for the picture, not our own row");
+assert.match(worker, /--recard|recardAt/, "and the repair is reachable from the command line");
+
+const workflow = readFileSync(".github/workflows/generate-written-content.yml", "utf8");
+assert.match(workflow, /recard_batch:/, "the repair can be dispatched");
+assert.match(workflow, /release_probe_row:/, "so can the probe");
+assert.match(workflow, /GH_TOKEN: \$\{\{ secrets\.GITHUB_TOKEN \}\}/, "the release upload gets a token");
+assert.match(workflow, /contents: write/, "and the workflow may write, so the release can hold the card");
+assert.match(workflow, /owner's explicit approval, 2027-01-01/, "with the owner's approval written where the next reader will look");
 
 console.log("written-deterministic-caption: all assertions passed");
