@@ -386,15 +386,11 @@ async function storeGeneratedVideo(bytes: Uint8Array, storageKey: string, signal
   const sha256 = createHash("sha256").update(bytes).digest("hex");
   const digest = sha256.slice(0, 16);
   const publicId = "auto-" + safeKey + "-" + digest;
+  // One uploader. A release failure throws, the row carries the release's reason, and nothing is
+  // published on the metered account in its place: that fallback is what took the account over its
+  // limit while every run reported success.
   const stored = await storeGeneratedFilm({
     uploadToRelease: () => publishGeneratedFilmToMediaRelease(bytes, publicId, signal),
-    uploadToCloudinary: () => uploadToCloudinary(bytes, publicId, signal),
-    onReleaseFailure: (reason) => {
-      console.error(
-        "[video-worker] MEDIA RELEASE UPLOAD FAILED: this film is published on Cloudinary instead. Reason:",
-        reason,
-      );
-    },
   });
   return {
     secureUrl: stored.secureUrl,
@@ -406,44 +402,6 @@ async function storeGeneratedVideo(bytes: Uint8Array, storageKey: string, signal
   };
 }
 
-/** The fallback: the metered account, used only when the release could not take the film. */
-async function uploadToCloudinary(bytes: Uint8Array, publicId: string, signal?: AbortSignal) {
-  const cloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim();
-  const apiKey = process.env.CLOUDINARY_API_KEY?.trim();
-  const apiSecret = process.env.CLOUDINARY_API_SECRET?.trim();
-  if (!cloudName || !apiKey || !apiSecret) {
-    throw new Error("Cloudinary video upload is not configured; refusing to use Supabase Storage as a fallback.");
-  }
-  const form = new FormData();
-  form.append("file", new Blob([new Uint8Array(bytes)], { type: "video/mp4" }), publicId + ".mp4");
-  form.append("public_id", publicId);
-  form.append("overwrite", "true");
-  form.append("unique_filename", "false");
-  form.append("invalidate", "true");
-  form.append("tags", "zikr-generated,automated");
-  const authorization = "Basic " + Buffer.from(apiKey + ":" + apiSecret).toString("base64");
-  const response = await fetch("https://api.cloudinary.com/v1_1/" + encodeURIComponent(cloudName) + "/video/upload", {
-    method: "POST",
-    headers: { Authorization: authorization },
-    body: form,
-    signal: videoOperationSignal(signal, 120_000),
-  });
-  const payload = await response.json().catch(() => ({})) as {
-    secure_url?: string;
-    public_id?: string;
-    bytes?: number;
-    error?: { message?: string };
-  };
-  if (!response.ok || !payload.secure_url || payload.public_id !== publicId) {
-    throw new Error(payload.error?.message || "Cloudinary MP4 upload failed (HTTP " + response.status + ").");
-  }
-  const delivery = new URL(payload.secure_url);
-  if (delivery.protocol !== "https:" || delivery.hostname !== "res.cloudinary.com" ||
-      !delivery.pathname.includes("/" + cloudName + "/video/upload/")) {
-    throw new Error("Cloudinary returned an unexpected generated-video delivery URL.");
-  }
-  return { secureUrl: payload.secure_url, bytes: payload.bytes ?? bytes.byteLength };
-}
 /**
  * The hook frame of a rendered film, cropped 16:9 from the top.
  *

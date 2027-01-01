@@ -72,10 +72,30 @@ export type StoredGeneratedFilm = {
  * The uploaders are passed in rather than imported so the order and the fallback record are
  * testable without a network, a Cloudinary account or a repository token.
  */
+/**
+ * The release is the only destination, and a film that cannot reach it is not stored.
+ *
+ * Until 2027-01-01 a failed release upload fell back to Cloudinary, and that fallback is how the metered
+ * account went over its limit while every run reported success: the film was stored, the row was written,
+ * and the only sign was one console.error in a log nobody read. The account's own balance is the bill for
+ * that silence. There is no second host now: a release failure is a MediaReleaseStorageError carrying the
+ * release's own reason, and the row says it.
+ *
+ * `releaseFallback` stays on the stored shape because it is a key in records already written, and reading
+ * an old row is not the same as writing a new one. It is null on every film stored from now on.
+ */
+export class MediaReleaseStorageError extends Error {
+  /** The release's own words, so the row carries the cause rather than a summary of it. */
+  readonly reason: string;
+  constructor(reason: string) {
+    super("the media release did not take the film: " + reason);
+    this.name = "MediaReleaseStorageError";
+    this.reason = reason;
+  }
+}
+
 export async function storeGeneratedFilm(input: {
   uploadToRelease: () => Promise<{ videoUrl: string; posterUrl: string | null; bytes: number }>;
-  uploadToCloudinary: () => Promise<{ secureUrl: string; bytes: number }>;
-  onReleaseFailure?: (reason: string) => void;
 }): Promise<StoredGeneratedFilm> {
   try {
     const released = await input.uploadToRelease();
@@ -86,15 +106,7 @@ export async function storeGeneratedFilm(input: {
       releaseFallback: null,
     };
   } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    input.onReleaseFailure?.(reason);
-    const metered = await input.uploadToCloudinary();
-    return {
-      secureUrl: metered.secureUrl,
-      bytes: metered.bytes,
-      posterUrl: null,
-      releaseFallback: mediaFallbackRecord(reason),
-    };
+    throw new MediaReleaseStorageError(error instanceof Error ? error.message : String(error));
   }
 }
 
