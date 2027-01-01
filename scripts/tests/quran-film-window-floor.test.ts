@@ -171,7 +171,7 @@ const shortsFilm = decideFromRender(
   factsFromRenderContent({
     title: "ذكر الصباح",
     description: "ذكر الصباح من أذكار الصباح.",
-    content: baseContent(33.4),
+    content: { ...baseContent(33.4), longForm: false },
     renderDurationMs: 33_400,
     templateVersion: "manual-episode-v1",
     category: "adhkar",
