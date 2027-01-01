@@ -57,6 +57,7 @@ jobs:
       NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im50Zmx2aWVydnpjc3J4bmRicHVrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg1MjEwMjMsImV4cCI6MjExNDA5NzAyM30.xEU-QuKr0LRtvaedI_twB8iwFUzRd6Iub5rU2eyTzTM
       NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID: 224706285284-fubdladk24v49v2lnq4p5jrk5ht1uqk8.apps.googleusercontent.com
       AUTH_CALLBACK_URL: https://zikrmediaofficial.dpdns.org/auth/callback
+      ZIKR_TEST_CONCURRENCY: "4"
       SUPABASE_URL: ""
       SUPABASE_SERVICE_ROLE_KEY: ""
       GEMINI_API_KEY: ""
@@ -115,6 +116,16 @@ jobs:
               sudo apt-get install -y -qq ffmpeg
             fi
             ffmpeg -version | head -n 1
+      - run:
+          name: Install PostgreSQL client for database-path contract tests
+          shell: /bin/bash
+          command: |
+            set -euo pipefail
+            if ! command -v psql >/dev/null 2>&1; then
+              sudo apt-get update -qq
+              sudo apt-get install -y -qq postgresql-client
+            fi
+            psql --version
       - run:
           name: Generate the content bundles
           shell: /bin/bash
