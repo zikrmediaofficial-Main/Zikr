@@ -15,6 +15,7 @@ const CAPTURE_WIDTHS = [1280, 390];
 
 // A route that has no capture says why, so "uncaptured" is a fact rather than a gap.
 const UNCAPTURED_REASONS: Record<string, string> = {
+  "/admin/video/plates": "new screen: no signed-in capture of it has been taken yet, so it is listed as uncaptured with this reason rather than omitted. Owned by the video lane.",
   "/admin/video/studio": "client-only page: it paints after its own data loads, so a static capture reads an empty shell. Owned by the studio lane.",
   "/admin/site-audio": "client-only page: it paints after its own data loads, so a static capture reads an empty shell.",
   "/admin/omnis/project": "client-only explorer: it paints after its own data loads, so a static capture reads an empty shell.",
