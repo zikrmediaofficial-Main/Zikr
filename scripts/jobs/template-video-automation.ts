@@ -6794,6 +6794,22 @@ const assPath = temp + "/captions.ass";
     // recitation is. The gate reads the same distinction - durationEnvelope holds a span to
     // QURAN_FILM_MIN_SECONDS and gives a chapter no floor - so the renderer now reads it from the same
     // place the rest of the worker does: the film's own content, through quranWindowFromContent.
+    // The length class is a fact about the film's own length, and the gate reads it off the row. The seeder
+    // declares it for every row it writes, and has since 21 December; the rows the factory has to rebuild
+    // were written before that, and the gate answers a row that says nothing with "the shorts envelope
+    // applies" - a 43-second story refused at a 30-second ceiling it was never meant to meet. The render
+    // knows the narration's length before it draws a frame, so it states the class here, by the same rule the
+    // studio route and the seeder use, and only when the row says nothing: a class a person set is not the
+    // render's to overwrite.
+    if (typeof request.content?.longForm !== "boolean" && request.category !== "quran") {
+      const measuredLengthClass = declaredLengthClass(audioDuration + RENDER_AUDIO_TAIL_SECONDS, request.category);
+      if (measuredLengthClass) {
+        request.content = { ...request.content, longForm: measuredLengthClass === "long" };
+        console.log(
+          `[template-video] ${request.id}: the row declared no length class; the narration measures ${(audioDuration + RENDER_AUDIO_TAIL_SECONDS).toFixed(1)}s, so the film is recorded as ${measuredLengthClass}-form.`,
+        );
+      }
+    }
     const quranIsSpan = quranWindowFromContent(request.content, bundledQuranAyahCount) !== null;
     const duration = resolveRenderDuration(
       audioDuration,
