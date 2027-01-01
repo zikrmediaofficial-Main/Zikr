@@ -31,7 +31,9 @@ export type ContentPublishRefusalCode =
   | "claim_lost"
   | "commit_unconfirmed"
   /** The film is finished and nothing has approved it yet. Not a verdict on the film. */
-  | "approval_pending";
+  | "approval_pending"
+  /** A generated article is waiting for its complete English translation. */
+  | "translation_pending";
 
 export class ContentPublishRefusal extends Error {
   readonly code: ContentPublishRefusalCode;
@@ -134,6 +136,7 @@ export type PublishFailureOutcome = {
 export function publishFailureOutcome(error: unknown): PublishFailureOutcome {
   if (error instanceof ContentPublishRefusal) {
     if (error.code === "approval_pending") return { action: "defer", code: error.code, delayMinutes: 15 };
+    if (error.code === "translation_pending") return { action: "defer", code: error.code, delayMinutes: 60 };
     if (error.retryable) return { action: "defer", code: error.code, delayMinutes: 5 };
     return { action: "terminal", code: error.code, delayMinutes: 0 };
   }

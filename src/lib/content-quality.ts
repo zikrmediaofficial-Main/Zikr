@@ -74,6 +74,26 @@ export function hasRealEditorialBody(value: unknown): boolean {
   return isPublishableEditorialBody(value, "row");
 }
 
+/**
+ * Generated site articles are created in Arabic first and translated by the bounded English sync.
+ * Their publisher must wait until all three English fields exist and the body clears the same
+ * publication-quality floor used by the article routes. Other article origins keep their existing
+ * publication policy.
+ */
+export function hasPublishableAutomatedArticleTranslation(input: {
+  automation: unknown;
+  title_en: unknown;
+  summary_en: unknown;
+  content_en: unknown;
+}): boolean {
+  if (input.automation !== "written-content-v2") return true;
+  return Boolean(
+    normalizedText(input.title_en) &&
+    normalizedText(input.summary_en) &&
+    hasRealEditorialBody(input.content_en),
+  );
+}
+
 export function normalizedText(value: unknown): string {
   return typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "";
 }
