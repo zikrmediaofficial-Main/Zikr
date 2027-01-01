@@ -46,6 +46,12 @@ for (const [path, label] of [
   assert.ok((source.match(/await bumpPublicContentCacheVersion\(/g) ?? []).length >= 2, label + " metadata and publication changes retire the public catalogue");
 }
 
+const categories = read("src/app/(ar)/admin/categories/actions.ts");
+assert.ok((categories.match(/await bumpPublicContentCacheVersion\\(/g) ?? []).length >= 2, "article/dua category creation and visibility changes retire their cached catalogues");
+
+const videoPurge = read("src/app/api/admin/video-purge/route.ts");
+assert.ok(videoPurge.indexOf("await bumpPublicContentCacheVersion(") > videoPurge.indexOf('"/rest/v1/videos?id=eq."'), "video purge retires cached public slugs only after catalog rows change");
+
 // Search queries and relation lookups are high-cardinality; the D1 contract test separately proves
 // searchable_normalized and content_relations stay outside the public cache allowlist.
 console.log("Admin public-content cache invalidation contract passed.");
