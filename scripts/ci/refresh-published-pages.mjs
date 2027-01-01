@@ -152,11 +152,11 @@ function databaseBumpRunner() {
  * projection of it. A D1 write that fails is loud and does not fail the publish: the page is still
  * published, and the next bump or the 24h TTL retires it.
  */
-async function bumpD1CacheVersion(version, fetchImpl = fetch) {
-  const token = (process.env.CLOUDFLARE_API_TOKEN ?? "").trim();
-  const account = (process.env.CLOUDFLARE_ACCOUNT_ID ?? "").trim();
+export async function bumpD1CacheVersion(version, fetchImpl = fetch, env = process.env) {
+  const token = (env.CLOUDFLARE_API_TOKEN ?? "").trim();
+  const account = (env.CLOUDFLARE_ACCOUNT_ID ?? "").trim();
   // The queue database the Worker's CACHE_DB binding points at. Not a secret, and overridable.
-  const database = (process.env.D1_CACHE_DATABASE_ID ?? "148404f8-686e-49b0-bdf1-f885377c1e41").trim();
+  const database = (env.D1_CACHE_DATABASE_ID ?? "148404f8-686e-49b0-bdf1-f885377c1e41").trim();
   if (!token || !account) {
     console.error(
       "[refresh] CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID is not set, so the Worker's D1 copy of the cache version was NOT bumped: it keeps its old token and pages retire on the TTL instead",
