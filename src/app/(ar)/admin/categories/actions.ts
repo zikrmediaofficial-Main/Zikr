@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireAdminStepUp } from "@/features/admin/services/security";
 import { recordAdminAuditEvent } from "@/features/admin/services/audit";
 import { runPostCommitAudit } from "@/features/admin/services/post-commit-audit";
-import { supabaseServerAdminRequest } from "@/lib/supabase/server";
+import { bumpPublicContentCacheVersion, supabaseServerAdminRequest } from "@/lib/supabase/server";
 
 const CATEGORY_TABLES = new Set([
   "article_categories",
@@ -98,6 +98,9 @@ export async function createCategoryAction(formData: FormData) {
     metadata: { name_ar: nameAr, slug, actor: admin.id },
   });
 
+  if (table === "article_categories" || table === "dua_categories") {
+    await bumpPublicContentCacheVersion("admin category create: " + table);
+  }
   revalidateCategoryPages(table);
 }
 
@@ -151,5 +154,8 @@ export async function toggleCategoryVisibilityAction(formData: FormData) {
     },
   });
 
+  if (table === "article_categories" || table === "dua_categories") {
+    await bumpPublicContentCacheVersion("admin category visibility: " + table);
+  }
   revalidateCategoryPages(table);
 }
