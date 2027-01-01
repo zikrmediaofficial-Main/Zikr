@@ -492,6 +492,10 @@ async function enqueueExistingWrittenArticlesForFacebook(limit=100,allowKids=fal
   todaysKidsArticles.some((row) => isKidsWrittenSourceReservation(row.metadata));
  let created=0,slot=0,offset=0;
  while(created < maxNewRows){
+  if(writtenContentBudgetSpent()){
+   console.warn("[written-content] time budget is spent during the written-post backfill; stopping it with "+created+" row(s) created. The rest is picked up by the next run.");
+   break;
+  }
   const rows=await readRequired<Row>(
    `/rest/v1/articles?metadata->>automation=eq.written-content-v2&published=eq.true&${createdAtFilter}`+
    `&select=id,title,content,slug,metadata,created_at,published&order=created_at.asc,id.asc&limit=${pageSize}&offset=${offset}`,
@@ -587,6 +591,30 @@ async function enqueueExistingWrittenArticlesForFacebook(limit=100,allowKids=fal
  }
  return created;
 }
+/**
+ * The clock this run is allowed to spend, and why it exists.
+ *
+ * Every run from 2026-12-29 14:10 to 2027-01-01 03:00 was reported by GitHub as cancelled at
+ * exactly the job's own timeout-minutes, with the "Generate and enqueue" step killed at 9m38s. A
+ * killed step is the worst of the three outcomes: it writes no summary, and whatever it had already
+ * queued is invisible to the person reading the run. So the work is bounded here, by the job rather
+ * than by the runner, and a run that stops early says so in its own line.
+ *
+ * The budget sits below the workflow's timeout on purpose: the job needs room to finish the write it
+ * is in the middle of and print what it skipped. WRITTEN_CONTENT_TIME_BUDGET_SECONDS moves it.
+ */
+const WRITTEN_CONTENT_STARTED_AT = Date.now();
+const WRITTEN_CONTENT_TIME_BUDGET_SECONDS = clamp(process.env.WRITTEN_CONTENT_TIME_BUDGET_SECONDS, 900, 120, 1800);
+
+function writtenContentBudgetSpent(): boolean {
+ return Date.now() - WRITTEN_CONTENT_STARTED_AT >= WRITTEN_CONTENT_TIME_BUDGET_SECONDS * 1000;
+}
+
+/** One line per stage, so the next run answers "what takes ten minutes" with numbers, not a guess. */
+function writtenContentElapsed(stage: string): void {
+ console.info("[written-content] timing " + stage + "=" + (Date.now() - WRITTEN_CONTENT_STARTED_AT) + "ms");
+}
+
 export async function runWrittenContentAutomation(options:{category?:string;batchSize?:number;allowKids?:boolean}={}){
  // Gemini generation is side-effecting; require an explicit opt-in.
  if(process.env.WRITTEN_CONTENT_ENABLED?.trim().toLowerCase()!=="true")return {enabled:false,created:0,duplicates:0,skipped:0};
@@ -595,7 +623,11 @@ export async function runWrittenContentAutomation(options:{category?:string;batc
  const requestedAllowKids=options.allowKids??process.env.WRITTEN_CONTENT_ALLOW_KIDS?.trim().toLowerCase()==="true";
  const allowKids=requestedAllowKids&&(category==="auto"||category==="kids");
  if(category==="kids"&&!allowKids)throw new Error("Kids content generation requires explicit Kids permission.");
- const facebookBackfilled=await enqueueExistingWrittenArticlesForFacebook(100,allowKids);
+ // The backfill runs LAST, not first. It used to run before the day's draft, and it creates queue
+ // rows for old articles - rows that count as today's reservations in the daily target below - so a
+ // large backfill could spend the day's allowance before anything new was written. The day's post is
+ // the point of the run; catching up on old articles is what is left of the clock.
+ let facebookBackfilled=0;
  const dailyTarget=clamp(process.env.WRITTEN_CONTENT_DAILY_TARGET,3,1,10),batchSize=clamp(options.batchSize??process.env.WRITTEN_CONTENT_BATCH_SIZE,1,1,3);
  const today=new Date();today.setUTCHours(0,0,0,0);
  const tomorrow = new Date(today.getTime() + 24 * 60 * 60 * 1000);
@@ -607,8 +639,16 @@ export async function runWrittenContentAutomation(options:{category?:string;batc
   throw new Error("Daily written-content reservation scan reached its safe row limit; refusing to generate without a complete check.");
  }
  const dailyUsed=countUniqueWrittenContentReservations(todays,todaysSocial);
- const remaining=Math.max(0,dailyTarget-dailyUsed);if(!remaining)return {enabled:true,created:0,duplicates:0,skipped:0,facebookBackfilled,dailyTarget,dailyUsed};
- const all=await loadSources(allowKids),pool=category==="auto"?all.filter(x=>allowKids||x.kind!=="kids_story"):category==="kids"?all.filter(x=>x.kind==="kids_story"):all.filter(x=>x.kind===category);
+ const remaining=Math.max(0,dailyTarget-dailyUsed);
+ if(!remaining){
+  // The day's allowance is already spent, so there is nothing to draft - but the catch-up on old
+  // articles still belongs to this run while there is clock left for it.
+  if(!writtenContentBudgetSpent())facebookBackfilled=await enqueueExistingWrittenArticlesForFacebook(100,allowKids);
+  writtenContentElapsed("total");
+  return {enabled:true,created:0,duplicates:0,skipped:0,facebookBackfilled,dailyTarget,dailyUsed,stoppedEarly:false};
+ }
+ const all=await loadSources(allowKids);writtenContentElapsed("sources");
+ const pool=category==="auto"?all.filter(x=>allowKids||x.kind!=="kids_story"):category==="kids"?all.filter(x=>x.kind==="kids_story"):all.filter(x=>x.kind===category);
  if(!pool.length)throw new Error("No approved and published source for category "+category);
 
  const kidsDayFilter = encodeURIComponent(
@@ -626,8 +666,13 @@ export async function runWrittenContentAutomation(options:{category?:string;batc
   todaysKidsPosts.some(isKidsWrittenPostCandidate));
  const groups = new Map<WrittenContentSource["kind"], WrittenContentSource[]>();
  for (const item of pool) groups.set(item.kind, [...(groups.get(item.kind) ?? []), item]);
- const ids:string[]=[];let duplicates=0,skipped=0;
+ const ids:string[]=[];let duplicates=0,skipped=0,stoppedEarly=false;
  while(ids.length<Math.min(batchSize,remaining)&&groups.size){
+  if(writtenContentBudgetSpent()){
+   console.warn("[written-content] time budget of "+WRITTEN_CONTENT_TIME_BUDGET_SECONDS+"s is spent before the next draft; stopping here rather than being killed mid-write. Drafted "+ids.length+" of "+Math.min(batchSize,remaining)+".");
+   stoppedEarly=true;
+   break;
+  }
   const kinds=[...groups.keys()];
   const kind=chooseWrittenSourceKind(kinds,category,hasKidsPostToday,Math.floor(Math.random()*kinds.length),allowKids);
   if(!kind)break;
@@ -645,7 +690,14 @@ export async function runWrittenContentAutomation(options:{category?:string;batc
    else skipped++;
   }catch(error){skipped++;console.warn("[written-content] quarantined",source.kind,source.id,error instanceof Error?error.message:String(error));}
  }
- return {enabled:true,created:ids.length,duplicates,skipped,facebookBackfilled,dailyTarget,dailyUsed:dailyUsed+ids.length,ids};
+ if(!writtenContentBudgetSpent()){
+  facebookBackfilled=await enqueueExistingWrittenArticlesForFacebook(100,allowKids);
+ } else {
+  console.warn("[written-content] time budget is spent, so the written-post backfill did not run this time; it is not lost, the next run picks it up.");
+ }
+ writtenContentElapsed("backfill");
+ writtenContentElapsed("total");
+ return {enabled:true,created:ids.length,duplicates,skipped,facebookBackfilled,dailyTarget,dailyUsed:dailyUsed+ids.length,ids,stoppedEarly,timeBudgetSeconds:WRITTEN_CONTENT_TIME_BUDGET_SECONDS};
 }
 const args=process.argv.slice(2),c=args.indexOf("--category"),b=args.indexOf("--batch-size");
 runWrittenContentAutomation({category:c>=0?args[c+1]:undefined,batchSize:b>=0?Number(args[b+1]):undefined}).then(result=>{console.log("[written-content]",JSON.stringify(result));if(result.enabled&&result.created===0&&result.duplicates===0&&result.skipped>0)process.exitCode=1;}).catch(error=>{console.error("[written-content] failed",error instanceof Error?error.message:error);process.exitCode=1;});
