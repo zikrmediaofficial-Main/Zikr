@@ -53,7 +53,17 @@ export default async function AdminNotificationsPage() {
         title="تنبيهات الإدارة"
         description="قناة تشغيلية للتنبيهات العامة الخاصة بالإدارة، مع سجل تدقيق."
         actions={
+          <>
+          {/* التذكيرات عمل هذه الصفحة نفسها: إشعار يُقرأ ويُتصرّف به. لها باب واحد في
+              الشريط، والثاني يُفتح من هنا، واختبار التغطية يقرأ هذا الرابط. */}
+          <Link
+            href="/admin/reminders"
+            className="rounded-xl border border-brand-gold/20 px-4 py-2 text-sm text-brand-gold hover:bg-brand-gold/10"
+          >
+            التذكيرات
+          </Link>
           <form action={markAdminNotificationsReadAction}><button className="rounded-xl border border-brand-gold/20 px-4 py-2 text-sm text-brand-gold hover:bg-brand-gold/10">تحديد الكل كمقروء</button></form>
+          </>
         }
       />
 

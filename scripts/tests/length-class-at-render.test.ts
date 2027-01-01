@@ -22,8 +22,9 @@ assert.equal(declaredLengthClass(50, "story"), "long", "a 50-second story is lon
 assert.equal(declaredLengthClass(0, "adhkar"), null, "an unknown length is not a class");
 
 // ---- the envelopes this change does NOT move -----------------------------------------------------
-assert.equal(AUTO_FILM_MIN_SECONDS, 20, "the non-quran shorts floor is 20 since 2027-01-01");
-assert.equal(AUTO_FILM_MAX_SECONDS, 30, "and its ceiling is still 30");
+// These values classify a short render; they do not refuse other content by duration.
+assert.equal(AUTO_FILM_MIN_SECONDS, 20, "the declared short class begins at 20 seconds");
+assert.equal(AUTO_FILM_MAX_SECONDS, 30, "the declared short class ends at 30 seconds");
 assert.equal(QURAN_FILM_MIN_SECONDS, 60, "the quran recitation floor is untouched");
 assert.equal(MEDIA_MAX_LONG_FORM_SECONDS, 300, "and the long-form ceiling the gate applies is still 300");
 assert.ok(
@@ -46,14 +47,4 @@ assert.ok(
   "the measurement is the narration plus the render's own tail, not an estimate",
 );
 
-// ---- a short-family film that cannot reach the floor says so instead of being rendered -------------
-assert.ok(
-  worker.includes('request.category !== "quran" && request.content?.longForm === false'),
-  "every short-family film is held to the window, not only adhkar: a dua has no count to repeat itself to",
-);
-assert.ok(
-  worker.includes("const shortFamilySeconds = audioDuration + RENDER_AUDIO_TAIL_SECONDS;"),
-  "and it is measured on the audio the voice produced, not on an estimate",
-);
-
-console.log("length-class-at-render: ok (a row that declares nothing is classified by the length the render measured, and a short film that cannot reach the floor says why)");
+console.log("length-class-at-render: ok (a row that declares nothing is classified by the length the render measured)");

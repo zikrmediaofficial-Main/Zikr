@@ -18,6 +18,18 @@ assert.ok(
   jobCondition && jobCondition.includes("inputs.everything == true && inputs.confirmation == 'PURGE_ENTIRE_ZONE'"),
   "the whole-zone purge must require the everything flag AND its own typed confirmation, not either alone",
 );
+// The named-path edge step printed "0 files" for a purge of one path (run 53012372121, 2026-12-31):
+// it counted .result.files, a field Cloudflare does not return when the request purges URLs. The
+// number beside the purge must be measured from the request that was sent.
+assert.ok(
+  !workflow.includes(".result.files"),
+  "the edge purge must not report a count from a field the API does not return for a URL purge",
+);
+assert.ok(
+  workflow.includes("sent=\"$(printf '%s' \"$files\" | jq '.files | length')\"") ||
+    /sent=.*\.files \| length/.test(workflow),
+  "the named-path edge purge must count the files it sent",
+);
 assert.ok(workflow.includes("environment: production"), "protected production environment must be required");
 assert.ok(workflow.includes("between 1 and 20 non-empty comma-separated paths"), "path count must be bounded");
 assert.ok(workflow.includes("Duplicate cache purge paths are not allowed"), "duplicate paths must be refused");

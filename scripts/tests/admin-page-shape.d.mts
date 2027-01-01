@@ -14,3 +14,9 @@ export function assertVideoReadDoor(args: {
   permission?: string;
 }): "page" | "alias";
 export function aliasRoutes(routes: readonly string[], read: (path: string) => string): Set<string>;
+
+export function assertHubReachability(args: {
+  placed: Set<string>;
+  viaHub: Record<string, { hub: string; reason: string }>;
+  read: (path: string) => string | null;
+}): { reachedThroughHubs: string[]; chains: Record<string, string[]> };

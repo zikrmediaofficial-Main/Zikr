@@ -23,7 +23,23 @@ import type { AdminProfile } from './admin';
  * The key is the user id from the verified session, never anything the request
  * supplies, so one session can never read another's entry.
  */
-export const ADMIN_ACCESS_TTL_MS = 15_000;
+export const ADMIN_ACCESS_TTL_MS = 60_000;
+
+// 15 s -> 60 s, 2026-12-31. What still covers a change inside that minute:
+//
+// - A role changed through the panel calls the explicit invalidation below (the per-user version
+//   bump plus the entry drop), so the next request in this isolate reads the database again. The
+//   TTL was never the mechanism for that case, and it still is not.
+// - The session is verified on every request regardless: this caches only what the session resolved
+//   to, never the session, so an ended or revoked session cannot ride an entry.
+// - What the TTL alone bounds is a role changed by another isolate or directly in the database, and
+//   the window for that goes from 15 s to 60 s. That is the whole of the trade.
+//
+// Said plainly, because it is the honest limit of this change: it only helps an isolate that serves
+// consecutive requests. A request that lands on a fresh isolate misses this cache whatever the TTL
+// is, and isolate churn is exactly what the 2026-12-31 measurements showed (three requests 1.2 s
+// apart answering 1.6 s, 11.0 s, 10.4 s). The change that removes the wait is not this one; this one
+// only makes the warm case warmer.
 
 type CacheEntry = {
   profile: AdminProfile;

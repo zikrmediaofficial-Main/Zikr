@@ -285,7 +285,17 @@ export function selectYoutubeDeferralRows<T extends { scheduled_at: string | nul
   const keep = Number.isFinite(keepBacklogAtMost)
     ? Math.max(0, Math.floor(Number(keepBacklogAtMost)))
     : 0;
-  return { deferred: eligible.slice(Math.min(keep, eligible.length)), slots: partition.slots, skippedPublished };
+  // Which rows are kept has to be the same answer twice in a row. The queue query carries no ORDER BY, so
+  // slicing the array as it arrived kept whichever rows the database happened to return first - and the
+  // pass after that could keep a different set and defer the ones it had just spared. That is how seven
+  // legs were deferred across two passes with nothing spent: the keep moved under them. Earliest due
+  // first, rows with no time last, so the cap pays for the most overdue work and the kept set is stable.
+  const order = (row: T) => {
+    const at = row.scheduled_at ? Date.parse(row.scheduled_at) : Number.NaN;
+    return Number.isFinite(at) ? at : Number.POSITIVE_INFINITY;
+  };
+  const ordered = [...eligible].sort((a, b) => order(a) - order(b));
+  return { deferred: ordered.slice(Math.min(keep, ordered.length)), slots: partition.slots, skippedPublished };
 }
 
 /**

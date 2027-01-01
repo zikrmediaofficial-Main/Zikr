@@ -10,11 +10,18 @@
  * diagnostics names the predicates that were false in their own words - including the approval
  * gate's own reason, which the publisher was discarding.
  *
- * There is NO retry loop yet, deliberately: a bounded retry needs an attempts counter on the row, a
- * counter needs a column, and a column needs a migration this repository cannot apply while the
- * management endpoint refuses it (20270107150000 has sat unapplied since 2026-12-31 for that
- * reason). When that route works the migration adds attempts and last_attempt_at, and the loop goes
- * in behind a flag. Until then `retryable` is recorded on the row and nothing acts on it.
+ * Two of these refusals are not verdicts on the content and must not end a row:
+ *
+ *  - `approval_pending` - the film is finished and nothing has approved it yet. On 2026-12-31 five
+ *    finished films were refused by this gate and written `failed`, which is a terminal state the
+ *    publisher never looks at again, so the approval arriving an hour later could not publish them.
+ *    A review that arrives after the slot must not be able to fail the film: the row waits, and the
+ *    next tick asks again.
+ *  - `claim_lost` and `commit_unconfirmed` - the worker lost its lease or the database did not return
+ *    the version it wrote. Neither says anything about the content.
+ *
+ * `publishFailureOutcome` is the one place that decides which of the two a failure is, so the
+ * publisher and any repair job cannot disagree about it.
  */
 
 export type ContentPublishRefusalCode =
@@ -22,7 +29,9 @@ export type ContentPublishRefusalCode =
   | "draft_changed"
   | "unsupported_table"
   | "claim_lost"
-  | "commit_unconfirmed";
+  | "commit_unconfirmed"
+  /** The film is finished and nothing has approved it yet. Not a verdict on the film. */
+  | "approval_pending";
 
 export class ContentPublishRefusal extends Error {
   readonly code: ContentPublishRefusalCode;
@@ -98,4 +107,58 @@ export function videoEligibilityFailures(input: {
     );
   }
   return failures;
+}
+
+/** What a refusal means for the queue row that carried it. */
+export type PublishFailureOutcome = {
+  /** `defer` puts the row back in the queue; `terminal` writes `failed` and stops. */
+  action: "defer" | "terminal";
+  /** The family, or `unknown` for a throw that carried no refusal. */
+  code: ContentPublishRefusalCode | "unknown";
+  /** Minutes before the next attempt. Ignored when the action is terminal. */
+  delayMinutes: number;
+};
+
+/**
+ * Whether a refusal ends the row or waits.
+ *
+ * The rule is not "the publisher could not publish it" - that is true of both. It is whether a later
+ * tick could plausibly publish it without anyone doing anything: an approval that has not been written
+ * yet can be, and a lease that was lost can be re-taken. A draft that is no longer a draft, content
+ * that is not ours, or a table the publisher may not touch cannot, and those keep the sentence and stop.
+ *
+ * Fifteen minutes for an approval is deliberately longer than the publisher's own tick: the gate is
+ * waiting for another writer (the render, the sweep, a person on the admin screen), and re-asking every
+ * five minutes about a film nobody has approved yet is a log full of the same sentence.
+ */
+export function publishFailureOutcome(error: unknown): PublishFailureOutcome {
+  if (error instanceof ContentPublishRefusal) {
+    if (error.code === "approval_pending") return { action: "defer", code: error.code, delayMinutes: 15 };
+    if (error.retryable) return { action: "defer", code: error.code, delayMinutes: 5 };
+    return { action: "terminal", code: error.code, delayMinutes: 0 };
+  }
+  // A throw that carried no refusal is not evidence about the content. It keeps today's behaviour -
+  // the row stops with the sentence - until it is classified, because guessing "transient" about an
+  // unknown error is how a row loops for ever on a defect.
+  return { action: "terminal", code: "unknown", delayMinutes: 0 };
+}
+
+/**
+ * Whether the missing approval is the only thing wrong with this film.
+ *
+ * The publisher needs this answer to tell "not yet" from "no". A film refused for its audience, its
+ * kids check, its media host or its playable URL has a defect, and failing it is right; a film refused
+ * only because nothing has approved it yet is waiting for another writer, and failing it is how the
+ * approval that arrives an hour later finds nothing to publish.
+ *
+ * It reads the sentences `videoEligibilityFailures` writes, and it is here rather than inline so the
+ * rule can be tested against those sentences instead of against a database.
+ */
+export function approvalIsTheOnlyFailure(input: {
+  failures: readonly string[];
+  approved: boolean;
+}): boolean {
+  if (input.approved) return false;
+  if (input.failures.length === 0) return false;
+  return input.failures.every((failure) => failure.startsWith("approval: "));
 }

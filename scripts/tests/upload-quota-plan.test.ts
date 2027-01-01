@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { partitionYoutubeDeferralCandidates, uploadQuotaPlan, YOUTUBE_UPLOADS_PER_QUOTA_DAY } from "../../src/features/social/services/youtube-quota-budget";
+import { partitionYoutubeDeferralCandidates, selectYoutubeDeferralRows, uploadQuotaPlan, YOUTUBE_UPLOADS_PER_QUOTA_DAY } from "../../src/features/social/services/youtube-quota-budget";
 
 // The cap does not move; the order it is spent in does. Slots that have not arrived yet are counted
 // before the backlog is allowed to spend anything.
@@ -51,5 +51,45 @@ assert.ok(
   "and the run must print both numbers, so the line says which side was deferred",
 );
 assert.ok(!worker.includes("if (youtubeUploadsRemaining({ used }) > 0) return;"), "the old all-or-nothing guard must be gone, not shadowed");
+
+
+// The boundary the cap got wrong on 1 January: with a cap of five, two slots still ahead and nothing
+// spent, the budget is three, and three backlog rows must all go out - not be deferred. The old guard
+// compared that budget to the cap, which can never be true while a slot is ahead, so the deferral ran
+// every pass and pushed films to the next quota day with nothing spent.
+const slotA = { id: "slot-a", scheduled_at: "2026-12-20T16:00:00Z" };
+const slotB = { id: "slot-b", scheduled_at: "2026-12-20T18:00:00Z" };
+const backlog = (n: number) =>
+  Array.from({ length: n }, (_, index) => ({ id: "backlog-" + index, scheduled_at: "2026-12-20T0" + (index + 1) + ":00:00Z" }));
+
+const morningBudget = uploadQuotaPlan({ used: 0, slotsStillAhead: 2 }).backlogBudget;
+assert.equal(morningBudget, 3, "nothing spent and two slots ahead leaves three for the backlog");
+
+const threeOfThree = selectYoutubeDeferralRows([...backlog(3), slotA, slotB], now, windowEnds, morningBudget);
+assert.deepEqual(threeOfThree.deferred.map((row) => row.id), [], "three backlog rows fit the budget of three, so none is deferred");
+
+const fiveOfThree = selectYoutubeDeferralRows([...backlog(5), slotA, slotB], now, windowEnds, morningBudget);
+assert.deepEqual(
+  fiveOfThree.deferred.map((row) => row.id),
+  ["backlog-3", "backlog-4"],
+  "five backlog rows against a budget of three defer the two latest, and the three earliest still go",
+);
+
+// Three already spent: one upload left and two slots ahead, so the backlog budget is zero and every
+// backlog row waits. A patch that simply deletes the guard fails here.
+const spentBudget = uploadQuotaPlan({ used: 3, slotsStillAhead: 2 }).backlogBudget;
+assert.equal(spentBudget, 0, "with three spent and two slots ahead the backlog gets nothing");
+const noneOfThree = selectYoutubeDeferralRows([...backlog(3), slotA, slotB], now, windowEnds, spentBudget);
+assert.deepEqual(noneOfThree.deferred.map((row) => row.id), ["backlog-0", "backlog-1", "backlog-2"], "a spent budget defers the whole backlog");
+
+// And the kept set cannot move between passes: the same rows in another order give the same answer,
+// which is what the queue query's missing ORDER BY broke on 1 January.
+const shuffled = selectYoutubeDeferralRows([slotB, ...backlog(5).reverse(), slotA], now, windowEnds, morningBudget);
+assert.deepEqual(shuffled.deferred.map((row) => row.id), ["backlog-3", "backlog-4"], "the deferred set does not depend on the order the rows arrive in");
+
+assert.ok(
+  !worker.includes("plan.backlogBudget >= YOUTUBE_UPLOADS_PER_QUOTA_DAY && plan.remaining >= YOUTUBE_UPLOADS_PER_QUOTA_DAY"),
+  "the guard that could only fire when no slot was ahead must be gone, not left beside the new rule",
+);
 
 console.log("upload-quota-plan: all checks passed");

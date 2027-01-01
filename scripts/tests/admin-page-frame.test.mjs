@@ -293,7 +293,12 @@ assert.deepEqual(
 // Offenders that are a decision rather than a debt. The reason is written down where the decision is,
 // so the next person finds it instead of re-litigating it.
 for (const [entry, reason] of Object.entries(baseline.reasons ?? {})) {
-  if (current.headingWriters.includes(entry) || current.pagesWithoutHeader.includes(entry)) {
+  const isOffender =
+    current.headingWriters.includes(entry) ||
+    current.pagesWithoutHeader.includes(entry) ||
+    current.pagesWithoutContainer.includes(entry) ||
+    current.handWrittenTabBars.includes(entry);
+  if (isOffender) {
     console.log(`admin-page-frame: documented exception - ${entry}: ${reason}`);
   }
 }
