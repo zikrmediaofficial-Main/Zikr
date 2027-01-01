@@ -12,6 +12,7 @@ import { t } from "@/lib/i18n/messages";
 import { selectRenderableVideoSlugs } from '@/features/videos/services/prerenderable-video-slugs';
 import { isTrustedGeneratedMediaUrl } from '@/features/videos/services/video-media-contract';
 import { masterAnswers, resolveMasterUrl } from '@/features/videos/services/master-playback';
+import { platformPlayback } from '@/features/videos/services/platform-playback';
 import { readFailureMark, skipPrerenderWhenReadFailed } from '@/lib/data/prerender-safety';
 import { VideoLikeButton } from '@/features/videos/components/video-like-button';
 import { pageMetadata } from '@/lib/site';
@@ -240,9 +241,16 @@ export default async function VideoDetailPage({ params }: VideoDetailPageProps) 
   // page plays, not what the row records or what the channel shows.
   // The marker is a claim, not a fact: a marked row whose master does not answer falls back to
   // the embed rather than serving a player that cannot load.
+  // The platform is the truth. A film that is on a platform is played from the platform even when our own
+  // master is the better file - the owner's instruction is that the site displays films from the platforms,
+  // and a rule that prefers ours is exactly the rule he told us to stop making. Our master is the fallback
+  // for a film that is not on a platform yet, and playbackSource = "master" survives only as a person's
+  // explicit override of that default.
   const masterUrl = directVideoUrl ? resolveMasterUrl(directVideoUrl) : null;
-  const prefersMasterPlayback =
-    video.metadata?.playbackSource === "master" && Boolean(masterUrl) && (await masterAnswers(masterUrl as string));
+  const masterPlayable = Boolean(masterUrl) && (await masterAnswers(masterUrl as string));
+  const platform = platformPlayback(video.youtubeId, video.metadata?.facebookId);
+  const overridesToMaster = video.metadata?.playbackSource === "master";
+  const showsMaster = masterPlayable && (overridesToMaster || !platform);
   const publicCaption = typeof video.metadata?.caption === 'string' ? video.metadata.caption : null;
   // What kind of card this is, so a reflection does not read like a recitation. Null when the row
   // carries no kind, and the shell then renders no badge at all.
@@ -267,12 +275,12 @@ export default async function VideoDetailPage({ params }: VideoDetailPageProps) 
       facts={facts}
     >
       <div className="space-y-8">
-        {video.youtubeId && !prefersMasterPlayback ? (
+        {platform && !showsMaster ? (
           <div className="aspect-video w-full overflow-hidden rounded-2xl border border-brand-gold/25 bg-black">
             <iframe
               width="100%"
               height="100%"
-              src={`https://www.youtube.com/embed/${video.youtubeId}`}
+              src={platform.embedUrl}
               title={video.title}
               frameBorder="0"
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
@@ -294,15 +302,17 @@ export default async function VideoDetailPage({ params }: VideoDetailPageProps) 
           </div>
         ) : null}
 
-        {prefersMasterPlayback && video.youtubeId ? (
+        {showsMaster && platform ? (
+          // The film is playing from our master (a person overrode it, or the platform copy would not play),
+          // and the platform is still where people watch it - so the link stays on the page.
           <div className="flex justify-center">
             <a
-              href={`https://www.youtube.com/watch?v=${video.youtubeId}`}
+              href={platform.watchUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2 rounded-lg border border-brand-gold/30 px-3 py-2 text-sm text-brand-emeraldDeep/80 transition hover:bg-brand-gold/10"
             >
-              شاهد على يوتيوب
+              {platform.platform === "facebook" ? "شاهد على فيسبوك" : "شاهد على يوتيوب"}
             </a>
           </div>
         ) : null}
