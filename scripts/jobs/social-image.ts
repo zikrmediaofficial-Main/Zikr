@@ -242,6 +242,8 @@ export async function buildSocialImage(input: {
   body: string;
   kind?: string | null;
   kicker?: string | null;
+  /** The corpus row's own reference. A verse label on the card is checked against it, never trusted. */
+  reference?: string | null;
   seed: string;
   format: SocialImageFormat;
   siteUrl?: string | null;
@@ -259,6 +261,7 @@ export async function buildSocialImage(input: {
     kicker: input.kicker ?? null,
     footer: socialImageFooter(input.siteUrl ?? process.env.NEXT_PUBLIC_SITE_URL),
     format: input.format,
+    reference: input.reference ?? null,
   });
   const plate = chooseImagePlate({ text: [input.title, input.body].join("\n"), kind: input.kind ?? null, plates, seed: input.seed });
   if (!plate) throw new Error("The background store holds no plate to draw on.");
@@ -302,6 +305,7 @@ if (process.argv[1] && /social-image\.ts$/.test(process.argv[1])) {
     body,
     kind: argValue("--kind") ?? null,
     kicker: argValue("--kicker") ?? null,
+    reference: argValue("--reference") ?? null,
     seed: argValue("--seed") ?? title,
     format,
     outDir: path.dirname(out),
