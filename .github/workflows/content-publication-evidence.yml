@@ -1,0 +1,62 @@
+name: content-publication-evidence
+
+# Manual, read-only. Prints what the record says about a film's publication: its catalog row by id, its
+# own published state and youtube id, whether it even carries the metadata link to a request, and every
+# social_publish_queue row for it read by content_id.
+#
+# Why this exists: a film's publication evidence was read through videos.metadata->>videoGenerationRequestId,
+# and an empty answer from that join is not evidence that the film never went out. This read cannot be
+# empty for the wrong reason without saying so. It writes nothing and has no apply mode.
+on:
+  workflow_dispatch:
+    inputs:
+      ids:
+        description: "Comma-separated videos.id values"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: content-publication-evidence
+  cancel-in-progress: false
+
+jobs:
+  read:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 15
+    env:
+      SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
+      NEXT_PUBLIC_SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 9.15.0
+          run_install: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --prod=false
+      - name: Refuse without a service-role key
+        shell: bash
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "${SUPABASE_SERVICE_ROLE_KEY:-}" || { echo "::error::Missing SUPABASE_SERVICE_ROLE_KEY." >&2; exit 1; }
+      - name: Read
+        shell: bash
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          QUEUE_BACKEND: postgres
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          IDS: ${{ inputs.ids }}
+        run: |
+          set -euo pipefail
+          pnpm exec tsx scripts/jobs/content-publication-evidence.ts "$IDS"
