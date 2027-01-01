@@ -1,10 +1,6 @@
 import assert from "node:assert/strict";
 
-import {
-  AUTO_FILM_MAX_SECONDS,
-  AUTO_FILM_MIN_SECONDS,
-  evaluateAutoApproval,
-} from "../../src/features/videos/services/video-auto-approval";
+import { evaluateAutoApproval } from "../../src/features/videos/services/video-auto-approval";
 import { planAutoApprovalRetry, AUTO_APPROVAL_GATE_ATTEMPT_LIMIT } from "../../src/features/videos/services/auto-approval-retry";
 import { evaluateBackgroundJobOutcome } from "../../src/features/videos/services/background-job-outcome";
 
@@ -41,11 +37,8 @@ assert.equal(plan.attempt, 1, "the first attempt is the one that stops");
 assert.equal(plan.exhausted, true);
 assert.equal(plan.permanent, true);
 assert.match(plan.message, /permanently/);
-assert.match(plan.message, /18\.2s long/, "the message names the measurement");
-// The envelope is read from the constants rather than written as a literal: the shorts window moved from
-// 25-30 to 20-30 on 2027-01-01, and a test that pinned the old numbers failed for a rule change that was
-// intended. What matters is that the sentence names the envelope that refused the film.
-assert.match(plan.message, new RegExp(`${AUTO_FILM_MIN_SECONDS}-${AUTO_FILM_MAX_SECONDS}s`), "and the envelope it failed");
+assert.match(plan.message, /45\.0s long/, "the message names the measurement");
+assert.match(plan.message, /60s recitation floor/, "and the floor it failed");
 assert.doesNotMatch(plan.message, new RegExp(`attempt 1 of ${AUTO_APPROVAL_GATE_ATTEMPT_LIMIT}`), "a permanent refusal is not described as a retry");
 
 // 3. A media refusal that a re-render CAN change still retries: motion is the case, because the next

@@ -58,7 +58,7 @@
 // The four added are /qisas, /qisas/[slug] and their English mirrors: the station-based Quranic
 // stories section, which serves the corpus entries that had no reader page at all.
 // The two newest are /hadith/:book/page/:page and its English mirror: the paginated book pages.
-export const EXPECTED_PLATFORM_PAGES = 250;
+export const EXPECTED_PLATFORM_PAGES = 251;
 // 95 Next.js route handlers. The three newest are the TikTok trio: the webhook
 // receiver the console requires, the connect entry point and the OAuth callback.
 // The last four are the video default rows the studio edits:

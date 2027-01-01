@@ -15,6 +15,7 @@ import {
   QURAN_FILM_MIN_SECONDS,
   type AutoApprovalDecision,
 } from "../../src/features/videos/services/video-auto-approval";
+import { factsFromRenderContent } from "../../src/features/videos/services/video-auto-approval-wiring";
 
 function decide(
   seconds: number,
@@ -114,5 +115,5 @@ test("a studio episode is long-form by its template, so the shorts window does n
   });
   const gate = mediaGate(decision);
   assert.equal(gate.ok, true, "a 256s studio episode is not refused for length");
-  assert.match(gate.threshold, /shorts envelope does not apply/);
+  assert.match(gate.threshold, /no length rule/);
 });

@@ -78,22 +78,12 @@ export const AUTO_APPROVAL_VERSION = "2026-12-21-auto-approval-v3";
  * for a number he never gave is how a measurement becomes a briefing, so it now says what it is.
  */
 /**
- * The floor moved from 25 to 20 on 2027-01-01, and the reason is arithmetic rather than taste.
+ * The shorts envelope remains as a record of length class, not as an approval refusal.
  *
- * The window has to be wider than the voice's variance or the gate is refusing arithmetic, not films. This
- * voice has been measured at 8.5 and 9.8 characters a second on the pipeline's own audio, a spread of about
- * 15%, and 25-30 is a window 20% wide. So the band of text lengths that landed inside at both readings was
- * about eleven characters wide (237-248), and nothing in the corpus sits there on purpose: of the 45 rows the
- * factory has to rebuild, 13 read at 20.4 to 27.7 seconds - under the floor at one pass, past the ceiling at
- * two - and every one of them was refused for a length its own text could not avoid. The floor is 20 so a
- * dhikr or a dua that reads in 20 to 24 seconds becomes a film rather than a refusal, and a doubled
- * repetition lands inside the window instead of overshooting it.
- *
- * The quran floor (60, QURAN_MIN_NARRATION_SECONDS) and the long-form ceiling (300,
- * MEDIA_MAX_LONG_FORM_SECONDS) are untouched: a quran film is recitation measured against its own floor, and
- * a long-form film is measured against the render's ceiling. They are different questions.
+ * The owner's 2027-01-01 ruling removed length from the approval gate: a film publishes at the length its
+ * own text makes it. These constants retain the historical envelope for row classification and diagnostics.
  */
-export const AUTO_FILM_MIN_SECONDS = 20;
+export const AUTO_FILM_MIN_SECONDS = 25;
 export const AUTO_FILM_MAX_SECONDS = 30;
 /**
  * The quran window, which cannot be the shorts one, and where its floor lands.
