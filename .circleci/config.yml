@@ -49,7 +49,7 @@ jobs:
             echo "CircleCI configuration contains an unconditional fallback workflow."
   source-verify:
     docker:
-      - image: cimg/node:22.11.0
+      - image: cimg/node:22.24.0
     resource_class: medium
     environment:
       NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
@@ -142,7 +142,7 @@ jobs:
 
   application-build-docs:
     docker:
-      - image: cimg/node:22.11.0
+      - image: cimg/node:22.24.0
     resource_class: medium
     environment:
       NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
@@ -216,7 +216,7 @@ jobs:
 
   supabase-production-gate:
     docker:
-      - image: cimg/node:22.11.0
+      - image: cimg/node:22.24.0
     resource_class: small
     environment:
       SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
@@ -244,7 +244,7 @@ jobs:
 
   security-audit:
     docker:
-      - image: cimg/node:22.11.0
+      - image: cimg/node:22.24.0
     resource_class: medium
     environment:
       NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
@@ -310,7 +310,7 @@ jobs:
 
   english-content-sync:
     docker:
-      - image: cimg/node:22.11.0
+      - image: cimg/node:22.24.0
     resource_class: small
     environment:
       NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
@@ -393,7 +393,7 @@ jobs:
 
   android-release-draft:
     docker:
-      - image: cimg/node:22.11.0
+      - image: cimg/node:22.24.0
     resource_class: small
     environment:
       SUPABASE_URL: ""
@@ -828,7 +828,7 @@ jobs:
 
   android-release-dispatch:
     docker:
-      - image: cimg/node:22.11.0
+      - image: cimg/node:22.24.0
     resource_class: small
     environment:
       SUPABASE_URL: ""
