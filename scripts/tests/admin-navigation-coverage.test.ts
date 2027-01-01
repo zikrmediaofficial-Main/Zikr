@@ -3,6 +3,7 @@ import { ADMIN_NAVIGATION } from "../../src/features/admin/config/navigation";
 import { ADMIN_SIDEBAR_LAYOUT, ADMIN_SIDEBAR_PINNED, ADMIN_SIDEBAR_VIA_HUB, buildSidebarGroups } from "../../src/features/admin/config/navigation-layout";
 import { existsSync, readdirSync as readDir, readFileSync as readFile, statSync } from "node:fs";
 import { join } from "node:path";
+import { assertHubReachability } from "./admin-page-shape.mjs";
 
 // The sidebar is drawn from the layout file, not from the registry's own grouping.
 // A page missing from the layout used to fall silently into "أخرى", which is how a
@@ -36,28 +37,14 @@ assert.deepEqual(
 // proof is the hub's own source: a link to it. The map fails closed both ways - an entry that is
 // also placed in the sidebar is a contradiction, and a hub that no longer links to it is a page
 // nobody can reach.
-// A hub may itself be reached from another hub - the OMNIS children open from the control plane,
-// and the control plane opens from the dashboard - so reachability is a chain, resolved here with a
-// cycle guard rather than assumed to be one hop.
-const reachable = (href: string, chain: string[] = []): boolean => {
-  if (seen.has(href)) return true;
-  const entry = ADMIN_SIDEBAR_VIA_HUB[href];
-  if (!entry || chain.includes(href)) return false;
-  return reachable(entry.hub, [...chain, href]);
-};
-
-for (const [href, entry] of Object.entries(ADMIN_SIDEBAR_VIA_HUB)) {
-  assert.ok(!seen.has(href), `${href} is listed as opened from ${entry.hub} but is also placed in the sidebar`);
-  assert.ok(reachable(entry.hub), `${href} is opened from ${entry.hub}, which is neither in the sidebar nor reachable from a page that is`);
-  assert.ok(entry.reason.trim().length > 0, `${href} is opened from a hub without a written reason`);
-  const hubPage = `src/app/(ar)${entry.hub}/page.tsx`;
-  assert.ok(existsSync(hubPage), `${href} names ${entry.hub} as its hub, but that page does not exist`);
-  const hubSource = readFile(hubPage, "utf8");
-  assert.ok(
-    hubSource.includes(`"${href}"`) || hubSource.includes(`'${href}'`),
-    `${href} is opened from ${entry.hub}, but that page does not link to it`,
-  );
-}
+// A page that is not a sidebar entry must be reachable, and the rule for that lives in one place so
+// the page audit and this test cannot drift apart again. The helper refuses a page no chain of hubs
+// leads to, a hub that claims a page its source does not link to, and a page in both places at once.
+const hubResult = assertHubReachability({
+  placed: new Set(seen),
+  viaHub: ADMIN_SIDEBAR_VIA_HUB,
+  read: (path: string) => (existsSync(path) ? readFile(path, "utf8") : null),
+});
 
 // Every route on disk is either registered or documented as not a navigation page. The registry is
 // what the sidebar and the coverage above are built from, so a page missing from it is invisible to
@@ -177,5 +164,8 @@ for (const group of groups) {
 }
 
 console.log(
-  `admin navigation: ${registryHrefs.length} registered pages, ${ADMIN_SIDEBAR_PINNED.length} pinned, ${layoutHrefs.length} placed in ${ADMIN_SIDEBAR_LAYOUT.length} sections, ${ADMIN_SIDEBAR_LAYOUT.reduce((total, section) => total + (section.captions?.length ?? 0), 0)} captions, no catch-all`,
+  `admin navigation: ${registryHrefs.length} registered pages, ${layoutHrefs.length} placed in ${ADMIN_SIDEBAR_LAYOUT.length} sections, ` +
+    `${ADMIN_SIDEBAR_PINNED.length} pinned, ${hubResult.reachedThroughHubs.length} reached through a hub ` +
+    `(${hubResult.reachedThroughHubs.map((href) => `${href} <- ${ADMIN_SIDEBAR_VIA_HUB[href].hub}`).join(", ")}), ` +
+    `${ADMIN_SIDEBAR_LAYOUT.reduce((total, section) => total + (section.captions?.length ?? 0), 0)} captions, no catch-all`,
 );
