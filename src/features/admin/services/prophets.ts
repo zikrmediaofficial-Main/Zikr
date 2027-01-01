@@ -1,6 +1,6 @@
 import "server-only";
 
-import { createClient } from "@/lib/supabase/server";
+import { bumpPublicContentCacheVersion, createClient } from "@/lib/supabase/server";
 
 export type AdminProphet = {
   id: string;
@@ -72,6 +72,7 @@ export async function saveAdminProphetVideo(
     if (error) console.error("[admin/prophets] failed to save video:", error);
     return false;
   }
+  await bumpPublicContentCacheVersion("admin prophet metadata update");
 
   return true;
 }
@@ -92,6 +93,7 @@ export async function setAdminProphetPublished(
     if (error) console.error("[admin/prophets] failed to update published state:", error);
     return false;
   }
+  await bumpPublicContentCacheVersion("admin prophet publish state update");
 
   return true;
 }
