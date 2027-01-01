@@ -53,13 +53,11 @@ const hubResult = assertHubReachability({
   // A route that is not a navigation page says why, and where its door is. A build surface has no
   // place in the list of things he works in, but it still has to be reachable: /admin/omnis was in
   // no registry at all until 2027-01-01, so nothing linked to it and only a typed URL reached it.
+  // Pages with a door elsewhere live in ADMIN_SIDEBAR_VIA_HUB, which is the map the repo audit
+  // reads too. This list is only for the two that no page opens: the gate and a record route.
   const NOT_NAV: Record<string, { reason: string; hub?: string }> = {
     "/admin/security/step-up": { reason: "the step-up gate itself, reached only when an action requires MFA" },
     "/admin/video/requests/[id]": { reason: "a detail route of the request queue" },
-    "/admin/omnis": { reason: "a build surface, not a daily work screen", hub: "/admin" },
-    "/admin/omnis/agents": { reason: "a page inside the control plane", hub: "/admin/omnis" },
-    "/admin/omnis/code": { reason: "a page inside the control plane", hub: "/admin/omnis" },
-    "/admin/omnis/database": { reason: "a page inside the control plane", hub: "/admin/omnis" },
   };
   const routes: string[] = [];
   const walk = (dir: string) => {
@@ -73,7 +71,9 @@ const hubResult = assertHubReachability({
     }
   };
   walk("src/app/(ar)/admin");
-  const missing = routes.filter((route) => !registryHrefs.includes(route) && !NOT_NAV[route]);
+  const missing = routes.filter(
+    (route) => !registryHrefs.includes(route) && !NOT_NAV[route] && !(route in ADMIN_SIDEBAR_VIA_HUB),
+  );
   // Every off-navigation page with a hub must be linked from that hub's own source, or it is a name
   // with no door again - the exact defect this check was added for.
   for (const [route, entry] of Object.entries(NOT_NAV)) {

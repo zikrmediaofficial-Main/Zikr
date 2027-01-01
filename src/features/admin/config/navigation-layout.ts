@@ -39,6 +39,13 @@ export const ADMIN_SIDEBAR_PINNED: readonly string[] = ["/admin"];
  * بلا مدخل ولا ذكر يفشل.
  */
 export const ADMIN_SIDEBAR_VIA_HUB: Readonly<Record<string, { hub: string; reason: string }>> = {
+  // مركز القيادة OMNIS وصفحاته الثلاث: سطح بناء، لا شيء يعمل فيه المشرف يوميًا. بابه لوحة
+  // التحكم في قسم حالة النظام، وصفحاته تُفتح من مركز القيادة نفسه. كانت غائبة عن الشريط
+  // وعن السجل معًا حتى 2027-01-01، فلم يعرف بوجودها إلا من كتب عنوانها.
+  "/admin/omnis": { hub: "/admin", reason: "سطح بناء: يُفتح من لوحة التحكم في قسم حالة النظام" },
+  "/admin/omnis/agents": { hub: "/admin/omnis", reason: "صفحة داخل مركز القيادة" },
+  "/admin/omnis/code": { hub: "/admin/omnis", reason: "صفحة داخل مركز القيادة" },
+  "/admin/omnis/database": { hub: "/admin/omnis", reason: "صفحة داخل مركز القيادة" },
   "/admin/sections": { hub: "/admin/omnis/studio", reason: "محرر أقسام الموقع يُفتح من استوديو الموقع" },
   "/admin/omnis/pages": { hub: "/admin/omnis/studio", reason: "منشئ الصفحات يُفتح من استوديو الموقع" },
   "/admin/reminders": { hub: "/admin/notifications", reason: "التذكيرات تُفتح من التنبيهات" },
