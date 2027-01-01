@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Run one read-only SQL statement against production through the Supabase
-Management API and print the rows in `psql -At -F '|'` shape.
+Management API's read-only query endpoint and print the rows in `psql -At -F '|'` shape.
 
 The release gate used to reach production only through psql on
 db.<ref>.supabase.co, which resolves to IPv6 only; GitHub runners have no IPv6
@@ -32,7 +32,7 @@ def run_sql(sql: str):
         fail("SUPABASE_ACCESS_TOKEN is required for the Management API path.")
     payload = json.dumps({"query": sql}).encode("utf-8")
     request = urllib.request.Request(
-        f"https://api.supabase.com/v1/projects/{PROJECT_REF}/database/query",
+        f"https://api.supabase.com/v1/projects/{PROJECT_REF}/database/query/read-only",
         data=payload,
         headers={
             "Authorization": f"Bearer {TOKEN}",
