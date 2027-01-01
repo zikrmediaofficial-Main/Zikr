@@ -28,6 +28,28 @@ const COMPONENT_KEYS = [
   "timeZoneName",
 ] as const;
 
+/**
+ * Building a formatter is the expensive half of formatting a date - far dearer than formatting with
+ * one - and the panel calls these helpers from inside row loops, so a table of two hundred rows built
+ * two hundred formatters. One per locale-and-options shape is built instead and reused.
+ *
+ * The key is the locale plus the resolved options, which are literals written in the panel rather than
+ * per-row values, so the cache settles at a handful of entries. It is still bounded: a caller that
+ * passed row-derived options would otherwise grow it without limit.
+ */
+const FORMATTER_CACHE_LIMIT = 64;
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
+function formatterFor(locale: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = `${locale}|${JSON.stringify(options)}`;
+  const cached = formatters.get(key);
+  if (cached) return cached;
+  const built = new Intl.DateTimeFormat(locale, options);
+  if (formatters.size >= FORMATTER_CACHE_LIMIT) formatters.clear();
+  formatters.set(key, built);
+  return built;
+}
+
 function format(
   value: string | number | Date | null | undefined,
   fallback: Intl.DateTimeFormatOptions,
@@ -39,7 +61,7 @@ function format(
   const { locale = DEFAULT_LOCALE, ...rest } = options ?? {};
   const namesComponents = COMPONENT_KEYS.some((key) => rest[key] !== undefined);
   const base = namesComponents ? { timeZone: ADMIN_TIME_ZONE } : { timeZone: ADMIN_TIME_ZONE, ...fallback };
-  return new Intl.DateTimeFormat(locale, { ...base, ...rest }).format(date);
+  return formatterFor(locale, { ...base, ...rest }).format(date);
 }
 
 export function formatAdminDateTime(
