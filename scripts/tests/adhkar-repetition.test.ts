@@ -71,7 +71,7 @@ const sentence = adhkarWindowRefusalSentence({
   floorSeconds: AUTO_FILM_MIN_SECONDS,
   ceilingSeconds: AUTO_FILM_MAX_SECONDS,
 });
-assert.ok(sentence.includes("25-30"), "the sentence names the window: " + sentence);
+assert.ok(sentence.includes(`${AUTO_FILM_MIN_SECONDS}-${AUTO_FILM_MAX_SECONDS}`), "the sentence names the window: " + sentence);
 assert.ok(sentence.includes("15.9"), "and the length it measured: " + sentence);
 const refusal = new AdhkarWindowRefusalError({
   reason: "overshoots-ceiling",
@@ -90,4 +90,4 @@ assert.equal(three, ["سبحان الله وبحمده", "سبحان الله و
 assert.equal(adhkarNarrationText("سبحان الله وبحمده", 1), "سبحان الله وبحمده");
 assert.equal(adhkarNarrationText("  سبحان الله وبحمده  ", 1), "سبحان الله وبحمده");
 
-console.log("adhkar-repetition: ok (the count lands inside 25-30 or the row says which side it fell off)");
+console.log("adhkar-repetition: ok (the count lands inside the gate window or the row says which side it fell off)");
