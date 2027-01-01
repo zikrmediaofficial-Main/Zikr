@@ -5,5 +5,9 @@
   "handWrittenTabBars": [
     "src/features/admin/video-studio/components/quran-verse-picker.tsx",
     "src/features/admin/video-studio/components/studio-panel-tabs.tsx"
-  ]
+  ],
+  "reasons": {
+    "src/features/admin/video-studio/components/quran-verse-picker.tsx": "Not a page frame. It switches between quran collection groups inside one panel, and its tab handler also resets the open collection (setOpenId) when the group changes - a side effect a link cannot carry, so the URL version would be a different component rather than the same one with different markup. Left as it is, deliberately.",
+    "src/features/admin/video-studio/components/studio-panel-tabs.tsx": "Not a page frame. It holds which studio panel group and which panel are open inside the studio screen; the page frame is already one header and one h1 above it. Moving this to the URL means the server owns the panel selection and every switch is a round trip, which is a behaviour change, not a frame change."
+  }
 }

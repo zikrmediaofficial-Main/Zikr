@@ -30,7 +30,15 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: production
-    timeout-minutes: 10
+    # Twenty, not ten. Measured: every run from 2026-12-29 14:10 to 2027-01-01 03:00 was reported as
+    # cancelled at exactly the old ten-minute limit, with "Generate and enqueue" killed at 9m38s and
+    # nothing written - so the Page went twelve days without a post and the run said only "cancelled".
+    # The step now bounds itself (WRITTEN_CONTENT_TIME_BUDGET_SECONDS, 13 minutes by default) and
+    # prints a timing line per stage, so a slow stage is visible in the log instead of being inferred
+    # from the clock. This ceiling is the runner's axe, not the plan: it exists so a hung run cannot
+    # hold the concurrency group forever, and it sits above the budget so the job can always finish
+    # the write it is in the middle of and say what it skipped.
+    timeout-minutes: 20
     env:
       SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
       NEXT_PUBLIC_SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
@@ -40,6 +48,8 @@ jobs:
       WRITTEN_CONTENT_BATCH_SIZE: ${{ inputs.batch_size || '1' }}
       WRITTEN_CONTENT_CATEGORY: ${{ inputs.category || 'auto' }}
       WRITTEN_CONTENT_ALLOW_KIDS: ${{ github.event_name == 'schedule' && 'true' || inputs.allow_kids || 'false' }}
+      # The work stops itself before the runner's ceiling. See the comment on timeout-minutes.
+      WRITTEN_CONTENT_TIME_BUDGET_SECONDS: "780"
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -67,10 +77,40 @@ jobs:
           # issue: that is how the last one was revoked.
           test -n "${GEMINI_API_KEY:-}" || { echo "::error::Missing GEMINI_API_KEY Actions secret in the production environment." >&2; exit 1; }
       - run: pnpm install --frozen-lockfile
+      - name: Install ffmpeg for the social card
+        # The post's image is drawn by the film pipeline's own renderer (libass through the ffmpeg
+        # `ass` filter), because that is the only renderer in this repository that shapes Arabic -
+        # measured 2027-01-01, sharp's SVG path dropped the text entirely. A runner without ffmpeg
+        # is not fatal: the post publishes as text and the row records that no image was drawn.
+        shell: bash
+        run: |
+          set -uo pipefail
+          if command -v ffmpeg >/dev/null 2>&1; then ffmpeg -version | head -n 1; exit 0; fi
+          # The runner image ships third-party apt sources and one of them has broken a whole job
+          # before; nothing here installs anything from Microsoft, so its source is removed rather
+          # than tolerated. The timeout is the bound: a slow mirror must not hold the job open.
+          sudo rm -f /etc/apt/sources.list.d/*microsoft*.list /etc/apt/sources.list.d/*microsoft*.sources || true
+          # One bound for the whole install, not one per command. The budget below is counted from the
+          # moment the Node process starts, so time spent here is time the job does not have: two
+          # 240-second bounds plus a 900-second budget would sit at 23 minutes under a 20-minute
+          # ceiling, which is the same "killed mid-write" this workflow is being fixed for. 120
+          # seconds is generous for this package on a healthy mirror, and a mirror that needs more is
+          # a mirror to stop waiting on: the post publishes as text and says why.
+          if ! timeout 120 bash -c 'sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg'; then
+            echo "::warning::ffmpeg could not be installed within 120s; the post will publish without an image." >&2
+            exit 0
+          fi
+          command -v ffmpeg >/dev/null && ffmpeg -version | head -n 1
       - name: Verify written-content contracts
         run: pnpm written-content:check
       - name: Generate and enqueue
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          # The card is uploaded to the same Cloudinary account the films use. Without these the
+          # post still queues, with no image and the reason on the row.
+          CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
+          CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
+          CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
+          NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
         run: pnpm written-content:generate -- --category "${WRITTEN_CONTENT_CATEGORY}" --batch-size "${WRITTEN_CONTENT_BATCH_SIZE}"

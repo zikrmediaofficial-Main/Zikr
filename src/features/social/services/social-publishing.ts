@@ -91,7 +91,7 @@ import {
   KIDS_SOCIAL_CATALOG_RECONCILIATION_PAGE_SIZE,
 } from "@/features/social/services/kids-social-catalog-reconciliation";
 import { buildSocialPublishClaimMetadata, buildSocialPublishInFlightMetadata, buildStaleSocialPublishRecoveryFilter, buildStaleSocialPublishRecoveryMetadata, clearRevalidatedSocialApprovalDeferrals, clearSocialPublishInFlightMetadata, shouldScheduleSocialPublishRetry } from "@/features/social/services/social-publish-recovery-policy";
-import { isEligibleKidsWrittenPostForPublishing, isKidsWrittenPostCandidate, isUnclassifiedKidsSocialQueueItem, isKidsWrittenSourceReservation, type CurrentKidsStory } from "@/features/social/services/written-content";
+import { isEligibleKidsWrittenPostForPublishing, isKidsWrittenPostCandidate, isUnclassifiedKidsSocialQueueItem, isKidsWrittenSourceReservation, isStoryContentType, type CurrentKidsStory } from "@/features/social/services/written-content";
 import { canAttemptSocialPlatform, getEnabledSocialPlatforms, getManualReconciliationPlatforms, getUnavailableSocialPlatforms, isAmbiguousProviderOutcome, isAuthBlocked, isPermanentSocialFailure, mergeAuthBlockedPlatforms, normalizeSocialAttemptCount, normalizeSocialPlatformResults } from "@/features/social/services/platform-availability";
 
 // Content checks stay available for diagnostics but cannot gate social publishing.
@@ -348,7 +348,9 @@ async function checkWrittenPostSourceApproval(
   const contentType = typeof item.content_type === "string" ? item.content_type.trim().toLowerCase() : "";
   if (isVideoContentType(contentType)) return "not_applicable";
   if (isUnclassifiedKidsSocialQueueItem(item)) return "blocked";
-  if (contentType !== "written_post") return "not_applicable";
+  // A story is drawn from the same source and the same verified passage as the day's post, so it
+  // records the same source decision rather than going out with no note about its source at all.
+  if (contentType !== "written_post" && !isStoryContentType(contentType)) return "not_applicable";
 
   const metadata = item.metadata ?? {};
   const sourceId = item.content_id;
@@ -539,7 +541,7 @@ export async function getPendingSocialPublishItems(
       return scan.rows;
     };
 
-    const [batches, writtenCandidates] = await Promise.all([
+    const [batches, writtenCandidates, storyCandidates] = await Promise.all([
       Promise.all(statusPriority.map((status) =>
         scanCandidates(`status=eq.${status}&${dueAndRecent}`, `social publish ${status} query`, effectiveLimit),
       )),
@@ -550,8 +552,15 @@ export async function getPendingSocialPublishItems(
         "written-post social publish query",
         1,
       ),
+      // The day's story gets its own scan for the same reason the written post has one: a held
+      // video backlog must not be able to consume the slot and leave the story queued all day.
+      scanCandidates(
+        `status=in.(${statusPriority.join(",")})&content_type=eq.story_post&${dueAndRecent}`,
+        "story social publish query",
+        1,
+      ),
     ]);
-    const candidates = mergeUniqueSocialPublishCandidates(...batches, writtenCandidates);
+    const candidates = mergeUniqueSocialPublishCandidates(...batches, writtenCandidates, storyCandidates);
     const runnableCandidates = candidates.filter(isRunnableCandidate);
     const approvedVideoQueueItemIds = await getApprovedVideoQueueItemIds(runnableCandidates);
     return selectEligibleSocialPublishItems(runnableCandidates, {
@@ -1103,7 +1112,9 @@ async function publishFacebookPost(item: SocialPublishQueueItem): Promise<string
     access_token: credentials.accessToken,
     message: [item.title, withPublicUrl(item.body, publicUrl(item))].filter(Boolean).join("\n\n"),
   });
-  if (item.image_url) params.set("link", item.image_url);
+  // No `link`. This is the text post, and a row that carries an image is published by
+  // publishFacebookPhotoPost, which uploads the picture itself. Passing the same URL here as a link
+  // produced a grey link preview instead of the photo the owner asked for.
 
   const version = env.FACEBOOK_GRAPH_API_VERSION || "v26.0";
   const res = await fetch(`https://graph.facebook.com/${version}/${encodeURIComponent(credentials.pageId)}/feed`, {
@@ -1118,6 +1129,134 @@ async function publishFacebookPost(item: SocialPublishQueueItem): Promise<string
   }
   const data = (await res.json()) as { id?: string };
   return data.id ?? null;
+}
+
+/**
+ * A photo post: the image and the caption in one call, on the Page's own feed.
+ *
+ * The owner's request of 2027-01-01 is posts that are pictures with a caption, and until now the
+ * publisher had no way to send one. Written posts went to /feed as text, and a written post's
+ * image_url was passed to /feed as `link` - a link to an image, which Facebook renders as a grey
+ * preview card, not as a photo. A photo post is a different edge: POST /{page-id}/photos with the
+ * image URL and the caption in `message`, which publishes the image to the feed with the caption
+ * under it.
+ *
+ * The permission set is the one the credential already has to carry: the publisher's readiness gate
+ * refuses to run Facebook at all without pages_show_list, pages_read_engagement and pages_manage_posts
+ * (publish-social.yml), and /photos requires exactly those three plus the CREATE_CONTENT task on the
+ * Page - the task a token that can already post to the Page has by definition.
+ *
+ * The URL is fetched by Meta, so it must be public https. Our images are on Cloudinary's
+ * authenticated-free delivery, and anything else - a local path, an http URL, a signed URL that
+ * expires - is refused here rather than becoming a post that fails at Meta with a vague error.
+ */
+async function publishFacebookPhotoPost(item: SocialPublishQueueItem): Promise<string | null> {
+  const credentials = await getFacebookPageCredentials();
+  if (!credentials.isEnabled) {
+    throw new Error("Facebook publishing is disabled. Connect and enable the Page from the admin publishing center.");
+  }
+  const imageUrl = typeof item.image_url === "string" ? item.image_url.trim() : "";
+  if (!imageUrl) throw new Error("A Facebook photo post needs an image; this row has none.");
+  let parsed: URL;
+  try {
+    parsed = new URL(imageUrl);
+  } catch {
+    throw new Error("A Facebook photo post needs an absolute image URL; this row carries " + imageUrl.slice(0, 80));
+  }
+  if (parsed.protocol !== "https:") {
+    throw new Error("A Facebook photo post needs an https image URL; this row carries " + parsed.protocol);
+  }
+
+  const params = new URLSearchParams({
+    access_token: credentials.accessToken,
+    url: imageUrl,
+    published: "true",
+  });
+  const message = [item.title, withPublicUrl(item.body ?? "", publicUrl(item))].filter(Boolean).join("\n\n");
+  if (message) params.set("message", message);
+
+  const version = getServerEnv().FACEBOOK_GRAPH_API_VERSION || "v26.0";
+  const res = await fetch(`https://graph.facebook.com/${version}/${encodeURIComponent(credentials.pageId)}/photos`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: params,
+    signal: AbortSignal.timeout(45_000),
+  });
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    throw new Error(`Facebook photo post failed (HTTP ${res.status}): ${body.slice(0, 300)}`);
+  }
+  const data = (await res.json()) as { id?: string; post_id?: string };
+  // A photo call answers with the photo id and, when it publishes to the feed, the post id. The post
+  // is what a reader can open, so it is the id the row records; the photo id is the fallback.
+  return data.post_id ?? data.id ?? null;
+}
+
+/**
+ * A Facebook story: one unpublished photo, then that photo published as a story.
+ *
+ * Two calls, and the order matters. Meta's Stories API takes a `photo_id` of a photo that has not
+ * been published anywhere, so the picture is uploaded first with published=false (temporary=true,
+ * because it is not going into a scheduled post) and only then handed to /photo_stories. A photo
+ * that has already been published as a feed post is refused for a story, which is why the story row
+ * carries its own 9:16 card instead of reusing the day's post image.
+ *
+ * The permission set is the same three the readiness gate already requires - pages_show_list,
+ * pages_read_engagement, pages_manage_posts - plus CREATE_CONTENT on the Page, per Meta's Stories
+ * API guide. No new permission is requested for this.
+ *
+ * A refusal here is recorded on the row rather than swallowed: if the Page or the app cannot publish
+ * stories, the row says so with Meta's own words and the day's feed post is unaffected.
+ */
+async function publishFacebookStory(item: SocialPublishQueueItem): Promise<string | null> {
+  const credentials = await getFacebookPageCredentials();
+  if (!credentials.isEnabled) {
+    throw new Error("Facebook publishing is disabled. Connect and enable the Page from the admin publishing center.");
+  }
+  const imageUrl = typeof item.image_url === "string" ? item.image_url.trim() : "";
+  if (!imageUrl) throw new Error("A Facebook story needs an image; this row has none.");
+  let parsed: URL;
+  try {
+    parsed = new URL(imageUrl);
+  } catch {
+    throw new Error("A Facebook story needs an absolute image URL; this row carries " + imageUrl.slice(0, 80));
+  }
+  if (parsed.protocol !== "https:") throw new Error("A Facebook story needs an https image URL; this row carries " + parsed.protocol);
+
+  const version = getServerEnv().FACEBOOK_GRAPH_API_VERSION || "v26.0";
+  const page = encodeURIComponent(credentials.pageId);
+  const upload = await fetch(`https://graph.facebook.com/${version}/${page}/photos`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      access_token: credentials.accessToken,
+      url: imageUrl,
+      published: "false",
+      temporary: "true",
+    }),
+    signal: AbortSignal.timeout(45_000),
+  });
+  if (!upload.ok) {
+    const body = await upload.text().catch(() => "");
+    throw new Error(`Facebook story photo upload failed (HTTP ${upload.status}): ${body.slice(0, 300)}`);
+  }
+  const photo = (await upload.json()) as { id?: string };
+  if (!photo.id) throw new Error("Facebook story photo upload returned no photo id.");
+
+  const story = await fetch(`https://graph.facebook.com/${version}/${page}/photo_stories`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ access_token: credentials.accessToken, photo_id: photo.id }),
+    signal: AbortSignal.timeout(45_000),
+  });
+  if (!story.ok) {
+    const body = await story.text().catch(() => "");
+    throw new Error(`Facebook story publish failed (HTTP ${story.status}): ${body.slice(0, 300)}`);
+  }
+  const published = (await story.json()) as { post_id?: string; id?: string; success?: boolean };
+  const remoteId = published.post_id ?? published.id ?? photo.id;
+  if (published.success === false) throw new Error("Facebook answered the story call with success=false.");
+  return remoteId;
 }
 
 /**
@@ -1705,10 +1844,14 @@ async function publishPlatform(
     // sweep that failed changes nothing about this check. A refusal makes no platform call, and
     // `attempted` keeps that distinguishable from a platform that was called and refused.
     const publication = await (
-      platform === "facebook"
+      isStoryContentType(item.content_type)
+        ? publishFacebookStory(item)
+        : platform === "facebook"
         ? item.video_url
           ? publishFacebookVideoItem(item, false)
-          : publishFacebookPost(item)
+          : item.image_url
+            ? publishFacebookPhotoPost(item)
+            : publishFacebookPost(item)
         : platform === "facebook_reels"
           ? publishFacebookVideoItem(item, true)
           : platform === "tiktok"

@@ -18,10 +18,12 @@ export const metadata: Metadata = { title: 'المحتوى | الأدمن' };
 
 type TabKey = 'content' | 'library' | 'editorial';
 
-const TABS: readonly { key: TabKey; label: string; permission: 'content.manage' | 'library.manage' | 'knowledge.manage'; description: string }[] = [
-  { key: 'content', label: 'المحتوى', permission: 'content.manage', description: 'الجرد والنشر والجدولة' },
-  { key: 'library', label: 'المكتبة', permission: 'library.manage', description: 'المواد والمصادر والمراجعة' },
-  { key: 'editorial', label: 'التحرير', permission: 'knowledge.manage', description: 'السير التحريري خطوة بخطوة' },
+// التبويب يُرى بصلاحية القراءة، ويُغيَّر بصلاحية الكتابة. كان كل تبويب يُفتح
+// بصلاحية إدارته، فمن يملك content.read وحدها كان يفتح الصفحة ولا يجد فيها تبويبًا.
+const TABS: readonly { key: TabKey; label: string; permission: 'content.read' | 'knowledge.read'; description: string }[] = [
+  { key: 'content', label: 'المحتوى', permission: 'content.read', description: 'الجرد والنشر والجدولة' },
+  { key: 'library', label: 'المكتبة', permission: 'content.read', description: 'المواد والمصادر والمراجعة' },
+  { key: 'editorial', label: 'التحرير', permission: 'knowledge.read', description: 'السير التحريري خطوة بخطوة' },
 ];
 
 type SearchParams = { tab?: string; error?: string; success?: string; q?: string; page?: string };
@@ -31,8 +33,8 @@ type SearchParams = { tab?: string; error?: string; success?: string; q?: string
  *
  * كانت ثلاث صفحات تعرض الجدول نفسه: /admin/content و/admin/library و/admin/editorial.
  * المكتبة والتحرير صارا تبويبين هنا، والعنوانان القديمان يحوّلان إلى التبويب الصحيح،
- * فلا رابط ينكسر. الصلاحية تُفحص لكل تبويب لا للصفحة: من لا يملك library.manage لا
- * يرى تبويب المكتبة، وإجراءات كل تبويب تحرس نفسها على الخادم كما كانت.
+ * فلا رابط ينكسر. الصلاحية تُفحص لكل تبويب لا للصفحة: من يملك قراءة المحتوى يرى
+ * تبويب المكتبة، وإجراءات كل تبويب تحرس نفسها على الخادم كما كانت.
  */
 export default async function ContentPage({ searchParams }: { searchParams?: Promise<SearchParams> }) {
   const admin = await requireAdminPermission('content.read');

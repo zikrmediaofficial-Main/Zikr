@@ -361,24 +361,21 @@ jobs:
         run: echo "${GITHUB_WORKSPACE}/vendor" >> "$GITHUB_PATH"
         timeout-minutes: 5
 
-      - name: Ensure ffprobe for the recitation gate's duration reads
-        # The pinned vendor binary is ffmpeg only: it has no ffprobe, and the recitation gate measures
-        # a file's duration with ffprobe. Run 50468520853 failed on exactly that - FileNotFoundError
-        # 'ffprobe' - one step after the ffmpeg fix made the suite run at all. The Quality Gate job
-        # installs the distro package for the frame measurement and gets both binaries; this job now
-        # does the same, so the deploy gate checks what the gate that approved the merge checked.
+      - name: Check the pinned ffprobe the recitation gate measures with
+        # The pinned vendor bundle now carries ffprobe (scripts/ensure-ffmpeg.mjs, same release and
+        # checksum as ffmpeg), so this step checks a version instead of installing one. It used to
+        # apt-get the distro package here, and on 2027-01-01 that step timed out after five minutes
+        # on a mirror and the deploy job was skipped: six merged pull requests sat on main while
+        # production served 9c7cb8ea. A deploy must not depend on a mirror answering.
+        #
+        # If the pinned download itself fails, this step fails and says so - that is a real
+        # dependency failing, not a mirror being slow, and it should stop the deploy rather than
+        # let the recitation gate measure nothing.
         shell: bash
         run: |
           set -euo pipefail
-          if ! command -v ffprobe >/dev/null 2>&1; then
-            # Bounded on purpose. On 2026-12-20 this step burned its whole five minutes in
-            # `apt-get update` and the deploy job was skipped, while the Quality Gate installed the
-            # same package from the same runner image in seconds - so the variable is apt's network
-            # behaviour, not the package and not the image. Fail in fifteen seconds and try once more
-            # rather than hanging until the step's timeout turns a mirror into a failed deploy.
-            sudo apt-get update -qq -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o Acquire::Retries=1
-            sudo apt-get install -y -qq -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o Acquire::Retries=1 ffmpeg
-          fi
+          node scripts/ensure-ffmpeg.mjs
+          export PATH="${GITHUB_WORKSPACE}/vendor:${PATH}"
           ffprobe -version | head -n 1
         timeout-minutes: 5
 

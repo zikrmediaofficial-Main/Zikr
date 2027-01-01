@@ -14,6 +14,7 @@ import { sanitizeInternalPath } from "@/lib/safe-redirect";
 import { PRODUCTION_URL } from "@/lib/site";
 import { buildContentSecurityPolicy } from "@/lib/csp";
 import { classifyRequest } from "@/lib/request-class";
+import { applyVerifiedUser } from "@/lib/auth/verified-user-header";
 import { stampTiming } from "@/lib/observability/route-timing";
 import { getPublicEnv } from "@/lib/env";
 import { deploymentEnvironment } from "@/lib/deployment-environment";
@@ -49,6 +50,9 @@ function withCsp(headers: Headers) {
 
 function nextWithPathHeader(request: NextRequest) {
   const headers = new Headers(request.headers);
+  // Nothing was verified on this path (the OAuth callback runs before the session read), so an
+  // inbound copy of the header is cleared rather than trusted.
+  applyVerifiedUser(headers, null);
   headers.set("x-zikr-pathname", request.nextUrl.pathname);
   const csp = withCsp(headers);
   const response = NextResponse.next({ request: { headers } });
@@ -96,6 +100,9 @@ export async function proxy(request: NextRequest) {
   // Build the mutable response ONCE — pass it to createMiddlewareClient so
   // any Set-Cookie headers Supabase writes are preserved on this response.
   const headers = new Headers(request.headers);
+  // Cleared here, before any response is built from these headers: the only writer of the
+  // verified-user pair is the branch below, after the session has actually been read.
+  applyVerifiedUser(headers, null);
   headers.set("x-zikr-pathname", pathname);
   const csp = withCsp(headers);
   const response = NextResponse.next({ request: { headers } });
@@ -222,6 +229,10 @@ export async function proxy(request: NextRequest) {
   if (user) {
     const forwardedHeaders = withRefreshedCookies(request.headers, request.cookies.getAll());
     forwardedHeaders.set("x-zikr-pathname", pathname);
+    // The session this request verified, forwarded so the admin guard does not verify it a second
+    // time: that second call is one of four sequential round trips on every admin page, and two of
+    // them hitting the 5 s read ceiling is what made a 0.5 s page take 10 s on 2026-12-31.
+    applyVerifiedUser(forwardedHeaders, { id: user.id, email: user.email });
     const forwardedCsp = withCsp(forwardedHeaders);
     const forwarded = NextResponse.next({ request: { headers: forwardedHeaders } });
     forwarded.headers.set("Content-Security-Policy", forwardedCsp);

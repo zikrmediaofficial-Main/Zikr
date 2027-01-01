@@ -6,6 +6,7 @@ import { AdminCard } from "@/features/admin/components/ui/admin-card";
 import { AdminTable, type AdminColumn } from "@/features/admin/components/ui/admin-table";
 import { readAdminRows } from "@/features/admin/services/safe-read";
 import { requireAdminPermission } from "@/features/admin/services/admin";
+import { hasAdminPermission } from "@/features/admin/services/permissions";
 import { changeEditorialReviewStatusAction, publishApprovedContentAction, unpublishContentAction } from "@/app/(ar)/admin/editorial-actions";
 import { canTransitionReview } from "@/features/editorial/review-transitions";
 
@@ -36,7 +37,10 @@ export async function ContentEditorialPanel({
 }: {
   searchParams?: Promise<{ error?: string }>;
 }) {
-  await requireAdminPermission("knowledge.manage");
+  const adminProfile = await requireAdminPermission("knowledge.read");
+  // من يملك القراءة يرى السجل، ومن يملك knowledge.manage يرى أزراره. الإجراءات
+  // نفسها تحرس نفسها على الخادم، فلا يتحول إخفاء زر إلى صلاحية.
+  const canManage = hasAdminPermission(adminProfile.role, "knowledge.manage");
   const params = searchParams ? await searchParams : {};
   const editorialRead = await readAdminRows<Row>(
     "/rest/v1/content_library?select=id,title_ar,title_en,review_status,published,source_id,updated_at,author_name,reviewer_name&order=updated_at.desc&limit=200",
@@ -93,7 +97,8 @@ export async function ContentEditorialPanel({
       className: "min-w-[9rem]",
       render: (row) => (
         <div className="flex flex-wrap items-center gap-2">
-          {STATUS.filter((next) => canTransitionReview(row.review_status, next)).map((next) => (
+          {!canManage ? <span className="text-xs text-ink-faint">للعرض فقط</span> : null}
+          {canManage && STATUS.filter((next) => canTransitionReview(row.review_status, next)).map((next) => (
             <form key={next} action={changeEditorialReviewStatusAction}>
               <input type="hidden" name="id" value={row.id} />
               <input type="hidden" name="updatedAt" value={row.updated_at} />
@@ -103,7 +108,7 @@ export async function ContentEditorialPanel({
               </button>
             </form>
           ))}
-          {row.published && (
+          {canManage && row.published && (
             <form action={unpublishContentAction}>
               <input type="hidden" name="id" value={row.id} />
               <input type="hidden" name="updatedAt" value={row.updated_at} />
@@ -112,7 +117,7 @@ export async function ContentEditorialPanel({
               </button>
             </form>
           )}
-          {row.review_status === "approved" && !row.published && (
+          {canManage && row.review_status === "approved" && !row.published && (
             <form action={publishApprovedContentAction}>
               <input type="hidden" name="id" value={row.id} />
               <input type="hidden" name="updatedAt" value={row.updated_at} />
