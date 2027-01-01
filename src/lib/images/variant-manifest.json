@@ -201,6 +201,14 @@
     "width": 640,
     "height": 170
   },
+  "/branding/zikr-mark-reversed.png": {
+    "widths": [
+      320,
+      390
+    ],
+    "width": 512,
+    "height": 512
+  },
   "/icons/favicon-16.png": {
     "widths": [],
     "width": 16,
