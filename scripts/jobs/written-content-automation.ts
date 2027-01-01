@@ -407,7 +407,7 @@ async function enqueue(
  const isKidsStory=source.kind==="kids_story";
  const slug=isKidsStory?"":writtenArticleSlug(automationKey);
  const existing=isKidsStory?[]:await readRequired<Row>(
-  "/rest/v1/articles?slug=eq."+encodeURIComponent(slug)+"&select=id,published,metadata&limit=1",
+  "/rest/v1/articles?slug=eq."+encodeURIComponent(slug)+"&select=id,published,category_id,metadata&limit=1",
  );
  let articleId=isKidsStory?source.id:(existing[0]?str(existing[0].id):"");
  const existingMetadata=asWrittenRecord(existing[0]?.metadata);
@@ -415,9 +415,23 @@ async function enqueue(
   console.warn("[written-content] explicit admin publication hold prevents automation requeue",articleId);
   return {status:"held",id:articleId};
  }
+ const categoryId=isKidsStory?null:resolveWrittenArticleCategoryId(source.kind,source.articleCategory);
+ if(!isKidsStory&&!categoryId){
+  console.warn("[written-content] skipped source with no approved article shelf; nothing was inserted or queued",source.kind,source.id,source.articleCategory||"(unmapped)");
+  return {status:"unmapped-shelf",id:source.id};
+ }
  const now=new Date();
  const nowIso=now.toISOString();
  let socialScheduledAt=nowIso;
+ if(!isKidsStory&&articleId&&existing[0]?.published!==true&&!existing[0]?.category_id&&categoryId){
+  const patched=await supabaseServerAdminRequest<Row[]|Row>("/rest/v1/articles?id=eq."+encodeURIComponent(articleId)+"&published=eq.false&category_id=is.null",{
+   method:"PATCH",
+   headers:{"Content-Type":"application/json",Prefer:"return=representation"},
+   body:JSON.stringify({category_id:categoryId,updated_at:nowIso}),
+  });
+  const updated=Array.isArray(patched)?patched[0]:patched;
+  if(!updated||str((updated as Row).id)!==articleId)throw new Error("Existing generated article could not be assigned an approved shelf.");
+ }
  if(!isKidsStory&&!articleId){
   const payload=buildWrittenArticlePayload(source,draft,automationKey,slug,nowIso);
   const saved=await supabaseServerAdminRequest<Array<{id:string}>>("/rest/v1/articles",{
