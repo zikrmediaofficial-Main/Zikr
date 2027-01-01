@@ -1331,7 +1331,9 @@ if(repostAt>=0){
  // One mode, one batch, nothing else: this deletes posts from the owner's live Page and a stray flag
  // must not turn it into something wider.
  const batch=args[repostAt+1]||"";
- const stray=args.filter((arg,index)=>index!==repostAt&&index!==repostAt+1&&arg.startsWith("--"));
+ // The package manager puts its own `--` in front of the arguments it forwards, so a bare "--" is
+// the separator rather than a flag. It is the only token exempted: any other flag still refuses the run.
+ const stray=args.filter((arg,index)=>index!==repostAt&&index!==repostAt+1&&arg.startsWith("--")&&arg!=="--");
  if(!batch){console.error("[written-content] --repost needs a batch id and does nothing else.");process.exitCode=1;}
  else if(stray.length){console.error("[written-content] --repost takes a batch id only; it refuses to run with "+stray.join(" ")+".");process.exitCode=1;}
  else repostPublishedWithoutPicture(batch).then(result=>{console.log("[written-content]",JSON.stringify(result));if(result.failed>0||result.refused>0||result.stage==="proof-failed")process.exitCode=1;}).catch(error=>{console.error("[written-content] repost failed:",error instanceof Error?error.message:String(error));process.exitCode=1;});
