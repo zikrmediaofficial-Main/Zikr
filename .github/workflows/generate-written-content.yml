@@ -67,10 +67,32 @@ jobs:
           # issue: that is how the last one was revoked.
           test -n "${GEMINI_API_KEY:-}" || { echo "::error::Missing GEMINI_API_KEY Actions secret in the production environment." >&2; exit 1; }
       - run: pnpm install --frozen-lockfile
+      - name: Install ffmpeg for the social card
+        # The post's image is drawn by the film pipeline's own renderer (libass through the ffmpeg
+        # `ass` filter), because that is the only renderer in this repository that shapes Arabic -
+        # measured 2027-01-01, sharp's SVG path dropped the text entirely. A runner without ffmpeg
+        # is not fatal: the post publishes as text and the row records that no image was drawn.
+        shell: bash
+        run: |
+          set -uo pipefail
+          if command -v ffmpeg >/dev/null 2>&1; then ffmpeg -version | head -n 1; exit 0; fi
+          # The runner image ships third-party apt sources and one of them has broken a whole job
+          # before; nothing here installs anything from Microsoft, so its source is removed rather
+          # than tolerated. The timeout is the bound: a slow mirror must not hold the job open.
+          sudo rm -f /etc/apt/sources.list.d/*microsoft*.list /etc/apt/sources.list.d/*microsoft*.sources || true
+          if ! timeout 240 sudo apt-get update; then echo "::warning::apt-get update timed out; the post will publish without an image." >&2; exit 0; fi
+          if ! timeout 240 sudo apt-get install -y --no-install-recommends ffmpeg; then echo "::warning::ffmpeg install timed out; the post will publish without an image." >&2; exit 0; fi
+          command -v ffmpeg >/dev/null && ffmpeg -version | head -n 1
       - name: Verify written-content contracts
         run: pnpm written-content:check
       - name: Generate and enqueue
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          # The card is uploaded to the same Cloudinary account the films use. Without these the
+          # post still queues, with no image and the reason on the row.
+          CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
+          CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
+          CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
+          NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
         run: pnpm written-content:generate -- --category "${WRITTEN_CONTENT_CATEGORY}" --batch-size "${WRITTEN_CONTENT_BATCH_SIZE}"
