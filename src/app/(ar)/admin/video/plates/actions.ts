@@ -65,6 +65,9 @@ export async function setBackgroundOverrideAction(formData: FormData) {
   try {
     const rows = await supabaseServerAdminRequest<Array<{ id: string; content: Record<string, unknown> | null }>>(
       `/rest/v1/video_generation_requests?id=eq.${encodeURIComponent(requestId)}&select=id,content&limit=1`,
+      // This is a request path borrowing the background client, so it states its own budget: the
+      // reader's five seconds and no retry, the same numbers every other admin action here passes.
+      { timeoutMs: 5_000, retries: 0 },
     );
     const row = rows?.[0];
     if (!row) redirect(`/admin/video/plates?override=missing-film&film=${encodeURIComponent(requestId)}`);
@@ -82,6 +85,8 @@ export async function setBackgroundOverrideAction(formData: FormData) {
       method: "PATCH",
       headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
       body: JSON.stringify({ content }),
+      timeoutMs: 5_000,
+      retries: 0,
     });
     await recordAdminAuditEvent({
       action: "background_override_set",
