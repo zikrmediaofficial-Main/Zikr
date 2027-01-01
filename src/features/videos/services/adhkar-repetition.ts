@@ -31,28 +31,196 @@ export function adhkarNarrationText(text: string, repetitions: number): string {
 }
 
 /**
- * How many times this dhikr has to be said to clear the floor, or null when it cannot.
+ * How many times this dhikr has to be said to land inside the media gate's window, or why it cannot.
  *
- * Null is the answer for a dhikr that states no count and is short: there is nothing to repeat to,
- * and the slot is better left empty and said so than filled with a film that the gate will refuse.
+ * The rule answered the floor alone until 2027-01-01, and a floor-only rule has a failure it cannot
+ * see: the smallest count that clears 25 seconds is often past the 30-second ceiling, because one
+ * repetition is a whole dhikr and the step between counts is that dhikr's own length. A dhikr of 15.9
+ * seconds has no count inside 25-30 at all - once is 15.9, twice is 31.8 - and the old rule chose
+ * twice, so the film was rendered and the gate refused it at 31.8 and, on a longer dhikr, at 47.6.
+ * A rule that answers a window says which side of it a dhikr fell off, and the caller can leave the
+ * slot empty with that reason instead of spending a render on a refusal.
+ *
+ * Null is no longer the only refusal: a dhikr that states no count and is short has nothing to repeat
+ * to, and one whose every count clears the floor but not the ceiling has nothing that fits. Both are
+ * answered with the reason and the two lengths, so the row can say why.
  */
-export function adhkarRepetitionsToClearFloor(input: {
+export type AdhkarWindowRefusal =
+  /** The row carries no text to narrate. */
+  | "no-text"
+  /** Short, and the dhikr states no count, so there is nothing faithful to repeat it to. */
+  | "no-stated-count"
+  /** Repeated to the dhikr's own full count and still under the floor. */
+  | "cannot-reach-floor"
+  /** Every count that clears the floor is past the ceiling, so no faithful count fits the window. */
+  | "overshoots-ceiling";
+
+export type AdhkarRepetitionFit =
+  | { fits: true; repetitions: number; seconds: number; statedCount: number }
+  | {
+      fits: false;
+      reason: AdhkarWindowRefusal;
+      statedCount: number;
+      /** The film if the dhikr is said once. */
+      shortestSeconds: number;
+      /** The film at the dhikr's own full count. */
+      longestSeconds: number;
+    };
+
+/** The dhikr's own count, never invented: absent or unreadable means said once. */
+function statedCountOf(statedCount: number | null | undefined): number {
+  const stated = typeof statedCount === "number" && Number.isFinite(statedCount) ? Math.trunc(statedCount) : 1;
+  return Math.max(1, stated);
+}
+
+/** The pause between repetitions, in seconds, at the rate the estimator already uses for those characters. */
+const ADHKAR_SEPARATOR_SECONDS = estimatedNarrationSeconds(ADHKAR_REPETITION_SEPARATOR);
+
+/**
+ * The count that lands inside the window, or the reason none does.
+ *
+ * One implementation for both callers - the text estimate and the measured audio - because the two
+ * answer the same question and a second copy of this loop would drift the first time either moved.
+ */
+function fitWindow(input: {
+  statedCount: number;
+  floorSeconds: number;
+  ceilingSeconds: number;
+  secondsFor: (repetitions: number) => number;
+}): AdhkarRepetitionFit {
+  const stated = input.statedCount;
+  const floor = Math.max(0, input.floorSeconds);
+  const ceiling = Math.max(floor, input.ceilingSeconds);
+  const shortest = input.secondsFor(1);
+  const longest = input.secondsFor(stated);
+  for (let repetitions = 1; repetitions <= stated; repetitions += 1) {
+    const seconds = input.secondsFor(repetitions);
+    if (seconds >= floor && seconds <= ceiling) {
+      return { fits: true, repetitions, seconds, statedCount: stated };
+    }
+  }
+  // Which side it fell off. A dhikr whose shortest film is already over the ceiling is over at every
+  // count; one whose longest film is still under the floor never reaches it; and the remaining case is
+  // the one the floor-only rule used to take - it clears the floor and steps past the ceiling.
+  const reason: AdhkarWindowRefusal =
+    shortest > ceiling
+      ? "overshoots-ceiling"
+      : longest < floor
+        ? stated > 1
+          ? "cannot-reach-floor"
+          : "no-stated-count"
+        : "overshoots-ceiling";
+  return { fits: false, reason, statedCount: stated, shortestSeconds: shortest, longestSeconds: longest };
+}
+
+/** The count for this dhikr's own text, by the estimator the rest of the pipeline uses. */
+export function adhkarRepetitionsInWindow(input: {
   text: string;
   statedCount: number | null | undefined;
   floorSeconds: number;
-}): number | null {
+  ceilingSeconds: number;
+}): AdhkarRepetitionFit {
   const text = (input.text ?? "").trim();
-  if (!text) return null;
-  const floor = Math.max(0, input.floorSeconds);
-  if (estimatedNarrationSeconds(text) >= floor) return 1;
-  const stated = typeof input.statedCount === "number" && Number.isFinite(input.statedCount)
-    ? Math.trunc(input.statedCount)
-    : 1;
-  const ceiling = Math.max(1, stated);
-  for (let repetitions = 2; repetitions <= ceiling; repetitions += 1) {
-    if (estimatedNarrationSeconds(text.repeat(repetitions)) >= floor) return repetitions;
+  const stated = statedCountOf(input.statedCount);
+  if (!text) {
+    return { fits: false, reason: "no-text", statedCount: stated, shortestSeconds: 0, longestSeconds: 0 };
   }
-  return null;
+  return fitWindow({
+    statedCount: stated,
+    floorSeconds: input.floorSeconds,
+    ceilingSeconds: input.ceilingSeconds,
+    // The narration string the render will actually speak, separators and all, rather than the text
+    // repeated: the separators are part of what the voice reads.
+    secondsFor: (repetitions) => estimatedNarrationSeconds(adhkarNarrationText(text, repetitions)),
+  });
+}
+
+/**
+ * The same rule on audio that has been measured rather than estimated.
+ *
+ * The estimate is a rate applied to characters, and this voice does not keep that rate: the two adhkar
+ * films of 23 December read 98 characters in 11.496 seconds and 30 in 3.072, which is 8.5 and 9.8
+ * characters a second against the estimator's 11. So a count chosen to sit at 26 estimated seconds can
+ * arrive at 35, and the gate then refuses the film for passing a ceiling nothing warned it about. The
+ * render measures the narration it was given and asks this function what count the measurement answers.
+ */
+export function adhkarRepetitionsForSeconds(input: {
+  onePassSeconds: number;
+  statedCount: number | null | undefined;
+  floorSeconds: number;
+  ceilingSeconds: number;
+}): AdhkarRepetitionFit {
+  const onePass = Number(input.onePassSeconds);
+  const stated = statedCountOf(input.statedCount);
+  if (!Number.isFinite(onePass) || onePass <= 0) {
+    return { fits: false, reason: "no-text", statedCount: stated, shortestSeconds: 0, longestSeconds: 0 };
+  }
+  return fitWindow({
+    statedCount: stated,
+    floorSeconds: input.floorSeconds,
+    ceilingSeconds: input.ceilingSeconds,
+    secondsFor: (repetitions) => onePass * repetitions + ADHKAR_SEPARATOR_SECONDS * (repetitions - 1),
+  });
+}
+
+/** The sentence a person reads when a dhikr cannot become a film inside the window. */
+export function adhkarWindowRefusalSentence(input: {
+  reason: AdhkarWindowRefusal;
+  statedCount: number;
+  shortestSeconds: number;
+  longestSeconds: number;
+  floorSeconds: number;
+  ceilingSeconds: number;
+}): string {
+  const window = `${input.floorSeconds}-${input.ceilingSeconds}`;
+  const opening = `لا يمكن توليد هذا الذكر فيلمًا داخل نافذة ${window} ثانية:`;
+  const shortest = input.shortestSeconds.toFixed(1);
+  const longest = input.longestSeconds.toFixed(1);
+  switch (input.reason) {
+    case "no-text":
+      return `${opening} لا نص له في الصف، فلا شيء يُقرأ.`;
+    case "no-stated-count":
+      return `${opening} يُقرأ في ${shortest} ثانية، ونصُّه لا يذكر عددًا فلا يُكرَّر: العدد عددُه لا عددُنا، والفتحة تُترك بلا فيلم بدل توليد فيلم يرفضه البوّاب.`;
+    case "cannot-reach-floor":
+      return `${opening} يُقرأ في ${shortest} ثانية، وبتكراره ${input.statedCount} مرة يبلغ ${longest} ثانية، وهو دون حد الفيلم، فلا تكرار مشروع يبلغه.`;
+    case "overshoots-ceiling":
+      return input.statedCount > 1
+        ? `${opening} يُقرأ في ${shortest} ثانية، وأول تكرار يبلغ حد الفيلم يتجاوزه إلى ${longest} ثانية عند عدده كله، فوق سقف الفيلم.`
+        : `${opening} يُقرأ في ${shortest} ثانية، وهو فوق سقف الفيلم في قراءة واحدة، ونصُّه لا يذكر عددًا يُكرَّر به.`;
+  }
+}
+
+/**
+ * A dhikr that cannot become a film inside the window, raised before the render spends an encode.
+ *
+ * It is an error rather than a returned value because the render's contract is a film or a refusal, and
+ * the row should carry one sentence with the numbers in it rather than three retry attempts that measure
+ * the same film. The worker treats it as terminal: a dhikr's length does not change between attempts.
+ */
+export class AdhkarWindowRefusalError extends Error {
+  readonly reason: AdhkarWindowRefusal;
+  readonly statedCount: number;
+  readonly shortestSeconds: number;
+  readonly longestSeconds: number;
+  readonly floorSeconds: number;
+  readonly ceilingSeconds: number;
+  constructor(input: {
+    reason: AdhkarWindowRefusal;
+    statedCount: number;
+    shortestSeconds: number;
+    longestSeconds: number;
+    floorSeconds: number;
+    ceilingSeconds: number;
+  }) {
+    super(adhkarWindowRefusalSentence(input));
+    this.name = "AdhkarWindowRefusalError";
+    this.reason = input.reason;
+    this.statedCount = input.statedCount;
+    this.shortestSeconds = input.shortestSeconds;
+    this.longestSeconds = input.longestSeconds;
+    this.floorSeconds = input.floorSeconds;
+    this.ceilingSeconds = input.ceilingSeconds;
+  }
 }
 
 /**

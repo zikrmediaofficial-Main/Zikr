@@ -633,6 +633,7 @@ async function runJobs(summary: RunAuditSummary, videoSettings: VideoAutomationS
   const outcome = evaluateBackgroundJobOutcome({
     videoSucceeded: videos.succeeded,
     videoFailed: videos.failed,
+    videoRefused: (videos.failedItems ?? []).filter((item) => item.permanent === true).length,
     socialFailed: social.failed,
     sitePublishingFailed: "error" in sitePublishing,
   });

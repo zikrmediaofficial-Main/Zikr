@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { ADMIN_NAVIGATION } from "../../src/features/admin/config/navigation";
-import { ADMIN_SIDEBAR_LAYOUT, ADMIN_SIDEBAR_PINNED, buildSidebarGroups } from "../../src/features/admin/config/navigation-layout";
+import { ADMIN_SIDEBAR_LAYOUT, ADMIN_SIDEBAR_PINNED, ADMIN_SIDEBAR_VIA_HUB, buildSidebarGroups } from "../../src/features/admin/config/navigation-layout";
+import { existsSync, readdirSync as readDir, readFileSync as readFile, statSync } from "node:fs";
+import { join } from "node:path";
+import { assertHubReachability } from "./admin-page-shape.mjs";
 
 // The sidebar is drawn from the layout file, not from the registry's own grouping.
 // A page missing from the layout used to fall silently into "أخرى", which is how a
@@ -22,12 +25,71 @@ for (const href of layoutHrefs) {
   assert.ok(registryHrefs.includes(href), `${href} is placed in the sidebar layout but is not a registered admin page`);
 }
 
-const unplaced = registryHrefs.filter((href) => !seen.has(href));
+const viaHub = Object.keys(ADMIN_SIDEBAR_VIA_HUB);
+const unplaced = registryHrefs.filter((href) => !seen.has(href) && !viaHub.includes(href));
 assert.deepEqual(
   unplaced,
   [],
   `these admin pages are registered but have no home in the sidebar layout, so they would land in "أخرى": ${unplaced.join(", ")}`,
 );
+
+// A page that is not a sidebar entry must be openable from the page that owns the job, and the
+// proof is the hub's own source: a link to it. The map fails closed both ways - an entry that is
+// also placed in the sidebar is a contradiction, and a hub that no longer links to it is a page
+// nobody can reach.
+// A page that is not a sidebar entry must be reachable, and the rule for that lives in one place so
+// the page audit and this test cannot drift apart again. The helper refuses a page no chain of hubs
+// leads to, a hub that claims a page its source does not link to, and a page in both places at once.
+const hubResult = assertHubReachability({
+  placed: new Set(seen),
+  viaHub: ADMIN_SIDEBAR_VIA_HUB,
+  read: (path: string) => (existsSync(path) ? readFile(path, "utf8") : null),
+});
+
+// Every route on disk is either registered or documented as not a navigation page. The registry is
+// what the sidebar and the coverage above are built from, so a page missing from it is invisible to
+// every check here - which is exactly how /admin/omnis went a month with no door.
+{
+  // A route that is not a navigation page says why, and where its door is. A build surface has no
+  // place in the list of things he works in, but it still has to be reachable: /admin/omnis was in
+  // no registry at all until 2027-01-01, so nothing linked to it and only a typed URL reached it.
+  // Pages with a door elsewhere live in ADMIN_SIDEBAR_VIA_HUB, which is the map the repo audit
+  // reads too. This list is only for the two that no page opens: the gate and a record route.
+  const NOT_NAV: Record<string, { reason: string; hub?: string }> = {
+    "/admin/security/step-up": { reason: "the step-up gate itself, reached only when an action requires MFA" },
+    "/admin/video/requests/[id]": { reason: "a detail route of the request queue" },
+  };
+  const routes: string[] = [];
+  const walk = (dir: string) => {
+    for (const entry of readDir(dir)) {
+      const path = join(dir, entry);
+      if (statSync(path).isDirectory()) {
+        walk(path);
+      } else if (entry === "page.tsx") {
+        routes.push(path.replace(/^src\/app\/\(ar\)/, "").replace(/\/page\.tsx$/, ""));
+      }
+    }
+  };
+  walk("src/app/(ar)/admin");
+  const missing = routes.filter(
+    (route) => !registryHrefs.includes(route) && !NOT_NAV[route] && !(route in ADMIN_SIDEBAR_VIA_HUB),
+  );
+  // Every off-navigation page with a hub must be linked from that hub's own source, or it is a name
+  // with no door again - the exact defect this check was added for.
+  for (const [route, entry] of Object.entries(NOT_NAV)) {
+    if (!entry.hub) continue;
+    const hubPage = `src/app/(ar)${entry.hub}/page.tsx`;
+    assert.ok(existsSync(hubPage), `${route} names ${entry.hub} as its door, but that page does not exist`);
+    const hubSource = readFile(hubPage, "utf8");
+    assert.ok(
+      hubSource.includes(`"${route}"`) || hubSource.includes(`'${route}'`),
+      `${route} is off the sidebar and ${entry.hub} does not link to it, so only a typed URL reaches it`,
+    );
+  }
+  const stale = Object.keys(NOT_NAV).filter((route) => !routes.includes(route));
+  assert.deepEqual(missing, [], `these admin routes exist but are in no sidebar registry, so nothing can reach them: ${missing.join(", ")}`);
+  assert.deepEqual(stale, [], `these routes are documented as not-navigation but no longer exist: ${stale.join(", ")}`);
+}
 
 // The panel's home is pinned above the sections, not buried inside one. "اليوم" was
 // removed as a section on 21 December; nothing may reintroduce a daily block at the top.
@@ -102,5 +164,8 @@ for (const group of groups) {
 }
 
 console.log(
-  `admin navigation: ${registryHrefs.length} registered pages, ${ADMIN_SIDEBAR_PINNED.length} pinned, ${layoutHrefs.length} placed in ${ADMIN_SIDEBAR_LAYOUT.length} sections, ${ADMIN_SIDEBAR_LAYOUT.reduce((total, section) => total + (section.captions?.length ?? 0), 0)} captions, no catch-all`,
+  `admin navigation: ${registryHrefs.length} registered pages, ${layoutHrefs.length} placed in ${ADMIN_SIDEBAR_LAYOUT.length} sections, ` +
+    `${ADMIN_SIDEBAR_PINNED.length} pinned, ${hubResult.reachedThroughHubs.length} reached through a hub ` +
+    `(${hubResult.reachedThroughHubs.map((href) => `${href} <- ${ADMIN_SIDEBAR_VIA_HUB[href].hub}`).join(", ")}), ` +
+    `${ADMIN_SIDEBAR_LAYOUT.reduce((total, section) => total + (section.captions?.length ?? 0), 0)} captions, no catch-all`,
 );

@@ -1,0 +1,156 @@
+name: rebuild-dead-masters
+
+# A green run must not be able to mean two things. On 1 January six runs of this workflow reported
+# success and exactly one row had changed: five of them were dry runs, and nothing on the run page said
+# so - a dry run and an apply that rebuilt nothing are the same green check. The mode is now in the run's
+# own title and in its summary, and a dry run carries a warning annotation, so the page answers the
+# question without anyone opening a log.
+run-name: rebuild-dead-masters - ${{ inputs.apply == true && 'APPLY' || 'DRY-RUN' }} - ${{ inputs.ids }}
+
+# Manual only. Flips completed requests whose master no longer resolves back to pending, so the worker
+# rebuilds them from their own source.
+#
+# Why this exists: on 31 December, 79 of 139 completed requests had no live master. 32 were restored
+# from the release archive by digest; the other 45 can only be rebuilt, and nothing in the pipeline
+# will do it on its own - the worker claims `status=in.(pending,retry_wait)` only, and the seeder
+# treats a completed row as a live film, so a completed row with a dead master is invisible to every
+# repair path until a slot draws it and publishes nothing.
+#
+# Dry run by default. The script probes each row's current master with a range request first and
+# refuses any row whose master still resolves - which is every row already restored from the archive -
+# and any row whose master it cannot prove dead.
+on:
+  workflow_dispatch:
+    inputs:
+      ids:
+        description: "Comma-separated video_generation_requests ids"
+        required: true
+        type: string
+      apply:
+        description: "Write the flips. Without this the run only prints what it would do."
+        required: false
+        default: false
+        type: boolean
+      confirmation:
+        description: "When apply=true, enter exactly REBUILD_DEAD_MASTERS <count> ntflviervzcsrxndbpuk, e.g. REBUILD_DEAD_MASTERS 1 ntflviervzcsrxndbpuk."
+        required: false
+        default: ""
+        type: string
+      stamp_marker:
+        description: "Record the probe for rows a previous run already flipped, without touching status or master. Takes the URL that was probed. Empty means the normal rebuild."
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rebuild-dead-masters
+  cancel-in-progress: false
+
+jobs:
+  rebuild:
+    if: github.ref == 'refs/heads/main' && (inputs.apply != true || inputs.confirmation != '')
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 30
+    env:
+      SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
+      NEXT_PUBLIC_SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 9.15.0
+          run_install: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --prod=false
+
+      - name: Validate exact write authorization before production credentials
+        if: inputs.apply == true
+        shell: bash
+        env:
+          IDS: ${{ inputs.ids }}
+          CONFIRMATION: ${{ inputs.confirmation }}
+          PROJECT_REF: ntflviervzcsrxndbpuk
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          const ids = String(process.env.IDS ?? "").split(",").map((value) => value.trim()).filter(Boolean);
+          if (ids.length === 0) throw new Error("At least one request id is required.");
+          if (ids.some((id) => !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id))) {
+            throw new Error("Every request id must be a UUID.");
+          }
+          if (new Set(ids).size !== ids.length) throw new Error("Duplicate ids are not allowed.");
+          const expected = "REBUILD_DEAD_MASTERS " + new Set(ids).size + " " + process.env.PROJECT_REF;
+          if (process.env.CONFIRMATION !== expected) {
+            throw new Error("Production write refused. Type exactly: " + expected);
+          }
+          console.log("Exact confirmation accepted for " + new Set(ids).size + " request id(s) in project " + process.env.PROJECT_REF + ".");
+          NODE
+
+      - name: Refuse without a service-role key
+        shell: bash
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "${SUPABASE_SERVICE_ROLE_KEY:-}" || { echo "::error::Missing SUPABASE_SERVICE_ROLE_KEY." >&2; exit 1; }
+
+      - name: Rebuild
+        shell: bash
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          # The same switch the publisher runs with: while the project is restricted the REST gateway
+          # answers 402 to every call, and the script registers the pg driver itself.
+          QUEUE_BACKEND: postgres
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          IDS: ${{ inputs.ids }}
+          APPLY: ${{ inputs.apply }}
+          CONFIRMATION: ${{ inputs.confirmation }}
+          STAMP_MARKER: ${{ inputs.stamp_marker }}
+        run: |
+          set -euo pipefail
+          args=(--ids "$IDS")
+          if [ -n "${STAMP_MARKER:-}" ]; then
+            args+=(--stamp-marker "$STAMP_MARKER")
+          fi
+          if [ "${APPLY}" = "true" ]; then
+            echo "mode=apply ids=$IDS"
+            args+=(--apply --confirmation "$CONFIRMATION")
+          else
+            echo "mode=dry-run ids=$IDS"
+          fi
+          # tee so the summary step can read the script's own last line; pipefail keeps the exit code.
+          pnpm exec tsx scripts/jobs/rebuild-dead-masters.ts "${args[@]}" 2>&1 | tee "$RUNNER_TEMP/rebuild.log"
+
+      - name: Say the mode and what it wrote on the run page
+        if: always()
+        shell: bash
+        env:
+          APPLY: ${{ inputs.apply }}
+        run: |
+          set -euo pipefail
+          mode="dry-run"
+          if [ "${APPLY}" = "true" ]; then mode="apply"; fi
+          # The script's own last line: "rebuilt N; refused M", "would rebuild N; refused M",
+          # "stamped N; refused M" or "would stamp N; refused M".
+          line=$(grep -E '^(rebuilt|would rebuild|stamped|would stamp) [0-9]+; refused [0-9]+$' "${RUNNER_TEMP}/rebuild.log" | tail -1 || true)
+          {
+            echo "### rebuild-dead-masters"
+            echo ""
+            echo "- MODE: **${mode}**"
+            echo "- ${line:-the script printed no summary line, so it did not get as far as deciding any row}"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "MODE: ${mode} - ${line:-no summary line}"
+          if [ "${mode}" = "dry-run" ]; then
+            echo "::warning::This was a DRY RUN. Nothing was written to video_generation_requests."
+          fi

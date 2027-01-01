@@ -1,6 +1,8 @@
 export type BackgroundJobOutcomeInput = {
   videoSucceeded: number;
   videoFailed: number;
+  /** Of those failures, the ones a gate refused permanently - recorded outcomes, not the run's verdict. */
+  videoRefused?: number;
   socialFailed: number;
   sitePublishingFailed: boolean;
 };
@@ -38,7 +40,12 @@ export function evaluateBackgroundJobOutcome(input: BackgroundJobOutcomeInput): 
   const socialFailed = Math.max(0, Math.floor(input.socialFailed));
   // A run that produced nothing is reported either way; it is only a verdict when more than one
   // film was attempted, because a single-film dispatch has no other outcome to offer.
-  const fatalVideoFailures = videoFailed >= MIN_FATAL_VIDEO_FAILURES && videoSucceeded === 0 ? videoFailed : 0;
+  // A permanent refusal is a recorded outcome: the gate measured something a re-render cannot change
+  // and said so. Counting it as the run's failure turns a correct refusal into an alarm nobody can act
+  // on, which is how a red run stops meaning anything.
+  const videoRefused = Math.min(videoFailed, Math.max(0, Math.floor(input.videoRefused ?? 0)));
+  const unclassifiedFailures = videoFailed - videoRefused;
+  const fatalVideoFailures = unclassifiedFailures >= MIN_FATAL_VIDEO_FAILURES && videoSucceeded === 0 ? unclassifiedFailures : 0;
   // "Partial" here means "not the run's verdict": a film that failed is said out loud even when it
   // is the only one this run attempted, which is the line that keeps a green run honest.
   const hasPartialVideoFailures = videoFailed > 0 && fatalVideoFailures === 0;

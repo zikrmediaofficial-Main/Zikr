@@ -1,0 +1,136 @@
+name: requeue-failed-content
+
+# Manual only. Puts refused site-publication rows back in the queue, after judging each one with the
+# gate as it stands today.
+#
+# Why this exists: the internal site publisher claims only `content_publish_queue` rows that are
+# `queued`, and a refusal writes the row `failed` with its reason and never looks at it again. So when
+# the rule that refused a film is fixed, the film does not come back on its own. On 31 December the
+# publish stall guard counted 11 failed rows, four of them films whose slot had come and gone, after the
+# gate that refused them had already been replaced by one that accepts a placement's approval.
+#
+# Dry run by default. The script reads each row, prints the refusal stored on it, judges the film with
+# today's gate, probes the master with a range request, and only then - with apply, and only for rows
+# that pass both - writes status=queued with scheduled_at=now and the old refusal cleared. The write is
+# filtered on the row still being failed with the version that was judged, so a row that moved while
+# this ran is reported rather than overwritten.
+on:
+  workflow_dispatch:
+    inputs:
+      ids:
+        description: "Comma-separated content_publish_queue row ids"
+        required: true
+        type: string
+      apply:
+        description: "Write the requeues. Without this the run only prints what it would do."
+        required: false
+        default: false
+        type: boolean
+      mode:
+        description: "requeue puts a refused row back in the queue; close marks a stale refused row cancelled with a note, without deleting it"
+        required: false
+        default: requeue
+        type: choice
+        options: [requeue, close]
+      note:
+        description: "For mode=close: why the row is being closed. Required for close."
+        required: false
+        default: ""
+        type: string
+      confirmation:
+        description: "When apply=true: REQUEUE_CONTENT <count> ntflviervzcsrxndbpuk, or CLOSE_STALE_CONTENT <count> ntflviervzcsrxndbpuk for mode=close."
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: requeue-failed-content
+  cancel-in-progress: false
+
+jobs:
+  requeue:
+    if: github.ref == 'refs/heads/main' && (inputs.apply != true || inputs.confirmation != '')
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 30
+    env:
+      SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
+      NEXT_PUBLIC_SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 9.15.0
+          run_install: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --prod=false
+
+      - name: Validate exact write authorization before production credentials
+        if: inputs.apply == true
+        shell: bash
+        env:
+          IDS: ${{ inputs.ids }}
+          CONFIRMATION: ${{ inputs.confirmation }}
+          MODE: ${{ inputs.mode }}
+          PROJECT_REF: ntflviervzcsrxndbpuk
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          const ids = String(process.env.IDS ?? "").split(",").map((value) => value.trim()).filter(Boolean);
+          if (ids.length === 0) throw new Error("At least one queue row id is required.");
+          if (ids.some((id) => !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id))) {
+            throw new Error("Every queue row id must be a UUID.");
+          }
+          if (new Set(ids).size !== ids.length) throw new Error("Duplicate ids are not allowed.");
+          const prefix = process.env.MODE === "close" ? "CLOSE_STALE_CONTENT" : "REQUEUE_CONTENT";
+          const expected = prefix + " " + new Set(ids).size + " " + process.env.PROJECT_REF;
+          if (process.env.CONFIRMATION !== expected) {
+            throw new Error("Production write refused. Type exactly: " + expected);
+          }
+          console.log("Exact confirmation accepted for " + new Set(ids).size + " queue row id(s) in project " + process.env.PROJECT_REF + ".");
+          NODE
+
+      - name: Refuse without a service-role key
+        shell: bash
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "${SUPABASE_SERVICE_ROLE_KEY:-}" || { echo "::error::Missing SUPABASE_SERVICE_ROLE_KEY." >&2; exit 1; }
+
+      - name: Requeue
+        shell: bash
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          # The same switch the publisher runs with: while the project is restricted the REST gateway
+          # answers 402 to every call, and the script registers the pg driver itself.
+          QUEUE_BACKEND: postgres
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          IDS: ${{ inputs.ids }}
+          APPLY: ${{ inputs.apply }}
+          CONFIRMATION: ${{ inputs.confirmation }}
+          MODE: ${{ inputs.mode }}
+          NOTE: ${{ inputs.note }}
+        run: |
+          set -euo pipefail
+          args=(--ids "$IDS")
+          if [ "${MODE}" = "close" ]; then
+            args+=(--note "$NOTE")
+          fi
+          if [ "${APPLY}" = "true" ]; then
+            echo "mode=apply ids=$IDS"
+            args+=(--apply --confirmation "$CONFIRMATION")
+          else
+            echo "mode=dry-run ids=$IDS"
+          fi
+          pnpm exec tsx scripts/jobs/requeue-failed-content.ts "${args[@]}"

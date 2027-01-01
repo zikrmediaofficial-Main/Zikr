@@ -323,3 +323,58 @@ console.log("admin read permissions: ok");
       "widened in the constraint alone still cannot be assigned - which is what happened.",
   );
 }
+
+// 6. A panel is a page's body, not a page. A component that refuses to render without a write
+//    permission leaves the screen unviewable for a reader even when its route is readable, and the
+//    page-level scan above cannot see it: the route is fine, the body is not. This is the same rule
+//    as 2, one level down.
+//
+//    The exceptions are panels whose controls are not yet gated per role. Flipping their guard to the
+//    read permission without hiding what a reader cannot press would trade "you cannot look" for
+//    "you can look at buttons that fail" - a different defect, not a fix. Each is listed with the
+//    reason and must leave the list when its controls learn to hide themselves.
+{
+  const EXEMPT: Record<string, string> = {
+    "src/features/admin/video-studio/panels/assets-panel.tsx":
+      "its controls are not gated per role yet; hiding them is the next step for the video area",
+    "src/features/admin/video-studio/panels/scripts-panel.tsx":
+      "its controls are not gated per role yet; hiding them is the next step for the video area",
+    "src/features/admin/video-studio/panels/sources-panel.tsx":
+      "its controls are not gated per role yet; hiding them is the next step for the video area",
+    "src/features/admin/video-studio/panels/visuals-panel.tsx":
+      "its controls are not gated per role yet; hiding them is the next step for the video area",
+    "src/features/admin/video-studio/panels/voices-panel.tsx":
+      "its controls are not gated per role yet; hiding them is the next step for the video area",
+  };
+  const offenders: string[] = [];
+  const roots = ["src/features/admin", "src/app/(ar)/admin"];
+  const scan = (dir: string) => {
+    for (const entry of readdirSync(dir)) {
+      const path = join(dir, entry);
+      if (statSync(path).isDirectory()) {
+        scan(path);
+        continue;
+      }
+      if (!path.endsWith(".tsx")) continue;
+      if (/^(page|layout)\.tsx$/.test(entry)) continue;
+      const source = readFileSync(path, "utf8");
+      // A React component is an exported async function whose name starts uppercase. An action
+      // handler is lower-case by convention in this tree, and a manage permission belongs there.
+      for (const match of source.matchAll(/export\s+(?:default\s+)?async\s+function\s+([A-Z][A-Za-z0-9]*)\s*\(/g)) {
+        const body = source.slice(match.index, match.index + 900);
+        const guard = body.match(/requireAdminPermission\(\s*["']([a-z.]+)["']/);
+        if (!guard) continue;
+        if (!isWritePermission(guard[1])) continue;
+        if (EXEMPT[path]) continue;
+        offenders.push(`${path} renders ${match[1]} only for holders of ${guard[1]}`);
+      }
+    }
+  };
+  for (const root of roots) scan(root);
+  assert.deepEqual(
+    offenders,
+    [],
+    "a component must gate its render on a read permission, or say in EXEMPT why it cannot yet: " +
+      offenders.join("; "),
+  );
+}

@@ -151,10 +151,12 @@ jobs:
       # both assert it is here - it is load-bearing in the checks and decorative in the code.
       AUTO_VIDEO_PUBLISH_ENABLED: "true"
       AUTO_VIDEO_PUBLISH_REQUIRES_APPROVAL: "false"
-      # Who approves a finished film: a person, or the four gates. Off unless the repository
-      # variable says otherwise, so an unset or unreadable value fails closed - the predicate
-      # only runs when this is explicitly something other than 0/false/off/no/disabled.
-      VIDEO_AUTO_APPROVAL: ${{ vars.VIDEO_AUTO_APPROVAL || 'false' }}
+      # Who approves a finished film: a person, or the four gates. ON unless the repository
+      # variable says otherwise. It read `|| 'false'` until 2027-01-01, which meant the gates
+      # never ran in production and a film the QA checklist blocked was left at qa_failed with
+      # nothing to retry it - the owner's complaint about generation stopping for his review.
+      # Only an explicit 0/false/off/no/disabled turns it off now.
+      VIDEO_AUTO_APPROVAL: ${{ vars.VIDEO_AUTO_APPROVAL || 'true' }}
       FACEBOOK_PUBLISHING_REQUESTED: ${{ vars.FACEBOOK_PUBLISHING_ENABLED || 'true' }}
       YOUTUBE_PUBLISHING_REQUESTED: ${{ vars.YOUTUBE_PUBLISHING_ENABLED || 'true' }}
       # The queue gateway is off until the repository variable QUEUE_GATEWAY_URL is set, and this
@@ -229,16 +231,13 @@ jobs:
         shell: bash
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
-          CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
-          CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
-          CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
         run: |
           set -euo pipefail
+          # The Cloudinary secrets are no longer required here. The render stores its master on the media
+          # release and nowhere else; the metered account is not a destination the worker can reach, so a
+          # deployment with a repository token and no Cloudinary account is the supported shape.
           test -n "${SUPABASE_URL:-}" || { echo "Missing canonical SUPABASE_URL configuration." >&2; exit 1; }
           test -n "${SUPABASE_SERVICE_ROLE_KEY:-}" || { echo "Missing production environment secret: SUPABASE_SERVICE_ROLE_KEY" >&2; exit 1; }
-          test -n "${CLOUDINARY_CLOUD_NAME:-}" || { echo "Missing production environment secret: CLOUDINARY_CLOUD_NAME" >&2; exit 1; }
-          test -n "${CLOUDINARY_API_KEY:-}" || { echo "Missing production environment secret: CLOUDINARY_API_KEY" >&2; exit 1; }
-          test -n "${CLOUDINARY_API_SECRET:-}" || { echo "Missing production environment secret: CLOUDINARY_API_SECRET" >&2; exit 1; }
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v6

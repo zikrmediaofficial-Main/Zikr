@@ -52,6 +52,8 @@ export type AutoApprovalRetryPlan = {
   attempt: number;
   /** True when this attempt used up the gate's allowance. */
   exhausted: boolean;
+  /** True when the refusal is one no re-render can change, so it stopped on the first attempt. */
+  permanent: boolean;
   /** What a person reads: the gate, the attempt and the measurement that refused the film. */
   message: string;
   /** The gate-by-gate record, for the row's own detail field. */
@@ -77,11 +79,18 @@ export function planAutoApprovalRetry(
 ): AutoApprovalRetryPlan {
   const attempts = readAutoApprovalAttempts(content);
   const attempt = (attempts[decision.gate] ?? 0) + 1;
-  const exhausted = attempt >= AUTO_APPROVAL_GATE_ATTEMPT_LIMIT;
+  // A permanent refusal stops on the attempt that produced it. Retrying a film that is 18.2 seconds
+  // long against a 25-30s envelope is a loop with a counter: the third render measures the same film.
+  const permanent = decision.permanent === true;
+  const exhausted = permanent || attempt >= AUTO_APPROVAL_GATE_ATTEMPT_LIMIT;
   const nextAttempts: AutoApprovalGateAttempts = { ...attempts, [decision.gate]: attempt };
-  const message = exhausted
-    ? `stopped after ${attempt} attempts at the ${decision.gate} gate: ${decision.reason}`
-    : `${decision.gate} gate refused this film (attempt ${attempt} of ${AUTO_APPROVAL_GATE_ATTEMPT_LIMIT}): ${decision.reason}`;
+  const failedGate = decision.record.gates.find((gate) => gate.id === decision.gate);
+  const message = permanent
+    ? `stopped on the first attempt: the ${decision.gate} gate refuses this film permanently - ` +
+      `${decision.reason}; measured ${failedGate?.measured ?? "unknown"} against ${failedGate?.threshold ?? "an unknown threshold"}`
+    : exhausted
+      ? `stopped after ${attempt} attempts at the ${decision.gate} gate: ${decision.reason}`
+      : `${decision.gate} gate refused this film (attempt ${attempt} of ${AUTO_APPROVAL_GATE_ATTEMPT_LIMIT}): ${decision.reason}`;
   const patched = autoApprovalContentPatch(decision, at);
   const approvalPreserved = !automatedPassMayReplaceApproval(content);
   const authorship = approvalAuthorship(content);
@@ -102,6 +111,7 @@ export function planAutoApprovalRetry(
       }
     : patched;
   return {
+    permanent,
     content: {
       ...content,
       ...decisionPatch,

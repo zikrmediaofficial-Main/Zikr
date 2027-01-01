@@ -2,53 +2,92 @@ import assert from "node:assert/strict";
 
 import {
   ADHKAR_REPETITION_SEPARATOR,
+  AdhkarWindowRefusalError,
   adhkarNarrationText,
-  adhkarRepetitionsToClearFloor,
+  adhkarRepetitionsForSeconds,
+  adhkarRepetitionsInWindow,
+  adhkarWindowRefusalSentence,
 } from "../../src/features/videos/services/adhkar-repetition";
-import { AUTO_FILM_MIN_SECONDS } from "../../src/features/videos/services/video-auto-approval";
+import { AUTO_FILM_MAX_SECONDS, AUTO_FILM_MIN_SECONDS } from "../../src/features/videos/services/video-auto-approval";
 
-const FLOOR = AUTO_FILM_MIN_SECONDS;
-// The pool's real dhikr, by the characters the estimator counts.
-const TAWHID = "لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ".repeat(1);
-const SAYYID_AL_ISTIGHFAR = "ا".repeat(286);
-const SHORT_WITH_NO_COUNT = "ا".repeat(102);
+// The gate's window, both ends. A dhikr's film is the dhikr, so the count that decides its length is the
+// only lever the factory has - and until 2027-01-01 the rule read the floor alone. That rule has a
+// failure it cannot see: the smallest count that clears 25 seconds is often past the 30-second ceiling,
+// because one repetition is a whole dhikr and the step between counts is that dhikr's own length. A dhikr
+// of 15.9 seconds has no count inside the window at all - once is 15.9, twice is 31.8 - so the old rule
+// chose twice and the gate refused the finished film at 31.8, and on a longer dhikr at 47.6.
+const WINDOW = { floorSeconds: AUTO_FILM_MIN_SECONDS, ceilingSeconds: AUTO_FILM_MAX_SECONDS };
+const text = (characters: number) => "ا".repeat(characters);
 
-// A dhikr long enough on its own is said once, whatever its count says: repeating a dhikr that
-// already fills the film would make a longer film than the dhikr, which is not what a count means.
-assert.equal(adhkarRepetitionsToClearFloor({ text: SAYYID_AL_ISTIGHFAR, statedCount: 1, floorSeconds: FLOOR }), 1);
-assert.equal(adhkarRepetitionsToClearFloor({ text: SAYYID_AL_ISTIGHFAR, statedCount: 100, floorSeconds: FLOOR }), 1);
+// ---- a dhikr long enough on its own is said once, whatever its count says ------------------------
+const long = adhkarRepetitionsInWindow({ text: text(286), statedCount: 100, ...WINDOW });
+assert.ok(long.fits, "a 26-second dhikr fits the window in one pass");
+assert.equal(long.fits && long.repetitions, 1, "and repeating a dhikr that already fills the film would make a longer film than the dhikr");
 
-// A short dhikr that states a count is repeated to that count, and only as far as the floor needs.
-const tawhid = adhkarRepetitionsToClearFloor({ text: TAWHID, statedCount: 100, floorSeconds: FLOOR });
-assert.ok(tawhid !== null && tawhid > 1, "the tawhid dhikr is short and states 100, so it repeats: " + String(tawhid));
-assert.ok(
-  TAWHID.trim().length * (tawhid as number) / 11 >= FLOOR,
-  "the repetitions must actually clear the floor",
-);
-assert.ok(
-  TAWHID.trim().length * ((tawhid as number) - 1) / 11 < FLOOR,
-  "and must be the smallest number that does, so the film is not longer than it needs to be",
-);
+// ---- a short dhikr that states a count is repeated only as far as the window needs ----------------
+const short = adhkarRepetitionsInWindow({ text: text(150), statedCount: 100, ...WINDOW });
+assert.ok(short.fits, "a 13.6-second dhikr that states 100 can be repeated into the window");
+assert.equal(short.fits && short.repetitions, 2, "twice is 27.5 seconds, the smallest count that lands inside 25-30");
+assert.ok(short.fits && short.seconds >= AUTO_FILM_MIN_SECONDS && short.seconds <= AUTO_FILM_MAX_SECONDS, "and the count it answers really is inside the window");
 
-// A short dhikr with no stated count is not repeated and is not invented into one.
-assert.equal(
-  adhkarRepetitionsToClearFloor({ text: SHORT_WITH_NO_COUNT, statedCount: null, floorSeconds: FLOOR }),
-  null,
-  "a dhikr that states no count must not be repeated: the count is the dhikr's, not ours",
-);
-assert.equal(adhkarRepetitionsToClearFloor({ text: SHORT_WITH_NO_COUNT, statedCount: 1, floorSeconds: FLOOR }), null);
+// ---- a dhikr with no count, or whose every count overshoots, is not invented into one -------------
+const noCount = adhkarRepetitionsInWindow({ text: text(100), statedCount: null, ...WINDOW });
+assert.equal(noCount.fits, false, "a short dhikr that states no count is not repeated: the count is the dhikr's, not ours");
+assert.equal(noCount.fits === false && noCount.reason, "no-stated-count");
 
-// A stated count that cannot reach the floor is still a no, rather than a film the gate refuses.
-assert.equal(
-  adhkarRepetitionsToClearFloor({ text: "ا".repeat(62), statedCount: 3, floorSeconds: FLOOR }),
-  null,
-  "62 characters said three times is 16.9s, under the floor: the answer is no, not a refused render",
-);
+const overshoot = adhkarRepetitionsInWindow({ text: text(175), statedCount: 3, ...WINDOW });
+assert.equal(overshoot.fits, false, "a 15.9-second dhikr has no count inside the window: once is under, twice is 32.1");
+assert.equal(overshoot.fits === false && overshoot.reason, "overshoots-ceiling");
+assert.ok(overshoot.fits === false && overshoot.shortestSeconds < AUTO_FILM_MIN_SECONDS, "the refusal carries the length it fell short at");
+assert.ok(overshoot.fits === false && overshoot.longestSeconds > AUTO_FILM_MAX_SECONDS, "and the length it overshot at");
 
-// The narration is the dhikr said again, separated so the voice pauses rather than stutters.
+const tooShort = adhkarRepetitionsInWindow({ text: text(62), statedCount: 3, ...WINDOW });
+assert.equal(tooShort.fits, false, "62 characters said three times is 17.5 seconds, under the floor");
+assert.equal(tooShort.fits === false && tooShort.reason, "cannot-reach-floor");
+
+assert.equal(adhkarRepetitionsInWindow({ text: "   ", statedCount: 3, ...WINDOW }).fits, false, "no text is no film");
+
+// ---- the same rule on measured audio -------------------------------------------------------------
+// The estimate is a rate applied to characters and the voice does not keep it, so the render measures
+// the narration it was given and asks the same question again. One pass of 9 seconds fits the window at
+// three repetitions and not at two.
+const measured = adhkarRepetitionsForSeconds({ onePassSeconds: 9, statedCount: 3, ...WINDOW });
+assert.ok(measured.fits);
+assert.equal(measured.fits && measured.repetitions, 3);
+assert.ok(measured.fits && measured.seconds >= AUTO_FILM_MIN_SECONDS && measured.seconds <= AUTO_FILM_MAX_SECONDS);
+
+// A recording that measures 28 seconds fits as it is, and one that measures 15.9 has no count that does.
+assert.equal(adhkarRepetitionsForSeconds({ onePassSeconds: 28, statedCount: 5, ...WINDOW }).fits, true);
+const measuredOvershoot = adhkarRepetitionsForSeconds({ onePassSeconds: 15.9, statedCount: 3, ...WINDOW });
+assert.equal(measuredOvershoot.fits, false);
+assert.equal(measuredOvershoot.fits === false && measuredOvershoot.reason, "overshoots-ceiling");
+
+// ---- the refusal is one sentence a person can act on, and it carries its numbers -----------------
+const sentence = adhkarWindowRefusalSentence({
+  reason: "overshoots-ceiling",
+  statedCount: 3,
+  shortestSeconds: 15.9,
+  longestSeconds: 47.7,
+  floorSeconds: AUTO_FILM_MIN_SECONDS,
+  ceilingSeconds: AUTO_FILM_MAX_SECONDS,
+});
+assert.ok(sentence.includes("25-30"), "the sentence names the window: " + sentence);
+assert.ok(sentence.includes("15.9"), "and the length it measured: " + sentence);
+const refusal = new AdhkarWindowRefusalError({
+  reason: "overshoots-ceiling",
+  statedCount: 3,
+  shortestSeconds: 15.9,
+  longestSeconds: 47.7,
+  floorSeconds: AUTO_FILM_MIN_SECONDS,
+  ceilingSeconds: AUTO_FILM_MAX_SECONDS,
+});
+assert.equal(refusal.message, sentence, "the error carries the same sentence the row will show");
+assert.equal(refusal.reason, "overshoots-ceiling");
+
+// ---- the narration is the dhikr said again, separated so the voice pauses rather than stutters ----
 const three = adhkarNarrationText("سبحان الله وبحمده", 3);
 assert.equal(three, ["سبحان الله وبحمده", "سبحان الله وبحمده", "سبحان الله وبحمده"].join(ADHKAR_REPETITION_SEPARATOR));
 assert.equal(adhkarNarrationText("سبحان الله وبحمده", 1), "سبحان الله وبحمده");
 assert.equal(adhkarNarrationText("  سبحان الله وبحمده  ", 1), "سبحان الله وبحمده");
 
-console.log("adhkar-repetition: ok (the count is the dhikr's own, and the film says it that many times)");
+console.log("adhkar-repetition: ok (the count lands inside 25-30 or the row says which side it fell off)");

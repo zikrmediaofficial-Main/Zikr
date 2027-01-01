@@ -214,8 +214,8 @@ export async function ContentLibraryPanel({
 }: {
   searchParams?: Promise<{ error?: string; success?: string; q?: string; page?: string }>;
 }) {
-  const adminProfile = await requireAdminPermission('library.manage');
-  // Review finding P2: this page is readable with library.manage, but its buttons run
+  const adminProfile = await requireAdminPermission('content.read');
+  // Review finding P2: this page is readable with content.read, but its buttons run
   // under stronger permissions. Only show an action the signed-in role can actually
   // execute instead of offering a button that will be refused.
   const canSetReviewStatus = hasAdminPermission(adminProfile.role, 'knowledge.manage');

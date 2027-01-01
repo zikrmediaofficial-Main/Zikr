@@ -12,6 +12,7 @@ import {
   type AdminRoleUnresolvedReason,
 } from '@/features/admin/services/permissions';
 import { cacheAdminAccess, readCachedAdminAccess } from '@/features/admin/services/admin-access-cache';
+import { readVerifiedUser } from '@/lib/auth/verified-user-header';
 import { carriesSessionCookie, decideAdminAnonymous } from '@/lib/auth/admin-anonymous-destination';
 
 export type AdminProfile = {
@@ -51,11 +52,30 @@ export type AdminAccess =
 async function resolveAdminAccess(timing?: RouteTiming): Promise<AdminAccess> {
   let supabase: Awaited<ReturnType<typeof createClient>>;
   let user: { id: string; email?: string } | null = null;
+  // Read once, outside the try: a failure to read request headers is not an auth failure, and the
+  // guard's own verification below is the fallback for it.
+  let requestHeaders: Awaited<ReturnType<typeof headers>> | null = null;
+  try {
+    requestHeaders = await headers();
+  } catch {
+    requestHeaders = null;
+  }
 
   try {
     supabase = await timeStep(timing, 'createClient', async () => createClient());
-    const { data } = await timeStep(timing, 'getUser', async () => supabase.auth.getUser());
-    user = data?.user ?? null;
+    // The proxy verified this session on this request and forwarded who it was. Reading that is a
+    // header lookup; re-verifying it is a second network round trip, and this path already makes
+    // four in sequence. When the header is absent - an older build, a route the matcher does not
+    // cover, a proxy that could not read the session - the guard verifies for itself exactly as it
+    // did before, so this can only ever remove a wait, never a check.
+    const forwarded = readVerifiedUser((name) => requestHeaders?.get(name) ?? null);
+    if (forwarded) {
+      markTiming(timing, 'verified_by_middleware');
+      user = { id: forwarded.id, email: forwarded.email };
+    } else {
+      const { data } = await timeStep(timing, 'getUser', async () => supabase.auth.getUser());
+      user = data?.user ?? null;
+    }
   } catch (error) {
     console.error('[admin] auth lookup failed; access cannot be resolved:', error);
     return { status: 'unavailable', reason: 'auth_lookup_failed' };

@@ -1,0 +1,129 @@
+name: record-manual-film-identity
+
+# Manual only. Records a handmade film's three hashes from its own master, so the publish gate can
+# build the approval fingerprint it refuses without.
+#
+# Why this exists: the publish gate builds its approval fingerprint out of a request's source hash,
+# content hash and film hash, and refuses a request that cannot produce one. A handmade film has no
+# words a template rendered, so its identity is the sha256 of its own file - which the manual placement
+# route records as content.filmSha256. One film placed before that line existed carries none of the
+# three (ae48bdf2, «الحلقة ٦: إبراهيم عليه السلام»), and its master resolves, so the values can be read
+# off the file rather than claimed.
+#
+# Dry run by default. The script reads the request, fetches its master, digests it, and prints the three
+# values the writer would record with the writer's own reader and hashes. With apply it writes them -
+# source_hash, content_hash and content.filmSha256 - filtered on the row still being completed with the
+# same master and version, so a row that moved is reported rather than overwritten. A row whose stored
+# hashes disagree with the file is refused and printed: a disagreement is a finding, not a value to
+# overwrite.
+on:
+  workflow_dispatch:
+    inputs:
+      ids:
+        description: "Comma-separated video_generation_requests ids"
+        required: true
+        type: string
+      apply:
+        description: "Write the three hashes. Without this the run only prints what it would do."
+        required: false
+        default: false
+        type: boolean
+      accept_replaced_master:
+        description: "Record the file's own digest even when the row already stores different values. Prints both sets; for a master that was replaced after its identity was recorded."
+        required: false
+        default: false
+        type: boolean
+      confirmation:
+        description: "When apply=true, enter exactly RECORD_FILM_IDENTITY <count> ntflviervzcsrxndbpuk, e.g. RECORD_FILM_IDENTITY 1 ntflviervzcsrxndbpuk."
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: record-manual-film-identity
+  cancel-in-progress: false
+
+jobs:
+  requeue:
+    if: github.ref == 'refs/heads/main' && (inputs.apply != true || inputs.confirmation != '')
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 30
+    env:
+      SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
+      NEXT_PUBLIC_SUPABASE_URL: https://ntflviervzcsrxndbpuk.supabase.co
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 9.15.0
+          run_install: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --prod=false
+
+      - name: Validate exact write authorization before production credentials
+        if: inputs.apply == true
+        shell: bash
+        env:
+          IDS: ${{ inputs.ids }}
+          CONFIRMATION: ${{ inputs.confirmation }}
+          PROJECT_REF: ntflviervzcsrxndbpuk
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          const ids = String(process.env.IDS ?? "").split(",").map((value) => value.trim()).filter(Boolean);
+          if (ids.length === 0) throw new Error("At least one queue row id is required.");
+          if (ids.some((id) => !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id))) {
+            throw new Error("Every queue row id must be a UUID.");
+          }
+          if (new Set(ids).size !== ids.length) throw new Error("Duplicate ids are not allowed.");
+          const expected = "RECORD_FILM_IDENTITY " + new Set(ids).size + " " + process.env.PROJECT_REF;
+          if (process.env.CONFIRMATION !== expected) {
+            throw new Error("Production write refused. Type exactly: " + expected);
+          }
+          console.log("Exact confirmation accepted for " + new Set(ids).size + " queue row id(s) in project " + process.env.PROJECT_REF + ".");
+          NODE
+
+      - name: Refuse without a service-role key
+        shell: bash
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "${SUPABASE_SERVICE_ROLE_KEY:-}" || { echo "::error::Missing SUPABASE_SERVICE_ROLE_KEY." >&2; exit 1; }
+
+      - name: Record
+        shell: bash
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          # The same switch the publisher runs with: while the project is restricted the REST gateway
+          # answers 402 to every call, and the script registers the pg driver itself.
+          QUEUE_BACKEND: postgres
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          IDS: ${{ inputs.ids }}
+          APPLY: ${{ inputs.apply }}
+          CONFIRMATION: ${{ inputs.confirmation }}
+          ACCEPT_REPLACED_MASTER: ${{ inputs.accept_replaced_master }}
+        run: |
+          set -euo pipefail
+          args=(--ids "$IDS")
+          if [ "${ACCEPT_REPLACED_MASTER}" = "true" ]; then
+            args+=(--accept-replaced-master)
+          fi
+          if [ "${APPLY}" = "true" ]; then
+            echo "mode=apply ids=$IDS"
+            args+=(--apply --confirmation "$CONFIRMATION")
+          else
+            echo "mode=dry-run ids=$IDS"
+          fi
+          pnpm exec tsx scripts/jobs/record-manual-film-identity.ts "${args[@]}"

@@ -1,3 +1,4 @@
+import { hasDeadProbeRebuildMarker } from "./dead-master-rebuild-policy";
 import { isMediaReleaseAssetUrl } from "./media-release-publish";
 
 /** The catalog slug a generation request publishes under. */
@@ -17,14 +18,19 @@ export function catalogSlugForRequestId(id: string): string {
  *
  * Claiming one can only ever produce a duplicate of a live film, so the pool drops them and says so.
  */
-export function splitAlreadyPublishedRequests<T extends { id: string }>(
+export function splitAlreadyPublishedRequests<T extends { id: string; status?: string | null; video_url?: string | null; content?: unknown }>(
   requests: readonly T[],
   publishedSlugs: ReadonlySet<string>,
 ): { claimable: T[]; skipped: T[] } {
   const claimable: T[] = [];
   const skipped: T[] = [];
   for (const request of requests) {
-    if (publishedSlugs.has(catalogSlugForRequestId(request.id))) skipped.push(request);
+    const published = publishedSlugs.has(catalogSlugForRequestId(request.id));
+    // One exception, and it is narrow: a published film whose master has been PROVED dead by the rebuild
+    // tool, which left the probe as evidence on the row. Everything else about this guard is unchanged -
+    // a published film with no such marker is still skipped, which is what stops a second copy of a live
+    // film being rendered. See hasDeadProbeRebuildMarker for what "proved dead" means.
+    if (published && !hasDeadProbeRebuildMarker(request)) skipped.push(request);
     else claimable.push(request);
   }
   return { claimable, skipped };
