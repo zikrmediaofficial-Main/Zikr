@@ -441,7 +441,14 @@ async function enforceYoutubeUploadQuota(): Promise<void> {
   const plan = uploadQuotaPlan({ used, slotsStillAhead });
   // Runs every pass, not only when the cap is spent: the reservation has to be made before the backlog
   // spends, or there is nothing left to reserve. With nothing to defer it costs one query and no writes.
-  if (plan.backlogBudget >= YOUTUBE_UPLOADS_PER_QUOTA_DAY && plan.remaining >= YOUTUBE_UPLOADS_PER_QUOTA_DAY) return;
+  //
+  // There used to be an early return here comparing the backlog budget to the cap. That comparison could
+  // only be true when no slot was ahead - backlogBudget is remaining minus slots, so it never reaches the
+  // cap while any slot is still to come - which is never on a day with a film due. So the guard never
+  // fired, the deferral ran every pass, and on 1 January seven film legs were pushed to the next quota
+  // day with 0 of 5 uploads spent. The decision is not this function's to make: it needs the number of
+  // backlog rows, and only deferYoutubeLegToNextQuotaDay reads them. When the budget covers the backlog
+  // it keeps every row and writes nothing, which is what "no deferral" means.
   const deferred = await deferYoutubeLegToNextQuotaDay({
     nextDayStart,
     now,
@@ -601,6 +608,26 @@ export async function ensureDailyStory(now = new Date()): Promise<{ created: boo
     body: JSON.stringify(row),
   });
   return { created: true, id: Array.isArray(saved) ? saved[0]?.id : undefined };
+}
+
+/**
+ * A pause between photo and story calls.
+ *
+ * A page that publishes its whole queue in the same second is a page that gets throttled, and a
+ * throttled call is a post that did not go out. The run is already bounded at five rows by the
+ * workflow contract; this spaces those five so the calls are seconds apart rather than simultaneous.
+ * Films are untouched - they go through their own upload path with its own pacing.
+ */
+const FACEBOOK_POST_SPACING_MS = Math.max(
+  0,
+  Math.min(60_000, Math.round(Number(process.env.FACEBOOK_PUBLISH_SPACING_SECONDS ?? 6) * 1000) || 0),
+);
+
+async function pauseBetweenFacebookPosts(item: { content_type?: string | null }): Promise<void> {
+  const type = String(item.content_type ?? "").trim().toLowerCase();
+  if (type !== "written_post" && type !== "story_post") return;
+  if (FACEBOOK_POST_SPACING_MS <= 0) return;
+  await new Promise((resolve) => setTimeout(resolve, FACEBOOK_POST_SPACING_MS));
 }
 
 export async function processSocialPublishQueue(limit = 10) {
@@ -769,6 +796,7 @@ export async function processSocialPublishQueue(limit = 10) {
 
   for (const item of items) {
     const outcome = await processSocialPublishItemAndRetireCache(item, { alreadyClaimed: true, enabledPlatforms });
+    await pauseBetweenFacebookPosts(item);
     if (outcome === "published") {
       succeeded += 1;
       publishedRows.push({ id: item.id });

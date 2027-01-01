@@ -61,6 +61,13 @@ export default async function AdminOmnisPage() {
         </div><p className="text-xs text-ink-faint" dir="ltr">Branch: main</p></>}
 />
 
+      {/* صفحات مركز القيادة الثلاث كانت بلا رابط من أي شاشة: تُفتح من هنا. */}
+      <nav aria-label="صفحات مركز القيادة" className="flex flex-wrap gap-2">
+        <Link href="/admin/omnis/agents" className="rounded-xl border border-brand-gold/20 px-3 py-2 text-xs text-brand-gold hover:bg-brand-gold/10">الوكلاء ومراجعة الاقتراحات</Link>
+        <Link href="/admin/omnis/code" className="rounded-xl border border-brand-gold/20 px-3 py-2 text-xs text-brand-gold hover:bg-brand-gold/10">مركز تطوير الكود</Link>
+        <Link href="/admin/omnis/database" className="rounded-xl border border-brand-gold/20 px-3 py-2 text-xs text-brand-gold hover:bg-brand-gold/10">قاعدة البيانات والـ API</Link>
+      </nav>
+
       <section className="space-y-4 rounded-2xl border border-brand-gold/10 bg-black/15 p-5 md:p-6">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>

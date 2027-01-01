@@ -3,8 +3,15 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { asWrittenRecord, findPublishedWrittenOverlap, type PublishedWrittenArticle } from "../../src/features/social/services/written-content";
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
-import { getFacebookPageConnectionHealth } from "../../src/features/social/services/facebook-credentials";
-import { buildSocialImage, socialImagePublicId } from "./social-image";
+import { getFacebookPageConnectionHealth, getFacebookPageCredentials } from "../../src/features/social/services/facebook-credentials";
+import { getServerEnv } from "../../src/lib/env";
+import { buildSocialImage, isReleasePermissionError, socialImagePublicId } from "./social-image";
+import { isMediaReleaseAssetUrl } from "../../src/features/videos/services/media-release-publish";
+import { buildCaptionFromPublishedArticle, buildDeterministicPost, buildDeterministicWrittenQueuePayload, isModelQuotaError } from "../../src/features/social/services/written-content";
+import { describePlanRows, describePlanStatus, nextFreePlanSlots, repostDecision, parseWrittenPlanSlots, planImmediateTimes, planTakenIndices, planWrittenSlots, type WrittenPlanSlot } from "../../src/features/social/services/written-content";
+import { cairoWallClockToUtc } from "../../src/features/social/services/video-publishing-schedule";
+import { cairoDayKey } from "../../src/features/social/services/quran-day-uniqueness";
+import { appendFileSync } from "node:fs";
 import type { SocialImageFormat } from "../../src/features/social/services/social-image-card";
 import { writtenPostTargetPlatforms, buildWrittenArticleBackfillCreatedAtFilter, buildWrittenBackfillQueuePayload, countUniqueWrittenContentReservations, buildWrittenPost, buildWrittenSocialQueuePayload, buildStorySocialQueuePayload, createStoryAutomationKey, chooseWrittenSourceKind, shouldBackfillKidsWrittenPost, scheduleKidsBackfillWithinUtcDay, containsKidsPersonalDataSolicitation, createWrittenAutomationKey, createWrittenSocialAutomationKey, isEligibleKidsWrittenPostForPublishing, isKidsWrittenPostCandidate, isKidsWrittenSourceReservation, isSafeWrittenBackfillSource, normalizeWrittenCategory, validateWrittenArticleBody, validateWrittenPostDraft, type CurrentKidsStory, type WrittenContentSource, type WrittenPostDraft } from "../../src/features/social/services/written-content";
 
@@ -248,7 +255,7 @@ export function buildWrittenArticlePayload(
     type: source.kind,
     id: source.id,
     title: source.title,
-    reference: source.reference,
+    reference: source.reference ?? null,
     verified: source.sourceVerified,
    },
   },
@@ -271,8 +278,10 @@ export function buildWrittenArticlePayload(
  * the reason it was chosen and the word in the caption that chose it. "The image relates to the text"
  * is then a fact a person can check against a row, not a claim in a commit message.
  */
+type ImageSource = { kind: string; id: string; reference?: string | null; categoryLabel?: string | null };
+
 async function attachSocialImage<T extends { title: string; body: string; automation_key?: string | null; metadata?: unknown }>(
- source: WrittenContentSource,
+ source: ImageSource,
  payload: T,
  now: string,
  format: SocialImageFormat = "post",
@@ -287,9 +296,9 @@ async function attachSocialImage<T extends { title: string; body: string; automa
    title: payload.title,
    body: payload.body,
    kind: source.kind,
-   kicker: source.categoryLabel,
+   kicker: source.categoryLabel ?? null,
    // The row's own reference, so a verse label on the card is checked against the row it came from.
-   reference: source.reference,
+   reference: source.reference ?? null,
    // The seed is the source, not the clock: the same source drawn twice gets the same plate, so a
    // retry never changes the picture under a caption that was already written for it.
    seed: source.kind + ":" + source.id,
@@ -310,6 +319,10 @@ async function attachSocialImage<T extends { title: string; body: string; automa
     ...existing,
     image: {
      url: image.secureUrl,
+     // Which host holds the bytes: this repository's media release, or the metered account it fell
+     // back to. Recorded so "why is this card on Cloudinary" is answerable from the row.
+     host: image.host ?? "cloudinary",
+     ...(image.fallback ? { fallback: image.fallback } : {}),
      publicId: image.publicId,
      format: image.format,
      width: image.width,
@@ -322,6 +335,11 @@ async function attachSocialImage<T extends { title: string; body: string; automa
   } as T;
  } catch (error) {
   const message = error instanceof Error ? error.message : String(error);
+  if (isReleasePermissionError(error)) {
+   // A card that cannot be hosted is not a text post. Let the caller decide (the batch creates the
+   // row as failed so it can be repaired); never queue the words without the picture.
+   throw error;
+  }
   console.warn("[written-content] no image for " + source.kind + ":" + source.id + "; the post publishes as text:", message);
   return { ...payload, metadata: { ...existing, image: { error: message.slice(0, 400), at: now } } };
  }
@@ -375,7 +393,11 @@ async function enqueueDailyStory(
  }
 }
 
-async function enqueue(source: WrittenContentSource, draft: WrittenPostDraft) {
+async function enqueue(
+ source: WrittenContentSource,
+ draft: WrittenPostDraft,
+ options?: { scheduledAt?: string; plan?: { batch: string; index: number } },
+) {
  const automationKey=createWrittenAutomationKey(source.kind,source.id);
  const isKidsStory=source.kind==="kids_story";
  const slug=isKidsStory?"":writtenArticleSlug(automationKey);
@@ -445,9 +467,18 @@ async function enqueue(source: WrittenContentSource, draft: WrittenPostDraft) {
  if(!socialRows[0]){
   const targetPlatforms=await resolveWrittenPostTargets();
   if(!targetPlatforms.length)return {status:"blocked",id:articleId};
+  // A planned batch publishes on its own slot, not five minutes from now: the slot is the cadence.
+  if(options?.scheduledAt)socialScheduledAt=options.scheduledAt;
   const socialPayload=buildWrittenSocialQueuePayload(
    source,draft,articleId,socialAutomationKey,nowIso,targetPlatforms,socialScheduledAt,
   );
+  if(options?.plan){
+   // Flat keys so the queue can be filtered by batch (metadata->>planBatch), and a nested copy so a
+   // person reading the row sees which slot of which batch it is.
+   (socialPayload.metadata as Row).planBatch=options.plan.batch;
+   (socialPayload.metadata as Row).planIndex=options.plan.index;
+   (socialPayload.metadata as Row).plan={batch:options.plan.batch,index:options.plan.index,slot:socialScheduledAt};
+  }
   const postWithImage=await attachSocialImage(source,socialPayload,nowIso);
   await supabaseServerAdminRequest("/rest/v1/social_publish_queue",{
    method:"POST",
@@ -576,10 +607,17 @@ async function enqueueExistingWrittenArticlesForFacebook(limit=100,allowKids=fal
     continue;
    }
    if(sourceType==="kids_story"&&(!liveKidsStory||!isEligibleKidsWrittenPostForPublishing(queuePayload,liveKidsStory)))continue;
+   // A backfilled post carries a card like any other. Without this the catch-up path published
+   // text-only, which is the one thing the owner asked us to stop doing.
+   const backfilledWithImage=await attachSocialImage(
+    {kind:sourceType,id:sourceId,reference:sourceReference,categoryLabel:null},
+    queuePayload,
+    nowIso,
+   );
    await supabaseServerAdminRequest("/rest/v1/social_publish_queue",{
     method:"POST",
     headers:{"Content-Type":"application/json",Prefer:"return=minimal"},
-    body:JSON.stringify(queuePayload),
+    body:JSON.stringify(backfilledWithImage),
    });
    existingKeys.add(automationKey);
    created++;
@@ -618,6 +656,551 @@ function writtenContentElapsed(stage: string): void {
  console.info("[written-content] timing " + stage + "=" + (Date.now() - WRITTEN_CONTENT_STARTED_AT) + "ms");
 }
 
+/**
+ * A planned batch, and the timetable it is spread over.
+ *
+ * WRITTEN_CONTENT_PLAN_TOTAL=24 with WRITTEN_CONTENT_PLAN_BATCH=<id> turns a run into "fill the next
+ * free slots of this batch". The hours are the owner's cadence: eight a day, two hours apart, inside
+ * the hours his audience is awake. WRITTEN_CONTENT_PLAN_START (a Cairo date) anchors the timetable, so
+ * the indices a row carries mean the same thing on every later run - a batch that resumed with a
+ * different timetable would put two posts in the same hour.
+ */
+const WRITTEN_PLAN_DEFAULT_SLOTS = "09:00,11:00,13:00,15:00,17:00,19:00,21:00,23:00";
+
+type WrittenPlan = {
+ total: number;
+ batch: string;
+ slots: Array<{ hour: number; minute: number }>;
+ start: string;
+ /** Minutes from now that the remaining slots should land inside. 0 means the timetable. */
+ windowMinutes: number;
+};
+
+function writtenPlanConfig(now: Date): WrittenPlan | null {
+ const total = Math.trunc(Number(process.env.WRITTEN_CONTENT_PLAN_TOTAL ?? 0));
+ const batch = String(process.env.WRITTEN_CONTENT_PLAN_BATCH ?? "").trim();
+ if (!Number.isFinite(total) || total <= 0 || !batch) return null;
+ const slots = parseWrittenPlanSlots(process.env.WRITTEN_CONTENT_PLAN_SLOTS ?? WRITTEN_PLAN_DEFAULT_SLOTS);
+ if (!slots.length) throw new Error("WRITTEN_CONTENT_PLAN_SLOTS holds no usable hour.");
+ const start = String(process.env.WRITTEN_CONTENT_PLAN_START ?? "").trim() || String(cairoDayKey(now) ?? "");
+ if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) throw new Error("WRITTEN_CONTENT_PLAN_START must be a Cairo date (YYYY-MM-DD).");
+ const windowMinutes = Math.max(0, Math.min(1440, Math.trunc(Number(process.env.WRITTEN_CONTENT_PLAN_WINDOW_MINUTES ?? 0) || 0)));
+ return { total: Math.min(total, 500), batch: batch.slice(0, 64), slots, start, windowMinutes };
+}
+
+type PlannedSlot = WrittenPlanSlot & { at: string };
+
+/**
+ * The batch's timetable in real time: slot n is start + floor(n / slots.length) days, at that day's
+ * hour, converted from Cairo wall clock. Headroom of one extra day is generated so a run that starts
+ * after the first hour of the day still finds `total` slots ahead of it.
+ */
+function writtenPlanTimetable(plan: WrittenPlan, now: Date): PlannedSlot[] {
+ // Immediate mode: the remaining slots land inside the next window instead of on the timetable. The
+ // indices do not move, so a batch started immediately and finished later still counts correctly.
+ if (plan.windowMinutes > 0) {
+  const times = planImmediateTimes({ total: plan.total, now, windowSeconds: plan.windowMinutes * 60 });
+  return times.map((at, index) => ({ index, dayOffset: 0, hour: 0, minute: 0, at }));
+ }
+ const [year, month, day] = plan.start.split("-").map((part) => Number(part));
+ const headroom = plan.total + plan.slots.length;
+ const base = planWrittenSlots({ total: headroom, slots: plan.slots });
+ const dated = base.map((slot) => {
+  const at = cairoWallClockToUtc({ year, month, day: day + slot.dayOffset, hour: slot.hour, minute: slot.minute });
+  return { ...slot, at: at.toISOString() };
+ });
+ // The batch's indices are the first `total` slots of the anchored timetable, so index 7 is the same
+ // hour tomorrow as it was yesterday whatever this run's clock says.
+ return dated.slice(0, plan.total).filter((slot) => Date.parse(slot.at) > now.getTime());
+}
+
+async function readPlanRows(batch: string): Promise<Row[]> {
+ return await readRequired<Row>(
+  "/rest/v1/social_publish_queue?metadata->>planBatch=eq." + encodeURIComponent(batch) +
+   "&select=id,status,scheduled_at,published_at,metadata&limit=500",
+ );
+}
+
+/** The batch as a person reads it, in the log and in the run's own summary. */
+async function reportPlan(plan: WrittenPlan, rows: Row[]): Promise<void> {
+ const lines = describePlanStatus({ batch: plan.batch, total: plan.total, rows: rows as Array<{ status?: string | null; scheduled_at?: string | null; published_at?: string | null; metadata?: unknown }> });
+ lines.push("- daily target bypassed for this batch: its ceiling is the batch total, not " + (process.env.WRITTEN_CONTENT_DAILY_TARGET ?? "3") + " a day.");
+ for (const line of describePlanRows(rows)) lines.push(line);
+ if (plan.windowMinutes > 0) lines.push("- immediate mode: the remaining slots are scheduled inside the next " + plan.windowMinutes + " minutes, a few seconds apart.");
+ const block = "\n" + lines.join("\n") + "\n";
+ console.log("[written-content] " + lines.join(" | "));
+ const summaryFile = process.env.GITHUB_STEP_SUMMARY;
+ if (summaryFile) {
+  try {
+   appendFileSync(summaryFile, block);
+  } catch (error) {
+   console.warn("[written-content] the run summary could not be written:", error instanceof Error ? error.message : String(error));
+  }
+ }
+}
+
+/**
+ * Fill a batch's free slots from content we already hold, with no model call anywhere.
+ *
+ * Two sources, in this order, because the first makes the better post: an article that already
+ * published carries a hook and an article that a model wrote on an earlier day; a corpus row carries
+ * its own verified text and its reference. Articles first, then corpus rows, and if both run out the
+ * batch simply creates fewer rows and says so - it does not invent anything to reach a number.
+ */
+type DeterministicCandidate = {
+ kind: string;
+ id: string;
+ title: string;
+ body: string;
+ publicPath: string;
+ source: Record<string, unknown>;
+ automationKey: string;
+ reference: string;
+ categoryLabel: string | null;
+ from: "article" | "corpus";
+};
+
+async function deterministicCandidates(allowKids: boolean, wanted: number): Promise<DeterministicCandidate[]> {
+ const cutoff = encodeURIComponent(new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString());
+ const articles = await read<Row>(
+  "/rest/v1/articles?metadata->>automation=eq.written-content-v2&published=eq.true&created_at=gte." + cutoff +
+   "&select=id,title,summary,summary_ar,content,slug,metadata,created_at&order=created_at.desc&limit=" + Math.min(200, Math.max(20, wanted * 4)),
+ );
+ const queued = new Set(
+  (await read<Row>("/rest/v1/social_publish_queue?select=automation_key&limit=1000"))
+   .map((row) => str(row.automation_key))
+   .filter(Boolean),
+ );
+ const out: DeterministicCandidate[] = [];
+ for (const row of articles) {
+  const metadata = asWrittenRecord(row.metadata);
+  const source = asWrittenRecord(metadata.source);
+  const sourceType = str(source.type).toLowerCase();
+  const sourceId = str(source.id);
+  const title = str(row.title);
+  const content = str(row.content);
+  if (!title || !content || !sourceType || !sourceId) continue;
+  if (sourceType === "kids_story" && !allowKids) continue;
+  const automationKey = createWrittenSocialAutomationKey(sourceType, sourceId);
+  if (queued.has(automationKey)) continue;
+  const reference = str(source.reference);
+  out.push({
+   kind: sourceType,
+   id: sourceId,
+   title,
+   // The hook the article already published with, so the caption opens the way the article did.
+   body: buildCaptionFromPublishedArticle({ summary: str(row.summary) || str(row.summary_ar), body: content, reference }),
+   publicPath: str(metadata.publicPath) || "/articles/" + str(row.slug),
+   source: { type: sourceType, id: sourceId, title: str(source.title) || title, reference, verified: true },
+   automationKey,
+   reference,
+   categoryLabel: null,
+   from: "article",
+  });
+  if (out.length >= wanted) return out;
+ }
+ if (out.length >= wanted) return out;
+
+ // Then the corpus itself: a verse, a hadith, a dua, a dhikr, a story, each with its own text and
+ // its own reference. Nothing is composed that the row does not say.
+ const sources = await loadSources(allowKids);
+ for (const source of sources) {
+  if (source.kind === "kids_story" && !allowKids) continue;
+  const automationKey = createWrittenSocialAutomationKey(source.kind, source.id);
+  if (queued.has(automationKey)) continue;
+  const post = buildDeterministicPost({
+   kind: source.kind,
+   title: source.title,
+   sourceText: source.sourceText,
+   reference: source.reference,
+   quoteRequired: source.quoteRequired,
+  });
+  out.push({
+   kind: source.kind,
+   id: source.id,
+   title: post.title,
+   body: post.body,
+   publicPath: source.publicPath,
+   source: { type: source.kind, id: source.id, title: source.title, reference: source.reference, verified: source.sourceVerified },
+   automationKey,
+   reference: source.reference,
+   categoryLabel: source.categoryLabel,
+   from: "corpus",
+  });
+  if (out.length >= wanted) return out;
+ }
+ return out;
+}
+
+async function fillPlanDeterministically(
+ plan: WrittenPlan,
+ freeSlots: PlannedSlot[],
+ now: Date,
+ allowKids: boolean,
+): Promise<{ ids: string[]; fromArticles: number; fromCorpus: number; skipped: number }> {
+ const targetPlatforms = await resolveWrittenPostTargets();
+ if (!targetPlatforms.length) {
+  console.warn("[written-content] the batch cannot be filled: no Facebook target is connected.");
+  return { ids: [], fromArticles: 0, fromCorpus: 0, skipped: freeSlots.length };
+ }
+ const candidates = await deterministicCandidates(allowKids, freeSlots.length);
+ console.log("[written-content] deterministic fill: " + candidates.length + " candidate(s) for " + freeSlots.length + " slot(s), no model call.");
+ const ids: string[] = [];
+ let fromArticles = 0;
+ let fromCorpus = 0;
+ let skipped = 0;
+ for (const slot of freeSlots) {
+  const candidate = candidates[ids.length + skipped];
+  if (!candidate) break;
+  const payload = buildDeterministicWrittenQueuePayload({
+   kind: candidate.kind,
+   contentId: candidate.id,
+   title: candidate.title,
+   body: candidate.body,
+   publicPath: candidate.publicPath,
+   source: candidate.source,
+   automationKey: candidate.automationKey,
+   now: now.toISOString(),
+   scheduledAt: slot.at,
+   targetPlatforms,
+   plan: { batch: plan.batch, index: slot.index },
+  });
+  try {
+   const withImage = await attachSocialImage(
+    { kind: candidate.kind, id: candidate.id, reference: candidate.reference, categoryLabel: candidate.categoryLabel },
+    payload,
+    now.toISOString(),
+   );
+   // The row id comes back so the per-post report can name the post it built rather than describe it.
+   const created = await supabaseServerAdminRequest<Row[] | Row>("/rest/v1/social_publish_queue?select=id", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+    body: JSON.stringify(withImage),
+   });
+   const rowId = str((Array.isArray(created) ? created[0] : created)?.id);
+   ids.push(candidate.automationKey);
+   if (candidate.from === "article") fromArticles += 1;
+   else fromCorpus += 1;
+   console.info(
+    "[written-content] batch slot " + slot.index + " row " + (rowId || "(id not returned)") + " <- " + candidate.from + " " + candidate.kind + ":" + candidate.id +
+     " provider=deterministic at " + slot.at + (str((withImage as Row).image_url) ? " with a card" : " WITHOUT a card"),
+   );
+  } catch (error) {
+   const message = error instanceof Error ? error.message : String(error);
+   if (isReleasePermissionError(error)) {
+    // The card could not be hosted. The row still exists, as failed and carrying the refusal, so the
+    // batch counts to 24 and nothing publishes text-only; --recard repairs it in place once the
+    // release will take the upload.
+    try {
+     await supabaseServerAdminRequest("/rest/v1/social_publish_queue", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
+      body: JSON.stringify({
+       ...payload,
+       status: "failed",
+       error_message: message.slice(0, 400),
+       metadata: { ...asWrittenRecord(payload.metadata), image: { host: "release", refused: true, error: message.slice(0, 400), at: now.toISOString() } },
+      }),
+     });
+    } catch (inner) {
+     console.warn("[written-content] batch slot " + slot.index + " could not even record the refusal:", inner instanceof Error ? inner.message : String(inner));
+    }
+    skipped += 1;
+    console.warn(
+     "[written-content] batch slot " + slot.index + " was NOT queued: the media release refused the card (" + message.slice(0, 200) +
+      "). The row was created as failed with that reason and nothing was queued text-only; --recard fixes it in place.",
+    );
+    continue;
+   }
+   skipped += 1;
+   console.warn("[written-content] batch slot " + slot.index + " was not filled:", message);
+  }
+ }
+ return { ids, fromArticles, fromCorpus, skipped };
+}
+
+/**
+ * Put a card on rows that were queued without one, in place.
+ *
+ * The batch of 2027-01-01 was created with no image on any row: the draw ran and the upload refused,
+ * so 24 posts queued text-only. Deleting and re-inserting would break the batch's identity, its
+ * timetable and its idempotency, so this repairs: the row keeps its id, its automation key and its
+ * slot, and only image_url, metadata.image and (for a row that was failed for this reason) the status
+ * change. The publisher picks the photo path from image_url when it claims the row, so a repaired row
+ * publishes as a photo post.
+ *
+ * A published row is left alone and said so: Facebook cannot add a photo to a post that is live.
+ */
+export async function recardBatch(batch: string): Promise<{ repaired: number; failed: number; alreadyHadCard: number; published: number }> {
+ const rows = await readRequired<Row>(
+  "/rest/v1/social_publish_queue?metadata->>planBatch=eq." + encodeURIComponent(batch) +
+   "&select=id,status,title,body,image_url,automation_key,error_message,metadata,scheduled_at&order=metadata->>planIndex.asc&limit=500",
+ );
+ let repaired = 0, failed = 0, alreadyHadCard = 0, published = 0;
+ for (const row of rows) {
+  const id = str(row.id);
+  const status = str(row.status);
+  if (!id) { failed += 1; continue; }
+  if (status === "published") {
+   published += 1;
+   console.info("[written-content] recard left row " + id + " alone: it is published, and Facebook cannot add a photo to a live post.");
+   continue;
+  }
+  if (str(row.image_url)) { alreadyHadCard += 1; continue; }
+  const metadata = asWrittenRecord(row.metadata);
+  const source = asWrittenRecord(metadata.source);
+  const kind = str(source.type) || "story";
+  const sourceId = str(source.id) || id;
+  try {
+   const drawn = await attachSocialImage(
+    { kind, id: sourceId, reference: str(source.reference), categoryLabel: str(metadata.categoryLabel) || null },
+    { title: str(row.title), body: str(row.body), automation_key: str(row.automation_key) || null, metadata },
+    new Date().toISOString(),
+   );
+   const imageUrl = str((drawn as Row).image_url);
+   if (!imageUrl) throw new Error("the card was not drawn, so the row keeps its text and stays as it was");
+   const imageRecord = asWrittenRecord(asWrittenRecord((drawn as Row).metadata).image);
+   const now = new Date().toISOString();
+   const scheduled = str(row.scheduled_at);
+   const dueNow = !scheduled || Number.isNaN(Date.parse(scheduled)) || Date.parse(scheduled) <= Date.now();
+   await supabaseServerAdminRequest("/rest/v1/social_publish_queue?id=eq." + encodeURIComponent(id), {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
+    body: JSON.stringify({
+      image_url: imageUrl,
+      metadata: (drawn as Row).metadata,
+      // A row that failed only because the card could not be hosted becomes publishable again, and a
+      // slot that is already in the past is brought to now so the publisher picks it up rather than
+      // waiting for a time that has gone.
+      status: "queued",
+      error_message: null,
+      updated_at: now,
+      ...(dueNow ? { scheduled_at: now } : {}),
+    }),
+   });
+   repaired += 1;
+   console.info("[written-content] recard row " + id + " plate=" + str(imageRecord.plate && typeof imageRecord.plate === "object" ? (imageRecord.plate as Row).id : "") + " host=" + str(imageRecord.host) + " url=" + imageUrl);
+  } catch (error) {
+   failed += 1;
+   console.warn("[written-content] recard row " + id + " failed: " + (error instanceof Error ? error.message : String(error)));
+  }
+ }
+ console.info("[written-content] recard " + batch + ": repaired " + repaired + ", failed " + failed + ", already had a card " + alreadyHadCard + ", published and left alone " + published + ".");
+ return { repaired, failed, alreadyHadCard, published };
+}
+
+/**
+ * Ask Facebook whether a post came out with a picture.
+ *
+ * The card is fetched by Meta from the media release, which answers with a redirect; whether that hop
+ * survives is the one thing about this host that code cannot settle, so it is asked of Facebook about
+ * the post itself rather than inferred from our own row.
+ */
+async function facebookPostPicture(postId: string): Promise<{ hasPicture: boolean; detail: string }> {
+ const credentials = await getFacebookPageCredentials();
+ if (!credentials.isEnabled || !credentials.accessToken) throw new Error("Facebook publishing is not connected, so the post cannot be checked.");
+ const version = getServerEnv().FACEBOOK_GRAPH_API_VERSION || "v26.0";
+ const url = "https://graph.facebook.com/" + version + "/" + encodeURIComponent(postId) +
+  "?fields=id,full_picture,attachments{media_type,media}&access_token=" + encodeURIComponent(credentials.accessToken);
+ const response = await fetch(url, { signal: AbortSignal.timeout(30_000) });
+ const payload = (await response.json().catch(() => ({}))) as {
+  full_picture?: string;
+  attachments?: { data?: Array<{ media_type?: string; media?: { image?: { src?: string } } }> };
+  error?: { message?: string };
+ };
+ if (!response.ok) throw new Error("Facebook refused the post check (HTTP " + response.status + "): " + String(payload.error?.message ?? "").slice(0, 200));
+ const attachments = Array.isArray(payload.attachments?.data) ? payload.attachments!.data! : [];
+ const picture = Boolean(payload.full_picture) || attachments.some((entry) => entry.media_type === "photo" || Boolean(entry.media?.image?.src));
+ return {
+  hasPicture: picture,
+  detail: picture
+   ? "post " + postId + " carries a picture, so Meta fetched the card from the media release."
+   : "post " + postId + " has NO picture: Meta did not fetch the card from the media release, so that host is not usable for photo posts.",
+ };
+}
+
+export type RepostStage = "no-work" | "first-replaced" | "waiting-for-publish" | "proof-failed" | "remaining-replaced";
+
+/**
+ * Take the rows of a batch that published without a picture off the Page, and post them again with
+ * one - proving the card host on the first of them before touching the rest.
+ *
+ * The owner decided on 2027-01-01 that a text-only post is a failed delivery, not a partial one, and
+ * that the posts already live should be replaced. That makes this the only mode in this job that
+ * destroys something irreversible, so it is narrow by construction: it takes a batch id and nothing
+ * else, it acts only on a row that is published AND has no image_url, it refuses any row whose
+ * Facebook post id it cannot read, and it deletes the post before it requeues anything - never the
+ * other way round, so a refused delete cannot leave the Page with two copies of the same words.
+ *
+ * It is also its own proof of the host. The first row is deleted, recarded from the media release and
+ * requeued; nothing else is touched. Once a post from this batch is live with a release-hosted card,
+ * the next run asks Facebook whether it carries a picture. A picture means the host works on the exact
+ * path the rest will take, and the remaining rows are replaced in that same run. No picture means it
+ * stops: not one further delete, and the failure is reported in Facebook's own terms.
+ *
+ * The evidence is batch-level on purpose. It was the first replaced row alone at first, and that row
+ * queued behind the repaired rows and was many publisher ticks away while another row of the same
+ * batch had already published its release-hosted card and been confirmed a photo by Graph. Any post of
+ * this batch carrying a release-hosted card counts, which is the same proof without the wait. What has
+ * not changed is the negative case: if no post of the batch can be shown to carry a picture, nothing
+ * is deleted.
+ */
+export async function repostPublishedWithoutPicture(batch: string): Promise<{
+ stage: RepostStage;
+ replaced: number;
+ skipped: number;
+ refused: number;
+ failed: number;
+ proofPostId?: string;
+ proofDetail?: string;
+}> {
+ const rows = await readRequired<Row>(
+  "/rest/v1/social_publish_queue?metadata->>planBatch=eq." + encodeURIComponent(batch) +
+   "&select=id,status,title,body,image_url,automation_key,published_at,metadata&order=metadata->>planIndex.asc&limit=500",
+ );
+ if (!rows.length) throw new Error("No row of batch " + batch + " exists, so there is nothing to replace.");
+ let replaced = 0, skipped = 0, refused = 0, failed = 0;
+
+ const describe = (row: Row) => {
+  const metadata = asWrittenRecord(row.metadata);
+  const facebook = asWrittenRecord(asWrittenRecord(metadata.platformResults).facebook);
+  return { metadata, remoteId: str(facebook.remoteId), reposted: asWrittenRecord(metadata.reposted) };
+ };
+
+ // Where the proof stands: any post of this batch that carries a release-hosted card, published, with
+ // a post id to ask Facebook about. Not only the row this mode replaced - a repaired row of the same
+ // batch proves the same host on the same path, and waiting for one particular row to reach the front
+ // of the publisher's queue proved nothing except patience.
+ const evidence = rows.filter((row) => {
+  if (str(row.status) !== "published" || !str(row.image_url)) return false;
+  const { metadata, remoteId } = describe(row);
+  if (!remoteId) return false;
+  const image = asWrittenRecord(metadata.image);
+  return str(image.host) === "release" || isMediaReleaseAssetUrl(str(row.image_url));
+ }).slice(0, 5);
+ let proofPostId: string | undefined;
+ let proofDetail: string | undefined;
+ let proven = false;
+ for (const candidate of evidence) {
+  const { remoteId } = describe(candidate);
+  try {
+   const check = await facebookPostPicture(remoteId);
+   proofDetail = check.detail;
+   if (check.hasPicture) {
+    proofPostId = remoteId;
+    proven = true;
+    console.info("[written-content] repost proof from row " + str(candidate.id) + ": " + check.detail);
+    break;
+   }
+   console.warn("[written-content] repost proof candidate row " + str(candidate.id) + " did not pass: " + check.detail);
+  } catch (error) {
+   console.warn("[written-content] repost proof candidate row " + str(candidate.id) + " could not be read: " + (error instanceof Error ? error.message : String(error)));
+  }
+ }
+ if (!proven && evidence.length) {
+  // Every post of this batch that carries a release-hosted card came back without one. Nothing else
+  // is deleted: the host does not work, and the failure is reported in Facebook's own terms.
+  console.error("[written-content] repost STOPPED: no post of batch " + batch + " could be shown to carry a picture. " + (proofDetail ?? ""));
+  return { stage: "proof-failed", replaced: 0, skipped, refused, failed, proofPostId, proofDetail };
+ }
+ if (!proven) {
+  // No post of the batch is live with a release-hosted card yet. If this mode has already replaced
+  // one, it is simply waiting for the publisher; if it has not, the first pass below will make one.
+  const proofs = rows.filter((row) => Object.keys(describe(row).reposted).length > 0);
+  if (proofs.length) {
+   console.info(
+    "[written-content] repost waiting: row " + str(proofs[0].id) + " was replaced and is " + (str(proofs[0].status) || "queued") +
+     ", and no other post of this batch is live with a release-hosted card yet. Nothing else is touched; run --repost " + batch + " again once one is.",
+   );
+   return { stage: "waiting-for-publish", replaced: 0, skipped, refused, failed };
+  }
+ }
+
+ // Eligible rows, in slot order: published, no picture, and a post id we actually hold.
+ const eligible: Row[] = [];
+ for (const row of rows) {
+  const { metadata, remoteId, reposted } = describe(row);
+  const decision = repostDecision({ status: str(row.status), imageUrl: str(row.image_url), remoteId });
+  if (decision.action === "skip") { skipped += 1; continue; }
+  if (decision.action === "refuse") {
+   refused += 1;
+   console.warn("[written-content] repost REFUSED row " + str(row.id) + ": " + decision.reason + ".");
+   continue;
+  }
+  if (Object.keys(reposted).length > 0) { skipped += 1; continue; }
+  void metadata;
+  eligible.push(row);
+ }
+ if (!eligible.length) {
+  console.info("[written-content] repost " + batch + ": nothing left to replace. " + (proven ? "The host is proven on the rows already replaced." : ""));
+  return { stage: proven ? "remaining-replaced" : "no-work", replaced: 0, skipped, refused, failed, proofPostId, proofDetail };
+ }
+
+ // First pass replaces exactly one row and stops: that row is the proof. Once proven, the rest go in
+ // the same run, each one reported as it goes.
+ const targets = proven ? eligible : eligible.slice(0, 1);
+ for (const row of targets) {
+  const id = str(row.id);
+  const { metadata, remoteId } = describe(row);
+  try {
+   const credentials = await getFacebookPageCredentials();
+   if (!credentials.isEnabled || !credentials.accessToken) throw new Error("Facebook publishing is not connected, so no post can be deleted.");
+   const version = getServerEnv().FACEBOOK_GRAPH_API_VERSION || "v26.0";
+   const deleted = await fetch(
+    "https://graph.facebook.com/" + version + "/" + encodeURIComponent(remoteId) + "?access_token=" + encodeURIComponent(credentials.accessToken),
+    { method: "DELETE", signal: AbortSignal.timeout(30_000) },
+   );
+   const deletedPayload = (await deleted.json().catch(() => ({}))) as { success?: boolean; error?: { message?: string } };
+   if (!deleted.ok || deletedPayload.success === false) {
+    throw new Error("Facebook refused the delete (HTTP " + deleted.status + "): " + String(deletedPayload.error?.message ?? "").slice(0, 200));
+   }
+   // Deleted. Only now is the row made publishable again, so a failure above can never duplicate it.
+   const source = asWrittenRecord(metadata.source);
+   const now = new Date().toISOString();
+   const drawn = await attachSocialImage(
+    { kind: str(source.type) || "story", id: str(source.id) || id, reference: str(source.reference), categoryLabel: str(metadata.categoryLabel) || null },
+    { title: str(row.title), body: str(row.body), automation_key: str(row.automation_key) || null, metadata },
+    now,
+   );
+   const imageUrl = str((drawn as Row).image_url);
+   if (!imageUrl) throw new Error("the post was deleted but the card could not be drawn; the row is left as it was and needs a person");
+   const nextMetadata = asWrittenRecord((drawn as Row).metadata);
+   const remainingResults = Object.fromEntries(Object.entries(asWrittenRecord(metadata.platformResults)).filter(([platform]) => platform !== "facebook"));
+   await supabaseServerAdminRequest("/rest/v1/social_publish_queue?id=eq." + encodeURIComponent(id), {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
+    body: JSON.stringify({
+      image_url: imageUrl,
+      // The row stops claiming a Facebook post that no longer exists, and the publisher will post it
+      // again, this time as a photo post.
+      metadata: { ...nextMetadata, platformResults: remainingResults, reposted: { deletedPostId: remoteId, at: now } },
+      status: "queued",
+      published_at: null,
+      error_message: null,
+      scheduled_at: now,
+      updated_at: now,
+    }),
+   });
+   replaced += 1;
+   console.info("[written-content] repost row " + id + ": deleted Facebook post " + remoteId + ", now queued at " + now + " with a card from the media release.");
+  } catch (error) {
+   failed += 1;
+   console.warn("[written-content] repost row " + id + " FAILED: " + (error instanceof Error ? error.message : String(error)));
+   if (!proven) {
+    // The proof row itself failed before anything was proven; stop rather than touch another post.
+    console.error("[written-content] repost STOPPED: the first row could not be replaced, so nothing else was touched.");
+    break;
+   }
+  }
+ }
+ const stage: RepostStage = proven ? "remaining-replaced" : "first-replaced";
+ console.info("[written-content] repost " + batch + " (" + stage + "): replaced " + replaced + ", skipped " + skipped + ", refused " + refused + ", failed " + failed + ".");
+ if (!proven && replaced > 0) {
+  console.info("[written-content] repost proof pending: run --repost " + batch + " again once row " + str(targets[0].id) + " has published, to read the proof and replace the rest.");
+ }
+ return { stage, replaced, skipped, refused, failed, proofPostId, proofDetail };
+}
+
 export async function runWrittenContentAutomation(options:{category?:string;batchSize?:number;allowKids?:boolean}={}){
  // Gemini generation is side-effecting; require an explicit opt-in.
  if(process.env.WRITTEN_CONTENT_ENABLED?.trim().toLowerCase()!=="true")return {enabled:false,created:0,duplicates:0,skipped:0};
@@ -642,6 +1225,39 @@ export async function runWrittenContentAutomation(options:{category?:string;batc
   throw new Error("Daily written-content reservation scan reached its safe row limit; refusing to generate without a complete check.");
  }
  const dailyUsed=countUniqueWrittenContentReservations(todays,todaysSocial);
+ // A planned batch is its own authority: the daily target exists to stop the ordinary generator
+ // flooding the page, and a batch already carries a timetable that is the answer to that question.
+ const plan=writtenPlanConfig(new Date());
+ let planFree:PlannedSlot[]=[];
+ if(plan){
+  const planRows=await readPlanRows(plan.batch);
+  await reportPlan(plan,planRows);
+  const taken=planTakenIndices(planRows);
+  planFree=writtenPlanTimetable(plan,new Date()).filter(slot=>!taken.includes(slot.index));
+  if(plan.windowMinutes>0&&planFree.length){
+   // Immediate mode counts from THIS run: the remaining slots are spaced from now, so a resumed
+   // batch finishes inside the window too rather than at the hours its indices were numbered for.
+   const times=planImmediateTimes({total:planFree.length,now:new Date(),windowSeconds:plan.windowMinutes*60});
+   planFree=planFree.map((slot,position)=>({...slot,at:times[position]}));
+  }
+  writtenContentElapsed("plan");
+  if(!planFree.length){
+   console.log("[written-content] planned batch "+plan.batch+" has no slot left ahead of it; nothing to draft.");
+   return {enabled:true,created:0,duplicates:0,skipped:0,facebookBackfilled:0,dailyTarget,planBatch:plan.batch,planTotal:plan.total,planRemaining:0};
+  }
+ }
+ if(plan){
+  // A batch never touches the model. Everything it needs is already ours: articles that published
+  // and rows in the corpus. This is the path the owner asked for after the quota died, and it is the
+  // default for a batch rather than a fallback, because a batch is a deadline and a model is not.
+  const filled=await fillPlanDeterministically(plan,planFree,new Date(),allowKids);
+  writtenContentElapsed("deterministic");
+  try{await reportPlan(plan,await readPlanRows(plan.batch));}catch(error){console.warn("[written-content] the batch could not be re-counted after this run:",error instanceof Error?error.message:String(error));}
+  writtenContentElapsed("total");
+  return {enabled:true,created:filled.ids.length,duplicates:0,skipped:filled.skipped,facebookBackfilled:0,dailyTarget,
+   planBatch:plan.batch,planTotal:plan.total,planRemaining:Math.max(0,planFree.length-filled.ids.length),
+   fromArticles:filled.fromArticles,fromCorpus:filled.fromCorpus,deterministic:true};
+ }
  const remaining=Math.max(0,dailyTarget-dailyUsed);
  if(!remaining){
   // The day's allowance is already spent, so there is nothing to draft - but the catch-up on old
@@ -669,7 +1285,7 @@ export async function runWrittenContentAutomation(options:{category?:string;batc
   todaysKidsPosts.some(isKidsWrittenPostCandidate));
  const groups = new Map<WrittenContentSource["kind"], WrittenContentSource[]>();
  for (const item of pool) groups.set(item.kind, [...(groups.get(item.kind) ?? []), item]);
- const ids:string[]=[];let duplicates=0,skipped=0,stoppedEarly=false;
+ const ids:string[]=[];let duplicates=0,skipped=0,stoppedEarly=false,modelQuotaExhausted=false,fallbackFilled=0,fallbackFromArticles=0,fallbackFromCorpus=0;
  while(ids.length<Math.min(batchSize,remaining)&&groups.size){
   if(writtenContentBudgetSpent()){
    console.warn("[written-content] time budget of "+WRITTEN_CONTENT_TIME_BUDGET_SECONDS+"s is spent before the next draft; stopping here rather than being killed mid-write. Drafted "+ids.length+" of "+Math.min(batchSize,remaining)+".");
@@ -685,13 +1301,44 @@ export async function runWrittenContentAutomation(options:{category?:string;batc
   candidates.splice(candidates.indexOf(source),1);
   if(!candidates.length)groups.delete(kind);
   try{
+   // A plan never reaches this loop: it returned above, built without the model. So every draft
+   // here is an ordinary one and takes its place in the day's allowance, not in a timetable.
    const draft=await makeDraft(source,apiKey),result=await enqueue(source,draft);
    if(result.status==="queued"){
     ids.push(result.id);
     if(kind==="kids_story")hasKidsPostToday=true;
    }else if(result.status==="duplicate")duplicates++;
    else skipped++;
-  }catch(error){skipped++;console.warn("[written-content] quarantined",source.kind,source.id,error instanceof Error?error.message:String(error));}
+  }catch(error){
+   if(isModelQuotaError(error)){
+    // The account is out, not the request. Stop asking and build the rest from what we hold.
+    modelQuotaExhausted=true;
+    console.warn("[written-content] the model is out of quota, so the rest of this run is built deterministically: "+ (error instanceof Error?error.message:String(error)).slice(0,200));
+    break;
+   }
+   skipped++;console.warn("[written-content] quarantined",source.kind,source.id,error instanceof Error?error.message:String(error));
+  }
+ }
+ // The model ran out mid-run: build what is left of this run's allowance from what we hold, so a
+ // spent quota costs freshness and not the post.
+ if(modelQuotaExhausted){
+  const wanted=Math.max(0,Math.min(batchSize,remaining)-ids.length);
+  if(wanted>0&&!writtenContentBudgetSpent()){
+   const dayKey=String(cairoDayKey(new Date())??"unknown");
+   const times=planImmediateTimes({total:wanted,now:new Date(),windowSeconds:120});
+   const slots=times.map((at,index)=>({index,dayOffset:0,hour:0,minute:0,at}));
+   const filled=await fillPlanDeterministically(
+    {total:wanted,batch:"fallback-"+dayKey,slots:[],start:dayKey,windowMinutes:0},
+    slots,
+    new Date(),
+    allowKids,
+   );
+   fallbackFilled=filled.ids.length;
+   fallbackFromArticles=filled.fromArticles;
+   fallbackFromCorpus=filled.fromCorpus;
+   skipped+=filled.skipped;
+   console.info("[written-content] quota fallback created "+fallbackFilled+" post(s): "+fallbackFromArticles+" from articles, "+fallbackFromCorpus+" from the corpus.");
+  }
  }
  if(!writtenContentBudgetSpent()){
   facebookBackfilled=await enqueueExistingWrittenArticlesForFacebook(100,allowKids);
@@ -700,7 +1347,31 @@ export async function runWrittenContentAutomation(options:{category?:string;batc
  }
  writtenContentElapsed("backfill");
  writtenContentElapsed("total");
- return {enabled:true,created:ids.length,duplicates,skipped,facebookBackfilled,dailyTarget,dailyUsed:dailyUsed+ids.length,ids,stoppedEarly,timeBudgetSeconds:WRITTEN_CONTENT_TIME_BUDGET_SECONDS};
+ return {enabled:true,created:ids.length+fallbackFilled,duplicates,skipped,facebookBackfilled,dailyTarget,dailyUsed:dailyUsed+ids.length,ids,stoppedEarly,timeBudgetSeconds:WRITTEN_CONTENT_TIME_BUDGET_SECONDS,
+  ...(modelQuotaExhausted?{modelQuotaExhausted:true,fallbackFilled,fallbackFromArticles,fallbackFromCorpus}:{})};
 }
 const args=process.argv.slice(2),c=args.indexOf("--category"),b=args.indexOf("--batch-size");
+// "How many of the batch exist, and which are missing" without opening the database: the same table
+// the run writes into its own summary, printed on demand.
+const recardAt=args.indexOf("--recard"),repostAt=args.indexOf("--repost");
+if(repostAt>=0){
+ // One mode, one batch, nothing else: this deletes posts from the owner's live Page and a stray flag
+ // must not turn it into something wider.
+ const batch=args[repostAt+1]||"";
+ // The package manager puts its own `--` in front of the arguments it forwards, so a bare "--" is
+// the separator rather than a flag. It is the only token exempted: any other flag still refuses the run.
+ const stray=args.filter((arg,index)=>index!==repostAt&&index!==repostAt+1&&arg.startsWith("--")&&arg!=="--");
+ if(!batch){console.error("[written-content] --repost needs a batch id and does nothing else.");process.exitCode=1;}
+ else if(stray.length){console.error("[written-content] --repost takes a batch id only; it refuses to run with "+stray.join(" ")+".");process.exitCode=1;}
+ else repostPublishedWithoutPicture(batch).then(result=>{console.log("[written-content]",JSON.stringify(result));if(result.failed>0||result.refused>0||result.stage==="proof-failed")process.exitCode=1;}).catch(error=>{console.error("[written-content] repost failed:",error instanceof Error?error.message:String(error));process.exitCode=1;});
+} else if(recardAt>=0){
+ const batch=args[recardAt+1]||process.env.WRITTEN_CONTENT_PLAN_BATCH||"";
+ if(!batch){console.error("[written-content] --recard needs a batch id.");process.exitCode=1;}
+ else recardBatch(batch).then(result=>{console.log("[written-content]",JSON.stringify(result));if(result.failed>0)process.exitCode=1;}).catch(error=>{console.error("[written-content] recard failed:",error instanceof Error?error.message:String(error));process.exitCode=1;});
+} else if(args.includes("--plan-status")){
+ const plan=writtenPlanConfig(new Date());
+ if(!plan){console.error("[written-content] --plan-status needs WRITTEN_CONTENT_PLAN_TOTAL and WRITTEN_CONTENT_PLAN_BATCH.");process.exitCode=1;}
+ else readPlanRows(plan.batch).then(async(rows)=>{await reportPlan(plan,rows);}).catch((error)=>{console.error("[written-content] the batch could not be read:",error instanceof Error?error.message:String(error));process.exitCode=1;});
+} else {
 runWrittenContentAutomation({category:c>=0?args[c+1]:undefined,batchSize:b>=0?Number(args[b+1]):undefined}).then(result=>{console.log("[written-content]",JSON.stringify(result));if(result.enabled&&result.created===0&&result.duplicates===0&&result.skipped>0)process.exitCode=1;}).catch(error=>{console.error("[written-content] failed",error instanceof Error?error.message:error);process.exitCode=1;});
+}

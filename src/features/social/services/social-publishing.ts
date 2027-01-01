@@ -52,6 +52,12 @@ import { resolveYouTubeVideoDisclosure } from "@/features/social/services/youtub
 import { getFacebookPageCredentials } from "@/features/social/services/facebook-credentials";
 import { resolveSocialPublishCutoff } from "@/features/social/services/facebook-queue-recovery-policy";
 import { extractFacebookReelsNextAllowedAt, isFacebookReelsCooldownDeferredError } from "@/features/social/services/facebook-reels-rate-limit";
+import {
+  extractFacebookPostNextAllowedAt,
+  facebookPostThrottledError,
+  isFacebookPostThrottledError,
+  isFacebookThrottleResponse,
+} from "@/features/social/services/facebook-post-rate-limit";
 import { nextQuotaReset } from "@/features/social/services/upload-quota-reserve";
 import { isClipContentType, isVideoContentType, type VideoPublishRequestSnapshot } from "@/features/videos/services/video-publish-approval";
 import { buildVideoContentPublicationRecord } from "@/features/social/services/video-content-publication-policy";
@@ -1183,8 +1189,14 @@ async function publishFacebookPhotoPost(item: SocialPublishQueueItem): Promise<s
     signal: AbortSignal.timeout(45_000),
   });
   if (!res.ok) {
-    const body = await res.text().catch(() => "");
-    throw new Error(`Facebook photo post failed (HTTP ${res.status}): ${body.slice(0, 300)}`);
+    const raw = await res.text().catch(() => "");
+    // A throttle is not a refusal of this picture. It is recorded as throttled with Meta's own
+    // words, and the row stays queued to be finished when the Page may post again.
+    const verdict = isFacebookThrottleResponse(res.status, raw);
+    if (verdict.throttled) {
+      throw facebookPostThrottledError(verdict.reason, new Date(Date.now() + 15 * 60 * 1000).toISOString());
+    }
+    throw new Error(`Facebook photo post failed (HTTP ${res.status}): ${raw.slice(0, 300)}`);
   }
   const data = (await res.json()) as { id?: string; post_id?: string };
   // A photo call answers with the photo id and, when it publishes to the feed, the post id. The post
@@ -1237,8 +1249,12 @@ async function publishFacebookStory(item: SocialPublishQueueItem): Promise<strin
     signal: AbortSignal.timeout(45_000),
   });
   if (!upload.ok) {
-    const body = await upload.text().catch(() => "");
-    throw new Error(`Facebook story photo upload failed (HTTP ${upload.status}): ${body.slice(0, 300)}`);
+    const raw = await upload.text().catch(() => "");
+    const verdict = isFacebookThrottleResponse(upload.status, raw);
+    if (verdict.throttled) {
+      throw facebookPostThrottledError(verdict.reason, new Date(Date.now() + 15 * 60 * 1000).toISOString());
+    }
+    throw new Error(`Facebook story photo upload failed (HTTP ${upload.status}): ${raw.slice(0, 300)}`);
   }
   const photo = (await upload.json()) as { id?: string };
   if (!photo.id) throw new Error("Facebook story photo upload returned no photo id.");
@@ -1250,8 +1266,12 @@ async function publishFacebookStory(item: SocialPublishQueueItem): Promise<strin
     signal: AbortSignal.timeout(45_000),
   });
   if (!story.ok) {
-    const body = await story.text().catch(() => "");
-    throw new Error(`Facebook story publish failed (HTTP ${story.status}): ${body.slice(0, 300)}`);
+    const raw = await story.text().catch(() => "");
+    const verdict = isFacebookThrottleResponse(story.status, raw);
+    if (verdict.throttled) {
+      throw facebookPostThrottledError(verdict.reason, new Date(Date.now() + 15 * 60 * 1000).toISOString());
+    }
+    throw new Error(`Facebook story publish failed (HTTP ${story.status}): ${raw.slice(0, 300)}`);
   }
   const published = (await story.json()) as { post_id?: string; id?: string; success?: boolean };
   const remoteId = published.post_id ?? published.id ?? photo.id;
@@ -2697,7 +2717,10 @@ export async function processSocialPublishItem(
     .map(result => result.error)
     .filter((value): value is string => typeof value === "string" && value.length > 0);
   const deferredFailures = failures.filter(failure =>
-    failure.platform === "facebook_reels" && isFacebookReelsCooldownDeferredError(failure.error),
+    (failure.platform === "facebook_reels" && isFacebookReelsCooldownDeferredError(failure.error)) ||
+    // A throttled photo or story: nothing is wrong with the post, so it keeps its place and waits
+    // for the Page to be allowed to post again rather than being spent as a failure.
+    (failure.platform === "facebook" && isFacebookPostThrottledError(failure.error)),
   );
   const operationalFailures = failures.filter(failure => !failure.providerCallSkipped && !deferredFailures.includes(failure));
   const allTargetsSucceeded = platforms.every(platform => {
@@ -2734,6 +2757,10 @@ export async function processSocialPublishItem(
     .filter(failure => failure.platform === "facebook_reels")
     .map(failure => extractFacebookReelsNextAllowedAt(failure.error))
     .find((value): value is string => Boolean(value)) ?? null;
+  const facebookPostNextAllowedAt = failures
+    .filter(failure => failure.platform === "facebook")
+    .map(failure => extractFacebookPostNextAllowedAt(failure.error))
+    .find((value): value is string => Boolean(value)) ?? null;
 
   const maxAttemptsByPlatform = {
     ...((previousMetadata.platformAttempts && typeof previousMetadata.platformAttempts === "object" && !Array.isArray(previousMetadata.platformAttempts))
@@ -2768,7 +2795,7 @@ export async function processSocialPublishItem(
     hasSuccesses: successes.length > 0,
   });
   const retryDelayMinutes = hasAuthFailure ? 15 : socialRetryDelayMinutes(attempts, item.id);
-  const nextRetryAt = facebookReelsNextAllowedAt ?? youtubeQuotaNextAllowedAt ?? (shouldRetry
+  const nextRetryAt = facebookReelsNextAllowedAt ?? facebookPostNextAllowedAt ?? youtubeQuotaNextAllowedAt ?? (shouldRetry
     ? new Date(Date.now() + (hasDeferredTargets || videoCatalogPublicationPending ? 15 : retryDelayMinutes) * 60_000).toISOString()
     : null);
 

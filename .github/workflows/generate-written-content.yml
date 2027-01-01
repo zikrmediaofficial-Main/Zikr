@@ -20,8 +20,43 @@ on:
         required: false
         default: false
         type: boolean
+      plan_total:
+        description: "Planned batch: total posts in the batch (0 = an ordinary run). The batch spreads itself over WRITTEN_CONTENT_PLAN_SLOTS, eight a day by default, and the daily target does not apply to it."
+        required: false
+        default: "0"
+        type: string
+      plan_batch:
+        description: "Planned batch id. Required with plan_total; every row carries it, so the batch can be counted and resumed."
+        required: false
+        default: ""
+        type: string
+      plan_window_minutes:
+        description: "Immediate mode: schedule the remaining slots inside the next N minutes instead of across the timetable (0 = timetable). Same batch, same indices, same count."
+        required: false
+        default: "0"
+        type: string
+      recard_batch:
+        description: "Repair mode: put a card on every row of this batch that has none, in place. Creates nothing, publishes nothing."
+        required: false
+        default: ""
+        type: string
+      repost_batch:
+        description: "Destructive, one batch only: delete each of this batch's posts that published without a picture, give the row a card from the media release, and requeue it. Replaces one row and stops; run it again after that post is live to prove the card host and replace the rest."
+        required: false
+        default: ""
+        type: string
 permissions:
-  contents: read
+  # Write, not read: the post's card is uploaded to this repository's media release, and GitHub
+  # refuses a release asset upload to a read-only token - the same wall generate-ai-video.yml hit on
+  # 2026-12-20, when every film fell back to the metered account because the token could not write.
+  # Cloudinary's free plan then reached its ceiling, which is why the batch of 2027-01-01 queued 24
+  # posts with no picture at all.
+  #
+  # Widened on the owner's explicit approval, 2027-01-01, in answer to exactly this question: may
+  # this scheduled job's token write to the repository so the cards can be hosted on the release.
+  # It is not an accidental widening and it was not inherited from a template; if it is ever put back
+  # to read, the cards must move somewhere else first or the batch will refuse to queue by design.
+  contents: write
 concurrency:
   group: zikr-written-content-factory
   cancel-in-progress: false
@@ -50,6 +85,11 @@ jobs:
       WRITTEN_CONTENT_ALLOW_KIDS: ${{ github.event_name == 'schedule' && 'true' || inputs.allow_kids || 'false' }}
       # The work stops itself before the runner's ceiling. See the comment on timeout-minutes.
       WRITTEN_CONTENT_TIME_BUDGET_SECONDS: "780"
+      # A planned batch: N posts on a fixed timetable, resumed across runs by the rows it has already
+      # created. The daily target does not apply to it, and the run's summary says so.
+      WRITTEN_CONTENT_PLAN_TOTAL: ${{ inputs.plan_total || '0' }}
+      WRITTEN_CONTENT_PLAN_BATCH: ${{ inputs.plan_batch || '' }}
+      WRITTEN_CONTENT_PLAN_WINDOW_MINUTES: ${{ inputs.plan_window_minutes || '0' }}
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -113,4 +153,18 @@ jobs:
           CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
           CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
           NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
-        run: pnpm written-content:generate -- --category "${WRITTEN_CONTENT_CATEGORY}" --batch-size "${WRITTEN_CONTENT_BATCH_SIZE}"
+          # The card's bytes go to this repository's own media release. If this token is ever put back
+          # to read-only, the upload is refused by name and the row says so: it does not fall back to
+          # the metered account, and it does not queue a post without its picture.
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -n "${{ inputs.repost_batch }}" ]; then
+            echo "repost mode: published rows of batch ${{ inputs.repost_batch }} that carry no picture"
+            pnpm written-content:generate -- --repost "${{ inputs.repost_batch }}"
+          elif [ -n "${{ inputs.recard_batch }}" ]; then
+            echo "repair mode: cards for batch ${{ inputs.recard_batch }}"
+            pnpm written-content:generate -- --recard "${{ inputs.recard_batch }}"
+          else
+            pnpm written-content:generate -- --category "${WRITTEN_CONTENT_CATEGORY}" --batch-size "${WRITTEN_CONTENT_BATCH_SIZE}"
+          fi

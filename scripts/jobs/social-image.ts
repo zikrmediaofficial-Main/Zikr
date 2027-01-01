@@ -18,6 +18,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
+import { uploadMediaReleaseAsset } from "../../src/features/videos/services/media-release-publish";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -176,7 +177,75 @@ export async function assertCloudinaryHeadroom(input: {
   }
 }
 
-export type UploadedCard = { secureUrl: string; publicId: string; bytes: number };
+/**
+ * Where the card's bytes went. The release is this repository's own media release - public, permanent,
+ * and already carrying every film - because Cloudinary's free plan reached its ceiling on 2026-12-20
+ * and a card that cannot be uploaded is a post that publishes text-only. Cloudinary stays as the
+ * fallback for an environment that has no repository token, and the record says which host was used.
+ */
+export type SocialImageHost = "release" | "cloudinary";
+
+export type UploadedCard = {
+  secureUrl: string;
+  publicId: string;
+  bytes: number;
+  host?: SocialImageHost;
+  /** Why the release was not used, when it was not. Recorded on the row, not only in a log line. */
+  fallback?: { host: "cloudinary"; reason: string; at: string } | null;
+};
+
+/**
+ * Whether the release refused because this token may not write, rather than because the network or
+ * the release itself failed.
+ *
+ * The distinction is the whole point of the run that produced it: a token without contents: write
+ * looks like a transient failure, and a fallback to Cloudinary would hide it behind a metered account
+ * that is already spent - which is how 24 posts queued text-only. A permission failure is therefore
+ * never retried elsewhere; it is reported and the row is left for repair.
+ */
+export function isReleasePermissionError(value: unknown): boolean {
+  const message = value instanceof Error ? value.message : String(value ?? "");
+  return /HTTP 40[13]\b|not accessible by integration|resource not accessible|bad credentials|requires authentication|must have admin rights/i.test(message);
+}
+
+/** The token the media release needs. Absent means this environment cannot upload there. */
+export function mediaReleaseToken(env: NodeJS.ProcessEnv = process.env): string {
+  return (env.MEDIA_RELEASE_TOKEN || env.GH_TOKEN || env.GITHUB_TOKEN || "").trim();
+}
+
+/**
+ * Upload the drawn card to the media release, content-addressed.
+ *
+ * The name carries a short hash of the bytes: the same card uploads once and is read back on a
+ * retry, while a card whose caption changed gets its own asset instead of silently returning the
+ * older picture under the newer words.
+ */
+export function releaseCardAssetName(publicId: string, bytes: Uint8Array): string {
+  const digest = createHash("sha1").update(bytes).digest("hex").slice(0, 10);
+  const base = publicId.replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "");
+  return (base || "social-card") + "-" + digest + ".jpg";
+}
+
+export async function uploadSocialImageToRelease(input: {
+  filePath: string;
+  publicId: string;
+  token: string;
+  repo?: string;
+  tag?: string;
+}): Promise<UploadedCard> {
+  const bytes = readFileSync(input.filePath);
+  if (bytes.byteLength === 0) throw new Error("The drawn card is empty; refusing to upload it.");
+  const name = releaseCardAssetName(input.publicId, bytes);
+  const uploaded = await uploadMediaReleaseAsset({
+    token: input.token,
+    name,
+    bytes,
+    contentType: "image/jpeg",
+    ...(input.repo ? { repo: input.repo } : {}),
+    ...(input.tag ? { tag: input.tag } : {}),
+  });
+  return { secureUrl: uploaded.url, publicId: name, bytes: uploaded.bytes, host: "release" };
+}
 
 /** Signed upload of the drawn file. The secret never leaves this process. */
 export async function uploadSocialImage(input: {
@@ -278,7 +347,27 @@ export async function buildSocialImage(input: {
       plate: { ...plate.plate, reason: plate.reason, subject: plate.subject, matchedWord: plate.matchedWord },
     };
   }
-  const uploaded = await uploadSocialImage({ filePath: rendered.path, publicId: input.publicId, env: input.env });
+  const env = input.env ?? process.env;
+  const token = mediaReleaseToken(env);
+  let uploaded: UploadedCard;
+  if (token) {
+    try {
+      uploaded = await uploadSocialImageToRelease({ filePath: rendered.path, publicId: input.publicId, token });
+    } catch (error) {
+      // The release is the prerequisite and Cloudinary is the fallback - the order films use - and a
+      // fallback is written on the record rather than left to a log line that nobody reads twice.
+      const reason = (error instanceof Error ? error.message : String(error)).slice(0, 500);
+      if (isReleasePermissionError(error)) {
+        // Not a fallback case. A card that cannot be hosted is a post that must not publish at all,
+        // and quietly moving it to the spent account is exactly the failure this change exists for.
+        throw new Error("The media release refused the card upload (" + reason + "). The token needs contents: write. No Cloudinary fallback was attempted.");
+      }
+      const cloudinary = await uploadSocialImage({ filePath: rendered.path, publicId: input.publicId, env });
+      uploaded = { ...cloudinary, host: "cloudinary", fallback: { host: "cloudinary", reason, at: new Date().toISOString() } };
+    }
+  } else {
+    uploaded = { ...(await uploadSocialImage({ filePath: rendered.path, publicId: input.publicId, env })), host: "cloudinary" };
+  }
   return {
     ...uploaded,
     format: input.format,

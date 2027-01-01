@@ -28,6 +28,30 @@ export type AdminSidebarSection = {
 export const ADMIN_SIDEBAR_PINNED: readonly string[] = ["/admin"];
 
 /**
+ * صفحات لا تُدرج في الشريط لأنها جزء من عمل صفحة تُدرج، وتُفتح من تلك الصفحة.
+ *
+ * كانت ثلاث صفحات لبنية الموقع تُدرج ثلاث مرات: الأقسام، واستوديو الموقع، ومنشئ
+ * الصفحات — ثلاثة أبواب لعمل واحد. صار للعمل باب واحد هو الاستوديو، وهو يربط
+ * الاثنين الآخرين، والاختبار يقرأ مصدر الاستوديو ويتأكد أن الرابطين موجودان فعلًا
+ * قبل أن يقبل غيابهما عن الشريط. وكذلك التذكيرات: تُفتح من التنبيهات.
+ *
+ * الخريطة تفشل في الاتجاهين: مسار مذكور هنا ثم يُدرج في الشريط يفشل، ومسار يبقى
+ * بلا مدخل ولا ذكر يفشل.
+ */
+export const ADMIN_SIDEBAR_VIA_HUB: Readonly<Record<string, { hub: string; reason: string }>> = {
+  // مركز القيادة OMNIS وصفحاته الثلاث: سطح بناء، لا شيء يعمل فيه المشرف يوميًا. بابه لوحة
+  // التحكم في قسم حالة النظام، وصفحاته تُفتح من مركز القيادة نفسه. كانت غائبة عن الشريط
+  // وعن السجل معًا حتى 2027-01-01، فلم يعرف بوجودها إلا من كتب عنوانها.
+  "/admin/omnis": { hub: "/admin", reason: "سطح بناء: يُفتح من لوحة التحكم في قسم حالة النظام" },
+  "/admin/omnis/agents": { hub: "/admin/omnis", reason: "صفحة داخل مركز القيادة" },
+  "/admin/omnis/code": { hub: "/admin/omnis", reason: "صفحة داخل مركز القيادة" },
+  "/admin/omnis/database": { hub: "/admin/omnis", reason: "صفحة داخل مركز القيادة" },
+  "/admin/sections": { hub: "/admin/omnis/studio", reason: "محرر أقسام الموقع يُفتح من استوديو الموقع" },
+  "/admin/omnis/pages": { hub: "/admin/omnis/studio", reason: "منشئ الصفحات يُفتح من استوديو الموقع" },
+  "/admin/reminders": { hub: "/admin/notifications", reason: "التذكيرات تُفتح من التنبيهات" },
+};
+
+/**
  * ترتيب العرض في الشريط الجانبي فقط. ADMIN_NAVIGATION يبقى سجل الملكية والصلاحيات،
  * وهذا الملف يحدد كيف تُجمّع الصفحات للمشرف.
  *
@@ -49,9 +73,7 @@ export const ADMIN_SIDEBAR_LAYOUT: readonly AdminSidebarSection[] = [
       "/admin/categories",
       "/admin/occasions",
       "/admin/relations",
-      "/admin/sections",
       "/admin/omnis/studio",
-      "/admin/omnis/pages",
       "/admin/search",
     ],
     captions: [
@@ -123,7 +145,6 @@ export const ADMIN_SIDEBAR_LAYOUT: readonly AdminSidebarSection[] = [
       "/admin/queues",
       "/admin/health",
       "/admin/notifications",
-      "/admin/reminders",
       "/admin/automation",
       "/admin/omnis/workflows",
       "/admin/omnis/cloud",
@@ -196,7 +217,8 @@ export function buildSidebarGroups(): AdminSidebarGroup[] {
       }),
     };
   });
-  const rest = [...registry.values()].filter((item) => !placed.has(item.href));
+  // الصفحات المفتوحة من صفحة أخرى ليست مفقودة، فلا تدخل «أخرى».
+  const rest = [...registry.values()].filter((item) => !placed.has(item.href) && !(item.href in ADMIN_SIDEBAR_VIA_HUB));
   if (rest.length) {
     groups.push({
       key: "other",

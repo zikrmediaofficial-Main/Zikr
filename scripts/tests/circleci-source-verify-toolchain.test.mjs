@@ -14,6 +14,11 @@ assert.ok(verify !== -1, "source-verify must run the canonical verification suit
 assert.ok(install < verify, "ffmpeg must be installed before pnpm verify:pr");
 assert.ok(sourceVerify.includes("ffmpeg -version"));
 assert.ok(sourceVerify.includes("sudo apt-get install -y -qq ffmpeg"));
+const postgresInstall = sourceVerify.indexOf("Install PostgreSQL client for database-path contract tests");
+assert.ok(postgresInstall !== -1, "source-verify must install the PostgreSQL client");
+assert.ok(postgresInstall < verify, "psql must be installed before pnpm verify:pr");
+assert.ok(sourceVerify.includes("postgresql-client"), "source-verify must install postgresql-client");
+assert.ok(sourceVerify.includes('ZIKR_TEST_CONCURRENCY: "4"'), "source-verify must request bounded parallel test workers");
 
 // GitHub Actions owns ordinary feature/audit PR validation. CircleCI retains the
 // explicit Phase 0 safety-remediation and generated offline snapshot refs, controlled
