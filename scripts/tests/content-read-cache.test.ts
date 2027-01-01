@@ -472,8 +472,25 @@ assert.equal(contentCacheScope(publicInit, "someone-elses-token", KEYS), null, "
   assert.ok(line.includes("last_good=absent"), "and says the copy was absent rather than unusable");
 }
 
-// The allowlist: the shapes that repeat, and nothing else.
-for (const allowed of ["/rest/v1/videos", "/rest/v1/site_settings", "/rest/v1/kids_content", "/rest/v1/articles"]) {
+// The allowlist: measured shared-public content tables and existing public settings/media.
+for (const allowed of [
+  "/rest/v1/videos",
+  "/rest/v1/site_settings",
+  "/rest/v1/kids_content",
+  "/rest/v1/articles",
+  "/rest/v1/article_categories",
+  "/rest/v1/hadiths",
+  "/rest/v1/hadith_books",
+  "/rest/v1/duas",
+  "/rest/v1/dua_categories",
+  "/rest/v1/prophets",
+  "/rest/v1/prophet_sections",
+  "/rest/v1/battles",
+  "/rest/v1/battle_events",
+  "/rest/v1/companions",
+  "/rest/v1/companion_stories",
+  "/rest/v1/stories",
+]) {
   assert.equal(isCacheableContentPath(`${allowed}?select=*&limit=1`), true, `${allowed} is cacheable`);
 }
 for (const refused of [
