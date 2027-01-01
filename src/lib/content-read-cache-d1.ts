@@ -454,8 +454,10 @@ export function contentCacheScope(
  * The 1 January 2027 edge-log review found a small, repeated public-corpus set that the first
  * allowlist missed: duas (87 query shapes, ~254 reads each), prophets (60, ~210), battles (47, ~193),
  * prophet_sections (28, ~210), battle_events (23, ~216), and hadith_books (23, ~78). Hadith reads
- * were 3,160 query shapes and ~8.9 reads each. Companions and companion_stories are intentionally
- * excluded despite repeats: publication and deletion must be visible immediately on those routes.
+ * were 3,160 query shapes and ~8.9 reads each. Additional repeated public reads observed on
+ * 1 January 2027: conquests (~174 reads/query), conquest_events (~221), occasions (~76), scholars
+ * (~78), and content_library (~10). Companions and companion_stories remain intentionally excluded
+ * despite repeats: publication and deletion must be visible immediately on those routes.
  * These are published shared-corpus reads; their callers must carry the public-content marker.
  *
  * Keep private, operational and high-cardinality search reads excluded:
@@ -482,6 +484,11 @@ export const CACHEABLE_CONTENT_PATHS = [
   "/rest/v1/battles",
   "/rest/v1/battle_events",
   "/rest/v1/stories",
+  "/rest/v1/conquests",
+  "/rest/v1/conquest_events",
+  "/rest/v1/occasions",
+  "/rest/v1/scholars",
+  "/rest/v1/content_library",
   // The reciter list. It is public, it does not depend on the reader, and it is read by three
   // callers on a request path: /settings, /profile and /api/quran/reciters. Measured on
   // 2026-12-21 the response is 38 KB and the origin took ~300 ms to answer it, and /settings is
@@ -489,6 +496,9 @@ export const CACHEABLE_CONTENT_PATHS = [
   // when nobody is signed in. Reciters change when the catalogue changes, not between requests,
   // so a day of freshness with the same day of stale cover is the right shape.
   "/rest/v1/quran_reciters",
+  // The egress branch also listed companions, companion_stories and content_relations
+  // here; the cache contract test refuses all three (companion visibility is
+  // reader-sensitive, relations are high-cardinality), so they stay uncached.
 ] as const;
 
 /** Test seam only: forget the isolate's write budget. */

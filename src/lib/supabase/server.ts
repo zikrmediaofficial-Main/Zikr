@@ -10,7 +10,7 @@ import {
   isWorkerRuntime,
   readThroughContentCache,
 } from "@/lib/content-read-cache-d1";
-import { readD1CacheVersion } from "@/lib/cache-version-d1";
+import { bumpD1CacheVersion, readD1CacheVersion } from "@/lib/cache-version-d1";
 
 function getSupabaseConfig() {
   const env = getServerEnv();
@@ -283,6 +283,29 @@ async function workerBindings(): Promise<Record<string, unknown> | null> {
 }
 
 /**
+ * Retire every cached public page/content read after an admin edit to published data.
+ *
+ * Both public and admin Workers bind the same D1 database. A failed bump is logged and reported
+ * to the caller, but does not throw after the Supabase mutation has already committed: asking the
+ * administrator to repeat a saved edit would be unsafe. Callers should preserve their normal
+ * revalidation and surface a false result to monitoring when appropriate.
+ */
+export async function bumpPublicContentCacheVersion(reason: string): Promise<boolean> {
+  const env = await workerBindings();
+  if (!env) {
+    console.error(`[cache] cannot retire public content after ${reason}: this runtime has no Worker bindings`);
+    return false;
+  }
+  const result = await bumpD1CacheVersion(env, (message) => console.error(`${message} (${reason})`));
+  if (!result.bumped) {
+    console.error(`[cache] public content invalidation failed after ${reason}: ${result.reason ?? "unknown reason"}`);
+    return false;
+  }
+  console.info(`[cache] retired public content after ${reason}; version=${result.version ?? "unknown"}`);
+  return true;
+}
+
+/**
  * The cache scope for this read, or null when it must not be cached.
  *
  * The rule lives in content-read-cache-d1.ts so a test can drive it without a Worker: eligibility
@@ -303,6 +326,8 @@ function cacheableReadScope(
 
 const CONTENT_READ_CACHE_DEFAULT_TTL_SECONDS = CONTENT_READ_CACHE_FRESH_SECONDS;
 
+const nodePublicContentReadCache = new Map<string, { expiresAt: number; value: unknown }>();
+
 /**
  * Read through the D1 cache, and serve the last good body when the origin refuses.
  *
@@ -317,7 +342,24 @@ async function cachedContentRead<T>(
   scope: "public-service" | "public-anon",
 ): Promise<T> {
   const env = await workerBindings();
-  if (!env) return restRequestUncached<T>(path, init, apiKey);
+  if (!env || !env.DB) {
+    // Node runtimes have no D1 binding. Keep a short in-process read-through cache
+    // instead of bypassing caching or introducing framework cache dependencies.
+    const ttlSeconds =
+      init.contentCacheTtlSeconds ??
+      init.next?.revalidate ??
+      CONTENT_READ_CACHE_DEFAULT_TTL_SECONDS;
+    const key = `content-read|${scope}|${path}`;
+    const now = Date.now();
+    const cached = nodePublicContentReadCache.get(key);
+    if (cached && cached.expiresAt > now) return cached.value as T;
+    const value = await restRequestUncached<T>(path, init, apiKey);
+    nodePublicContentReadCache.set(key, {
+      expiresAt: now + ttlSeconds * 1000,
+      value,
+    });
+    return value;
+  }
 
   const ttlSeconds =
     init.contentCacheTtlSeconds ??

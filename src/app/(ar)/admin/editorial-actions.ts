@@ -6,7 +6,7 @@ import { requireAdminStepUp } from "@/features/admin/services/security";
 import { enforceAdminRateLimit } from "@/features/admin/services/rate-limit";
 import { recordAdminAuditEvent } from "@/features/admin/services/audit";
 import { runPostCommitAudit } from "@/features/admin/services/post-commit-audit";
-import { supabaseServerAdminRequest } from "@/lib/supabase/server";
+import { bumpPublicContentCacheVersion, supabaseServerAdminRequest } from "@/lib/supabase/server";
 
 import { publishSourceProblem } from "@/features/editorial/publish-gate";
 import { isSeparationOfDutiesEnforced, separationOfDutiesProblem } from "@/features/editorial/separation-of-duties";
@@ -110,6 +110,7 @@ export async function changeEditorialReviewStatusAction(formData: FormData) {
   if (!updated) {
     editorialError("تم تعديل المحتوى بواسطة مستخدم آخر. حدّث الصفحة ثم أعد المحاولة.");
   }
+  await bumpPublicContentCacheVersion("admin editorial review status change");
 
   await recordAdminAuditEventSafely({
     action: "editorial.review_status.update",
@@ -171,6 +172,7 @@ export async function publishApprovedContentAction(formData: FormData) {
   if (!published) {
     editorialError("تم تعديل المحتوى بواسطة مستخدم آخر. حدّث الصفحة ثم أعد المحاولة.");
   }
+  await bumpPublicContentCacheVersion("admin editorial publish");
 
   await recordAdminAuditEventSafely({
     action: "editorial.publish",
@@ -209,6 +211,7 @@ export async function unpublishContentAction(formData: FormData) {
   if (!unpublished) {
     editorialError("تم تعديل المحتوى بواسطة مستخدم آخر. حدّث الصفحة ثم أعد المحاولة.");
   }
+  await bumpPublicContentCacheVersion("admin editorial unpublish");
 
   await recordAdminAuditEventSafely({
     action: "editorial.unpublish",

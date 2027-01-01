@@ -1,6 +1,6 @@
 import "server-only";
 
-import { createClient } from "@/lib/supabase/server";
+import { bumpPublicContentCacheVersion, createClient } from "@/lib/supabase/server";
 
 export type AdminBattle = {
   id: string;
@@ -71,6 +71,7 @@ export async function saveAdminBattleVideo(
     if (error) console.error("[admin/battles] failed to save video:", error);
     return false;
   }
+  await bumpPublicContentCacheVersion("admin battle metadata update");
 
   return true;
 }
@@ -91,6 +92,7 @@ export async function setAdminBattlePublished(
     if (error) console.error("[admin/battles] failed to update published state:", error);
     return false;
   }
+  await bumpPublicContentCacheVersion("admin battle publish state update");
 
   return true;
 }

@@ -6,7 +6,7 @@ import { requireAdminStepUp } from "@/features/admin/services/security";
 import { enforceAdminRateLimit } from "@/features/admin/services/rate-limit";
 import { recordAdminAuditEvent } from "@/features/admin/services/audit";
 import { runPostCommitAudit } from "@/features/admin/services/post-commit-audit";
-import { supabaseServerAdminRequest } from "@/lib/supabase/server";
+import { bumpPublicContentCacheVersion, supabaseServerAdminRequest } from "@/lib/supabase/server";
 import { sourceVerificationProblem, type VerifiableSource } from "@/features/editorial/source-verification";
 
 function sourceError(message: string): never {
@@ -52,6 +52,8 @@ export async function setSourceVerifiedAction(formData: FormData) {
     );
     withdrawn = rows?.length ?? 0;
   }
+
+  await bumpPublicContentCacheVersion("admin content source verification change");
 
   await runPostCommitAudit(
     () =>

@@ -5,7 +5,7 @@ import { requireAdminStepUp } from "@/features/admin/services/security";
 import { enforceAdminRateLimit } from "@/features/admin/services/rate-limit";
 import { recordAdminAuditEvent } from "@/features/admin/services/audit";
 import { runPostCommitAudit } from "@/features/admin/services/post-commit-audit";
-import { supabaseServerAdminRequest } from "@/lib/supabase/server";
+import { bumpPublicContentCacheVersion, supabaseServerAdminRequest } from "@/lib/supabase/server";
 import {
   deleteManagedContent,
   toggleManagedContent,
@@ -82,6 +82,9 @@ export async function safeTogglePublishAction(formData: FormData) {
   }
   const next = nextValue === "true";
   await toggleManagedContent(table, id, next, updatedAt);
+  if (table === "articles" || table === "stories") {
+    await bumpPublicContentCacheVersion(`admin content publish toggle: ${table}`);
+  }
   invalidatePublicContentCache(table);
   revalidatePath("/admin/content");
   revalidatePath("/admin");
@@ -101,6 +104,9 @@ export async function safeDeleteContentAction(formData: FormData) {
   const { table, id, updatedAt } = getTarget(formData);
   if (!updatedAt) throw new Error("The content changed or the page is stale. Refresh before deleting.");
   await deleteManagedContent(table, id, updatedAt);
+  if (table === "articles" || table === "stories") {
+    await bumpPublicContentCacheVersion(`admin content delete: ${table}`);
+  }
   invalidatePublicContentCache(table);
   revalidatePath("/admin/content");
   revalidatePath("/admin");

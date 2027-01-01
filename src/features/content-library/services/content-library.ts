@@ -1,4 +1,4 @@
-import { supabaseServerAnonRequest } from "@/lib/supabase/server";
+import { supabaseServerContentRequest } from "@/lib/supabase/server";
 
 export type ContentSource = {
   nameAr: string;
@@ -98,7 +98,7 @@ export async function getPublicContentLibrary(
   const safeLimit = Math.max(1, Math.min(1000, Math.trunc(limit)));
 
   try {
-    const rows = await supabaseServerAnonRequest<RawItem[]>(
+    const rows = await supabaseServerContentRequest<RawItem[]>(
       `/rest/v1/content_library?select=${SELECT_LIST}&published=eq.true&review_status=eq.approved&order=published_at.desc&limit=${safeLimit}`,
       { cache: "force-cache", next: { revalidate: 1800, tags: ["public-content-library"] } },
     );
@@ -126,7 +126,7 @@ export async function getPublicContentBySlug(
   if (!cleanSlug) return null;
 
   try {
-    const rows = await supabaseServerAnonRequest<RawItem[]>(
+    const rows = await supabaseServerContentRequest<RawItem[]>(
       `/rest/v1/content_library?select=${SELECT_LIST}&slug=eq.${encodeURIComponent(cleanSlug)}&published=eq.true&review_status=eq.approved&limit=1`,
       { cache: "force-cache", next: { revalidate: 1800, tags: ["public-content-library"] } },
     );

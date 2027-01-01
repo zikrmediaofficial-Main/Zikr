@@ -488,6 +488,11 @@ for (const allowed of [
   "/rest/v1/battles",
   "/rest/v1/battle_events",
   "/rest/v1/stories",
+  "/rest/v1/conquests",
+  "/rest/v1/conquest_events",
+  "/rest/v1/occasions",
+  "/rest/v1/scholars",
+  "/rest/v1/content_library",
 ]) {
   assert.equal(isCacheableContentPath(`${allowed}?select=*&limit=1`), true, `${allowed} is cacheable`);
 }
@@ -496,6 +501,7 @@ for (const refused of [
   "/rest/v1/background_reminder_preferences",
   "/rest/v1/video_generation_requests",
   "/rest/v1/content_cache_version",
+  "/rest/v1/content_relations",
   "/rest/v1/companions",
   "/rest/v1/companion_stories",
   "/auth/v1/user",

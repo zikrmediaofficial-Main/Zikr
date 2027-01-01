@@ -1,7 +1,7 @@
 import "server-only";
 
 import { readPublicJson, readPublicText } from "@/lib/server/public-asset";
-import { supabaseServerAnonRequest } from "@/lib/supabase/server";
+import { supabaseServerContentRequest } from "@/lib/supabase/server";
 import { FALLBACK_CONQUESTS } from "@/features/conquests/data/conquests-fallback";
 import { mergePublishedBySlug } from "@/lib/data/content-merge";
 
@@ -138,7 +138,7 @@ const FALLBACK_RECORDS: ConquestRecord[] = FALLBACK_CONQUESTS.map((item) => ({
 
 async function getDatabaseConquests(): Promise<ConquestRecord[]> {
   try {
-    const rows = await supabaseServerAnonRequest<RawRow[]>(
+    const rows = await supabaseServerContentRequest<RawRow[]>(
       "/rest/v1/conquests?select=id,name_ar,name_en,slug,description_ar,description_en,date_hijri,date_gregorian,location_ar,location_en,leader_ar,leader_en,thumbnail_url,featured_image_url,order_num,published,metadata&published=eq.true&order=order_num.asc",
     );
     return rows.map(mapConquest);
@@ -187,14 +187,14 @@ export async function getConquestBySlug(
   }
 
   try {
-    const rows = await supabaseServerAnonRequest<RawRow[]>(
+    const rows = await supabaseServerContentRequest<RawRow[]>(
       `/rest/v1/conquests?select=id,name_ar,name_en,slug,description_ar,description_en,date_hijri,date_gregorian,location_ar,location_en,leader_ar,leader_en,thumbnail_url,featured_image_url,order_num,published,metadata&slug=eq.${encodeURIComponent(cleanSlug)}&published=eq.true&limit=1`,
     );
     const row = rows[0];
 
     if (row) {
       const conquest = mapConquest(row);
-      const events = await supabaseServerAnonRequest<RawRow[]>(
+      const events = await supabaseServerContentRequest<RawRow[]>(
         `/rest/v1/conquest_events?select=id,conquest_id,title_ar,title_en,content_ar,content_en,event_type,order_num&conquest_id=eq.${encodeURIComponent(conquest.id)}&order=order_num.asc`,
       ).catch((error) => {
         console.error("[conquests] Failed to fetch conquest events:", error);
