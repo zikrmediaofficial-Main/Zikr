@@ -5,7 +5,7 @@ const isNativeCapacitorWorker =
   serviceWorkerLocation.searchParams.get("native") === "1";
 const isCanonicalWebWorker =
   !isNativeCapacitorWorker &&
-  serviceWorkerLocation.origin === "https://zikrmediaofficial.vercel.app";
+  serviceWorkerLocation.origin === "https://zikrmediaofficial.dpdns.org";
 
 // The helper rejects stale "today" responses when Cache Storage is used offline.
 importScripts("/sw-prayer-times-cache.js");

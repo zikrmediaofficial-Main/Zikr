@@ -80,11 +80,11 @@ const worker = readFileSync("public/sw.js", "utf8");
 assert.ok(worker.includes('searchParams.get("native") === "1"'));
 assert.ok(!worker.includes("monetag=1") && !worker.includes("importScripts('https://5gvci.com"));
 assert.ok(
-  worker.includes('serviceWorkerLocation.origin === "https://zikrmediaofficial.vercel.app"'),
+  worker.includes('serviceWorkerLocation.origin === "https://zikrmediaofficial.dpdns.org"'),
   "the worker must enforce the exact canonical HTTPS origin, including its port",
 );
 assert.ok(
-  !worker.includes('serviceWorkerLocation.hostname.toLowerCase() === "zikrmediaofficial.vercel.app"'),
+  !worker.includes('serviceWorkerLocation.hostname.toLowerCase() === "zikrmediaofficial.dpdns.org"'),
   "hostname-only checks must not re-enable advertising on alternate origins",
 );
 assert.ok(worker.includes("if (isCanonicalWebWorker) return;"));
@@ -131,7 +131,7 @@ assert.ok(
   "project integrity must verify the origin-aware service-worker registration",
 );
 assert.ok(
-  integrityVerifier.includes("'serviceWorkerLocation.origin === \"https://zikrmediaofficial.vercel.app\"'"),
+  integrityVerifier.includes("'serviceWorkerLocation.origin === \"https://zikrmediaofficial.dpdns.org\"'"),
   "project integrity must verify the exact canonical service-worker origin",
 );
 assert.ok(

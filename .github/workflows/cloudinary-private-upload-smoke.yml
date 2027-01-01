@@ -1,12 +1,7 @@
 name: ZIKR Cloudinary Private Upload Smoke Test
 
 on:
-  push:
-    branches:
-      - fix/video-wan-adapter-20261128
-    paths:
-      - .github/workflows/cloudinary-private-upload-smoke.yml
-      - scripts/tests/cloudinary-private-video-smoke-upload.mjs
+  workflow_dispatch:
 
 permissions:
   contents: read

@@ -306,7 +306,7 @@ requireText('src/lib/ads/runtime-policy.ts', [
 ]);
 requireText('public/sw.js', [
   'searchParams.get("native") === "1"',
-  'serviceWorkerLocation.origin === "https://zikrmediaofficial.vercel.app"',
+  'serviceWorkerLocation.origin === "https://zikrmediaofficial.dpdns.org"',
 ]);
 requireText('src/components/layout/root-document.tsx', ['OfflineNavigationGuard']);
 requireText('public/manifest.webmanifest', ['short_name', 'icons']);
