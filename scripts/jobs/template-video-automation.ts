@@ -3406,7 +3406,7 @@ export function pickAdhkarCandidate<T>(
     // Nothing is too short to film. The count was only ever derived to climb over a floor the gate no
     // longer has, and a dhikr said once is a film at the length the dhikr is - the owner's ruling on
     // 1 January: what renders publishes.
-    repetitionsFor: () => 1,
+    repetitionsFor: () => ({ fits: true as const, repetitions: 1, statedCount: 1 }),
     ...(options.reuseAfterDays === undefined ? {} : { reuseAfterDays: options.reuseAfterDays }),
     ...(options.now === undefined ? {} : { now: options.now }),
   });
