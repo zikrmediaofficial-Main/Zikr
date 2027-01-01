@@ -127,6 +127,14 @@ jobs:
             fi
             psql --version
       - run:
+          name: Install bundled ffmpeg tools
+          shell: /bin/bash
+          command: |
+            set -euo pipefail
+            node scripts/ensure-ffmpeg.mjs
+            test -x vendor/ffprobe
+            test -x vendor/ffmpeg
+      - run:
           name: Generate the content bundles
           shell: /bin/bash
           command: |
@@ -147,6 +155,7 @@ jobs:
           shell: /bin/bash
           command: |
             set -euo pipefail
+            export PATH="$PWD/vendor:$PATH"
             pnpm verify:pr
           no_output_timeout: 20m
 
@@ -178,7 +187,6 @@ jobs:
             test -n "${NEXT_PUBLIC_SUPABASE_ANON_KEY:-}" || { echo "Missing NEXT_PUBLIC_SUPABASE_ANON_KEY." >&2; exit 1; }
             test -n "${NEXT_PUBLIC_SITE_URL:-}" || { echo "Missing NEXT_PUBLIC_SITE_URL." >&2; exit 1; }
             test -n "${AUTH_CALLBACK_URL:-}" || { echo "Missing AUTH_CALLBACK_URL." >&2; exit 1; }
-            test -n "${SUPABASE_SERVICE_ROLE_KEY:-}" || { echo "Missing SUPABASE_SERVICE_ROLE_KEY in CircleCI project environment." >&2; exit 1; }
       - run:
           name: Enable pnpm
           shell: /bin/bash
