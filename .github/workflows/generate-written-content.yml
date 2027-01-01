@@ -30,6 +30,11 @@ on:
         required: false
         default: ""
         type: string
+      plan_window_minutes:
+        description: "Immediate mode: schedule the remaining slots inside the next N minutes instead of across the timetable (0 = timetable). Same batch, same indices, same count."
+        required: false
+        default: "0"
+        type: string
 permissions:
   contents: read
 concurrency:
@@ -64,6 +69,7 @@ jobs:
       # created. The daily target does not apply to it, and the run's summary says so.
       WRITTEN_CONTENT_PLAN_TOTAL: ${{ inputs.plan_total || '0' }}
       WRITTEN_CONTENT_PLAN_BATCH: ${{ inputs.plan_batch || '' }}
+      WRITTEN_CONTENT_PLAN_WINDOW_MINUTES: ${{ inputs.plan_window_minutes || '0' }}
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6

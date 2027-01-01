@@ -5,7 +5,7 @@ import { asWrittenRecord, findPublishedWrittenOverlap, type PublishedWrittenArti
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
 import { getFacebookPageConnectionHealth } from "../../src/features/social/services/facebook-credentials";
 import { buildSocialImage, socialImagePublicId } from "./social-image";
-import { describePlanStatus, nextFreePlanSlots, parseWrittenPlanSlots, planTakenIndices, planWrittenSlots, type WrittenPlanSlot } from "../../src/features/social/services/written-content";
+import { describePlanStatus, nextFreePlanSlots, parseWrittenPlanSlots, planImmediateTimes, planTakenIndices, planWrittenSlots, type WrittenPlanSlot } from "../../src/features/social/services/written-content";
 import { cairoWallClockToUtc } from "../../src/features/social/services/video-publishing-schedule";
 import { cairoDayKey } from "../../src/features/social/services/quran-day-uniqueness";
 import { appendFileSync } from "node:fs";
@@ -646,7 +646,14 @@ function writtenContentElapsed(stage: string): void {
  */
 const WRITTEN_PLAN_DEFAULT_SLOTS = "09:00,11:00,13:00,15:00,17:00,19:00,21:00,23:00";
 
-type WrittenPlan = { total: number; batch: string; slots: Array<{ hour: number; minute: number }>; start: string };
+type WrittenPlan = {
+ total: number;
+ batch: string;
+ slots: Array<{ hour: number; minute: number }>;
+ start: string;
+ /** Minutes from now that the remaining slots should land inside. 0 means the timetable. */
+ windowMinutes: number;
+};
 
 function writtenPlanConfig(now: Date): WrittenPlan | null {
  const total = Math.trunc(Number(process.env.WRITTEN_CONTENT_PLAN_TOTAL ?? 0));
@@ -656,7 +663,8 @@ function writtenPlanConfig(now: Date): WrittenPlan | null {
  if (!slots.length) throw new Error("WRITTEN_CONTENT_PLAN_SLOTS holds no usable hour.");
  const start = String(process.env.WRITTEN_CONTENT_PLAN_START ?? "").trim() || String(cairoDayKey(now) ?? "");
  if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) throw new Error("WRITTEN_CONTENT_PLAN_START must be a Cairo date (YYYY-MM-DD).");
- return { total: Math.min(total, 500), batch: batch.slice(0, 64), slots, start };
+ const windowMinutes = Math.max(0, Math.min(1440, Math.trunc(Number(process.env.WRITTEN_CONTENT_PLAN_WINDOW_MINUTES ?? 0) || 0)));
+ return { total: Math.min(total, 500), batch: batch.slice(0, 64), slots, start, windowMinutes };
 }
 
 type PlannedSlot = WrittenPlanSlot & { at: string };
@@ -667,6 +675,12 @@ type PlannedSlot = WrittenPlanSlot & { at: string };
  * after the first hour of the day still finds `total` slots ahead of it.
  */
 function writtenPlanTimetable(plan: WrittenPlan, now: Date): PlannedSlot[] {
+ // Immediate mode: the remaining slots land inside the next window instead of on the timetable. The
+ // indices do not move, so a batch started immediately and finished later still counts correctly.
+ if (plan.windowMinutes > 0) {
+  const times = planImmediateTimes({ total: plan.total, now, windowSeconds: plan.windowMinutes * 60 });
+  return times.map((at, index) => ({ index, dayOffset: 0, hour: 0, minute: 0, at }));
+ }
  const [year, month, day] = plan.start.split("-").map((part) => Number(part));
  const headroom = plan.total + plan.slots.length;
  const base = planWrittenSlots({ total: headroom, slots: plan.slots });
@@ -690,6 +704,7 @@ async function readPlanRows(batch: string): Promise<Row[]> {
 async function reportPlan(plan: WrittenPlan, rows: Row[]): Promise<void> {
  const lines = describePlanStatus({ batch: plan.batch, total: plan.total, rows: rows as Array<{ status?: string | null; scheduled_at?: string | null; published_at?: string | null; metadata?: unknown }> });
  lines.push("- daily target bypassed for this batch: its ceiling is the batch total, not " + (process.env.WRITTEN_CONTENT_DAILY_TARGET ?? "3") + " a day.");
+ if (plan.windowMinutes > 0) lines.push("- immediate mode: the remaining slots are scheduled inside the next " + plan.windowMinutes + " minutes, a few seconds apart.");
  const block = "\n" + lines.join("\n") + "\n";
  console.log("[written-content] " + lines.join(" | "));
  const summaryFile = process.env.GITHUB_STEP_SUMMARY;
@@ -735,6 +750,12 @@ export async function runWrittenContentAutomation(options:{category?:string;batc
   await reportPlan(plan,planRows);
   const taken=planTakenIndices(planRows);
   planFree=writtenPlanTimetable(plan,new Date()).filter(slot=>!taken.includes(slot.index));
+  if(plan.windowMinutes>0&&planFree.length){
+   // Immediate mode counts from THIS run: the remaining slots are spaced from now, so a resumed
+   // batch finishes inside the window too rather than at the hours its indices were numbered for.
+   const times=planImmediateTimes({total:planFree.length,now:new Date(),windowSeconds:plan.windowMinutes*60});
+   planFree=planFree.map((slot,position)=>({...slot,at:times[position]}));
+  }
   writtenContentElapsed("plan");
   if(!planFree.length){
    console.log("[written-content] planned batch "+plan.batch+" has no slot left ahead of it; nothing to draft.");

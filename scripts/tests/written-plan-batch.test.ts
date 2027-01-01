@@ -5,6 +5,7 @@ import {
   describePlanStatus,
   nextFreePlanSlots,
   parseWrittenPlanSlots,
+  planImmediateTimes,
   planTakenIndices,
   planWrittenSlots,
 } from "../../src/features/social/services/written-content";
@@ -87,6 +88,21 @@ const complete = describePlanStatus({
 assert.match(complete, /every slot in the batch exists/);
 assert.equal(/missing slot/.test(complete), false);
 
+// Immediate mode: the same batch, the same indices, scheduled inside a window instead of across the
+// timetable. The owner overruled the spread on 2027-01-01 and asked for all 24 now.
+const start = new Date("2027-01-01T06:00:00.000Z");
+const immediate = planImmediateTimes({ total: 24, now: start, windowSeconds: 10 * 60 });
+assert.equal(immediate.length, 24);
+assert.equal(immediate[0], start.toISOString(), "the first post is due now");
+assert.ok(Date.parse(immediate[23]) - start.getTime() <= 10 * 60 * 1000 + 60_000, "the last one lands inside the window");
+for (let index = 1; index < immediate.length; index += 1) {
+  assert.ok(Date.parse(immediate[index]) > Date.parse(immediate[index - 1]), "in order, never the same second");
+}
+const tight = planImmediateTimes({ total: 24, now: start, windowSeconds: 24 });
+const gaps = tight.slice(1).map((at, index) => Date.parse(at) - Date.parse(tight[index]));
+assert.ok(Math.min(...gaps) >= 5_000, "even a one-second-per-post window keeps a five-second floor between calls");
+assert.deepEqual(planImmediateTimes({ total: 0, now: start, windowSeconds: 60 }), []);
+
 // The worker's side of it, asserted where it lives so a revert cannot quietly drop the batch mode.
 const worker = readFileSync("scripts/jobs/written-content-automation.ts", "utf8");
 assert.match(worker, /WRITTEN_CONTENT_PLAN_TOTAL/, "the batch size is configuration, not a constant");
@@ -95,6 +111,8 @@ assert.match(worker, /daily target bypassed for this batch/, "the bypass is said
 assert.match(worker, /metadata->>planBatch=eq\./, "the batch is counted from the queue by its own key");
 assert.match(worker, /planBatch=options\.plan\.batch/, "every row carries the batch it belongs to");
 assert.match(worker, /--plan-status/, "the batch can be asked about without drafting");
+assert.match(worker, /WRITTEN_CONTENT_PLAN_WINDOW_MINUTES/, "immediate mode is a dispatch input, not a code change");
+assert.match(worker, /immediate mode: the remaining slots are scheduled inside the next/, "and the run says which mode it used");
 assert.match(worker, /GITHUB_STEP_SUMMARY/, "and the answer lands in the run's own summary");
 
 console.log("written-plan-batch: all assertions passed");
