@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { asWrittenRecord, findPublishedWrittenOverlap, type PublishedWrittenArticle } from "../../src/features/social/services/written-content";
+import { asWrittenRecord, findPublishedWrittenOverlap, resolveWrittenArticleCategoryId, type PublishedWrittenArticle } from "../../src/features/social/services/written-content";
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
 import { getFacebookPageConnectionHealth, getFacebookPageCredentials } from "../../src/features/social/services/facebook-credentials";
 import { getServerEnv } from "../../src/lib/env";
@@ -68,7 +68,7 @@ async function loadSources(includeKids = false):Promise<WrittenContentSource[]>{
   read<Row>("/rest/v1/hadiths?select=id,text_ar,narrator_ar,grade_ar,ref,hadith_number,book_id&published=is.true&grade_ar=not.is.null&order=created_at.desc&limit=150&offset="+hadithOffset),
   read<Row>("/rest/v1/hadith_books?select=id,name_ar&limit=150"),
   read<Row>("/rest/v1/duas?select=id,title_ar,text_ar,source_ar,slug&published=eq.true&limit=150"),
-  read<Row>("/rest/v1/stories?select=id,title,summary,content,slug&published=eq.true&is_approved=eq.true&user_id=is.null&limit=100"),
+  read<Row>("/rest/v1/stories?select=id,title,summary,content,slug,category&published=eq.true&is_approved=eq.true&user_id=is.null&limit=100"),
   read<Row>("/rest/v1/prophet_sections?select=id,prophet_id,title_ar,content_ar,order_num&order=order_num.asc&limit=120"),
   read<Row>("/rest/v1/prophets?select=id,name_ar,slug,published&published=eq.true&limit=50"),
   read<Row>("/rest/v1/content_library?select=id,title_ar,summary_ar,body_ar,category,slug,review_status,author_name&published=eq.true&review_status=eq.approved&limit=200"),
@@ -104,13 +104,13 @@ async function loadSources(includeKids = false):Promise<WrittenContentSource[]>{
   if(/adhkar|azkar|dhikr|أذكار|ذكر/u.test(category+" "+title)){
    out.push({kind:"adhkar",id:String(x.id),title,sourceText:text,reference:x.author_name?"مكتبة ZIKR المعتمدة — "+str(x.author_name):"مكتبة الأذكار المعتمدة في ZIKR",publicPath:"/adhkar",categoryLabel:"الأذكار",sourceVerified:true,quoteRequired:true});
   }else if(/knowledge|ethics|adab|آداب|أخلاق|معلومة|معرفة/u.test(category)){
-   out.push({kind:"knowledge",id:String(x.id),title,sourceText:text.slice(0,6000),reference:x.author_name?"مكتبة ZIKR المعتمدة — "+str(x.author_name):"مكتبة ZIKR المعتمدة",publicPath:"/articles",categoryLabel:"معلومة وفائدة",sourceVerified:true,quoteRequired:false});
+   out.push({kind:"knowledge",id:String(x.id),title,sourceText:text.slice(0,6000),reference:x.author_name?"مكتبة ZIKR المعتمدة — "+str(x.author_name):"مكتبة ZIKR المعتمدة",publicPath:"/articles",categoryLabel:"معلومة وفائدة",articleCategory:category,sourceVerified:true,quoteRequired:false});
   }
  }
  for(const x of stories){
   const text=str(x.summary)||str(x.content);
   if(!text)continue;
-  out.push({kind:"story",id:String(x.id),title:str(x.title),sourceText:text.slice(0,6000),reference:"قصة منشورة ومعتمدة في ZIKR: "+str(x.title),publicPath:"/stories/"+str(x.slug),categoryLabel:"القصص",sourceVerified:true,quoteRequired:false});
+  out.push({kind:"story",id:String(x.id),title:str(x.title),sourceText:text.slice(0,6000),reference:"قصة منشورة ومعتمدة في ZIKR: "+str(x.title),publicPath:"/stories/"+str(x.slug),categoryLabel:"القصص",articleCategory:str(x.category),sourceVerified:true,quoteRequired:false});
  }
  for(const x of sections){
   const prophet=prophetMap.get(String(x.prophet_id)),text=str(x.content_ar);
@@ -217,6 +217,10 @@ export function buildWrittenArticlePayload(
  slug: string,
  now: string,
 ) {
+ const categoryId=resolveWrittenArticleCategoryId(source.kind,source.articleCategory);
+ if(!categoryId){
+  throw new Error("No approved article shelf mapping for written source "+source.kind+":"+str(source.articleCategory||"(unclassified)")+"; the draft was not inserted or queued.");
+ }
  const post=buildWrittenPost(source,draft);
  const articleBody=(draft.article??"").trim();
  // The long body carries the article; the source quotation stays literal and the reference
@@ -235,6 +239,7 @@ export function buildWrittenArticlePayload(
   author: "فريق تحرير ZIKR",
   published: false,
   featured: false,
+  category_id: categoryId,
   tags: [source.kind, "ذِكر", "محتوى موثق"],
   metadata: {
    automation: "written-content-v2",
@@ -402,7 +407,7 @@ async function enqueue(
  const isKidsStory=source.kind==="kids_story";
  const slug=isKidsStory?"":writtenArticleSlug(automationKey);
  const existing=isKidsStory?[]:await readRequired<Row>(
-  "/rest/v1/articles?slug=eq."+encodeURIComponent(slug)+"&select=id,published,metadata&limit=1",
+  "/rest/v1/articles?slug=eq."+encodeURIComponent(slug)+"&select=id,published,category_id,metadata&limit=1",
  );
  let articleId=isKidsStory?source.id:(existing[0]?str(existing[0].id):"");
  const existingMetadata=asWrittenRecord(existing[0]?.metadata);
@@ -410,9 +415,23 @@ async function enqueue(
   console.warn("[written-content] explicit admin publication hold prevents automation requeue",articleId);
   return {status:"held",id:articleId};
  }
+ const categoryId=isKidsStory?null:resolveWrittenArticleCategoryId(source.kind,source.articleCategory);
+ if(!isKidsStory&&!categoryId){
+  console.warn("[written-content] skipped source with no approved article shelf; nothing was inserted or queued",source.kind,source.id,source.articleCategory||"(unmapped)");
+  return {status:"unmapped-shelf",id:source.id};
+ }
  const now=new Date();
  const nowIso=now.toISOString();
  let socialScheduledAt=nowIso;
+ if(!isKidsStory&&articleId&&existing[0]?.published!==true&&!existing[0]?.category_id&&categoryId){
+  const patched=await supabaseServerAdminRequest<Row[]|Row>("/rest/v1/articles?id=eq."+encodeURIComponent(articleId)+"&published=eq.false&category_id=is.null",{
+   method:"PATCH",
+   headers:{"Content-Type":"application/json",Prefer:"return=representation"},
+   body:JSON.stringify({category_id:categoryId,updated_at:nowIso}),
+  });
+  const updated=Array.isArray(patched)?patched[0]:patched;
+  if(!updated||str((updated as Row).id)!==articleId)throw new Error("Existing generated article could not be assigned an approved shelf.");
+ }
  if(!isKidsStory&&!articleId){
   const payload=buildWrittenArticlePayload(source,draft,automationKey,slug,nowIso);
   const saved=await supabaseServerAdminRequest<Array<{id:string}>>("/rest/v1/articles",{
