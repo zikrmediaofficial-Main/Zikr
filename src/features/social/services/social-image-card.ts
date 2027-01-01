@@ -108,6 +108,83 @@ export function firstParagraph(body: string): string {
   return (index === -1 ? text : text.slice(0, index)).trim();
 }
 
+const ARABIC_INDIC_DIGITS = "٠١٢٣٤٥٦٧٨٩";
+
+/** Arabic-Indic to Latin, so a number written either way compares as the same number. */
+export function toLatinDigits(value: string): string {
+  return String(value ?? "").replace(/[٠-٩]/g, (digit) => String(ARABIC_INDIC_DIGITS.indexOf(digit)));
+}
+
+export type VerseLabel = { surah: string | null; ayah: string[] };
+
+/**
+ * The surah and ayah a piece of text claims, if it claims one.
+ *
+ * A Quran card carries a number, and a wrong number on a religious card is the one defect here that
+ * cannot be corrected after the fact: it is read, believed and shared. The corpus rows state the
+ * reference themselves ("القرآن الكريم — سورة الجمعة، الآية ٥"), so a label that did not come from
+ * that row is a label nobody checked - the writer's, or a position in a list.
+ */
+export function verseLabelIn(text: string): VerseLabel | null {
+  const value = String(text ?? "");
+  // «الآية» is singular and «الآيات» plural; both are followed by the number.
+  const ayah = /الآي(?:ة|ات)?\s*([٠-٩0-9]+)(?:\s*[-–—]\s*([٠-٩0-9]+))?/.exec(value);
+  const surah = /سورة\s+([\u0621-\u064A]+(?:\s+(?:آل|ال)?[\u0621-\u064A]+)?)/.exec(value);
+  if (!ayah && !surah) return null;
+  const numbers = ayah ? [ayah[1], ayah[2]].filter((part): part is string => Boolean(part)).map(toLatinDigits) : [];
+  return {
+    surah: surah ? surah[1].replace(/\s+/g, " ").trim() : null,
+    ayah: numbers,
+  };
+}
+
+function normalizeSurahName(name: string | null): string | null {
+  if (!name) return null;
+  return stripArabicMarks(name).replace(/^سورة\s+/, "").replace(/\s+/g, " ").trim();
+}
+
+/**
+ * Refuse to draw a verse card whose label the source row does not confirm.
+ *
+ * Called with the title about to be drawn and the reference the passage came from. A title with no
+ * label draws nothing to check; a title with one must find the same surah and the same ayah in the
+ * row's own reference. Measured on 2027-01-01, a card labelled «سورة الذاريات — الآية ٦٠» would have
+ * carried Adh-Dhariyat 56, and nothing in the render compared the two.
+ */
+export function assertVerseLabelMatchesSource(input: { title: string; reference?: string | null }): void {
+  const inTitle = verseLabelIn(input.title);
+  if (!inTitle) return;
+  const inSource = verseLabelIn(String(input.reference ?? ""));
+  if (!inSource) {
+    throw new Error(
+      "The card would draw a verse label the source row does not state, so the number could not be checked: " + input.title,
+    );
+  }
+  const titleSurah = normalizeSurahName(inTitle.surah);
+  const sourceSurah = normalizeSurahName(inSource.surah);
+  if (titleSurah && sourceSurah && titleSurah !== sourceSurah) {
+    throw new Error("The card's surah does not match the source row: " + titleSurah + " vs " + sourceSurah);
+  }
+  if (inTitle.ayah.length && inSource.ayah.length && inTitle.ayah.join("-") !== inSource.ayah.join("-")) {
+    throw new Error("The card's ayah does not match the source row: " + inTitle.ayah.join("-") + " vs " + inSource.ayah.join("-"));
+  }
+  if (!inSource.ayah.length || !inSource.surah) {
+    throw new Error("The source row's reference does not state both the surah and the ayah, so the card's label is unverified.");
+  }
+}
+
+/**
+ * A card's label is metadata, and metadata is written in Latin digits.
+ *
+ * The owner's decision, 2027-01-01: «سورة الذاريات — الآية 56», not «… ٥٦». A reference has to be
+ * readable one way - ٥ is an oval at card size and reads as ٠, which is how a card carrying
+ * Adh-Dhariyat 56 was read as 60 by a native reader. Scripture is not metadata: the passage keeps its
+ * own script and its own numerals, and nothing here touches the body of the card.
+ */
+export function labelInLatinDigits(text: string): string {
+  return toLatinDigits(String(text ?? ""));
+}
+
 export type SocialImageCard = {
   kicker: string;
   title: string;
@@ -131,14 +208,19 @@ export function socialImageCardText(input: {
   kicker?: string | null;
   footer: string;
   format: SocialImageFormat;
+  /** The corpus row's own reference, when the caller has one: it is what a verse label is checked against. */
+  reference?: string | null;
 }): SocialImageCard {
+  assertVerseLabelMatchesSource({ title: input.title, reference: input.reference });
   const quote = quotedPassage(input.body);
   const prose = firstParagraph(input.body);
   const bodySource = quote ?? prose;
   const bodyLimit = input.format === "story" ? STORY_BODY_CHARS : POST_BODY_CHARS;
   return {
     kicker: clipToWords(input.kicker ?? "", 48),
-    title: clipToWords(input.title, TITLE_CHARS),
+    // The title is the card's label, so its numerals are Latin. The body below is not: it is the
+    // passage itself and keeps the script it came in.
+    title: clipToWords(labelInLatinDigits(input.title), TITLE_CHARS),
     body: clipToWords(bodySource, bodyLimit),
     footer: clipToWords(input.footer, 64),
     quote: Boolean(quote),

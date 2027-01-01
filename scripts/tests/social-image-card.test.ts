@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+import { buildSocialImage } from "../jobs/social-image";
 import {
+  assertVerseLabelMatchesSource,
+  labelInLatinDigits,
+  toLatinDigits,
+  verseLabelIn,
+} from "../../src/features/social/services/social-image-card";
+import {
+  buildStoryFromPublishedPostPayload,
   buildStorySocialQueuePayload,
   isStoryContentType,
   STORY_CONTENT_TYPE,
@@ -159,5 +167,91 @@ assert.match(storyCalls, /temporary: "true"/);
 assert.match(storyCalls, /photo_id: photo\.id/, "the story is published from the uploaded photo id");
 assert.match(storyCalls, /isStoryContentType\(item\.content_type\)/, "a story row takes the story path");
 assert.match(storyCalls, /content_type=eq\.story_post/, "the story gets its own candidate scan");
+
+// THE AYAH GUARD. A Quran card carries a number, and a wrong number on a religious card cannot be
+// corrected after it has been read. The number is only allowed on the card when the row that
+// supplied the passage states the same surah and the same ayah.
+const dhariyat56 = "«وَمَا خَلَقْتُ الْجِنَّ وَالْإِنسَ إِلَّا لِيَعْبُدُونِ»";
+const rowReference = "القرآن الكريم — سورة الذاريات، الآية ٥٦";
+
+assert.deepEqual(verseLabelIn("سورة الذاريات — الآية ٥٦"), { surah: "الذاريات", ayah: ["56"] });
+assert.deepEqual(verseLabelIn("سورة الجمعة — الآيات ١-١١"), { surah: "الجمعة", ayah: ["1", "11"] });
+assert.equal(verseLabelIn("تأملات في آية الاستنفار والمسؤولية"), null);
+assert.equal(toLatinDigits("٥٦"), "56");
+
+// The failure this guard exists for: a label of 60 over a passage that is ayah 56.
+assert.throws(
+  () => socialImageCardText({ title: "سورة الذاريات — الآية ٦٠", body: dhariyat56, footer: "ZIKR", format: "post", reference: rowReference }),
+  /ayah does not match/,
+  "a label that disagrees with the row must not be drawn",
+);
+assert.throws(
+  () => socialImageCardText({ title: "سورة الذاريات — الآية ٦٠", body: dhariyat56, footer: "ZIKR", format: "post" }),
+  /does not state/,
+  "a label with no row reference to check it against must not be drawn",
+);
+assert.throws(
+  () => socialImageCardText({ title: "سورة يوسف — الآية ٥٦", body: dhariyat56, footer: "ZIKR", format: "post", reference: rowReference }),
+  /surah does not match/,
+);
+const verified = socialImageCardText({ title: "سورة الذاريات — الآية ٥٦", body: dhariyat56, footer: "ZIKR", format: "post", reference: rowReference });
+assert.match(verified.title, /56/, "the verified label is the one drawn, in Latin digits");
+assert.doesNotThrow(() => assertVerseLabelMatchesSource({ title: "دعاء حسن الخلق", reference: "من مكتبة الأدعية" }));
+assert.doesNotThrow(() => socialImageCardText({ title: "دعاء حسن الخلق", body: "«اللهم اهدني لأحسن الأخلاق»", footer: "ZIKR", format: "post", reference: "من مكتبة الأدعية" }));
+
+// The owner's decision, 2027-01-01: a reference on a card is written in Latin digits, the passage
+// keeps its own. ٥ is an oval at card size and reads as ٠ - which is how Adh-Dhariyat 56 was read as
+// 60 by a native reader, on a card that was correct.
+assert.equal(labelInLatinDigits("سورة الذاريات — الآية ٥٦"), "سورة الذاريات — الآية 56");
+assert.equal(labelInLatinDigits("سورة الجمعة — الآيات ١-١١"), "سورة الجمعة — الآيات 1-11");
+const latinCard = socialImageCardText({ title: "سورة الذاريات — الآية ٥٦", body: dhariyat56, footer: "ZIKR", format: "post", reference: rowReference });
+assert.equal(latinCard.title, "سورة الذاريات — الآية 56", "the label is Latin");
+assert.match(latinCard.body, /وَمَا خَلَقْتُ الْجِنَّ وَالْإِنسَ/, "the passage is drawn as it came");
+assert.equal(/[0-9]/.test(latinCard.body), false, "no Latin digit is introduced into the passage");
+assert.equal(/[٠-٩]/.test(latinCard.title), false, "no Arabic-Indic digit is left in the label");
+
+// And the refusal holds at the renderer, before anything is drawn or uploaded: the same mismatched
+// label makes buildSocialImage reject rather than produce a picture.
+await assert.rejects(
+  () => buildSocialImage({
+    title: "سورة الذاريات — الآية ٦٠",
+    body: dhariyat56,
+    kind: "quran",
+    reference: rowReference,
+    seed: "quran:guard",
+    format: "post",
+    outDir: "/tmp/zikr-social-guard",
+    publicId: "guard",
+    upload: false,
+  }),
+  /ayah does not match/,
+);
+
+// The fallback story: built by the publisher from a post that already published, so the day's story
+// does not stop on the day the writer stops.
+const fallbackStory = buildStoryFromPublishedPostPayload({
+  sourceRowId: "queue-row-1",
+  title: "كرسي والدته: دروس في البر والوقت الصغير",
+  body: "هل تعتقد أن البر بالوالدين يتطلب ساعات طويلة من وقتك؟\n\nقصة منشورة ومعتمدة في ZIKR",
+  publicPath: "/stories/kursi",
+  source: { type: "story", id: "src-9", title: "كرسي والدته", reference: "قصة منشورة ومعتمدة في ZIKR", verified: true },
+  automationKey: "story-v1:story:src-9",
+  now: "2027-01-01T04:00:00.000Z",
+  targetPlatforms: ["facebook"],
+});
+assert.equal(fallbackStory.content_type, "story_post");
+assert.equal(fallbackStory.image_url, null);
+assert.equal(fallbackStory.metadata.builtFromPublishedPost, "queue-row-1", "the story records the post it came from");
+assert.equal((fallbackStory.metadata.source as Record<string, unknown>).verified, true, "the source block is the post's own, not a new claim");
+assert.deepEqual(fallbackStory.target_platforms, ["facebook"]);
+
+// And it is the publisher that prepares it, before the claim, so it can publish in the same run.
+const worker = readFileSync("scripts/jobs/social-publishing.ts", "utf8");
+assert.match(worker, /export async function ensureDailyStory/, "the publisher owns the fallback");
+assert.match(worker, /await ensureDailyStory\(\)/, "and calls it");
+const storyAt = worker.indexOf("const story = await ensureDailyStory()");
+const claimAt = worker.indexOf("items = await claimPendingSocialPublishItems(");
+assert.ok(storyAt > 0, "the publisher calls ensureDailyStory");
+assert.ok(claimAt > storyAt, "the story is prepared before the claim, so it can publish in the same run");
 
 console.log("social-image-card: all assertions passed");

@@ -1,4 +1,9 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { buildSocialImage, socialImagePublicId } from "./social-image";
+import { buildStoryFromPublishedPostPayload, createStoryAutomationKey } from "../../src/features/social/services/written-content";
+import { cairoDayKey } from "../../src/features/social/services/quran-day-uniqueness";
 import { syncYoutubePublishedPostInsights } from "../../src/features/social/services/youtube-post-insights";
 import { refreshYoutubePublicProfile } from "../../src/features/social/services/youtube-public-metrics";
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
@@ -494,6 +499,110 @@ export function recordPublishedItems(items: ReadonlyArray<{ id: string }>, path 
   return added.length;
 }
 
+/**
+ * The day's story, made here when the writer has not made one.
+ *
+ * A story that depends on the generator is a story that stops the day the generator stops - and the
+ * generator has not completed a run since 2026-12-24, which is exactly how the Page went twelve days
+ * without a post. So the publisher prepares the day's story itself, from the most recent written post
+ * that actually published: same words, its own 9:16 card, its own upload (Meta refuses a photo that
+ * has already been published as a post). If the generator did run and already queued today's story,
+ * this does nothing - the first row of the day wins, whichever side made it.
+ *
+ * Never fatal: a story that cannot be prepared is a line in the log, and the queue publishes what it
+ * has.
+ */
+export async function ensureDailyStory(now = new Date()): Promise<{ created: boolean; reason?: string; id?: string }> {
+  if (process.env.SOCIAL_STORY_ENABLED?.trim().toLowerCase() === "false") return { created: false, reason: "disabled" };
+  const today = cairoDayKey(now);
+  if (!today) return { created: false, reason: "bad-clock" };
+  const latestStory = await supabaseServerAdminRequest<Array<{ id: string; created_at: string }>>(
+    "/rest/v1/social_publish_queue?content_type=eq.story_post&select=id,created_at&order=created_at.desc&limit=1",
+  );
+  if (Array.isArray(latestStory) && latestStory[0] && cairoDayKey(latestStory[0].created_at) === today) {
+    return { created: false, reason: "already-today" };
+  }
+  const posts = await supabaseServerAdminRequest<Array<{
+    id: string;
+    content_id: string | null;
+    title: string | null;
+    body: string | null;
+    published_at: string | null;
+    metadata: Record<string, unknown> | null;
+  }>>(
+    "/rest/v1/social_publish_queue?content_type=eq.written_post&status=in.(published,partial)&published_at=not.is.null" +
+      "&select=id,content_id,title,body,published_at,metadata&order=published_at.desc&limit=10",
+  );
+  const post = (posts ?? []).find((row) => {
+    const metadata = row.metadata ?? {};
+    const results = metadata.platformResults;
+    const facebook = results && typeof results === "object" && !Array.isArray(results)
+      ? (results as Record<string, unknown>).facebook as { ok?: unknown; remoteId?: unknown } | undefined
+      : undefined;
+    const delivered = Boolean(facebook && facebook.ok === true && typeof facebook.remoteId === "string" && facebook.remoteId);
+    return delivered && typeof row.body === "string" && row.body.trim().length > 40 && Boolean(row.title);
+  });
+  if (!post) return { created: false, reason: "no-published-post" };
+  const metadata = post.metadata ?? {};
+  const source = metadata.source && typeof metadata.source === "object" && !Array.isArray(metadata.source)
+    ? metadata.source as Record<string, unknown>
+    : {};
+  const publicPath = typeof metadata.publicPath === "string" ? metadata.publicPath : "";
+  const automationKey = createStoryAutomationKey(String(source.type ?? "post"), String(source.id ?? post.id));
+  const payload = buildStoryFromPublishedPostPayload({
+    sourceRowId: post.id,
+    contentId: post.content_id,
+    title: String(post.title ?? ""),
+    body: String(post.body ?? ""),
+    publicPath,
+    source,
+    automationKey,
+    now: now.toISOString(),
+    targetPlatforms: ["facebook"],
+  });
+  const image = await buildSocialImage({
+    title: payload.title,
+    body: payload.body,
+    kind: typeof source.type === "string" ? source.type : null,
+    // No kicker: the post's own category label was not stored on the row, and inventing one on the
+    // card would be a label nobody wrote.
+    kicker: null,
+    // The post's own reference, so a verse label on the story card is checked against the row the
+    // passage came from rather than trusted.
+    reference: typeof source.reference === "string" ? source.reference : null,
+    // The day is in the seed: the same post used on a second day is a different card, so two stories
+    // in a row are never the same picture.
+    seed: post.id + ":" + today,
+    format: "story",
+    siteUrl: process.env.NEXT_PUBLIC_SITE_URL,
+    outDir: path.join(tmpdir(), "zikr-social-story"),
+    publicId: socialImagePublicId("story-v1:daily:" + today, "story"),
+  });
+  const row = {
+    ...payload,
+    image_url: image.secureUrl,
+    metadata: {
+      ...payload.metadata,
+      image: {
+        url: image.secureUrl,
+        publicId: image.publicId,
+        format: image.format,
+        width: image.width,
+        height: image.height,
+        bytes: image.bytes,
+        plate: image.plate,
+        drawnAt: now.toISOString(),
+      },
+    },
+  };
+  const saved = await supabaseServerAdminRequest<Array<{ id: string }>>("/rest/v1/social_publish_queue", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+    body: JSON.stringify(row),
+  });
+  return { created: true, id: Array.isArray(saved) ? saved[0]?.id : undefined };
+}
+
 export async function processSocialPublishQueue(limit = 10) {
   if (await isVideoPurgeInProgress()) {
     console.log("[social-worker] Video purge lock is active; no social queue item will be claimed.");
@@ -603,6 +712,19 @@ export async function processSocialPublishQueue(limit = 10) {
     console.log("[social-worker] Published video staging-retention markers refreshed:", JSON.stringify(retentionMarkers));
   }
   const enabledPlatforms = getEnabledSocialPlatforms(process.env);
+  // Before the claim, so the story this prepares can publish in this same run.
+  if (enabledPlatforms.includes("facebook")) {
+    try {
+      const story = await ensureDailyStory();
+      if (story.created) console.log("[social-worker] the day's story was queued:", story.id ?? "(id not returned)");
+      else if (story.reason !== "already-today") console.log("[social-worker] no story was prepared today:", story.reason);
+    } catch (error) {
+      console.error(
+        "::warning::[social-worker] the day's story could not be prepared; the queue continues without it: " +
+          (error instanceof Error ? error.message : String(error)),
+      );
+    }
+  }
   // One line per row the selection passes over, with the reason. A due row that is not claimed is
   // the case that went unexplained on 2026-12-22: the worker's own overdue alarm named row 5e1e2445
   // in the same run in which the claim took nothing, and no field, log or audit said why. The

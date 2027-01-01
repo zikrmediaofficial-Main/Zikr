@@ -432,6 +432,61 @@ export function buildWrittenSocialQueuePayload(
  };
 }
 
+/**
+ * A story built from a post that has already published, rather than from a fresh draft.
+ *
+ * This is the fallback the publisher uses when the generator has not run: the day's story should not
+ * stop on the day the writer stops, and the publisher runs on its own schedule and is green. The
+ * words are the post's own, unchanged - the story is not a rewrite of a post, it is that post shown
+ * again in a shape that fits a phone - and the source block is copied from the post's row so the
+ * story records where its text came from, not where the copy came from.
+ */
+export function buildStoryFromPublishedPostPayload(input: {
+ sourceRowId: string;
+ /** The article or kids story the post itself was made from; the story carries the same source. */
+ contentId?: string | null;
+ title: string;
+ body: string;
+ publicPath: string;
+ source: Record<string, unknown>;
+ automationKey: string;
+ now: string;
+ targetPlatforms: readonly string[];
+ scheduledAt?: string;
+}) {
+ return {
+  content_type: STORY_CONTENT_TYPE,
+  // The article id, not the post's queue-row id: the publisher's source check reads articles by this
+  // id, and a row id there would record a source that does not exist as one that is not publishable.
+  content_id: input.contentId ?? input.sourceRowId,
+  title: input.title,
+  body: input.body,
+  image_url: null,
+  video_url: null,
+  target_platforms: assertWrittenPostTargets(input.targetPlatforms),
+  status: "queued",
+  scheduled_at: input.scheduledAt ?? input.now,
+  published_at: null,
+  error_message: null,
+  metadata: {
+   contentType: STORY_CONTENT_TYPE,
+   publicPath: input.publicPath,
+   storyCaption: input.body,
+   // Which row the story was lifted from, so a person reading it can go and look at the post.
+   builtFromPublishedPost: input.sourceRowId,
+   source: input.source,
+   generation: {
+    provider: "written-content",
+    version: "story-from-published-post-v1",
+    generatedAt: input.now,
+   },
+  },
+  automation_key: input.automationKey,
+  created_at: input.now,
+  updated_at: input.now,
+ };
+}
+
 export function buildWrittenBackfillQueuePayload(input: {
  articleId: string;
  title: string;
