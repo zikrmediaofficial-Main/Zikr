@@ -9,7 +9,9 @@ import { AdminCard } from "@/features/admin/components/ui/admin-card";
 import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 import { formatAdminDate } from "@/features/admin/lib/format-date";
 import { requireAdminPermission } from "@/features/admin/services/admin";
+import { hasAdminPermission } from "@/features/admin/services/permissions";
 import { loadPlateStudio } from "@/features/admin/video-plates/load-plate-library";
+import { generatePlatesAction } from "./actions";
 import { lastUsed } from "@/features/videos/services/plate-library";
 
 export const metadata: Metadata = { title: "الصور والخلفيات والقوالب | الأدمن" };
@@ -17,8 +19,18 @@ export const metadata: Metadata = { title: "الصور والخلفيات وال
 /** How many plates one family shows before the grid becomes a wall. */
 const PLATES_PER_FAMILY = 12;
 
-export default async function AdminVideoPlatesPage() {
-  await requireAdminPermission("video.read");
+export default async function AdminVideoPlatesPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const admin = await requireAdminPermission("video.read");
+  // Reading the library is video.read; making a new shelf is video.manage. The button is shown only to a
+  // person who may press it, and the action checks again - a hidden button is not a permission.
+  const canGenerate = hasAdminPermission(admin.role, "video.manage");
+  const params = await searchParams;
+  const generated = typeof params.generate === "string" ? params.generate : null;
+  const generatedTopic = typeof params.topic === "string" ? params.topic : "";
   const { library, filmsReadable, filmsRead, typeBindings, bindingsReadable } = await loadPlateStudio();
   const newestUse = lastUsed(library);
 
@@ -72,6 +84,59 @@ export default async function AdminVideoPlatesPage() {
         <p className="rounded-xl border border-brand-gold/15 bg-black/15 p-4 text-sm text-brand-cream/65">
           {library.totals.filmsWithoutAttribution} من {filmsRead} فيلماً في آخر دفعة لا يحمل سجل خلفية، لأنها رُسمت قبل أن يسجّل العامل المشهد على الصف. تظهر هنا «غير معروفة»، ولا تُحسب كأنها لم تستخدم شيئاً.
         </p>
+      ) : null}
+
+      {generated ? (
+        <p
+          role="status"
+          className={`rounded-xl border p-4 text-sm ${
+            generated === "started"
+              ? "border-brand-gold/25 bg-brand-gold/10 text-brand-gold"
+              : "border-red-400/30 bg-red-500/10 text-brand-cream/70"
+          }`}
+        >
+          {generated === "started"
+            ? `بدأ توليد مشاهد «${generatedTopic}». لا يكلّف شيئاً: ffmpeg على المشغّل، بلا نموذج وبلا رصيد. تظهر النتيجة في تبويب Actions تحت Background store scenes، وفيها جدول الوصفات والمقاطع. لا شيء يُحفظ في المستودع من هناك: الجدول يصل إلى المخزن عبر طلب دمج حتى يرى أحدهم الرف قبل أن يرسم منه المصنع.`
+            : generated === "bad-topic"
+              ? "اسم الرف غير صالح، فلم يبدأ شيء."
+              : "تعذّر بدء التوليد. لم يُرسل أي شيء إلى GitHub؛ السبب في سجل الخادم."}
+        </p>
+      ) : null}
+
+      {canGenerate ? (
+        <AdminCard
+          title="توليد مشاهد"
+          description="يأخذ أطباق رفٍّ موجود ويصنع منها مشاهد: حركة كاميرا ونَفَس تعريض وحبيبات، بـ ffmpeg على المشغّل. مجاني: لا استدعاء لنموذج ولا رصيد."
+        >
+          <form action={generatePlatesAction} className="flex flex-wrap items-end gap-3">
+            <label className="flex flex-col gap-1 text-xs text-brand-cream/60">
+              الرف
+              <input
+                name="topic"
+                defaultValue="adhkar"
+                required
+                className="rounded-lg border border-brand-gold/20 bg-black/30 px-3 py-2 text-sm text-brand-cream"
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-xs text-brand-cream/60">
+              وصفة واحدة (اختياري)
+              <input
+                name="only"
+                placeholder="adhkar-street-push"
+                className="rounded-lg border border-brand-gold/20 bg-black/30 px-3 py-2 text-sm text-brand-cream"
+              />
+            </label>
+            <button
+              type="submit"
+              className="rounded-xl border border-brand-gold/25 bg-brand-gold/10 px-4 py-2 text-sm font-semibold text-brand-gold hover:bg-brand-gold/15"
+            >
+              ولّد
+            </button>
+            <p className="w-full text-[11px] text-brand-cream/40">
+              النتيجة تظهر في Actions ← Background store scenes، وتُرفع كأثر باسم background-store-&lt;الرف&gt;. لا يُحفظ شيء في المستودع من هناك.
+            </p>
+          </form>
+        </AdminCard>
       ) : null}
 
       <AdminCard
