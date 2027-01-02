@@ -114,7 +114,7 @@ jobs:
           # the ledger read that asked for a column the table did not have: a check whose blindness
           # reads as a verdict.
           triggers=$(grep -hoiE 'create trigger [a-z0-9_]+' "$MIGRATION" | sed -E 's/^[Cc][Rr][Ee][Aa][Tt][Ee] [Tt][Rr][Ii][Gg][Gg][Ee][Rr] //' | sort -u || true)
-          functions=$(grep -hoiE 'create (or replace )?function +[a-z0-9_.]+' "$MIGRATION" | sed -E 's/^[Cc][Rr][Ee][Aa][Tt][Ee] ([Oo][Rr] [Rr][Ee][Pp][Ll][Aa][Cc][Ee] )?[Ff][Uu][Nn][Cc][Tt][Ii][Oo][Nn] +//' | sed -E 's/^public\.//' | sort -u || true)
+          functions=$(grep -hoiE 'create (or replace )?function +[a-z0-9_.]+' "$MIGRATION" | sed -E 's/^[Cc][Rr][Ee][Aa][Tt][Ee] ([Oo][Rr] [Rr][Ee][Pp][Ll][Aa][Cc][Ee] )?[Ff][Uu][Nn][Cc][Tt][Ii][Oo][Nn] +//' | sort -u || true)
           # A file that only alters a function creates no object at all: `alter function ... set
           # statement_timeout` changes a setting the catalog holds in pg_proc.proconfig, and there is
           # no name, definition or body to read back. It is provable, but only by reading that column,
@@ -186,7 +186,7 @@ jobs:
           # difference between two bodies is the only thing this comparison is allowed to see.
           normalise() { printf '%s' "$1" | tr -s '[:space:]' ' ' | sed -E 's/^ +//; s/ +$//'; }
           digest() { printf '%s' "$1" | sha256sum | cut -d' ' -f1; }
-          functions=$(grep -hoiE 'create (or replace )?function +[a-z0-9_.]+' "$MIGRATION" | sed -E 's/^[Cc][Rr][Ee][Aa][Tt][Ee] ([Oo][Rr] [Rr][Ee][Pp][Ll][Aa][Cc][Ee] )?[Ff][Uu][Nn][Cc][Tt][Ii][Oo][Nn] +//' | sed -E 's/^public\.//' | sort -u || true)
+          functions=$(grep -hoiE 'create (or replace )?function +[a-z0-9_.]+' "$MIGRATION" | sed -E 's/^[Cc][Rr][Ee][Aa][Tt][Ee] ([Oo][Rr] [Rr][Ee][Pp][Ll][Aa][Cc][Ee] )?[Ff][Uu][Nn][Cc][Tt][Ii][Oo][Nn] +//' | sort -u || true)
           if [ -z "$functions" ]; then
             echo "this file creates no function; nothing to read before applying"
             exit 0
@@ -196,7 +196,13 @@ jobs:
             # Resolved by name in the public schema rather than through `'$fn'::regproc`: a
             # regproc cast refuses a name that resolves to more than one function, and this step
             # must read what is there, not fail on the shape of the name.
-            out=$(ask "select pg_get_functiondef(p.oid) as definition from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = '$fn'")
+            # Schema-qualified: a function declared as private.foo() must be read from the private
+            # schema. The old public-only read silently stored an empty before-definition for every
+            # non-public function, and the read-back then failed a correctly applied migration
+            # (20270102010000, 2027-01-02) with "function does not exist".
+            fn_schema="${fn%%.*}"; fn_name="${fn##*.}"
+            [ "$fn_schema" = "$fn_name" ] && fn_schema="public"
+            out=$(ask "select pg_get_functiondef(p.oid) as definition from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = '$fn_schema' and p.proname = '$fn_name'")
             if printf '%s' "$out" | grep -q '"message"'; then
               echo "ASSERT FAILED: the catalog answered with an error, not rows: $out"
               exit 1
@@ -439,13 +445,21 @@ jobs:
             echo "every trigger the file creates exists on its table and is enabled"
           fi
 
-          functions=$(grep -hoiE 'create (or replace )?function +[a-z0-9_.]+' "$MIGRATION" | sed -E 's/^[Cc][Rr][Ee][Aa][Tt][Ee] ([Oo][Rr] [Rr][Ee][Pp][Ll][Aa][Cc][Ee] )?[Ff][Uu][Nn][Cc][Tt][Ii][Oo][Nn] +//' | sed -E 's/^public\.//' | sort -u || true)
+          functions=$(grep -hoiE 'create (or replace )?function +[a-z0-9_.]+' "$MIGRATION" | sed -E 's/^[Cc][Rr][Ee][Aa][Tt][Ee] ([Oo][Rr] [Rr][Ee][Pp][Ll][Aa][Cc][Ee] )?[Ff][Uu][Nn][Cc][Tt][Ii][Oo][Nn] +//' | sort -u || true)
           if [ -n "$functions" ]; then
             in_list=$(printf "'%s'," $functions | sed 's/,$//')
-            out=$(ask_rows "select p.proname, n.nspname as schema, pg_get_functiondef(p.oid) as definition from pg_proc p join pg_namespace n on n.oid = p.pronamespace where p.proname in ($in_list) order by 1") || exit 1
+            # Match on the qualified name the file declares, not on proname alone: two schemas can
+            # hold same-named functions, and the read-back must prove the one this file creates.
+            out=$(ask_rows "select p.proname, n.nspname as schema, pg_get_functiondef(p.oid) as definition from pg_proc p join pg_namespace n on n.oid = p.pronamespace where (n.nspname || '.' || p.proname) in ($in_list) order by 1") || exit 1
             echo "pg_proc says: $out"
             for fn in $functions; do
-              echo "$out" | grep -q "\"$fn\"" || { echo "ASSERT FAILED: function $fn does not exist"; exit 1; }
+              # Bare names keep the historical public-schema behaviour; qualified names match the
+              # qualified proname the read-back now returns.
+              case "$fn" in
+                *.*) needle="$fn" ;;
+                *) needle="public.$fn" ;;
+              esac
+              echo "$out" | grep -q "\"$needle\"" || { echo "ASSERT FAILED: function $fn does not exist"; exit 1; }
             done
             # The body, not the name. A function that exists with a different body is the same lie
             # as a trigger that exists and does nothing. pg_get_functiondef keeps a dollar-quoted
@@ -486,7 +500,8 @@ jobs:
               # would digest the reconstructed CREATE header and report a 233-character "after" for a
               # 5,000-character body. The first dispatch of this step did exactly that, which is why
               # the line is gone and why the digest is printed next to the character count.
-              after_norm=$(normalise "$(printf '%s' "$out" | jq -r --arg fn "$fn" '.[] | select(.proname == $fn) | .definition')")
+              fn_name="${fn##*.}"; fn_schema="${fn%%.*}"; [ "$fn_schema" = "$fn_name" ] && fn_schema="public"
+              after_norm=$(normalise "$(printf '%s' "$out" | jq -r --arg fn "$fn" --arg fn_name "$fn_name" --arg fn_schema "$fn_schema" '.[] | select(.proname == $fn_name and .schema == $fn_schema) | .definition')")
               echo "$fn before: sha256 $(digest "$before_norm") chars ${#before_norm}"
               echo "$fn after:  sha256 $(digest "$after_norm") chars ${#after_norm}"
               if [ -z "$before_norm" ]; then
