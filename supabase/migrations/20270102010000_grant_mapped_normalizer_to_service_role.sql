@@ -17,6 +17,8 @@
 revoke all on function private.normalize_arabic_search_text_mapped(text) from public, anon, authenticated;
 grant execute on function private.normalize_arabic_search_text_mapped(text) to service_role;
 
+-- proof: public.hadith_books >= 1
+
 -- Sanity check inside the migration: fail the transaction if the grant did not
 -- take effect for the service role's perspective (has_function_privilege is
 -- evaluated for the named role regardless of the current session role).
