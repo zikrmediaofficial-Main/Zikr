@@ -61,6 +61,25 @@ for (let i = 1; i < bukhari.rows.length; i += 1) {
 }
 assert.equal(getOfflineHadithRowsForBook(snapshot, "not-a-real-book"), null);
 
+// The load-time index must group every published row under its book id, so a
+// fallback read never re-scans the corpus. Mutating a returned rows array must
+// not corrupt the shared index either: the loader hands out copies.
+assert.ok(snapshot.rowsByBookId, "normalizeOfflineHadithSnapshot must build the per-book index");
+assert.equal(
+  [...snapshot.rowsByBookId.values()].reduce((total, bucket) => total + bucket.length, 0),
+  snapshot.hadiths.length,
+  "the per-book index must hold every normalized row exactly once",
+);
+const bukhariCopy = getOfflineHadithRowsForBook(snapshot, "bukhari");
+assert.ok(bukhariCopy);
+bukhariCopy.rows.reverse();
+const bukhariAgain = getOfflineHadithRowsForBook(snapshot, "bukhari");
+assert.ok(bukhariAgain);
+assert.ok(
+  Number(bukhariAgain.rows[0].hadith_number) <= Number(bukhariAgain.rows[bukhariAgain.rows.length - 1].hadith_number),
+  "mutating a returned rows array must not corrupt the shared snapshot index",
+);
+
 const bookId = "book-1";
 const synthetic = normalizeOfflineHadithSnapshot(
   [{ id: bookId, slug: "test", name_ar: "كتاب اختباري", name_en: null, hadith_count: 2 }],

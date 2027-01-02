@@ -18,12 +18,30 @@ export type OfflineHadithRecord = {
 export type OfflineHadithSnapshot = {
   books: OfflineHadithBookRecord[];
   hadiths: OfflineHadithRecord[];
+  /**
+   * Rows grouped by book id and sorted once at load time.
+   *
+   * Optional so hand-built snapshots in tests keep the two-field shape. When
+   * normalizeOfflineHadithSnapshot builds the snapshot it always fills this
+   * index, so a fallback read never re-filters and re-sorts the whole corpus
+   * (tens of thousands of rows) on every request.
+   */
+  rowsByBookId?: ReadonlyMap<string, OfflineHadithRecord[]>;
 };
 
 type RawRecord = Record<string, unknown>;
 
 function asString(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
+}
+
+function compareHadithNumbers(a: OfflineHadithRecord, b: OfflineHadithRecord): number {
+  const left = Number(a.hadith_number);
+  const right = Number(b.hadith_number);
+  if (Number.isFinite(left) && Number.isFinite(right) && left !== right) {
+    return left - right;
+  }
+  return a.hadith_number.localeCompare(b.hadith_number, "en", { numeric: true });
 }
 
 /**
@@ -74,7 +92,25 @@ export function normalizeOfflineHadithSnapshot(
     throw new Error("Offline hadith snapshot is incomplete; refusing to publish an empty fallback.");
   }
 
-  return { books, hadiths };
+  // Group and sort once, here, while the corpus is being validated anyway.
+  // getOfflineHadithRowsForBook used to filter every row and re-sort the book
+  // on each fallback read; under load that per-request scan is what pushed
+  // hadith pages over the Worker CPU budget (Cloudflare 1102) whenever the
+  // database read failed and the snapshot had to answer.
+  const rowsByBookId = new Map<string, OfflineHadithRecord[]>();
+  for (const row of hadiths) {
+    const bucket = rowsByBookId.get(row.book_id);
+    if (bucket) {
+      bucket.push(row);
+    } else {
+      rowsByBookId.set(row.book_id, [row]);
+    }
+  }
+  for (const bucket of rowsByBookId.values()) {
+    bucket.sort(compareHadithNumbers);
+  }
+
+  return { books, hadiths, rowsByBookId };
 }
 
 export function createOfflineHadithSnapshotLoader(
@@ -110,16 +146,17 @@ export function getOfflineHadithRowsForBook(
   const book = snapshot.books.find((item) => item.slug === slug);
   if (!book) return null;
 
+  // Indexed path: rows were grouped and sorted at load time. Return a copy of
+  // the bucket so a caller sorting or mutating its result cannot corrupt the
+  // shared snapshot index for the next request on this isolate.
+  const indexed = snapshot.rowsByBookId?.get(book.id);
+  if (indexed) {
+    return indexed.length ? { book, rows: [...indexed] } : null;
+  }
+
   const rows = snapshot.hadiths
     .filter((row) => row.book_id === book.id && row.published === true)
-    .sort((a, b) => {
-      const left = Number(a.hadith_number);
-      const right = Number(b.hadith_number);
-      if (Number.isFinite(left) && Number.isFinite(right) && left !== right) {
-        return left - right;
-      }
-      return a.hadith_number.localeCompare(b.hadith_number, "en", { numeric: true });
-    });
+    .sort(compareHadithNumbers);
 
   return rows.length ? { book, rows } : null;
 }
