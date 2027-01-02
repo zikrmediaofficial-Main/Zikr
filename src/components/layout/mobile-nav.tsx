@@ -135,9 +135,15 @@ export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides,
     [isEnglish, searchNeedle],
   );
 
+  // Auto-expand the active group only once the drawer is actually open. Doing
+  // it unconditionally changed aria-expanded (and the rendered children)
+  // right after the first client paint, which mismatched the server HTML and
+  // threw React hydration error #418 on every page whose path sits inside a
+  // catalog group (e.g. /dua). The drawer content is not interactive until
+  // it is open, so gating on `open` loses nothing for the reader.
   useEffect(() => {
-    if (activeGroupId) setExpandedGroup(activeGroupId);
-  }, [activeGroupId]);
+    if (open && activeGroupId) setExpandedGroup(activeGroupId);
+  }, [activeGroupId, open]);
 
   useEffect(() => {
     setOpen(false);
