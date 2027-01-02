@@ -73,20 +73,6 @@ const supabaseUrl = assertCanonicalSupabaseProjectUrl(rawSupabaseUrl);
 // Migration IDs are labels, not dates; the repo contains future-stamped IDs.
 // Only an export following an actual production coverage check can attest this.
 const required = process.argv.includes('--required');
-// The watermark covers the tables this export actually reads, not the whole migration history:
-// a migration that never names one of them cannot change a byte of the pack, and demanding a
-// re-export for it turns the guard into ceremony. `datasets` above is the list, so adding a table
-// to the export widens the guard automatically - there is no second list to keep in step.
-const contentTables = [...new Set(datasets.map(([, table]) => table))];
-const migrations = required ? scopedMigrationInventory(contentTables) : undefined;
-if (migrations) {
-  const projectRef = new URL(supabaseUrl).hostname.split('.')[0];
-  execFileSync('python3', ['scripts/verify-production-migration-coverage.py'], {
-    env: { ...process.env, EXPECTED_PROJECT_REF: projectRef },
-    stdio: 'inherit',
-  });
-}
-
 
 // The kids catalog declares its audience as an age band (age_group) while some
 // rows leave the numeric age_min/age_max null. Normalize the bounds from the
@@ -163,6 +149,23 @@ const datasets = [
   ['kids_game_levels', 'kids_game_levels', 'select=*', 'published=eq.true', 'order=game_id.asc,level_no.asc,id.asc'],
   ['dua_categories', 'dua_categories', 'select=*', 'published=eq.true', 'is_active=eq.true', 'order=slug.asc,id.asc'],
 ];
+
+// The watermark covers the tables this export actually reads, not the whole migration history:
+// a migration that never names one of them cannot change a byte of the pack, and demanding a
+// re-export for it turns the guard into ceremony. `datasets` above is the list, so adding a table
+// to the export widens the guard automatically - there is no second list to keep in step.
+// This block must stay AFTER the `datasets` declaration: referencing the const before its
+// initialization throws a temporal-dead-zone ReferenceError at module load (observed
+// 2027-01-02 in the snapshot refresh run, before any database work happened).
+const contentTables = [...new Set(datasets.map(([, table]) => table))];
+const migrations = required ? scopedMigrationInventory(contentTables) : undefined;
+if (migrations) {
+  const projectRef = new URL(supabaseUrl).hostname.split('.')[0];
+  execFileSync('python3', ['scripts/verify-production-migration-coverage.py'], {
+    env: { ...process.env, EXPECTED_PROJECT_REF: projectRef },
+    stdio: 'inherit',
+  });
+}
 
 const minimumRecords = {
   surahs: 114,
